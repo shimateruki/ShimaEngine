@@ -18,8 +18,17 @@
 class EffectObject3D;
 class BossChantVisual;
 
+class PrismAttack;
+struct PrismAttackSet;
+class PrismSpikesAttack;
+class PrismCrystalLanceAttack;
+class PrismFireFanAttack;
+class PrismThunderChainAttack;
+class PrismWindWaveAttack;
+class PrismSummonAttack;
+
 // 三つの頂点と属性コアを持ち、HPに応じて攻撃属性が変わる中ボススライムです。
-// 関連：BaseEnemyの戦闘基盤とAttackSequenceを使い、召喚物はシーンへ引き渡す。
+// 関連：BaseEnemyの戦闘基盤を使い、技の予兆・発動はPrismAttackSetの各技に委譲する。
 // 主な入口：Initialize / Update / BindSceneSpawnContext
 class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
   public:
@@ -106,6 +115,13 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     void TriggerDebugDefeat();
 
   private:
+    friend class PrismSpikesAttack;
+    friend class PrismCrystalLanceAttack;
+    friend class PrismFireFanAttack;
+    friend class PrismThunderChainAttack;
+    friend class PrismWindWaveAttack;
+    friend class PrismSummonAttack;
+
     void ForEachOwnedEffect(const std::function<void(engine::Object3D*)>& visit) const;
     enum class ElementPhase {
         kNeutral,
@@ -263,11 +279,17 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     /// <param name="distance">攻撃開始時の標的距離。</param>
     void StartAttack(AttackKind kind, const engine::Vector3& direction, float distance);
 
+    // 予兆から硬直まで呼び出す、選択中の技を取得する。
+    PrismAttack* GetCurrentAttack();
+
     // 予備動作、攻撃、硬直の順に更新し、終了後に再配置へ移ります。
     void UpdateAttack(float deltaTime, const engine::Vector3& direction, float distance);
 
     /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
     void UpdateAttackPattern(AttackState phase, float deltaTime);
+
+    // 発動時に技定義から実行時間を決め、炎のシーケンスや渦を初期化する。
+    void BeginActive(const EnemyAttackDefinition& attack);
 
     /// 攻撃後の硬直へ切り替える。
     void BeginRecovery();
@@ -312,23 +334,14 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     /// 内部の攻撃種別を JSON プロファイルの ID へ変換する。
     const char* GetAttackId(AttackKind kind) const;
 
-    // 結晶棘の起点と順番を準備する。主棘は現在の標的位置を優先し、攻撃の射程に収める。
-    void PreparePrismSpikePoints();
-
-    /// 候補位置に次の結晶棘を発生させる。
-    void SpawnNextPrismSpike();
+    // 結晶棘と晶槍の表示に共用する結晶モデルを作る。index は見た目の色を変える番号。
+    std::unique_ptr<engine::Object3D> CreatePrismSpikeObject(std::int32_t index) const;
 
     /// 結晶棘の成長と破砕を更新する。
     void UpdatePrismSpikeVisuals(float deltaTime);
 
     /// 破砕した棘に合わせて粒子演出を発生させる。
     void SpawnPrismSpikeShatter(const PrismSpikeVisual& spike);
-
-    // 飛翔する結晶槍と、その足元の魔法陣を更新します。
-    void PrepareCrystalLances();
-
-    /// 予告した次の結晶槍を発射する。
-    void LaunchNextCrystalLance();
 
     /// 飛翔中の結晶槍を移動させて着弾を処理する。
     void UpdateCrystalLanceVisuals(float deltaTime);
@@ -351,40 +364,11 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     /// 中断した攻撃の一時表示をまとめて取り除く。
     void ClearPrismAttackVisuals();
 
-    /// 指定番号の結晶棘の表示オブジェクトを作る。
-    std::unique_ptr<engine::Object3D> CreatePrismSpikeObject(std::int32_t index) const;
-
-    /// <summary>結晶棘が到達した扇形の範囲に攻撃判定を適用する。</summary>
-    /// <param name="reachedDistance">術者から今回の攻撃前線までの距離。</param>
-    void ApplyPrismSpellDamage(float reachedDistance);
-
-    // 炎・雷・風の攻撃本体と、発生前に確定する着弾位置です。
-    /// 扇状攻撃の次の炎弾を発射する。
-    void FireNextFanProjectile();
-
-    /// 確定した次の落雷位置へ攻撃を発生させる。
-    void StrikeNextThunderPoint();
-
-    /// 風の竜巻による押し出し判定を適用する。
-    void ApplyWindTornado();
-
-    /// 落雷候補位置を攻撃開始前に確定する。
-    void PrepareThunderPoints();
-
-    // 召喚陣の生成から敵の引き渡しまでを扱います。
-    void PrepareSummonPortals();
-
     /// 召喚口の出現から消滅までの見た目を更新する。
     void UpdateSummonPortalVisuals(float deltaTime);
 
-    /// 次の召喚口から敵を生成する。
-    void SpawnNextSummonedSlime();
-
     /// 生成した敵の所有権を登録先へ渡す。
     void SpawnSummonedSlime(std::unique_ptr<BaseEnemy> enemy);
-
-    // 魔法陣と地面位置を生成・取得する共通処理です。
-    std::unique_ptr<EffectObject3D> CreateSummonPortalEffect(bool glow) const;
 
     // 同じ JSON を通常層と加算発光層で使い、後段で別々の透明度を制御する。
     std::unique_ptr<EffectObject3D> CreateCrystalCircleEffect(bool glow) const;
@@ -436,11 +420,6 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 現在の技が予備動作・実行・硬直のどの段階にいるか。
     AttackState attackState_ = AttackState::kIdle;
 
-    // 開始時に選んだ炎の扇の攻撃定義。再生に渡すため保持する。
-    EnemyAttackDefinition selectedFireFan_;
-    // シーケンスで再生する技の進捗と実行状態。
-    AttackSequence attackSequence_;
-
     engine::Vector3 baseScale_ = {1.0f, 1.0f, 1.0f}; // 攻撃・被弾の変形を重ねる前の基準倍率。
     engine::Vector3 lockedDirection_ = {0.0f, 0.0f, 1.0f}; // 攻撃の狙いを確定した水平単位方向。
     // 狙いを固定した時点の標的までの距離。攻撃の配置計算に使う。
@@ -455,10 +434,10 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
 
     float attackTimer_ = 0.0f; // 攻撃の段階切替までの残り秒数。
     float attackStateDuration_ = 0.0f; // 現在の攻撃段階の全長（秒）。残り時間の正規化に使う。
+    std::unique_ptr<PrismAttackSet> attacks_; // 予兆と発動の処理、技固有の進行を保持する。
     float attackCooldown_ = 1.0f; // 攻撃の再使用までの残り秒数。
 
     float effectTimer_ = 0.0f; // 次の粒子・表示更新までの残り秒数。
-    float actionTimer_ = 0.0f; // 技内の次の発生処理までの残り秒数。
     float impactPulseTimer_ = 0.0f; // 着弾の変形までの残り秒数。
 
     // 再配置で向かう目的地のワールド座標。
@@ -471,12 +450,9 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 再配置を始めた直後に、跳躍を一度だけ起こすためのフラグ。
     bool repositionJumpPending_ = false;
 
-    std::int32_t actionIndex_ = 0; // 技内で次に発生させる弾・着弾点の番号。
     bool hasBaseScale_ = false; // モデルの基準倍率を一度取得したか。
 
     bool warningTriggered_ = false; // 現在の技で予告の強調を一度だけ発生させるための印。
-    // 技中の一度きりのダメージを処理済みか。
-    bool damageApplied_ = false;
     // 結晶槍の一斉射全体で、すでに標的へダメージを与えたか。
     bool crystalVolleyDamageApplied_ = false;
 
@@ -485,9 +461,6 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // デバッグ時に詠唱だけを確認するモード。
     bool debugPreviewChantOnly_ = false;
 
-    // 連続で落雷する5箇所のワールド座標。
-    std::array<engine::Vector3, 5> thunderStrikePositions_{};
-
     // 結晶の術式の中心。表示の位置合わせに使う。
     engine::Vector3 prismSpellCenter_{};
     // 結晶の発生パターンを計算する起点。
@@ -495,12 +468,8 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 順に立ち上がる結晶を置く位置の一覧。
     std::array<engine::Vector3, 89> prismSpikePositions_{};
 
-    // 風の術式を開始した位置。風渦の配置の基準にする。
-    engine::Vector3 windSpellOrigin_{};
     // 風渦の演出を開始してからの経過秒数。
     float windTornadoAge_ = 0.0f;
-    // 風渦の次の移動方向を決める乱数状態。
-    std::uint32_t windRandomState_ = 0xC671AE29u;
 
     // 出現済みの結晶を所有し、成長や消滅を個別に更新する。
     std::vector<PrismSpikeVisual> prismSpikeVisuals_;
@@ -527,8 +496,6 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     std::vector<SummonPortalVisual> summonPortalVisuals_;
     // 生成した敵の所有権を、呼び出し元の出現処理へ渡す。
     std::function<void(std::unique_ptr<BaseEnemy>)> spawnCallback_;
-    // 召喚パターンの乱数と生成する敵の識別名に使う連番。
-    std::uint32_t summonRandomSerial_ = 0;
     std::int32_t automaticAttackSerial_ = 0; // 自動選択した技の通算番号。攻撃周期をまたいで進む。
     // これまでに使った召喚回数。次の攻撃候補に召喚を入れるかの判定に使う。
     std::int32_t summonWavesUsed_ = 0;

@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "game/actor/combat/CombatGroundQuery.h"
 #include "game/actor/enemy/boss/prism/EnemyPrismSlime.Internal.h"
+#include "game/actor/enemy/boss/prism/attacks/PrismAttackSet.h"
 #include "game/actor/enemy/boss/core/BossChantVisual.h"
 #include "game/actor/enemy/animation/BossGroundHopVfx.h"
 
@@ -18,7 +19,7 @@ BlendMode GetOwnedEffectBlendMode(engine::Object3D* visual) {
 
 // プリズムボスの属性フェーズと攻撃状態を管理します。詠唱・移動・攻撃の優先順位を保って更新します。
 
-EnemyPrismSlime::EnemyPrismSlime() = default;
+EnemyPrismSlime::EnemyPrismSlime() : attacks_(std::make_unique<PrismAttackSet>(*this)) {}
 EnemyPrismSlime::~EnemyPrismSlime() = default;
 
 void EnemyPrismSlime::BindSceneSpawnContext(BaseScene* scene) {
@@ -304,8 +305,6 @@ void EnemyPrismSlime::SetDebugPreviewAttackId(const std::string& attackId) {
     currentAttack_ = AttackKind::kNone;
     attackCooldown_ = 0.0f;
     attackTimer_ = 0.0f;
-    actionTimer_ = 0.0f;
-    actionIndex_ = 0;
     repositionTimer_ = 0.0f;
     repositionDuration_ = 0.0f;
     repositionJumpPending_ = false;
@@ -554,6 +553,27 @@ void EnemyPrismSlime::UpdateLocomotion(float deltaTime, const engine::Vector3& t
     }
 }
 
+// 選択中の技の入口。未選択では予兆・発動・後片付けを委譲しない。
+PrismAttack* EnemyPrismSlime::GetCurrentAttack() {
+    switch (currentAttack_) {
+    case AttackKind::kPrismSpikes:
+        return &attacks_->spikes;
+    case AttackKind::kCrystalLanceVolley:
+        return &attacks_->crystalLance;
+    case AttackKind::kFireFan:
+        return &attacks_->fireFan;
+    case AttackKind::kThunderChain:
+        return &attacks_->thunderChain;
+    case AttackKind::kWindWave:
+        return &attacks_->windWave;
+    case AttackKind::kSlimeSummon:
+        return &attacks_->summon;
+    case AttackKind::kNone:
+        return nullptr;
+    }
+    return nullptr;
+}
+
 // 攻撃開始時の方向と距離を保存し、予兆から実行へ進む基準にします。
 void EnemyPrismSlime::StartAttack(AttackKind kind, const engine::Vector3& direction, float distance) {
     // 技なしの場合は予兆やクールダウンを再設定しない。
@@ -576,78 +596,21 @@ void EnemyPrismSlime::StartAttack(AttackKind kind, const engine::Vector3& direct
     attackState_ = AttackState::kWindup;
     lockedDirection_ = NormalizePlanar(direction);
     lockedTargetDistance_ = distance;
-    attackSequence_.Cancel();
+    attacks_->fireFan.CancelSequence();
     // 炎の扇射だけは距離とプレビュー指定から選んだ定義を、この発動中の参照先として保持する。
-    if (kind == AttackKind::kFireFan)
-        selectedFireFan_ = SelectFireFanDefinition(distance);
+    if (kind == AttackKind::kFireFan) {
+        attacks_->fireFan.SelectDefinition(distance);
+    }
     const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
     attackStateDuration_ = (std::max)(0.08f, attack.windupDuration);
     attackTimer_ = attackStateDuration_;
     effectTimer_ = 0.0f;
-    actionTimer_ = 0.0f;
-    actionIndex_ = 0;
     warningTriggered_ = false;
-    damageApplied_ = false;
 
-    // 棘は出現点、晶槍は発射体、雷は落雷点を予兆の開始時に準備する。
-    if (kind == AttackKind::kPrismSpikes) {
-        PreparePrismSpikePoints();
-    } else if (kind == AttackKind::kCrystalLanceVolley) {
-        PrepareCrystalLances();
-    } else if (kind == AttackKind::kThunderChain) {
-        PrepareThunderPoints();
-    } else if (kind == AttackKind::kWindWave) {
-        // 風の中心を射程内に決め、三つの渦を闘技場内の地面に分散させる。
-        const float distanceToCircle = std::clamp(lockedTargetDistance_, 3.2f, (std::max)(3.2f, attack.maxRange));
-        windSpellOrigin_ = FindGroundPoint(GetWorldPosition() + lockedDirection_ * distanceToCircle);
-        windTornadoAge_ = 0.0f;
-        const engine::Vector3 right = {lockedDirection_.z, 0.0f, -lockedDirection_.x};
-
-        for (std::size_t index = 0; index < windVortices_.size(); ++index) {
-            WindVortexVisual& vortex = windVortices_[index];
-            // 最初の渦は原点に置き、2つ目は左後方、残りは右前方へずらす。
-            float side = 0.0f;
-            float forward = 0.0f;
-            if (index == 1) {
-                side = -attack.radius * 2.1f;
-                forward = -attack.radius * 0.85f;
-            } else if (index > 1) {
-                side = attack.radius * 2.1f;
-                forward = attack.radius * 1.05f;
-            }
-            engine::Vector3 sample = windSpellOrigin_ + right * side + lockedDirection_ * forward;
-
-            // 遭遇制御下では、渦の半径分の余白を取って中心が闘技場の端に寄りすぎないようにする。
-            if (IsEncounterControlled()) {
-                const float margin = attack.radius * 0.72f;
-                sample.x = std::clamp(sample.x, encounterBasePosition_.x - kRepositionArenaHalfExtentX + margin,
-                                      encounterBasePosition_.x + kRepositionArenaHalfExtentX - margin);
-                sample.z = std::clamp(sample.z, encounterBasePosition_.z - kRepositionArenaHalfExtentZ + margin,
-                                      encounterBasePosition_.z + kRepositionArenaHalfExtentZ - margin);
-            }
-
-            vortex.origin = FindGroundPoint(sample);
-            vortex.position = vortex.origin;
-            vortex.direction = {};
-            vortex.driftTimer = 0.0f;
-            vortex.circle = CreateSpellEffect(kWindChantSigilEffect);
-            vortex.circleGlow = CreateSpellEffect(kWindChantSigilEffect);
-            // 光の部品を生成できた場合、その層を加算合成にする。
-            if (vortex.circleGlow)
-                vortex.circleGlow->SetBlendMode(BlendMode::kAdd);
-            for (auto& effect : vortex.outer)
-                effect = CreateSpellEffect(kPrismWindTornadoOuterEffect);
-            for (auto& effect : vortex.inner)
-                effect = CreateSpellEffect(kPrismWindTornadoInnerEffect);
-        }
-    } else if (kind == AttackKind::kSlimeSummon) {
-        // 召喚では先に転送先のポータルを用意する。
-        PrepareSummonPortals();
-
-        // 固定技プレビューでは実戦の召喚回数を消費しない。
-        if (debugPreviewAttackId_.empty()) {
-            ++summonWavesUsed_;
-        }
+    // 共通の時計をそろえてから、各技の予告位置や発射体を準備する。
+    if (PrismAttack* attackLogic = GetCurrentAttack()) {
+        attackLogic->ResetActionClock();
+        attackLogic->PrepareWindup(attack);
     }
 
     // 共通の青い詠唱陣を起点に、技に応じて発生する素材と色を差し替える。
@@ -756,178 +719,16 @@ void EnemyPrismSlime::UpdateAttackPattern(AttackState phase, float deltaTime) {
     // 現在の段階と粒子の残り時間を減らし、発生間隔だけは予兆が終わってから数える。
     attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
     effectTimer_ -= deltaTime;
-    if (!windup) {
-        actionTimer_ -= deltaTime;
-    }
 
-    // 予兆の進行率は開始0・終了1。発生中の判定には使わない。
-    const float progress = windup ? 1.0f - std::clamp(attackTimer_ / attackStateDuration_, 0.0f, 1.0f) : 0.0f;
-    const engine::Vector3 center = windup ? GetTranslate() : engine::Vector3{};
-
-    // 以下の予兆粒子は出せる時刻まで待つ。連続発生は時刻を跨いだ分を while で順に処理する。
-    switch (currentAttack_) {
-    case AttackKind::kPrismSpikes:
-        // 魔法陣の中心を粒子で示し、実行中は準備済みの地点に結晶を順に出す。
+    // 予兆は開始0・終了1。発動時間中は技内の間隔を進めてから発生処理を呼ぶ。
+    if (PrismAttack* attackLogic = GetCurrentAttack()) {
         if (windup) {
-            if (effectTimer_ <= 0.0f) {
-                const char* windupPreset = attack.windupVfx.empty() ? kPrismSpikeWarningPreset : attack.windupVfx.c_str();
-                EmitPreset(windupPreset, prismSpellCenter_ + engine::Vector3{0.0f, 0.08f, 0.0f});
-                const float orbit = idleTimer_ * (2.2f + progress * 2.6f);
-                EmitPreset(kPrismSpellMotesPreset,
-                           prismSpellCenter_ + engine::Vector3{std::cos(orbit) * 1.65f, 0.12f, std::sin(orbit) * 1.65f});
-                EmitPreset(kPrismChargePreset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.50f, 0.0f});
-                effectTimer_ += 0.15f - progress * 0.035f;
-            }
+            const float progress = 1.0f - std::clamp(attackTimer_ / attackStateDuration_, 0.0f, 1.0f);
+            attackLogic->UpdateWindup(attack, progress, GetTranslate());
         } else {
-            while (actionIndex_ < static_cast<std::int32_t>(prismSpikePositions_.size()) && actionTimer_ <= 0.0f) {
-                SpawnNextPrismSpike();
-                ++actionIndex_;
-                actionTimer_ += kPrismSpikeInterval;
-            }
+            attackLogic->AdvanceActionClock(deltaTime);
+            attackLogic->UpdateActive(attack, deltaTime);
         }
-        break;
-
-    case AttackKind::kCrystalLanceVolley:
-        // 槍の射線を扇状に予告し、準備した槍を発射時刻ごとに送り出す。
-        if (windup) {
-            const float predictedDistance =
-                std::clamp(lockedTargetDistance_ + attack.radius, attack.minRange, attack.maxRange);
-            ShowAttackTelegraphLaneFan(center, lockedDirection_, predictedDistance, attack.radius * 1.20f,
-                                       kCrystalLanceCount, 1.08f, -0.060f, progress, {0.50f, 0.78f, 1.0f, 0.72f});
-            if (effectTimer_ <= 0.0f) {
-                EmitPreset(kPrismChargePreset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.66f, 0.0f});
-                effectTimer_ += 0.10f - progress * 0.03f;
-            }
-        } else {
-            while (actionIndex_ < static_cast<std::int32_t>(crystalLanceVisuals_.size()) && actionTimer_ <= 0.0f) {
-                LaunchNextCrystalLance();
-                ++actionIndex_;
-                actionTimer_ += kCrystalLanceInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kFireFan:
-        // 炎の詠唱後、設定済みなら攻撃シーケンスで、無効なら固定間隔の処理で弾を出す。
-        if (windup) {
-            if (effectTimer_ <= 0.0f) {
-                const engine::Vector3 corePosition = GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.48f, 0.0f};
-                EmitDirectedPreset(kFireCastPreset, corePosition, lockedDirection_, 0.72f + progress * 0.55f);
-                effectTimer_ += 0.085f;
-            }
-        } else {
-            // データ駆動の連射を有効にしていれば、固定間隔の発射処理と重ねない。
-            if (attack.sequence.enabled) {
-                attackSequence_.Update(deltaTime, MakeSequenceContext());
-                break;
-            }
-
-            while (actionIndex_ < kFireFanProjectileCount && actionTimer_ <= 0.0f) {
-                FireNextFanProjectile();
-                ++actionIndex_;
-                actionTimer_ += kFireFanInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kThunderChain:
-        // 本体の蓄電を見せてから、用意した位置へ順に雷を落とす。
-        if (windup) {
-            if (effectTimer_ <= 0.0f) {
-                EmitPreset(kThunderChargePreset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.58f, 0.0f});
-                effectTimer_ += 0.065f - progress * 0.025f;
-            }
-        } else {
-            while (actionIndex_ < static_cast<std::int32_t>(thunderStrikePositions_.size()) && actionTimer_ <= 0.0f) {
-                StrikeNextThunderPoint();
-                ++actionIndex_;
-                actionTimer_ += kThunderStrikeInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kWindWave:
-        // 風を集める予兆を出し、発動後は渦の位置と押し出し判定を更新する。
-        if (windup) {
-            if (effectTimer_ <= 0.0f) {
-                EmitDirectedPreset(kWindChargePreset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.42f, 0.0f},
-                                   lockedDirection_ * -1.0f + engine::Vector3{0.0f, 0.16f, 0.0f}, 0.85f + progress * 0.70f);
-                effectTimer_ += 0.07f;
-            }
-        } else {
-            // 発動開始からの時間を基準に、渦ごとに移動を始める時刻をずらす。
-            windTornadoAge_ += deltaTime;
-
-            for (std::size_t index = 0; index < windVortices_.size(); ++index) {
-                WindVortexVisual& vortex = windVortices_[index];
-                // 渦ごとの始動前と、技の終了間際には漂流座標を進めない。
-                if (windTornadoAge_ <= 0.16f + static_cast<float>(index) * 0.15f ||
-                    windTornadoAge_ >= attack.activeDuration - 0.18f)
-                    continue;
-                vortex.driftTimer -= deltaTime;
-
-                // 前の方向を保つ時間が過ぎた渦は、次に漂う水平角度を抽選する。
-                if (vortex.driftTimer <= 0.0f) {
-                    const float angle = NextSummonRandom01(windRandomState_) * kPi * 2.0f;
-                    vortex.direction = {std::sin(angle), 0.0f, std::cos(angle)};
-                    vortex.driftTimer += 0.26f;
-                }
-
-                // 渦は初期位置を中心とした範囲内で漂わせ、高さは候補位置の地面へ合わせる。
-                engine::Vector3 candidate = vortex.position + vortex.direction * (deltaTime * 2.3f);
-                engine::Vector3 fromOrigin = candidate - vortex.origin;
-                fromOrigin.y = 0.0f;
-                const float drift = engine::Math::Length(fromOrigin);
-                if (drift > 1.35f)
-                    candidate = vortex.origin + fromOrigin * (1.35f / drift);
-                vortex.position = FindGroundPoint(candidate);
-            }
-
-            if (effectTimer_ <= 0.0f) {
-                // 粒子は移動開始時刻を過ぎた渦にだけ出し、更新後の中心に合わせる。
-                for (std::size_t index = 0; index < windVortices_.size(); ++index) {
-                    if (windTornadoAge_ < 0.16f + static_cast<float>(index) * 0.15f)
-                        continue;
-                    const float orbit = windTornadoAge_ * 12.0f + static_cast<float>(index) * 2.1f;
-                    const WindVortexVisual& vortex = windVortices_[index];
-                    const float radius = index == 0 ? 1.6f : 1.1f;
-                    const engine::Vector3 origin =
-                        vortex.position + engine::Vector3{std::cos(orbit) * radius, 0.35f + std::fmod(windTornadoAge_ * 3.2f, 3.8f),
-                                                  std::sin(orbit) * radius};
-                    EmitDirectedPreset(kWindStreamPreset, origin, engine::Vector3{-std::sin(orbit), 0.75f, std::cos(orbit)},
-                                       index == 0 ? 1.15f : 0.92f);
-                    EmitPreset(kWindDustPreset, vortex.position + engine::Vector3{0.0f, 0.12f, 0.0f});
-                }
-
-                effectTimer_ += 0.09f;
-            }
-
-            // 押し出しは先頭の渦が動き始める時刻から、表示用粒子とは別の間隔で適用する。
-            if (actionTimer_ <= 0.0f && windTornadoAge_ >= 0.16f) {
-                ApplyWindTornado();
-                actionTimer_ = kWindPushInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kSlimeSummon:
-        // 溜め粒子の後、既に用意したポータルからスライムを順に出す。
-        if (windup) {
-            if (effectTimer_ <= 0.0f) {
-                EmitPreset(kPrismChargePreset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.52f, 0.0f});
-                effectTimer_ += 0.12f - progress * 0.035f;
-            }
-        } else {
-            while (actionIndex_ < static_cast<std::int32_t>(summonPortalVisuals_.size()) && actionTimer_ <= 0.0f) {
-                SpawnNextSummonedSlime();
-                ++actionIndex_;
-                actionTimer_ += kSummonInterval;
-            }
-        }
-        break;
-
-    default:
-        break;
     }
 
     if (windup) {
@@ -950,45 +751,35 @@ void EnemyPrismSlime::UpdateAttackPattern(AttackState phase, float deltaTime) {
 
         // 予兆を描いたフレームの最後で実行へ切り替え、各技の発生時刻を初期化する。
         if (attackTimer_ <= 0.0f) {
-            attackState_ = AttackState::kActive;
-            attackStateDuration_ = (std::max)(0.08f, attack.activeDuration);
-
-            if (currentAttack_ == AttackKind::kFireFan && attack.sequence.enabled) {
-                // この接続先では詠唱完了を時刻0とします。予備動作の長さを変えても発射間隔は変わりません。
-                attackStateDuration_ = (std::max)(attackStateDuration_, attack.sequence.duration);
-                attackSequence_.Start(attack, MakeSequenceContext());
-            }
-
-            attackTimer_ = attackStateDuration_;
-            effectTimer_ = 0.0f;
-            actionTimer_ = 0.0f;
-            actionIndex_ = 0;
-
-            // 渦の漂流を初期位置から始め、同じ位置に発動時のリングを出す。
-            if (currentAttack_ == AttackKind::kWindWave) {
-                windTornadoAge_ = 0.0f;
-
-                for (std::size_t index = 0; index < windVortices_.size(); ++index) {
-                    WindVortexVisual& vortex = windVortices_[index];
-                    vortex.position = vortex.origin;
-                    vortex.driftTimer = 0.0f;
-                    EmitPreset(kWindImpactPreset, vortex.origin + engine::Vector3{0.0f, 0.12f, 0.0f});
-
-                    // メッシュ演出を使える場合だけ、渦ごとの半径でリングを作る。
-                    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
-                        const float radius = attack.radius * (index == 0 ? 1.0f : 0.72f);
-                        effects->SpawnEffectAt(kWindRingEffect, vortex.origin + engine::Vector3{0.0f, 0.06f, 0.0f},
-                                               {0.0f, 0.0f, 0.0f}, {radius, 1.0f, radius});
-                    }
-                }
-            }
-
-            HideAttackTelegraph();
+            BeginActive(attack);
         }
     } else if (attackTimer_ <= 0.0f) {
         // 最後の発射や押し出しを処理してから、硬直へ進む。
         BeginRecovery();
     }
+}
+
+void EnemyPrismSlime::BeginActive(const EnemyAttackDefinition& attack) {
+    // 予兆が終わったフレームで発動の時刻と技固有の初期状態をそろえる。
+    attackState_ = AttackState::kActive;
+    attackStateDuration_ = (std::max)(0.08f, attack.activeDuration);
+
+    PrismAttack* attackLogic = GetCurrentAttack();
+    // 炎は時刻0のイベントをここで処理するため、共通の発動時計を設定する前に呼ぶ。
+    if (attackLogic) {
+        attackLogic->PrepareActive(attack, attackStateDuration_);
+    }
+
+    attackTimer_ = attackStateDuration_;
+    effectTimer_ = 0.0f;
+
+    // 技内の間隔を初期化し、風の渦など発動開始に必要な演出を起こす。
+    if (attackLogic) {
+        attackLogic->ResetActionClock();
+        attackLogic->BeginActive(attack);
+    }
+
+    HideAttackTelegraph();
 }
 
 void EnemyPrismSlime::BeginRecovery() {
@@ -1004,11 +795,12 @@ void EnemyPrismSlime::BeginRecovery() {
 
 void EnemyPrismSlime::FinishAttack() {
     // 旧技のシーケンスと一時エフェクトを解放してから、次の攻撃位置への移動を始める。
-    attackSequence_.Cancel();
+    attacks_->fireFan.CancelSequence();
 
-    // 召喚の硬直終了では、この技が保持していた転送陣を片付ける。
-    if (currentAttack_ == AttackKind::kSlimeSummon) {
-        summonPortalVisuals_.clear();
+    // 技別の片付けを先に行う。召喚では共通エフェクトを閉じる前に転送陣を解放する。
+    if (PrismAttack* attackLogic = GetCurrentAttack()) {
+        attackLogic->Finish();
+        attackLogic->ResetActionClock();
     }
 
     // 設置型の表示で、この技の詠唱や発動中だけ必要だった部品を解放する。
@@ -1032,10 +824,7 @@ void EnemyPrismSlime::FinishAttack() {
     chantVisual_.reset();
     currentAttack_ = AttackKind::kNone;
     attackTimer_ = 0.0f;
-    actionTimer_ = 0.0f;
-    actionIndex_ = 0;
     warningTriggered_ = false;
-    damageApplied_ = false;
     BeginReposition();
 }
 
@@ -1190,7 +979,7 @@ EnemyPrismSlime::AttackKind EnemyPrismSlime::ResolveDebugAttack() const {
 const EnemyAttackDefinition& EnemyPrismSlime::GetCurrentAttackDefinition() const {
     // 炎の技は射程で選択済みの定義を返し、他は固定IDの定義を使う。
     if (currentAttack_ == AttackKind::kFireFan)
-        return selectedFireFan_;
+        return attacks_->fireFan.GetDefinition();
     return GetAttackDefinition(GetAttackId(currentAttack_));
 }
 
@@ -1222,9 +1011,11 @@ AttackSequenceContext EnemyPrismSlime::MakeSequenceContext() {
 }
 
 const char* EnemyPrismSlime::GetSequenceStateLabel() const {
-    // データ定義の炎攻撃を実行中だけ、内部シーケンスの段階名を表示する。
-    return currentAttack_ == AttackKind::kFireFan && selectedFireFan_.sequence.enabled && attackState_ == AttackState::kActive
-        ? attackSequence_.GetStateLabel() : nullptr;
+    // 発動中の炎の扇射だけ、プレビューへシーケンスの進行を渡す。
+    if (currentAttack_ != AttackKind::kFireFan || attackState_ != AttackState::kActive) {
+        return nullptr;
+    }
+    return attacks_->fireFan.GetSequenceStateLabel();
 }
 
 std::span<const enemyAttackSelection::Entry<EnemyPrismSlime::AttackKind>>

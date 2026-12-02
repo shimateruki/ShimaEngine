@@ -1,4 +1,5 @@
 ﻿#include "game/actor/enemy/boss/prism/EnemyPrismSlime.Internal.h"
+#include "game/actor/enemy/boss/prism/attacks/PrismAttackSet.h"
 
 #include <cstdint>
 #include "game/actor/enemy/boss/core/BossChantVisual.h"
@@ -6,80 +7,14 @@
 
 using namespace enemyPrismSlimeImplementation;
 
-// プリズムスライムの技ごとに、予告位置、演出の更新、命中、召喚個体の登録を扱う。
-void EnemyPrismSlime::PreparePrismSpikePoints() {
-    // 主棘の候補は標的の位置を優先し、射程より遠いときはボスからの水平距離を制限する。
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    const engine::Vector3 casterPosition = GetWorldPosition();
-    engine::Vector3 requestedCenter =
-        casterPosition + lockedDirection_ * std::clamp(lockedTargetDistance_, 0.0f, (std::max)(attack.maxRange, 0.1f));
-    // 標的が存在すれば現在位置から主棘の候補を決める。標的がいなければ攻撃開始時の方向と距離を使う。
-    if (GetTarget()) {
-        requestedCenter = GetTarget()->GetWorldPosition();
-        engine::Vector3 fromCaster = requestedCenter - casterPosition;
-        fromCaster.y = 0.0f;
-        const float targetDistance = std::sqrt(fromCaster.x * fromCaster.x + fromCaster.z * fromCaster.z);
-
-        // 水平距離が射程を超えていて向きを計算できる場合だけ、主棘を射程端まで手前に寄せる。
-        if (targetDistance > attack.maxRange && targetDistance > 0.001f) {
-            requestedCenter = casterPosition + fromCaster * (attack.maxRange / targetDistance);
-        }
-    }
-
-    // 攻撃の原点と主棘の位置を地表へ投影し、半径と射程から扇形の角度を求める。
-    prismSpellOrigin_ = FindGroundPoint(casterPosition);
-    prismSpellCenter_ = FindGroundPoint(requestedCenter);
-    prismSpikeSector_ = CreateSpellEffect(kPrismSpikeSectorEffect);
-    const float sine = std::clamp(attack.radius / (std::max)(attack.maxRange, 0.1f), 0.0f, 0.95f);
-    const float sectorAngle = 2.0f * std::asin(sine);
-
-    // 扇形の表示を作れた場合に、判定と同じ全角を度へ変換してメッシュへ反映する。
-    if (prismSpikeSector_) {
-        prismSpikeSector_->SetMeshSetting(&EffectObject3D::MeshSettings::slashAngle, sectorAngle * (180.0f / kPi));
-        prismSpikeSector_->UpdateProceduralMesh();
-    }
-
-    // 三重の弧と左右の境界線で、予告と同じ扇形を魔法陣として描きます。
-    for (std::size_t sigilIndex = 0; sigilIndex < prismSpikeSigil_.size(); ++sigilIndex) {
-        auto& sigil = prismSpikeSigil_[sigilIndex];
-        sigil = CreateSpellEffect(kPrismSpikeSectorEffect);
-        // 魔法陣の一部を作れなければ、その弧または境界線だけを省く。
-        if (!sigil)
-            continue;
-        sigil->SetBlendMode(BlendMode::kAdd);
-        sigil->SetMeshSetting(&EffectObject3D::MeshSettings::innerRadius, sigilIndex < 3 ? 0.975f : 0.06f);
-        sigil->SetMeshSetting(&EffectObject3D::MeshSettings::slashAngle, sigilIndex < 3 ? sectorAngle * (180.0f / kPi) : 1.25f);
-        sigil->UpdateProceduralMesh();
-    }
-
-    // 距離に比例して列を増やし、扇形の外周まで隙間を均等に埋めます。
-    const float halfAngle = std::asin(std::clamp(attack.radius / (std::max)(attack.maxRange, 0.1f), 0.0f, 0.95f));
-    std::size_t index = 0;
-
-    for (std::int32_t row = 0; row < 8; ++row) {
-        const std::int32_t columns = 4 + row * 2;
-        const float distance = attack.maxRange * (0.14f + static_cast<float>(row) * 0.118f);
-
-        for (std::int32_t column = 0; column < columns; ++column) {
-            const float fraction =
-                (static_cast<float>(column) + (row % 2 == 0 ? 0.5f : 0.22f)) / static_cast<float>(columns);
-            const float angle = halfAngle * (fraction * 2.0f - 1.0f);
-            const engine::Vector3 direction = RotatePlanar(lockedDirection_, angle);
-            prismSpikePositions_[index++] = FindGroundPoint(prismSpellOrigin_ + direction * distance);
-        }
-    }
-
-    // 最後の主棘は標的付近に置き、扇形の中で詠唱の焦点を作ります。
-    prismSpikePositions_.back() = prismSpellCenter_;
-}
-
 std::unique_ptr<engine::Object3D> EnemyPrismSlime::CreatePrismSpikeObject(std::int32_t index) const {
-    // 棘は攻撃の視覚部品であり、接触判定は別の扇形攻撃で処理する。
+    // 棘と晶槍で同じモデルと材質を使う。技ごとの当たり判定と姿勢は呼び出し元で設定する。
     // 3D共通基盤がなければ表示用モデルを初期化できないため、空を返す。
     if (!GetObjectCommon()) {
         return nullptr;
     }
 
+    // 表示専用として初期化し、通常のオブジェクト衝突から外す。
     auto spike = std::make_unique<engine::Object3D>();
     spike->Initialize(GetObjectCommon());
     spike->SetName("PrismSpike_" + std::to_string(index));
@@ -90,6 +25,7 @@ std::unique_ptr<engine::Object3D> EnemyPrismSlime::CreatePrismSpikeObject(std::i
     spike->SetCollisionMask(0);
     spike->SetMaterialType(kPrismCrystalMaterialType);
 
+    // 連番で色を変える。反射と発光は棘・晶槍で揃える。
     constexpr std::array<engine::Vector4, 3> kCrystalTints = {
         engine::Vector4{0.34f, 0.20f, 0.74f, 1.0f},
         engine::Vector4{0.20f, 0.43f, 0.78f, 1.0f},
@@ -106,66 +42,7 @@ std::unique_ptr<engine::Object3D> EnemyPrismSlime::CreatePrismSpikeObject(std::i
     return spike;
 }
 
-void EnemyPrismSlime::SpawnNextPrismSpike() {
-    // 予告済みの座標に一棘ずつ立て、最後の主棘だけ大きさと演出を強める。
-    // 未設定や最後の棘を超えた番号では生成位置を取得できない。
-    if (actionIndex_ < 0 || actionIndex_ >= static_cast<std::int32_t>(prismSpikePositions_.size())) {
-        return;
-    }
-
-    PrismSpikeVisual visual;
-    visual.object = CreatePrismSpikeObject(actionIndex_);
-
-    // 棘を作れなければ、その地点の発生演出と到達距離の更新を省く。
-    if (!visual.object) {
-        return;
-    }
-
-    visual.index = actionIndex_;
-
-    // 棘は地表より少し下へ置いておき、更新時に伸び上がるようにする。
-    const bool isCenterSpike = actionIndex_ == static_cast<std::int32_t>(prismSpikePositions_.size()) - 1;
-    const float heightVariation = isCenterSpike ? 1.58f : 0.78f + static_cast<float>((actionIndex_ * 5) % 7) * 0.075f;
-    const float widthVariation = isCenterSpike ? 1.38f : 0.92f + static_cast<float>((actionIndex_ * 7) % 5) * 0.06f;
-    visual.groundPosition = prismSpikePositions_[actionIndex_];
-    visual.fullScale = {widthVariation, 1.22f * heightVariation, widthVariation * 1.86f};
-    visual.object->SetTranslate(visual.groundPosition + engine::Vector3{0.0f, -0.24f, 0.0f});
-    visual.object->SetRotation({
-        0.0f,
-        std::atan2(lockedDirection_.x, lockedDirection_.z) + static_cast<float>(actionIndex_ - 2) * 0.13f,
-        0.0f,
-    });
-    visual.object->SetScale({visual.fullScale.x * 0.42f, 0.015f, visual.fullScale.z * 0.42f});
-    visual.object->Update(0.0f);
-    visual.object->UpdateWorldMatrix(true);
-
-    // 地面の閃光と粒子を間引き、主棘だけは間引きの対象から外す。
-    const float groundEffectScale = isCenterSpike ? 1.34f : 0.74f;
-
-    // 地面の閃光は生成先があり、主棘または偶数番の棘の場合だけ出す。
-    if ((isCenterSpike || actionIndex_ % 2 == 0) && MeshEffectManager::GetInstance()) {
-        MeshEffectManager* effects = MeshEffectManager::GetInstance();
-        effects->SpawnEffectAt(kPrismSpikeGroundEffect, visual.groundPosition + engine::Vector3{0.0f, 0.045f, 0.0f},
-                               {0.0f, static_cast<float>(actionIndex_) * 0.37f, 0.0f},
-                               {groundEffectScale, 1.0f, groundEffectScale});
-    }
-
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    const char* activePreset = attack.activeVfx.empty() ? kPrismSpikeBurstPreset : attack.activeVfx.c_str();
-
-    // 粒子は主棘と3本ごとに出し、すべての棘に発生させない。
-    if (isCenterSpike || actionIndex_ % 3 == 0) {
-        EmitDirectedPreset(activePreset, visual.groundPosition + engine::Vector3{0.0f, 0.12f, 0.0f}, {0.0f, 1.0f, 0.0f},
-                           isCenterSpike ? 1.04f : 0.68f);
-    }
-
-    // 現在の棘の位置より1.15ワールド単位先まで扇形の命中を調べ、棘を成長演出の更新一覧へ渡す。
-    engine::Vector3 fromOrigin = visual.groundPosition - prismSpellOrigin_;
-    fromOrigin.y = 0.0f;
-    ApplyPrismSpellDamage(engine::Math::Length(fromOrigin) + 1.15f);
-    prismSpikeVisuals_.push_back(std::move(visual));
-}
-
+// 発生済みの攻撃とボスが所有する表示・召喚個体の寿命を更新する。
 void EnemyPrismSlime::UpdatePrismSpikeVisuals(float deltaTime) {
     // 棘ごとの経過秒数に合わせて、隆起・待機・破砕を順に進める。
     auto spike = prismSpikeVisuals_.begin();
@@ -252,33 +129,6 @@ void EnemyPrismSlime::SpawnPrismSpikeShatter(const PrismSpikeVisual& spike) {
         const float groundFlashScale = isMainSpike ? 1.28f : 0.78f;
         effects->SpawnEffectAt(kPrismSpikeGroundEffect, spike.groundPosition + engine::Vector3{0.0f, 0.05f, 0.0f},
                                {0.0f, spike.age * 0.71f, 0.0f}, {groundFlashScale, 1.0f, groundFlashScale});
-    }
-}
-
-void EnemyPrismSlime::PrepareCrystalLances() {
-    // 前の斉射の部品と命中フラグを消してから、新しい槍と円形魔法陣を用意する。
-    crystalLanceVisuals_.clear();
-    crystalLanceVisuals_.reserve(kCrystalLanceCount);
-    crystalVolleyDamageApplied_ = false;
-    crystalCircle_ = CreateCrystalCircleEffect(false);
-    crystalCircleGlow_ = CreateCrystalCircleEffect(true);
-
-    for (std::int32_t index = 0; index < kCrystalLanceCount; ++index) {
-        CrystalLanceVisual lance;
-        lance.object = CreatePrismSpikeObject(index + 10);
-        lance.slotIndex = index;
-
-        // 表示部品が作れない枠は登録せず、元の配置番号は各槍に保持する。
-        if (!lance.object) {
-            continue;
-        }
-
-        lance.object->SetName("PrismCrystalLance_" + std::to_string(index));
-        lance.object->SetScale({0.01f, 0.01f, 0.01f});
-        lance.object->SetTranslate(GetWorldPosition());
-        lance.object->Update(0.0f);
-        lance.object->UpdateWorldMatrix(true);
-        crystalLanceVisuals_.push_back(std::move(lance));
     }
 }
 
@@ -585,51 +435,6 @@ void EnemyPrismSlime::UpdateCrystalCircleVisual(float deltaTime) {
     }
 }
 
-void EnemyPrismSlime::LaunchNextCrystalLance() {
-    // 発射番号に対応する槍があり、まだ飛行を始めていない場合だけ射出する。
-    if (actionIndex_ < 0 || actionIndex_ >= static_cast<std::int32_t>(crystalLanceVisuals_.size())) {
-        return;
-    }
-
-    CrystalLanceVisual& lance = crystalLanceVisuals_[static_cast<std::size_t>(actionIndex_)];
-
-    // 表示する実体がないか飛行開始済みなら、射出を重複させない。
-    if (!lance.object || lance.launched) {
-        return;
-    }
-
-    // 発射時の標的の高さを使って照準を確定し、標的が無ければ固定方向を使う。
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    engine::Vector3 aimPosition = lance.position + lockedDirection_ * (std::max)(attack.maxRange, 1.0f);
-
-    if (GetTarget()) {
-        aimPosition = GetTarget()->GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f};
-    }
-
-    engine::Vector3 launchDirection = aimPosition - lance.position;
-
-    // 射出口と狙い点がほぼ同じなら固定方向を使い、十分離れていれば方向を正規化する。
-    if (engine::Math::Length(launchDirection) <= 0.001f) {
-        launchDirection = lockedDirection_;
-    } else {
-        launchDirection = engine::Math::Normalize(launchDirection);
-    }
-
-    // 発射方向から速度と初期姿勢を確定し、未発射の組み立て更新から飛行更新に切り替える。
-    lance.velocity = launchDirection * (std::max)(12.0f, attack.maxSpeed);
-    lance.launched = true;
-    lance.age = 0.0f;
-    lance.trailTimer = 0.0f;
-    lance.object->SetRotation(MakeUpAxisAimRotation(launchDirection));
-    lance.object->SetScale({0.42f, 0.72f, 0.42f});
-    lance.object->SetEmissive(3.1f);
-
-    // 陣を抜ける位置で閃光を出し、晶槍が魔法陣から射出されたようにつなぎます。
-    EmitDirectedPreset(kPrismLanceReleasePreset, lance.position + lockedDirection_ * 0.40f, launchDirection, 1.0f);
-    const char* trailPreset = attack.activeVfx.empty() ? kPrismLanceTrailPreset : attack.activeVfx.c_str();
-    EmitDirectedPreset(trailPreset, lance.position, launchDirection * -1.0f, 1.25f);
-}
-
 // 未発射の槍の組み立てと、発射済みの槍の移動・命中・破砕を更新する。deltaTimeは秒。
 void EnemyPrismSlime::UpdateCrystalLanceVisuals(float deltaTime) {
     // 今回更新する晶槍がなければ、攻撃設定の取得も省く。
@@ -793,7 +598,7 @@ void EnemyPrismSlime::SpawnCrystalLanceShatter(const CrystalLanceVisual& lance) 
 
 void EnemyPrismSlime::ClearPrismAttackVisuals() {
     // 死亡・遭遇演出・プレビューの再生成では、未発射のイベントも取り消します。
-    attackSequence_.Cancel();
+    attacks_->fireFan.CancelSequence();
     prismSpikeVisuals_.clear();
     crystalLanceVisuals_.clear();
     crystalCircle_.reset();
@@ -814,315 +619,6 @@ void EnemyPrismSlime::ClearPrismAttackVisuals() {
 
     chantVisual_.reset();
     summonPortalVisuals_.clear();
-}
-
-void EnemyPrismSlime::ApplyPrismSpellDamage(float reachedDistance) {
-    // 標的がいないかこの技ですでに命中していれば終了する。標的がいれば、伸びた扇形の内側かを調べる。
-    if (!GetTarget() || damageApplied_) {
-        return;
-    }
-
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    engine::Vector3 difference = GetTarget()->GetWorldPosition() - prismSpellOrigin_;
-    difference.y = 0.0f;
-    const float distance = std::sqrt(difference.x * difference.x + difference.z * difference.z);
-    const float forward = engine::Math::Dot(difference, lockedDirection_);
-    const float halfAngle = std::asin(std::clamp(attack.radius / (std::max)(attack.maxRange, 0.1f), 0.0f, 0.95f));
-    // 最大射程・到達距離・角度のどれかを外れた標的を除く。原点付近は角度を計算せず通す。
-    if (distance > attack.maxRange || distance > reachedDistance ||
-        (distance > 0.001f && forward / distance < std::cos(halfAngle))) {
-        return;
-    }
-
-    // 扇形内で最も近い棘の地面を基準にし、棘より高い足場への貫通を防ぐ。
-    float nearestDistanceSq = (std::numeric_limits<float>::max)();
-    float nearbyGroundY = prismSpellOrigin_.y;
-
-    for (std::int32_t i = 0; i <= actionIndex_ && i < static_cast<std::int32_t>(prismSpikePositions_.size()); ++i) {
-        const engine::Vector3& spike = prismSpikePositions_[i];
-        const float dx = spike.x - GetTarget()->GetWorldPosition().x;
-        const float dz = spike.z - GetTarget()->GetWorldPosition().z;
-        const float distanceSq = dx * dx + dz * dz;
-
-        // 水平距離が最小の発生点を更新し、高さ判定に使う地面を選ぶ。
-        if (distanceSq < nearestDistanceSq) {
-            nearestDistanceSq = distanceSq;
-            nearbyGroundY = spike.y;
-        }
-    }
-
-    const engine::Aabb targetBounds = GetTarget()->GetAabb();
-    constexpr float kSpikeReachHeight = 2.4f;
-    // 標的の上下端が地面から-0.3～+2.4の範囲と重ならなければ命中させない。
-    if (targetBounds.min.y > nearbyGroundY + kSpikeReachHeight ||
-        targetBounds.max.y < nearbyGroundY - 0.3f) {
-        return;
-    }
-
-    const engine::Vector3 direction = distance > 0.001f ? NormalizePlanar(difference) : lockedDirection_;
-    DamageEvent event;
-    event.target = GetTarget();
-    event.attacker = this;
-    event.damageAmount = attack.damage;
-    event.damageType = DamageType::kPhysical;
-    event.knockbackVelocity = {
-        direction.x * 5.5f,
-        10.5f,
-        direction.z * 5.5f,
-    };
-
-    EventManager::GetInstance()->Dispatch(event);
-    damageApplied_ = true;
-}
-
-void EnemyPrismSlime::FireNextFanProjectile() {
-    // 中央を基準に角度をずらし、同じ攻撃定義から各弾の威力と射程を取る。
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    const float centerIndex = static_cast<float>(kFireFanProjectileCount - 1) * 0.5f;
-    const float fanAngle = (static_cast<float>(actionIndex_) - centerIndex) * 0.13f;
-    engine::Vector3 direction = RotatePlanar(lockedDirection_, fanAngle);
-
-    engine::Vector3 spawnPosition = GetWorldPosition() + direction * (baseScale_.x * 0.48f);
-    spawnPosition.y += baseScale_.y * 0.48f + std::abs(static_cast<float>(actionIndex_) - centerIndex) * 0.10f;
-    const float speed = std::clamp(lockedTargetDistance_ * 1.55f + 4.0f, (std::max)(11.0f, attack.minSpeed),
-                                   (std::max)(22.0f, attack.maxSpeed));
-    const float lifetime = attack.lifetime > 0.0f ? attack.lifetime : 2.8f;
-
-    BulletManager::GetInstance()->Fire(spawnPosition, direction * speed + engine::Vector3{0.0f, 0.45f, 0.0f}, engine::collisionCategories::Get("enemy_attack"),
-                                       engine::collisionCategories::Get("player") | engine::collisionCategories::Get("ground"), "Primitives/sphere", (std::max)(0.42f, attack.radius),
-                                       lifetime, MakePrismFireVisual(), attack.damage, MakeBurningStatus(attack),
-                                       DamageType::kFire);
-    EmitDirectedPreset(kFireCastPreset, spawnPosition, direction, 1.15f);
-}
-
-void EnemyPrismSlime::StrikeNextThunderPoint() {
-    // 雷の見た目は地面から上へ伸ばし、判定は水平半径と柱の高さで限定する。
-    // 予告地点の配列外の番号では雷を出さない。
-    if (actionIndex_ < 0 || actionIndex_ >= static_cast<std::int32_t>(thunderStrikePositions_.size())) {
-        return;
-    }
-
-    const engine::Vector3 groundPosition = thunderStrikePositions_[actionIndex_];
-    const float yaw = std::atan2(lockedDirection_.x, lockedDirection_.z);
-    constexpr float kStrikeHeight = 10.5f;
-    engine::Vector3 strikeCenter = groundPosition;
-    strikeCenter.y += kStrikeHeight * 0.5f;
-
-    // メッシュ演出が使える場合は、交差する雷柱と地面の着弾跡を重ねる。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
-        effects->SpawnEffectAt(kThunderBoltEffect, strikeCenter, {kHalfPi, yaw, 0.0f}, {1.15f, 1.18f, 1.15f});
-        effects->SpawnEffectAt(kThunderBoltEffect, strikeCenter, {kHalfPi, yaw + kHalfPi, 0.0f}, {0.76f, 1.18f, 0.90f});
-        effects->SpawnEffectAt(kThunderCoreEffect, strikeCenter, {0.0f, 0.0f, 0.0f}, {1.18f, 1.18f, 1.18f});
-        effects->SpawnEffectAt(kThunderImpactEffect, groundPosition + engine::Vector3{0.0f, 0.055f, 0.0f}, {0.0f, yaw, 0.0f},
-                               {1.35f, 1.0f, 1.35f});
-        effects->SpawnEffectAt(kThunderScorchEffect, groundPosition + engine::Vector3{0.0f, 0.04f, 0.0f}, {0.0f, yaw, 0.0f});
-    }
-
-    EmitPreset(kThunderImpactPreset, groundPosition + engine::Vector3{0.0f, 0.22f, 0.0f});
-
-    // 標的がいないか今回の連鎖ですでに命中していれば、エフェクトだけで終える。
-    if (!GetTarget() || damageApplied_) {
-        return;
-    }
-
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    engine::Vector3 difference = GetTarget()->GetWorldPosition() - groundPosition;
-    const float verticalDistance = difference.y;
-    difference.y = 0.0f;
-
-    // 標的の位置が水平半径か高さ範囲を外れていればダメージを送らない。
-    if (engine::Math::Length(difference) > attack.radius || verticalDistance < -0.6f || verticalDistance > kStrikeHeight) {
-        return;
-    }
-
-    DamageEvent event;
-    event.target = GetTarget();
-    event.attacker = this;
-    event.damageAmount = attack.damage;
-    event.damageType = DamageType::kElectric;
-    event.knockbackVelocity = {lockedDirection_.x * 8.0f, 7.5f, lockedDirection_.z * 8.0f};
-    EventManager::GetInstance()->Dispatch(event);
-    damageApplied_ = true;
-}
-
-void EnemyPrismSlime::ApplyWindTornado() {
-    // 標的がいて未命中の場合に、実体化済みの渦から半径に対する中心までの比率が最も小さいものを選ぶ。
-    if (!GetTarget() || damageApplied_) {
-        return;
-    }
-
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    engine::Vector3 difference{};
-    float distance = 0.0f;
-    float hitRadius = 0.0f;
-    bool hit = false;
-
-    // 渦ごとの立ち上がり時刻を過ぎた候補について、半径と上下方向の範囲を調べる。
-    for (std::size_t index = 0; index < windVortices_.size(); ++index) {
-        if (windTornadoAge_ < 0.16f + static_cast<float>(index) * 0.15f)
-            continue;
-        const WindVortexVisual& vortex = windVortices_[index];
-        engine::Vector3 candidate = GetTarget()->GetWorldPosition() - vortex.position;
-        const float verticalDistance = candidate.y;
-        candidate.y = 0.0f;
-        const float candidateDistance = engine::Math::Length(candidate);
-        const float candidateRadius = attack.radius * (index == 0 ? 1.0f : 0.72f);
-        // 当たり範囲内で、最初の候補か、それまでの候補より半径に対する距離が小さい場合に採用する。
-        if (candidateDistance <= candidateRadius && verticalDistance >= -0.6f &&
-            verticalDistance <= (index == 0 ? 6.2f : 5.0f) &&
-            (!hit || candidateDistance / candidateRadius < distance / hitRadius)) {
-            difference = candidate;
-            distance = candidateDistance;
-            hitRadius = candidateRadius;
-            hit = true;
-        }
-    }
-
-    // どの渦の当たり範囲にも入らなければ、外力とダメージは発生しない。
-    if (!hit) {
-        return;
-    }
-
-    // 中心では方向が定まらないため攻撃開始時の向きを使い、外側ほど押し出しを弱めます。
-    const engine::Vector3 pushDirection = distance > 0.001f ? NormalizePlanar(difference) : lockedDirection_;
-    const float falloff = 1.0f - std::clamp(distance / (std::max)(hitRadius, 0.1f), 0.0f, 1.0f);
-
-    // 標的が外力を受けられるCharacterなら、ダメージ通知とは別に吹き上げを加える。
-    if (Character* character = dynamic_cast<Character*>(GetTarget())) {
-        character->ApplyExternalImpulse(
-            {
-                pushDirection.x * (13.0f + falloff * 6.0f),
-                4.8f + falloff * 2.0f,
-                pushDirection.z * (13.0f + falloff * 6.0f),
-            },
-            0.25f);
-    }
-
-    EmitDirectedPreset(kWindImpactPreset, GetTarget()->GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f}, pushDirection,
-                       1.25f);
-
-    // 外力とDamageEventは別経路で渡し、既に命中した後は再送しません。
-    DamageEvent event;
-    event.target = GetTarget();
-    event.attacker = this;
-    event.damageAmount = attack.damage;
-    event.damageType = DamageType::kPhysical;
-    event.knockbackVelocity = {pushDirection.x * 15.0f, 7.0f, pushDirection.z * 15.0f};
-    EventManager::GetInstance()->Dispatch(event);
-    damageApplied_ = true;
-}
-
-void EnemyPrismSlime::PrepareThunderPoints() {
-    // 開始時の向きに沿って落雷地点を固定し、各地点へ先に予告を出す。
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kThunderChainAttackId);
-    const engine::Vector3 origin = GetWorldPosition();
-    const float spacing = (std::max)(2.0f, attack.maxRange / 6.4f);
-
-    for (std::size_t index = 0; index < thunderStrikePositions_.size(); ++index) {
-        const float distance = 3.2f + spacing * static_cast<float>(index);
-        thunderStrikePositions_[index] = FindGroundPoint(origin + lockedDirection_ * distance);
-
-        // 表示用メッシュが使える場合だけ、命中半径に合わせた予告を地面へ出す。
-        if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
-            effects->SpawnEffectAt(kThunderWarningEffect, thunderStrikePositions_[index] + engine::Vector3{0.0f, 0.045f, 0.0f},
-                                   {0.0f, std::atan2(lockedDirection_.x, lockedDirection_.z), 0.0f},
-                                   {attack.radius, 1.0f, attack.radius});
-        }
-    }
-}
-
-void EnemyPrismSlime::PrepareSummonPortals() {
-    // 古い陣を破棄し、今回の召喚番号から配置と敵種の乱数を作る。
-    summonPortalVisuals_.clear();
-    summonPortalVisuals_.reserve(kSummonPortalCount);
-
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    const engine::Vector3 center = GetWorldPosition();
-    const float placementRadius = (std::max)(3.6f, attack.radius);
-    std::uint32_t randomState = 0x9e3779b9u ^ ((summonRandomSerial_ + 1u) * 0x85ebca6bu);
-    const float startAngle = NextSummonRandom01(randomState) * kPi * 2.0f;
-
-    // 術者の周囲を分割し、角度と距離を小さくずらして陣を置く。
-    for (std::int32_t index = 0; index < kSummonPortalCount; ++index) {
-        const float spreadAngle = (kPi * 2.0f * static_cast<float>(index)) / static_cast<float>(kSummonPortalCount);
-        const float angleJitter = (NextSummonRandom01(randomState) - 0.5f) * 0.58f;
-        // 各召喚点は角度に加えて距離もずらし、中心から配置半径の62～94%の範囲で地面を探します。
-        const float distanceRate = 0.62f + NextSummonRandom01(randomState) * 0.32f;
-        const float angle = startAngle + spreadAngle + angleJitter;
-
-        engine::Vector3 samplePosition = center + engine::Vector3{
-                                              std::sin(angle) * placementRadius * distanceRate,
-                                              0.0f,
-                                              std::cos(angle) * placementRadius * distanceRate,
-                                          };
-
-        SummonPortalVisual portal;
-        portal.groundPosition = FindGroundPoint(samplePosition);
-        portal.effect = CreateSummonPortalEffect(false);
-        portal.glow = CreateSummonPortalEffect(true);
-
-        // 通常層と発光層のうち、生成できた部品を非展開から始める。
-        if (portal.effect) {
-            portal.effect->SetRevealProgress(0.0f);
-        }
-
-        if (portal.glow) {
-            portal.glow->SetRevealProgress(0.0f);
-        }
-
-        // 発動前に召喚する種類を確定し、対応する発光色で予告する。
-        const std::int32_t kindIndex = (std::min)(3, static_cast<std::int32_t>(NextSummonRandom01(randomState) * 4.0f));
-        portal.slimeKind = static_cast<SummonSlimeKind>(kindIndex);
-
-        switch (portal.slimeKind) {
-        case SummonSlimeKind::kFire:
-            // 炎を示す赤橙色で出現する種類を予告する。
-            portal.color = {1.0f, 0.20f, 0.035f, 0.90f};
-            break;
-
-        case SummonSlimeKind::kBomber:
-            // 暗い敵色は発光層で読めなくなるため、紫のハイライトで種類を示します。
-            portal.color = {0.62f, 0.33f, 0.92f, 0.90f};
-            break;
-
-        case SummonSlimeKind::kPink:
-            // ピンクスライムの色を召喚の予告に使う。
-            portal.color = {1.0f, 0.24f, 0.68f, 0.90f};
-            break;
-
-        case SummonSlimeKind::kThunder:
-            // 雷を示す黄色で召喚を予告する。
-            portal.color = {1.0f, 0.86f, 0.055f, 0.94f};
-            break;
-        }
-
-        // 通常層を作れた場合は地面の少し上へ置き、最初は小さく透明にしておく。
-        if (portal.effect) {
-            portal.effect->SetTranslate(portal.groundPosition + engine::Vector3{0.0f, 0.065f, 0.0f});
-            portal.effect->SetScale({0.48f, 1.0f, 0.48f});
-            portal.effect->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
-            portal.effect->UpdateLocalMatrix();
-            portal.effect->UpdateWorldMatrix();
-        }
-
-        // 表示素材の成否とは別に、召喚地点と敵の種類を発動処理へ渡す。
-        summonPortalVisuals_.push_back(std::move(portal));
-    }
-
-    // 次回の召喚では乱数の種を替え、同じ色と配置が繰り返されないようにする。
-    ++summonRandomSerial_;
-}
-
-std::unique_ptr<EffectObject3D> EnemyPrismSlime::CreateSummonPortalEffect(bool glow) const {
-    // 召喚陣は結晶円の材質を使い、名前だけを用途に合わせて区別する。
-    auto effect = CreateCrystalCircleEffect(glow);
-
-    // 生成に成功した部品には、発光層か通常層かを判別できる名前を付ける。
-    if (effect) {
-        effect->SetName(glow ? "PrismSlimeSummonGlow" : "PrismSlimeSummonCircle");
-    }
-
-    return effect;
 }
 
 // 召喚陣を予備動作中に組み立て、敵を出した後の回復段階で閉じる。deltaTimeは秒。
@@ -1239,83 +735,6 @@ void EnemyPrismSlime::UpdateSummonPortalVisuals(float deltaTime) {
             portal.glow->UpdateWorldMatrix();
         }
     }
-}
-
-void EnemyPrismSlime::SpawnNextSummonedSlime() {
-    // 予兆時に選んだスライム種を実体化し、同じ門から二重召喚しない。
-    // 生成対象の番号が陣の一覧外なら敵の種類と出現位置を取得できない。
-    if (actionIndex_ < 0 || actionIndex_ >= static_cast<std::int32_t>(summonPortalVisuals_.size())) {
-        return;
-    }
-
-    SummonPortalVisual& portal = summonPortalVisuals_[static_cast<std::size_t>(actionIndex_)];
-
-    // 出現処理が済んだ陣では敵を増やさない。
-    if (portal.spawned) {
-        return;
-    }
-
-    // 陣が保持する種類をファクトリーのIDと召喚時の粒子へ変換する。
-    const char* enemyType = "Slime";
-    const char* nameSuffix = "Pink";
-    const char* spawnPreset = kPrismPhasePulsePreset;
-
-    switch (portal.slimeKind) {
-    case SummonSlimeKind::kFire:
-        // 炎はFireSlimeを使い、火炎の発生粒子で出現を見せる。
-        enemyType = "FireSlime";
-        nameSuffix = "Fire";
-        spawnPreset = kFireCastPreset;
-        break;
-
-    case SummonSlimeKind::kBomber:
-        // ボムはBomberを使い、結晶棘の予告粒子を出現に流用する。
-        enemyType = "Bomber";
-        nameSuffix = "Bomb";
-        spawnPreset = kPrismSpikeWarningPreset;
-        break;
-
-    case SummonSlimeKind::kPink:
-        // ピンクは既定のSlimeと発生粒子をそのまま使う。
-        break;
-
-    case SummonSlimeKind::kThunder:
-        // 雷はThunderSlimeを使い、帯電の粒子で出現を見せる。
-        enemyType = "ThunderSlime";
-        nameSuffix = "Thunder";
-        spawnPreset = kThunderChargePreset;
-        break;
-    }
-
-    std::unique_ptr<BaseEnemy> enemy = EnemyFactory::GetInstance()->CreateEnemy(enemyType, GetObjectCommon());
-
-    // Factoryが敵を生成できなければ、陣は未発動のまま戻る。
-    if (!enemy) {
-        return;
-    }
-
-    // 地面に置き、ボスと同じ標的を与えて駆け出せる状態にする。
-    enemy->SetName(std::string("PrismSummon_") + nameSuffix + "_" + std::to_string(summonRandomSerial_) + "_" +
-                   std::to_string(actionIndex_));
-    enemy->SetTranslate(portal.groundPosition + engine::Vector3{0.0f, 0.12f, 0.0f});
-    enemy->SetVelocity({0.0f, 0.0f, 0.0f});
-    enemy->SetGrounded(true);
-    enemy->SetDetectionRange(24.0f);
-    enemy->SetTarget(GetTarget());
-
-    // 召喚に成功した陣だけを発動済みに変え、描画側の閉じる処理が動けるようにする。
-    portal.spawned = true;
-    portal.spawnedAge = 0.0f;
-    EmitPreset(spawnPreset, portal.groundPosition + engine::Vector3{0.0f, 0.24f, 0.0f});
-
-    for (std::int32_t mote = 0; mote < 4; ++mote) {
-        const float angle = (kPi * 2.0f * static_cast<float>(mote)) / 4.0f;
-        EmitPreset(kPrismSpellMotesPreset,
-                   portal.groundPosition + engine::Vector3{std::cos(angle) * 0.72f, 0.18f, std::sin(angle) * 0.72f});
-    }
-
-    // 設定済みの個体の所有権を、プレビューの登録先または実行中のシーンへ渡す。
-    SpawnSummonedSlime(std::move(enemy));
 }
 
 void EnemyPrismSlime::SpawnSummonedSlime(std::unique_ptr<BaseEnemy> enemy) {

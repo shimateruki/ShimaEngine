@@ -182,11 +182,25 @@
     <ClCompile Include="game\actor\enemy\elemental\EnemyWindSlime.cpp" />
     <ClCompile Include="game\actor\enemy\heavy\EnemyGiantSlime.cpp" />
     <ClCompile Include="game\actor\enemy\boss\prism\EnemyPrismSlime.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismCrystalLanceAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismFireFanAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismSpikesAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismSummonAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismThunderChainAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismWindWaveAttack.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Attacks.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Encounter.cpp" />
     <ClCompile Include="game\actor\enemy\boss\core\MidbossEncounterEffects.cpp" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingAstralReaver.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingCrownDominion.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingCrownLanceRain.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingKingRush.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingNightfallLances.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingRoyalCross.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingRoyalShockwave.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingUmbraFlame.cpp" />
     <ClCompile Include="game\actor\enemy\ranged\EnemyRingBurner.cpp" />
     <ClCompile Include="engine\graphics\effect\EffectObject3D.cpp" />
     <ClCompile Include="engine\editor\help\EngineManualWindow.cpp" />
@@ -698,10 +712,12 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="game\actor\enemy\boss\prism\EnemyPrismSlime.h" />
+    <ClInclude Include="game\actor\enemy\boss\prism\attacks\PrismAttackSet.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Internal.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\MagmaAttackVfx.h" />
     <ClInclude Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.h" />
+    <ClInclude Include="game\actor\enemy\boss\false_king\attacks\FalseKingAttacks.h" />
     <ClInclude Include="game\actor\enemy\core\BaseEnemy.h" />
     <ClInclude Include="engine\component\Collider.h" />
     <ClInclude Include="engine\component\ConvexCollision.h" />
@@ -1174,7 +1190,6 @@
     <ClCompile Include="game\actor\player\combat\Player.Feedback.cpp" />
     <ClInclude Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Internal.h" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Attacks.cpp" />
-    <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.UmbraFlames.cpp" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Encounter.cpp" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Finale.cpp" />
     <ClInclude Include="game\actor\enemy\boss\prism\EnemyPrismSlime.Internal.h" />

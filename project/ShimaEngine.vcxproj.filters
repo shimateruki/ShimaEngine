@@ -423,6 +423,24 @@
     <ClCompile Include="game\actor\enemy\boss\prism\EnemyPrismSlime.cpp">
       <Filter>Game\Actor\Enemy\boss\prism</Filter>
     </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismCrystalLanceAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismFireFanAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismSpikesAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismSummonAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismThunderChainAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismWindWaveAttack.cpp">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClCompile>
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.cpp">
       <Filter>Game\Actor\Enemy\boss\magma</Filter>
     </ClCompile>
@@ -436,6 +454,30 @@
       <Filter>Game\Actor\Enemy\boss\magma</Filter>
     </ClCompile>
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingAstralReaver.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingCrownDominion.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingCrownLanceRain.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingKingRush.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingNightfallLances.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingRoyalCross.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingRoyalShockwave.cpp">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\enemy\boss\false_king\attacks\FalseKingUmbraFlame.cpp">
       <Filter>Game\Actor\Enemy\boss\false_king</Filter>
     </ClCompile>
     <ClCompile Include="game\actor\enemy\ranged\EnemyRingBurner.cpp">
@@ -1344,9 +1386,6 @@
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Attacks.cpp">
       <Filter>Game\Actor\Enemy\boss\false_king</Filter>
     </ClCompile>
-    <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.UmbraFlames.cpp">
-      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
-    </ClCompile>
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Encounter.cpp">
       <Filter>Game\Actor\Enemy\boss\false_king</Filter>
     </ClCompile>
@@ -1505,6 +1544,9 @@
     <ClInclude Include="game\actor\enemy\boss\prism\EnemyPrismSlime.h">
       <Filter>Game\Actor\Enemy\boss\prism</Filter>
     </ClInclude>
+    <ClInclude Include="game\actor\enemy\boss\prism\attacks\PrismAttackSet.h">
+      <Filter>Game\Actor\Enemy\boss\prism</Filter>
+    </ClInclude>
     <ClInclude Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.h">
       <Filter>Game\Actor\Enemy\boss\magma</Filter>
     </ClInclude>
@@ -1515,6 +1557,9 @@
       <Filter>Game\Actor\Enemy\boss\magma</Filter>
     </ClInclude>
     <ClInclude Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.h">
+      <Filter>Game\Actor\Enemy\boss\false_king</Filter>
+    </ClInclude>
+    <ClInclude Include="game\actor\enemy\boss\false_king\attacks\FalseKingAttacks.h">
       <Filter>Game\Actor\Enemy\boss\false_king</Filter>
     </ClInclude>
     <ClInclude Include="game\actor\enemy\core\BaseEnemy.h">

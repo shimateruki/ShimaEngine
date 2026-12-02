@@ -13,9 +13,20 @@
 
 class EffectObject3D;
 class BossChantVisual;
+class FalseKingAttack;
+struct FalseKingAttackSet;
+class FalseKingCrownLanceRain;
+class FalseKingRoyalShockwave;
+class FalseKingKingRush;
+class FalseKingRoyalCross;
+class FalseKingCrownDominion;
+class FalseKingUmbraFlame;
+class FalseKingAstralReaver;
+class FalseKingNightfallLances;
 
 /// <summary>ステージ3の最終ボス。3形態の攻撃と王冠ギミックを管理します。</summary>
 // 関連：BaseEnemyの戦闘基盤を使い、登場・戦闘・撃破と王冠封印をシーンの演出へ接続する。
+// 通常技の予兆と発動は各技クラスへ渡し、本体は段階の時計と共用する槍・光線を管理する。
 // 主な入口はInitialize()・Update()。シーンとの登場の受け渡しはSetIntroPresentationActive()で行う。
 class EnemyFalseKingSlime final : public BaseEnemy {
   public:
@@ -168,6 +179,15 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     void DrawFinaleEditor();
 
   private:
+    friend class FalseKingCrownLanceRain;
+    friend class FalseKingRoyalShockwave;
+    friend class FalseKingKingRush;
+    friend class FalseKingRoyalCross;
+    friend class FalseKingCrownDominion;
+    friend class FalseKingUmbraFlame;
+    friend class FalseKingAstralReaver;
+    friend class FalseKingNightfallLances;
+
     /// <summary>通常材質で描く所有表示物を一箇所で列挙する。</summary>
     void ForEachOwnedStandardVisual(const std::function<void(engine::Object3D*)>& visit) const;
     bool finalDefeatHeld_ = false; // シーンの撃破演出が終わるまで敵の最終解放を保留する。
@@ -264,67 +284,6 @@ class EnemyFalseKingSlime final : public BaseEnemy {
         float damageTimer = 0.0f;
     };
 
-    // 地面の予告印と炎を所有し、全体の経過と発動後の経過・ダメージ間隔を分けて保持する。
-    struct UmbraFlamePortal {
-        std::unique_ptr<EffectObject3D> sigil;
-        std::unique_ptr<engine::Object3D> flame;
-        engine::Vector3 groundPosition{};
-        float delay = 0.0f;
-        float age = 0.0f;
-        float activeAge = 0.0f;
-        float particleTimer = 0.0f;
-        float damageTimer = 0.0f;
-    };
-
-    // 飛翔エフェクト一組と始終点。launchDelay・flightDuration・trailTimer は秒で扱う。
-    struct AstralReaverOrb {
-        std::unique_ptr<EffectObject3D> halo;
-        std::unique_ptr<EffectObject3D> blade;
-        std::unique_ptr<EffectObject3D> arc;
-        std::unique_ptr<EffectObject3D> core;
-        engine::Vector3 origin{};
-        engine::Vector3 destination{};
-        float launchDelay = 0.0f;
-        float flightDuration = 0.68f;
-        float trailTimer = 0.0f;
-    };
-
-    // 大槍の着弾演出を構成する表示部品をまとめて所有し、攻撃終了時の片付けを揃える。
-    struct NightfallLancesVisual {
-        // 一本の大槍が着地した後、エネルギーを収束させて範囲攻撃を放ちます。
-        std::unique_ptr<EffectObject3D> skySigil;
-        std::unique_ptr<EffectObject3D> skyCounterSigil;
-        std::unique_ptr<EffectObject3D> skyOuterRing;
-        std::unique_ptr<EffectObject3D> skyInnerRing;
-
-        std::unique_ptr<EffectObject3D> targetSigil;
-        std::unique_ptr<EffectObject3D> targetRing;
-        std::unique_ptr<EffectObject3D> innerRing;
-
-        std::unique_ptr<EffectObject3D> spearCore;
-        std::unique_ptr<EffectObject3D> spearGlow;
-        std::array<std::unique_ptr<EffectObject3D>, 3> barbs;
-
-        std::unique_ptr<EffectObject3D> impactRing;
-        std::unique_ptr<EffectObject3D> impactCore;
-        std::unique_ptr<EffectObject3D> groundArc;
-        std::array<std::unique_ptr<EffectObject3D>, 6> groundLightning;
-
-        std::unique_ptr<EffectObject3D> impactBeam;
-        std::unique_ptr<EffectObject3D> impactBeamHalo;
-        std::array<std::unique_ptr<EffectObject3D>, 3> impactLightning;
-
-        std::unique_ptr<EffectObject3D> blastRing;
-        std::unique_ptr<EffectObject3D> blastShell;
-
-        float activeAge = 0.0f;
-        float particleTimer = 0.0f;
-        float skyParticleTimer = 0.0f;
-        float dissolveParticleTimer = 0.0f;
-
-        bool damageApplied = false;
-    };
-
     // 第2形態の主槍を囲む小槍。着弾時刻をずらして回避経路を作ります。
     struct SealNightfallSatellite {
         std::unique_ptr<EffectObject3D> sigil;
@@ -351,19 +310,11 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     /// <param name="targetDirection">攻撃開始時の標的方向。</param>
     void StartAttack(AttackKind kind, const engine::Vector3& targetDirection);
 
-    /// <summary>衝撃波の予兆用に、力が中心へ収束する輪を生成する。</summary>
-    void PrepareRoyalShockwave();
-
-    /// <summary>予兆の輪を更新し、実行中は跳躍と着地時の衝撃波へ処理を渡す。</summary>
-    /// <param name="progress">予兆の進行率。0で開始、1で予兆終了。</param>
-    void UpdateRoyalShockwave(bool windup, float progress, float deltaTime, engine::Vector3& velocity);
-
     /// <summary>攻撃の予備・発動・硬直を進め、技固有の処理へ振り分ける。</summary>
     void UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float targetDistance, engine::Vector3& velocity);
 
     /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
     void UpdateAttackPattern(AttackState phase, float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
-
     /// <summary>予備動作を終え、攻撃の有効期間へ移る。</summary>
     void BeginActive();
 
@@ -420,56 +371,14 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     /// <summary>衝撃波の拡大と命中判定を更新する。</summary>
     void UpdateRoyalWaves(float deltaTime);
 
-    /// <summary>衝撃波を伴うジャンプを開始する。</summary>
-    void BeginShockwaveJump();
-
-    /// <summary>ジャンプの軌道と着地時刻を更新する。</summary>
-    void UpdateShockwaveJump(float deltaTime, engine::Vector3& velocity);
-
-    /// <summary>ジャンプ着地時の衝撃演出と判定を処理する。</summary>
-    void FinishShockwaveLanding();
-
-    /// <summary>段階的な突進攻撃を開始する。</summary>
-    void BeginRush();
-
-    /// <summary>指定番号の突進段階を開始する。</summary>
-    void BeginRushStep(std::int32_t step);
-
-    /// <summary>突進の移動と命中判定を進める。</summary>
-    void UpdateRush(float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
-
     /// <summary>通常またはDominion用の回転ビームを生成する。</summary>
     void SpawnRoyalBeams(bool dominionPattern);
 
     /// <summary>ビームの回転、寿命、再命中間隔を更新する。</summary>
     void UpdateRoyalBeams(float deltaTime);
 
-    /// <summary>Dominion攻撃に含まれる槍とビームを更新する。</summary>
-    void UpdateDominion(float deltaTime);
-
-    /// <summary>Umbra Flamesの攻撃位置と予告表示を準備する。</summary>
-    void PrepareUmbraFlames();
-
-    /// <summary>Umbra Flamesの地面予告と炎を更新する。</summary>
-    void UpdateUmbraFlames(float deltaTime, bool active);
-
-    /// <summary>炎を結ぶ演出と攻撃判定を更新する。</summary>
-    void UpdateUmbraFlameNetwork(float deltaTime, bool active);
-
     /// <summary>第2形態の詠唱と期限切れ時の進行を更新する。</summary>
     void UpdateSpellChant(float deltaTime);
-
-    /// <summary>Astral Reaverの飛翔物と目標演出を準備する。</summary>
-    void PrepareAstralReaver();
-
-    /// <summary>Astral Reaverの飛翔、着弾、命中判定を更新する。</summary>
-    void UpdateAstralReaver(float deltaTime, bool active);
-
-    /// <summary>Nightfall Lancesの大槍と予告演出を準備する。</summary>
-    void PrepareNightfallLances();
-
-    /// <summary>Nightfall Lancesの着弾、範囲攻撃、消滅を更新する。</summary>
-    void UpdateNightfallLances(float deltaTime, bool active);
 
     /// <summary>第2形態で大槍を囲む小槍を準備する。</summary>
     void PrepareSealNightfallSatellites();
@@ -551,6 +460,15 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     /// <summary>登場演出の再生時間を秒で返す。</summary>
     float GetAppearanceDuration() const;
 
+    // 現在の通常技を選び、予兆と発動の進行を各クラスへ渡す。
+    FalseKingAttack* GetAttackLogic();
+    // 3種類の術で共用する詠唱を指定の配色とフェード秒で開始する。
+    void StartSpellChant(const char* motePreset, const engine::Vector4& accentColor, float fadeStart);
+    // 光線の予兆を実際の発射本数・幅に合わせ、ボスの足元を中心に表示する。
+    void ShowRoyalBeamTelegraph(bool dominion, const EnemyAttackDefinition& attack, float progress,
+                               const engine::Vector4& warningColor);
+
+    std::unique_ptr<FalseKingAttackSet> attacks_; // このボスの各通常技と技固有の表示物・時計。
     AttackKind currentAttack_ = AttackKind::kNone;
     AttackState attackState_ = AttackState::kIdle;
 
@@ -569,26 +487,9 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     std::vector<RoyalWave> royalWaves_;
     std::vector<RoyalBeam> royalBeams_;
 
-    std::vector<UmbraFlamePortal> umbraFlames_;
-    std::unique_ptr<EffectObject3D> umbraFlameNetwork_;
     std::unique_ptr<BossChantVisual> spellChant_;
-    bool umbraFlameFanHit_ = false;
 
-    std::array<AstralReaverOrb, 3> astralReaverOrbs_;
-    std::array<std::unique_ptr<EffectObject3D>, 3> astralReaverImpactRings_;
-    std::unique_ptr<EffectObject3D> astralReaverTargetRing_;
-    std::unique_ptr<EffectObject3D> astralReaverImpactCore_;
-
-    float astralReaverElapsed_ = 0.0f;
-    float astralReaverImpactAge_ = -1.0f; // 主弾が着弾してからの秒数。負値なら未着弾。
-    bool astralReaverDamageApplied_ = false;
-
-    NightfallLancesVisual nightfallLances_;
     std::array<SealNightfallSatellite, 3> sealNightfallSatellites_;
-
-    std::unique_ptr<engine::Object3D> shockwaveChargeVisual_;
-    std::unique_ptr<engine::Object3D> rushWingsVisual_;
-    std::unique_ptr<engine::Object3D> dominionSigilVisual_;
 
     float attackTimer_ = 0.0f; // 攻撃の段階切替までの残り秒数。
     float attackStateDuration_ = 0.0f; // 現在の攻撃段階の全長（秒）。残り時間の正規化に使う。
@@ -601,14 +502,6 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     float phaseTransitionTimer_ = 0.0f;
     float phaseTransitionDuration_ = 1.55f;
 
-    float rushStepTimer_ = 0.0f;
-    float rushStepDuration_ = 0.82f;
-
-    float shockwaveJumpTimer_ = 0.0f;
-    float shockwaveJumpDuration_ = 0.92f;
-    float shockwaveJumpHeight_ = 6.4f;
-
-    float dominionLanceTimer_ = 0.0f;
     float ambientSparkTimer_ = 0.0f; // 周囲の火花の発生までの残り秒数。
 
     std::int32_t actionIndex_ = 0; // 技内で次に発生させる弾・着弾点の番号。
@@ -624,9 +517,6 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     std::mt19937 attackRandom_{std::random_device{}()};
     std::int32_t battlePhase_ = 1; // 現在の戦闘形態。1から始まる。
     std::int32_t pendingBattlePhase_ = 1; // 形態移行演出の完了後に確定する形態番号。
-    std::int32_t rushStep_ = 0;
-    bool rushDamageApplied_ = false;
-    bool shockwaveLanded_ = false;
     bool warningTriggered_ = false; // 現在の技で予告の強調を一度だけ発生させるための印。
     bool hasBaseScale_ = false; // モデルの基準倍率を一度取得したか。
     std::string debugPreviewAttackId_;

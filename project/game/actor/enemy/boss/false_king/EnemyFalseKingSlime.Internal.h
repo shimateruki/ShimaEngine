@@ -117,6 +117,7 @@ inline constexpr const char* kDominionSigilModel = "Effects/false_king_dominion_
 // 素材、攻撃間隔、登場演出に共通する調整値。
 inline constexpr std::int32_t kEncounterControlledActionMode = 1;
 
+
 inline constexpr std::int32_t kLaserMaterialType = 12;
 inline constexpr std::int32_t kShockwaveMaterialType = 14;
 inline constexpr std::int32_t kCrownMaterialType = 19;
@@ -179,6 +180,24 @@ inline engine::Quaternion MakeAxisToDirectionQuaternion(const engine::Vector3& a
         rotationAxis.z * inverseScale,
         scale * 0.5f,
     };
+}
+
+// 素材を共有する術式の描画物に、時刻・姿勢・色を適用する。
+inline void PlaceMagicLayer(EffectObject3D* effect, float deltaTime, bool visible, const engine::Vector3& position,
+                     const engine::Vector3& rotation, const engine::Vector3& scale, const engine::Vector4& color) {
+    // 魔法陣の各層を同じ時刻で更新し、描画前にワールド行列を確定します。
+    // 素材を用意できなかった層はスキップし、同じ演出の残りの層は更新できるようにします。
+    if (!effect)
+        return;
+    effect->Update(deltaTime);
+    // 素材自身の時間を進めた後に、このフレームの演出位置と色を反映します。
+    effect->SetIsVisible(visible);
+    effect->SetTranslate(position);
+    effect->SetRotation(rotation);
+    effect->SetScale(scale);
+    effect->SetColor(color);
+    effect->UpdateLocalMatrix();
+    effect->UpdateWorldMatrix(true);
 }
 
 using combatMath::PlanarDistance;

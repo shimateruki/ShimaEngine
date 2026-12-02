@@ -4,6 +4,7 @@
 #include "game/actor/combat/CombatGroundQuery.h"
 #include "game/actor/enemy/boss/core/BossChantVisual.h"
 #include "game/crown/CrownBarrageCamera.h"
+#include "game/actor/enemy/boss/false_king/attacks/FalseKingAttacks.h"
 #include <algorithm>
 
 using namespace enemyFalseKingSlimeImplementation;
@@ -20,7 +21,7 @@ BlendMode GetOwnedVisualBlendMode(engine::Object3D* visual) {
 
 // 偽王の戦闘フェーズと攻撃状態を進めます。登場・幕間・撃破中は通常AIへ流さず専用演出を優先します。
 
-EnemyFalseKingSlime::EnemyFalseKingSlime() = default;
+EnemyFalseKingSlime::EnemyFalseKingSlime() : attacks_(std::make_unique<FalseKingAttackSet>(*this)) {}
 EnemyFalseKingSlime::~EnemyFalseKingSlime() {
     // 個別登録した結晶の衝突を所有物の破棄前に解除します。
     ResetCrownFinale();
@@ -220,40 +221,41 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(const std::function<void(en
         visit(beam.visual.get());
     }
 
-    visit(rushWingsVisual_.get());
-    visit(dominionSigilVisual_.get());
-    visit(umbraFlameNetwork_.get());
-    for (const UmbraFlamePortal& portal : umbraFlames_) {
+    visit(attacks_->kingRush.rushWingsVisual_.get());
+    visit(attacks_->crownDominion.dominionSigilVisual_.get());
+    visit(attacks_->umbraFlame.umbraFlameNetwork_.get());
+    for (const auto& portal : attacks_->umbraFlame.umbraFlames_) {
         visit(portal.sigil.get());
     }
 
-    for (const AstralReaverOrb& orb : astralReaverOrbs_) {
+    for (const auto& orb : attacks_->astralReaver.astralReaverOrbs_) {
         for (EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
             visit(effect);
         }
     }
-    for (const auto& ring : astralReaverImpactRings_) {
+    for (const auto& ring : attacks_->astralReaver.astralReaverImpactRings_) {
         visit(ring.get());
     }
-    visit(astralReaverTargetRing_.get());
-    visit(astralReaverImpactCore_.get());
+    visit(attacks_->astralReaver.astralReaverTargetRing_.get());
+    visit(attacks_->astralReaver.astralReaverImpactCore_.get());
 
+    const auto& nightfall = attacks_->nightfallLances.nightfallLances_;
     for (EffectObject3D* effect :
-         {nightfallLances_.skySigil.get(), nightfallLances_.skyCounterSigil.get(),
-          nightfallLances_.skyOuterRing.get(), nightfallLances_.skyInnerRing.get(),
-          nightfallLances_.targetSigil.get(), nightfallLances_.targetRing.get(), nightfallLances_.innerRing.get(),
-          nightfallLances_.spearGlow.get(), nightfallLances_.spearCore.get(), nightfallLances_.impactRing.get(),
-          nightfallLances_.impactCore.get(), nightfallLances_.groundArc.get(), nightfallLances_.impactBeam.get(),
-          nightfallLances_.impactBeamHalo.get(), nightfallLances_.blastRing.get(), nightfallLances_.blastShell.get()}) {
+         {nightfall.skySigil.get(), nightfall.skyCounterSigil.get(),
+          nightfall.skyOuterRing.get(), nightfall.skyInnerRing.get(),
+          nightfall.targetSigil.get(), nightfall.targetRing.get(), nightfall.innerRing.get(),
+          nightfall.spearGlow.get(), nightfall.spearCore.get(), nightfall.impactRing.get(),
+          nightfall.impactCore.get(), nightfall.groundArc.get(), nightfall.impactBeam.get(),
+          nightfall.impactBeamHalo.get(), nightfall.blastRing.get(), nightfall.blastShell.get()}) {
         visit(effect);
     }
-    for (const auto& barb : nightfallLances_.barbs) {
+    for (const auto& barb : nightfall.barbs) {
         visit(barb.get());
     }
-    for (const auto& lightning : nightfallLances_.impactLightning) {
+    for (const auto& lightning : nightfall.impactLightning) {
         visit(lightning.get());
     }
-    for (const auto& lightning : nightfallLances_.groundLightning) {
+    for (const auto& lightning : nightfall.groundLightning) {
         visit(lightning.get());
     }
 
@@ -420,7 +422,7 @@ bool EnemyFalseKingSlime::HasOwnedSpecialMaterialVisuals() const {
             return true;
     }
 
-    if (shockwaveChargeVisual_ && shockwaveChargeVisual_->GetIsVisible()) {
+    if (attacks_->royalShockwave.shockwaveChargeVisual_ && attacks_->royalShockwave.shockwaveChargeVisual_->GetIsVisible()) {
         return true;
     }
 
@@ -429,7 +431,7 @@ bool EnemyFalseKingSlime::HasOwnedSpecialMaterialVisuals() const {
             return true;
     }
 
-    for (const UmbraFlamePortal& portal : umbraFlames_) {
+    for (const auto& portal : attacks_->umbraFlame.umbraFlames_) {
         if (portal.flame && portal.flame->GetIsVisible())
             return true;
     }
@@ -464,9 +466,9 @@ void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandl
         }
     }
 
-    if (shockwaveChargeVisual_ && shockwaveChargeVisual_->GetIsVisible()) {
-        shockwaveChargeVisual_->RefreshRenderCameraData();
-        shockwaveChargeVisual_->DrawShockwave(depthSrvHandle, grabSrvHandle);
+    if (attacks_->royalShockwave.shockwaveChargeVisual_ && attacks_->royalShockwave.shockwaveChargeVisual_->GetIsVisible()) {
+        attacks_->royalShockwave.shockwaveChargeVisual_->RefreshRenderCameraData();
+        attacks_->royalShockwave.shockwaveChargeVisual_->DrawShockwave(depthSrvHandle, grabSrvHandle);
     }
 
     for (const RoyalBeam& beam : royalBeams_) {
@@ -476,7 +478,7 @@ void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandl
         }
     }
 
-    for (const UmbraFlamePortal& portal : umbraFlames_) {
+    for (const auto& portal : attacks_->umbraFlame.umbraFlames_) {
         if (portal.flame && portal.flame->GetIsVisible()) {
             portal.flame->RefreshRenderCameraData();
             portal.flame->DrawFire(depthSrvHandle, grabSrvHandle);
@@ -598,15 +600,15 @@ size_t EnemyFalseKingSlime::GetDebugVisibleAttackVisualCount() const {
         }
     }
 
-    if (rushWingsVisual_ && rushWingsVisual_->GetIsVisible()) {
+    if (attacks_->kingRush.rushWingsVisual_ && attacks_->kingRush.rushWingsVisual_->GetIsVisible()) {
         ++visibleCount;
     }
 
-    if (dominionSigilVisual_ && dominionSigilVisual_->GetIsVisible()) {
+    if (attacks_->crownDominion.dominionSigilVisual_ && attacks_->crownDominion.dominionSigilVisual_->GetIsVisible()) {
         ++visibleCount;
     }
 
-    if (umbraFlameNetwork_ && umbraFlameNetwork_->GetIsVisible()) {
+    if (attacks_->umbraFlame.umbraFlameNetwork_ && attacks_->umbraFlame.umbraFlameNetwork_->GetIsVisible()) {
         ++visibleCount;
     }
 
@@ -614,51 +616,52 @@ size_t EnemyFalseKingSlime::GetDebugVisibleAttackVisualCount() const {
         visibleCount += static_cast<size_t>(spellChant_->GetVisibleLayerCount());
     }
 
-    for (const UmbraFlamePortal& portal : umbraFlames_) {
+    for (const auto& portal : attacks_->umbraFlame.umbraFlames_) {
         if ((portal.sigil && portal.sigil->GetIsVisible()) || (portal.flame && portal.flame->GetIsVisible()))
             ++visibleCount;
     }
 
     // 回転刃以降の重ね描きは、生成済みかつ可視の部品を個別に数える。
-    for (const AstralReaverOrb& orb : astralReaverOrbs_) {
+    for (const auto& orb : attacks_->astralReaver.astralReaverOrbs_) {
         for (EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
             if (effect && effect->GetIsVisible())
                 ++visibleCount;
         }
     }
 
-    for (const auto& ring : astralReaverImpactRings_) {
+    for (const auto& ring : attacks_->astralReaver.astralReaverImpactRings_) {
         if (ring && ring->GetIsVisible())
             ++visibleCount;
     }
 
-    for (EffectObject3D* effect : {astralReaverTargetRing_.get(), astralReaverImpactCore_.get()}) {
+    for (EffectObject3D* effect : {attacks_->astralReaver.astralReaverTargetRing_.get(), attacks_->astralReaver.astralReaverImpactCore_.get()}) {
         if (effect && effect->GetIsVisible())
             ++visibleCount;
     }
 
+    const auto& nightfall = attacks_->nightfallLances.nightfallLances_;
     for (EffectObject3D* effect :
-         {nightfallLances_.skySigil.get(), nightfallLances_.skyCounterSigil.get(),
-          nightfallLances_.skyOuterRing.get(), nightfallLances_.skyInnerRing.get(),
-          nightfallLances_.targetSigil.get(), nightfallLances_.targetRing.get(), nightfallLances_.innerRing.get(),
-          nightfallLances_.spearCore.get(), nightfallLances_.spearGlow.get(), nightfallLances_.impactRing.get(),
-          nightfallLances_.impactCore.get(), nightfallLances_.groundArc.get(), nightfallLances_.impactBeam.get(),
-          nightfallLances_.impactBeamHalo.get(), nightfallLances_.blastRing.get(), nightfallLances_.blastShell.get()}) {
+         {nightfall.skySigil.get(), nightfall.skyCounterSigil.get(),
+          nightfall.skyOuterRing.get(), nightfall.skyInnerRing.get(),
+          nightfall.targetSigil.get(), nightfall.targetRing.get(), nightfall.innerRing.get(),
+          nightfall.spearCore.get(), nightfall.spearGlow.get(), nightfall.impactRing.get(),
+          nightfall.impactCore.get(), nightfall.groundArc.get(), nightfall.impactBeam.get(),
+          nightfall.impactBeamHalo.get(), nightfall.blastRing.get(), nightfall.blastShell.get()}) {
         if (effect && effect->GetIsVisible())
             ++visibleCount;
     }
 
-    for (const auto& barb : nightfallLances_.barbs) {
+    for (const auto& barb : nightfall.barbs) {
         if (barb && barb->GetIsVisible())
             ++visibleCount;
     }
 
-    for (const auto& lightning : nightfallLances_.impactLightning) {
+    for (const auto& lightning : nightfall.impactLightning) {
         if (lightning && lightning->GetIsVisible())
             ++visibleCount;
     }
 
-    for (const auto& lightning : nightfallLances_.groundLightning) {
+    for (const auto& lightning : nightfall.groundLightning) {
         if (lightning && lightning->GetIsVisible())
             ++visibleCount;
     }
@@ -903,7 +906,32 @@ void EnemyFalseKingSlime::ResetLocomotion() {
     locomotionLeap_ = false;
 }
 
-// 予兆開始時に照準と各演出タイマーを固定し、技ごとの配置物を準備します。
+// 通常技に対応する個体別の処理を返す。待機や形態移行には通常技がない。
+FalseKingAttack* EnemyFalseKingSlime::GetAttackLogic() {
+    switch (currentAttack_) {
+    case AttackKind::kCrownLanceRain:
+        return &attacks_->crownLanceRain;
+    case AttackKind::kRoyalShockwave:
+        return &attacks_->royalShockwave;
+    case AttackKind::kKingRush:
+        return &attacks_->kingRush;
+    case AttackKind::kRoyalCross:
+        return &attacks_->royalCross;
+    case AttackKind::kCrownDominion:
+        return &attacks_->crownDominion;
+    case AttackKind::kUmbraFlame:
+        return &attacks_->umbraFlame;
+    case AttackKind::kAstralReaver:
+        return &attacks_->astralReaver;
+    case AttackKind::kNightfallLances:
+        return &attacks_->nightfallLances;
+    case AttackKind::kNone:
+        return nullptr;
+    }
+    return nullptr;
+}
+
+// 予兆開始時に照準と各演出タイマーを固定し、技ごとの配置物を準備する。
 void EnemyFalseKingSlime::StartAttack(AttackKind kind, const engine::Vector3& targetDirection) {
     // 予兆開始時に照準を固定し、技ごとの見た目を攻撃時間に先立って準備します。
     if (kind == AttackKind::kNone) {
@@ -928,60 +956,12 @@ void EnemyFalseKingSlime::StartAttack(AttackKind kind, const engine::Vector3& ta
     actionIndex_ = 0;
     lanceSpawnSerial_ = 0;
     warningTriggered_ = false;
-    rushDamageApplied_ = false;
-    shockwaveLanded_ = false;
+    attacks_->kingRush.rushDamageApplied_ = false;
+    attacks_->royalShockwave.shockwaveLanded_ = false;
 
-    // 形態で槍の本数を選び、予兆中から射出口と発射の時刻を個別に決める。
-    if (kind == AttackKind::kCrownLanceRain) {
-        PrepareLanceTargets(false);
-        const std::int32_t count = battlePhase_ == 1 ? 10 : (battlePhase_ == 2 ? 14 : 18);
-        const float firstGateDelay = attackStateDuration_ * 0.08f;
-        const float gateSequenceDuration = attackStateDuration_ * 0.62f;
-
-        for (std::int32_t index = 0; index < count; ++index) {
-            const float sequenceRate = count > 1 ? static_cast<float>(index) / static_cast<float>(count - 1) : 0.0f;
-            const float gateDelay = firstGateDelay + gateSequenceDuration * sequenceRate;
-            const float launchAt = attackStateDuration_ + static_cast<float>(index) * kLanceInterval;
-            const float readyDuration = (std::max)(0.08f, launchAt - gateDelay - 0.24f);
-            SpawnCrownLance(lanceTargets_[static_cast<size_t>(index)], gateDelay, readyDuration);
-        }
-
-        actionIndex_ = count;
-    // 衝撃波は収束輪を、領域技は追加で落とす槍の対象地点を準備する。
-    } else if (kind == AttackKind::kRoyalShockwave) {
-        PrepareRoyalShockwave();
-    } else if (kind == AttackKind::kCrownDominion) {
-        PrepareLanceTargets(true);
-    } else if (kind == AttackKind::kUmbraFlame || kind == AttackKind::kAstralReaver ||
-               kind == AttackKind::kNightfallLances) {
-        // 炎は地面の陣、回転刃は刃と着弾演出、夜墜槍は固有の標的と表示を準備する。
-        if (kind == AttackKind::kUmbraFlame) {
-            PrepareUmbraFlames();
-        } else if (kind == AttackKind::kAstralReaver) {
-            PrepareAstralReaver();
-        } else {
-            PrepareNightfallLances();
-        }
-
-        // 炎・回転刃・夜墜槍は共通の詠唱を使い、技ごとに色と消え始める時刻を替える。
-        BossChantStyle style;
-        style.sigilEffectPath = kUmbraFlameSigilEffect;
-        style.motePreset =
-            kind == AttackKind::kNightfallLances ? kNightfallLancesChargePreset : "enemy/false_king/false_king_chant_motes";
-        style.accentColor = kind == AttackKind::kNightfallLances
-                                ? engine::Vector4{0.90f, 0.08f, 0.24f, 1.0f}
-                                : (kind == AttackKind::kAstralReaver ? engine::Vector4{0.82f, 0.22f, 1.0f, 1.0f}
-                                                                    : engine::Vector4{0.80f, 0.30f, 1.0f, 1.0f});
-        style.radius = std::clamp(baseScale_.x * 1.45f, 2.4f, 4.2f);
-        style.fadeStart = kind == AttackKind::kAstralReaver || kind == AttackKind::kNightfallLances
-                              ? 0.16f
-                              : (std::max)(0.0f, attack.activeDuration - 0.24f);
-        spellChant_ = std::make_unique<BossChantVisual>();
-
-        // 詠唱部品を作れなければ表示だけを断念し、技自体の開始は取り消さない。
-        if (!spellChant_->Start(GetObjectCommon(), std::move(style))) {
-            spellChant_.reset();
-        }
+    // 技ごとの配置と演出は、共通の照準と段階時間を確定してから準備する。
+    if (FalseKingAttack* attackLogic = GetAttackLogic()) {
+        attackLogic->BeginWindup(attack);
     }
 
     // 巡回の順番と前回の技は実戦でだけ記録する。
@@ -989,72 +969,6 @@ void EnemyFalseKingSlime::StartAttack(AttackKind kind, const engine::Vector3& ta
         lastAutomaticAttack_ = kind;
         ++attackCycleIndex_;
         ++automaticAttackSerial_;
-    }
-}
-
-void EnemyFalseKingSlime::PrepareRoyalShockwave() {
-    // 白い柔らかな輪は攻撃判定ではなく、外から中心へ力が集まる充填層に限定します。
-    shockwaveChargeVisual_ = CreateRoyalVisual("FalseKing_ShockwaveCharge", "Primitives/cylinder",
-                                               kShockwaveMaterialType, {1.0f, 0.92f, 0.76f, 0.0f}, 1.65f);
-    // 充填層を作成できたら最初は隠す。描画データもある場合のみ収束の周期と強さを設定する。
-    if (shockwaveChargeVisual_) {
-        shockwaveChargeVisual_->SetIsVisible(false);
-
-        if (engine::MeshRenderer* renderer = shockwaveChargeVisual_->GetMeshRenderer()) {
-            if (engine::MeshRenderer::WaterParamForGpu* charge = renderer->GetWaterParamData()) {
-                charge->waveSpeed = 0.82f;
-                charge->waveFrequency = 3.2f;
-                charge->effectType = 3.0f;
-                charge->effectScale = 0.92f;
-                charge->effectSoftness = 0.22f;
-                charge->effectIntensity = 1.88f;
-            }
-        }
-
-        shockwaveChargeVisual_->UpdateWorldMatrix(true);
-    }
-}
-
-void EnemyFalseKingSlime::UpdateRoyalShockwave(bool windup, float progress, float deltaTime, engine::Vector3& velocity) {
-    // ボス直下に収束する予兆を出し、実行中は UpdateShockwaveJump() が跳躍と衝撃波を進める。
-    if (windup) {
-        // 溜めはボス直下の一層だけに絞り、着地後の攻撃リングと混同させません。
-        const engine::Vector3 chargeCenter = FindGroundPoint(GetTranslate()) + engine::Vector3{0.0f, 0.06f, 0.0f};
-        const float contraction = SmoothStep01(progress);
-        const float pulse = 1.0f + std::sin(progress * kPi * 8.0f) * 0.06f * progress;
-
-        // 収束輪が生成済みなら、予兆の進み具合で地面の半径・透明度・回転を更新する。
-        if (shockwaveChargeVisual_) {
-            const float radius = engine::Math::Lerp(5.8f, 2.75f, contraction) * pulse;
-            shockwaveChargeVisual_->SetIsVisible(progress > 0.02f);
-            shockwaveChargeVisual_->SetTranslate(chargeCenter);
-            shockwaveChargeVisual_->SetScale({radius, 0.045f + progress * 0.035f, radius});
-            shockwaveChargeVisual_->SetRotationY(-idleTimer_ * (0.45f + progress * 1.35f));
-            shockwaveChargeVisual_->SetColor(
-                {1.0f, battlePhase_ >= 3 ? 0.78f : 0.94f, battlePhase_ >= 3 ? 1.0f : 0.78f, 0.34f + progress * 0.46f});
-            shockwaveChargeVisual_->Update(deltaTime);
-            shockwaveChargeVisual_->UpdateWorldMatrix(true);
-        }
-
-        // 間隔を過ぎたときだけ輪の上から内向きに粒子を出す。特殊材質を省くプレビューにも予兆を残す。
-        if (effectTimer_ <= 0.0f) {
-            constexpr std::int32_t kChargePointCount = 12;
-            const float chargeRadius = engine::Math::Lerp(5.8f, 2.75f, contraction) * pulse;
-            const float rotationOffset = idleTimer_ * (0.55f + progress * 0.65f);
-
-            for (std::int32_t pointIndex = 0; pointIndex < kChargePointCount; ++pointIndex) {
-                const float angle =
-                    rotationOffset + static_cast<float>(pointIndex) * kTwoPi / static_cast<float>(kChargePointCount);
-                const engine::Vector3 radial{std::sin(angle), 0.0f, std::cos(angle)};
-                const engine::Vector3 particlePosition = chargeCenter + radial * chargeRadius + engine::Vector3{0.0f, 0.14f, 0.0f};
-                EmitDirectedPreset(kShockwaveChargeRingPreset, particlePosition,
-                                   {-radial.x, 0.16f + progress * 0.10f, -radial.z}, 0.46f + progress * 0.38f);
-            }
-
-            effectTimer_ += 0.13f;
-        }
-    } else {
-        UpdateShockwaveJump(deltaTime, velocity);
     }
 }
 
@@ -1086,6 +1000,7 @@ void EnemyFalseKingSlime::UpdateAttackPattern(AttackState phase, float deltaTime
     // このフレームの段階を引数で受け取り、技の処理が終わってから次の段階へ移る。
     const bool windup = phase == AttackState::kWindup;
     const EnemyAttackDefinition* attack = windup ? &GetCurrentAttackDefinition() : nullptr;
+    FalseKingAttack* attackLogic = GetAttackLogic();
     // 現在の段階の残り時間を減らす。連続攻撃の間隔は実行中だけ進める。
     attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
     if (!windup) {
@@ -1102,114 +1017,27 @@ void EnemyFalseKingSlime::UpdateAttackPattern(AttackState phase, float deltaTime
 
     if (windup) {
         // 予兆が確定するまでは追尾し、確定済みの地点を使う技は上書きしない。
-        if (attackTimer_ > attack->warningLeadTime && GetTarget() && currentAttack_ != AttackKind::kCrownLanceRain &&
-            currentAttack_ != AttackKind::kUmbraFlame && currentAttack_ != AttackKind::kAstralReaver &&
-            currentAttack_ != AttackKind::kNightfallLances) {
+        if (attackTimer_ > attack->warningLeadTime && GetTarget() &&
+            (!attackLogic || attackLogic->TracksTargetDuringWindup())) {
             lockedDirection_ = NormalizePlanar(targetDirection);
             lockedTargetPosition_ = FindGroundPoint(GetTarget()->GetWorldPosition());
-
-            // 外側の追尾許可条件は CrownLanceRain を除外しているため、通常の更新ではここで着弾点を作り直さない。
-            if (currentAttack_ == AttackKind::kCrownLanceRain) {
-                PrepareLanceTargets(false);
-            }
         }
 
         UpdateFacing(lockedDirection_, 0.18f);
     }
 
-    // 同じ技の予兆と実行を並べ、表示した範囲と実際に発生する攻撃を照合できるようにする。
-    switch (currentAttack_) {
-    case AttackKind::kCrownLanceRain:
-        // 準備済みの着弾点を表示する。実行側は未処理の番号が残るときだけ経過した間隔分の発生を進める。
+    // 時計と照準を進めた後に、技ごとの表示や判定をその段階のまま更新する。
+    if (attackLogic) {
         if (windup) {
-            const size_t count = static_cast<size_t>(battlePhase_ == 1 ? 10 : (battlePhase_ == 2 ? 14 : 18));
-            ShowAttackTelegraphReadableImpactAreas(lanceTargets_.data(), count, attack->radius, progress, warningColor);
+            attackLogic->UpdateWindup(deltaTime, *attack, progress, warningColor);
         } else {
-            const std::int32_t count = battlePhase_ == 1 ? 10 : (battlePhase_ == 2 ? 14 : 18);
-
-            while (actionIndex_ < count && actionTimer_ <= 0.0f) {
-                SpawnNextCrownLance(false);
-                ++actionIndex_;
-                actionTimer_ += kLanceInterval;
-            }
+            attackLogic->UpdateActive(deltaTime, targetDirection, velocity);
         }
-        break;
-
-    case AttackKind::kRoyalShockwave:
-        UpdateRoyalShockwave(windup, progress, deltaTime, velocity);
-        break;
-
-    case AttackKind::kKingRush:
-        // 固定した向きに射線を予告し、発動してからの移動は UpdateRush() へ渡す。
-        if (windup) {
-            ShowAttackTelegraphLine(FindGroundPoint(GetTranslate()), lockedDirection_,
-                                    (std::min)(attack->maxRange, 13.0f + static_cast<float>(battlePhase_) * 2.6f),
-                                    attack->radius * 2.0f, progress, warningColor);
-        } else {
-            UpdateRush(deltaTime, targetDirection, velocity);
-        }
-        break;
-
-    case AttackKind::kRoyalCross:
-    case AttackKind::kCrownDominion:
-        // 二つの技で放射状の予兆を共有する。光線は BeginActive() で起動し、領域技だけ実行中の追加処理を行う。
-        if (windup) {
-            const bool dominion = currentAttack_ == AttackKind::kCrownDominion;
-            const std::int32_t count = RoyalBeamCount(dominion, battlePhase_);
-            const float step = kTwoPi / static_cast<float>(count);
-            const float fanCenter = std::atan2(lockedDirection_.x, lockedDirection_.z) +
-                                    static_cast<float>(count - 1) * 0.5f * step;
-
-            // 横ずらしをなくし、ボスの足元から実際の初期射線へ放射状に予告します。
-            ShowAttackTelegraphLaneFan(FindGroundPoint(GetTranslate()),
-                                       {std::sin(fanCenter), 0.0f, std::cos(fanCenter)}, attack->maxRange,
-                                       RoyalBeamHalfWidth(dominion, attack->radius) * 2.0f,
-                                       count, 0.0f, step, progress, warningColor);
-        } else {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-            if (currentAttack_ == AttackKind::kCrownDominion) {
-                UpdateDominion(deltaTime);
-            }
-        }
-        break;
-
-    case AttackKind::kUmbraFlame:
-        // 魔法陣と炎は UpdateUmbraFlames() が担当する。実行中はボスの水平移動を止める。
-        if (!windup) {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-        }
-        UpdateUmbraFlames(deltaTime, !windup);
-        break;
-
-    case AttackKind::kAstralReaver:
-        // 回転刃の準備と発動を同じ関数へ渡し、実行中はボスをその位置に留める。
-        if (!windup) {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-        }
-        UpdateAstralReaver(deltaTime, !windup);
-        break;
-
-    case AttackKind::kNightfallLances:
-        // 槍の予兆と発動は UpdateNightfallLances() に任せ、実行中の水平移動を止める。
-        if (!windup) {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-        }
-        UpdateNightfallLances(deltaTime, !windup);
-        break;
-
-    default:
-        break;
     }
 
     if (windup) {
         // 専用の溜め演出を持つ技を除き、発動へ近づくにつれて共通の粒子を短い間隔で出す。
-        if (effectTimer_ <= 0.0f && currentAttack_ != AttackKind::kRoyalShockwave &&
-            currentAttack_ != AttackKind::kUmbraFlame && currentAttack_ != AttackKind::kAstralReaver &&
-            currentAttack_ != AttackKind::kNightfallLances) {
+        if (effectTimer_ <= 0.0f && (!attackLogic || attackLogic->UsesSharedChargeParticles())) {
             EmitDirectedPreset(currentAttack_ == AttackKind::kCrownDominion ? kDominionPreset : kChargePreset,
                                GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 1.5f, 0.0f},
                                {-lockedDirection_.x * 0.12f, 1.0f, -lockedDirection_.z * 0.12f}, 0.92f + progress * 0.78f);
@@ -1240,68 +1068,14 @@ void EnemyFalseKingSlime::BeginActive() {
     attackTimer_ = attackStateDuration_;
     actionTimer_ = 0.0f;
     effectTimer_ = 0.0f;
-    actionIndex_ =
-        currentAttack_ == AttackKind::kCrownLanceRain ? (battlePhase_ == 1 ? 10 : (battlePhase_ == 2 ? 14 : 18)) : 0;
+    // 予兆中から槍を予約する技では、その本数の次から実行時の発生を管理する。
+    FalseKingAttack* attackLogic = GetAttackLogic();
+    actionIndex_ = attackLogic ? attackLogic->GetInitialActionIndex() : 0;
     HideAttackTelegraph();
 
-    switch (currentAttack_) {
-    case AttackKind::kRoyalShockwave:
-        // 跳躍を始め、着地時の衝撃波は毎フレームの更新へ引き渡す。
-        BeginShockwaveJump();
-        break;
-
-    case AttackKind::kKingRush:
-        // 突進の初回の進行方向を確定し、移動を始める。
-        BeginRush();
-        break;
-
-    case AttackKind::kRoyalCross:
-        // この技は放射状の射線だけを開始する。
-        SpawnRoyalBeams(false);
-        break;
-
-    case AttackKind::kCrownDominion:
-        // 領域技は射線に加え、紋章を作って後続の槍を落とす準備をする。
-        SpawnRoyalBeams(true);
-        dominionSigilVisual_ =
-            CreateRoyalMesh("FalseKing_DominionSigil", kDominionSigilModel, {1.0f, 1.0f, 1.0f, 1.0f}, 2.15f);
-        // 紋章の作成に成功したら、領域更新で表示するまでは非表示にしておく。
-        if (dominionSigilVisual_) {
-            dominionSigilVisual_->SetIsVisible(false);
-            dominionSigilVisual_->UpdateWorldMatrix(true);
-        }
-
-        dominionLanceTimer_ = 0.32f;
-        VfxSequencer::PlayOneShot(kDominionSequence, FindGroundPoint(GetTranslate()), {2.4f, 2.4f, 2.4f});
-        break;
-
-    case AttackKind::kUmbraFlame:
-        // 魔法陣ごとに開始時刻をずらし、今回の扇形への命中を未判定にする。
-        umbraFlameFanHit_ = false;
-
-        for (UmbraFlamePortal& portal : umbraFlames_) {
-            portal.activeAge = -portal.delay * 0.55f;
-            portal.particleTimer = 0.0f;
-        }
-
-        break;
-
-    case AttackKind::kAstralReaver:
-        // 回転刃を発動の最初へ戻し、着弾を未発生にする。
-        astralReaverElapsed_ = 0.0f;
-        astralReaverImpactAge_ = -1.0f;
-        astralReaverDamageApplied_ = false;
-        break;
-
-    case AttackKind::kNightfallLances:
-        // 夜墜槍の落下・粒子・命中を最初から進められる状態にする。
-        nightfallLances_.activeAge = 0.0f;
-        nightfallLances_.particleTimer = 0.0f;
-        nightfallLances_.damageApplied = false;
-        break;
-
-    default:
-        break;
+    // 予兆が消えた後、このフレームで攻撃の実体を起動する。
+    if (attackLogic) {
+        attackLogic->BeginActive();
     }
 }
 
@@ -1313,33 +1087,12 @@ void EnemyFalseKingSlime::BeginRecovery() {
     attackTimer_ = attackStateDuration_;
     HideAttackTelegraph();
     SetVelocity({0.0f, GetVelocity().y, 0.0f});
-    rushWingsVisual_.reset();
-    dominionSigilVisual_.reset();
+    attacks_->kingRush.rushWingsVisual_.reset();
+    attacks_->crownDominion.dominionSigilVisual_.reset();
 
-    // 炎を使った場合は各ポータルと陣を硬直開始時に破棄する。
-    if (currentAttack_ == AttackKind::kUmbraFlame) {
-        umbraFlames_.clear();
-        umbraFlameNetwork_.reset();
-    }
-
-    // 回転刃を使った場合は軌道と着弾の表示部品を破棄する。
-    if (currentAttack_ == AttackKind::kAstralReaver) {
-        for (AstralReaverOrb& orb : astralReaverOrbs_) {
-            orb.halo.reset();
-            orb.blade.reset();
-            orb.arc.reset();
-            orb.core.reset();
-        }
-
-        for (auto& ring : astralReaverImpactRings_)
-            ring.reset();
-        astralReaverTargetRing_.reset();
-        astralReaverImpactCore_.reset();
-    }
-
-    // 夜墜槍を使った場合は技専用の表示と経過状態を初期化する。詠唱はどの技でも終了する。
-    if (currentAttack_ == AttackKind::kNightfallLances) {
-        nightfallLances_ = {};
+    // 技固有の表示を先に片付け、その後で共用の詠唱表示を終了する。
+    if (FalseKingAttack* attackLogic = GetAttackLogic()) {
+        attackLogic->BeginRecovery();
     }
 
     spellChant_.reset();
@@ -1355,6 +1108,22 @@ void EnemyFalseKingSlime::FinishAttack() {
     attackTimer_ = 0.0f;
     actionIndex_ = 0;
     // 通常物理へ戻した後の接地はMotorに任せ、攻撃終了フレームの位置跳びを防ぐ。
+}
+
+// 炎・回転刃・夜墜槍の詠唱を開始する。fadeStart は発動後に薄れ始める秒数。
+void EnemyFalseKingSlime::StartSpellChant(const char* motePreset, const engine::Vector4& accentColor, float fadeStart) {
+    BossChantStyle style;
+    style.sigilEffectPath = kUmbraFlameSigilEffect;
+    style.motePreset = motePreset;
+    style.accentColor = accentColor;
+    style.radius = std::clamp(baseScale_.x * 1.45f, 2.4f, 4.2f);
+    style.fadeStart = fadeStart;
+    spellChant_ = std::make_unique<BossChantVisual>();
+
+    // 詠唱部品を作れなければ表示を省き、技自体の進行は続ける。
+    if (!spellChant_->Start(GetObjectCommon(), std::move(style))) {
+        spellChant_.reset();
+    }
 }
 
 void EnemyFalseKingSlime::UpdateSpellChant(float deltaTime) {
@@ -1648,9 +1417,10 @@ void EnemyFalseKingSlime::ApplyBossAnimation(float deltaTime) {
 
         // 衝撃波は空中で体を縦に伸ばし、着地したら横に潰れてから戻す。
         if (currentAttack_ == AttackKind::kRoyalShockwave) {
+            const auto& shockwave = attacks_->royalShockwave;
             const float jumpProgress =
-                std::clamp(shockwaveJumpTimer_ / (std::max)(shockwaveJumpDuration_, 0.01f), 0.0f, 1.0f);
-            if (!shockwaveLanded_) {
+                std::clamp(shockwave.shockwaveJumpTimer_ / (std::max)(shockwave.shockwaveJumpDuration_, 0.01f), 0.0f, 1.0f);
+            if (!shockwave.shockwaveLanded_) {
                 const float airStretch = std::sin(jumpProgress * kPi);
                 targetScale = {
                     baseScale_.x * (0.92f - airStretch * 0.08f),
@@ -1660,7 +1430,7 @@ void EnemyFalseKingSlime::ApplyBossAnimation(float deltaTime) {
 
                 targetRotation.x -= std::sin(jumpProgress * kPi) * 0.12f;
             } else {
-                const float landingAge = (std::max)(0.0f, shockwaveJumpTimer_ - shockwaveJumpDuration_);
+                const float landingAge = (std::max)(0.0f, shockwave.shockwaveJumpTimer_ - shockwave.shockwaveJumpDuration_);
                 const float settle = std::clamp(landingAge / 0.42f, 0.0f, 1.0f);
                 const float rebound = std::sin(settle * kPi * 2.0f) * (1.0f - settle) * 0.12f;
                 targetScale = {
@@ -1795,31 +1565,31 @@ void EnemyFalseKingSlime::ClearTransientVisuals() {
     lanceSpawnSerial_ = 0;
     royalWaves_.clear();
     royalBeams_.clear();
-    umbraFlames_.clear();
-    umbraFlameNetwork_.reset();
+    attacks_->umbraFlame.umbraFlames_.clear();
+    attacks_->umbraFlame.umbraFlameNetwork_.reset();
     spellChant_.reset();
 
-    for (AstralReaverOrb& orb : astralReaverOrbs_) {
+    for (auto& orb : attacks_->astralReaver.astralReaverOrbs_) {
         orb.halo.reset();
         orb.blade.reset();
         orb.arc.reset();
         orb.core.reset();
     }
 
-    for (auto& ring : astralReaverImpactRings_)
+    for (auto& ring : attacks_->astralReaver.astralReaverImpactRings_)
         ring.reset();
-    astralReaverTargetRing_.reset();
-    astralReaverImpactCore_.reset();
-    astralReaverElapsed_ = 0.0f;
-    astralReaverImpactAge_ = -1.0f;
-    astralReaverDamageApplied_ = false;
-    nightfallLances_ = {};
+    attacks_->astralReaver.astralReaverTargetRing_.reset();
+    attacks_->astralReaver.astralReaverImpactCore_.reset();
+    attacks_->astralReaver.astralReaverElapsed_ = 0.0f;
+    attacks_->astralReaver.astralReaverImpactAge_ = -1.0f;
+    attacks_->astralReaver.astralReaverDamageApplied_ = false;
+    attacks_->nightfallLances.nightfallLances_ = {};
     sealNightfallSatellites_ = {};
-    shockwaveChargeVisual_.reset();
-    rushWingsVisual_.reset();
-    dominionSigilVisual_.reset();
-    shockwaveJumpTimer_ = 0.0f;
-    shockwaveLanded_ = false;
+    attacks_->royalShockwave.shockwaveChargeVisual_.reset();
+    attacks_->kingRush.rushWingsVisual_.reset();
+    attacks_->crownDominion.dominionSigilVisual_.reset();
+    attacks_->royalShockwave.shockwaveJumpTimer_ = 0.0f;
+    attacks_->royalShockwave.shockwaveLanded_ = false;
 }
 
 void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisualsForCamera(engine::Camera* camera, uint32_t depthSrvHandle,
@@ -1851,8 +1621,8 @@ void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisualsForCamera(engine::Camer
         }
     }
 
-    if (shockwaveChargeVisual_ && shockwaveChargeVisual_->GetIsVisible()) {
-        shockwaveChargeVisual_->DrawSpecialMaterialForCamera(camera, depthSrvHandle, grabSrvHandle, previewBufferIndex);
+    if (attacks_->royalShockwave.shockwaveChargeVisual_ && attacks_->royalShockwave.shockwaveChargeVisual_->GetIsVisible()) {
+        attacks_->royalShockwave.shockwaveChargeVisual_->DrawSpecialMaterialForCamera(camera, depthSrvHandle, grabSrvHandle, previewBufferIndex);
     }
 
     for (const RoyalBeam& beam : royalBeams_) {
@@ -1861,7 +1631,7 @@ void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisualsForCamera(engine::Camer
         }
     }
 
-    for (const UmbraFlamePortal& portal : umbraFlames_) {
+    for (const auto& portal : attacks_->umbraFlame.umbraFlames_) {
         if (portal.flame && portal.flame->GetIsVisible()) {
             portal.flame->DrawSpecialMaterialForCamera(camera, depthSrvHandle, grabSrvHandle, previewBufferIndex);
         }

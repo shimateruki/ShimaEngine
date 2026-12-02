@@ -1,5 +1,6 @@
-#include <cstdint>
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.Internal.h"
+
+#include "game/actor/enemy/boss/false_king/attacks/FalseKingAttacks.h"
 
 using namespace enemyFalseKingSlimeImplementation;
 
@@ -35,14 +36,46 @@ UmbraFlameGeometry ResolveUmbraFlameGeometry(const EnemyAttackDefinition& attack
 }
 } // namespace
 
-// 扇形の術式と炎の進行を、他の攻撃シーケンスから分離します。
+// 固有の演出を準備してから、指定の配色と消え始める時刻で共通の詠唱を始める。
+void FalseKingUmbraFlame::BeginWindup(const EnemyAttackDefinition& attack) {
+    PrepareUmbraFlames();
+    boss_.StartSpellChant("enemy/false_king/false_king_chant_motes", {0.80f, 0.30f, 1.0f, 1.0f}, (std::max)(0.0f, attack.activeDuration - 0.24f));
+}
 
-void EnemyFalseKingSlime::PrepareUmbraFlames() {
+// 予兆段階として表示を進める。
+void FalseKingUmbraFlame::UpdateWindup(float deltaTime, const EnemyAttackDefinition&, float, const engine::Vector4&) {
+    UpdateUmbraFlames(deltaTime, false);
+}
+
+// 本体は水平移動を止め、攻撃の進行と命中判定を更新する。
+void FalseKingUmbraFlame::UpdateActive(float deltaTime, const engine::Vector3&, engine::Vector3& velocity) {
+    velocity.x = 0.0f;
+    velocity.z = 0.0f;
+    UpdateUmbraFlames(deltaTime, true);
+}
+
+void FalseKingUmbraFlame::BeginActive() {
+    // 魔法陣ごとに開始時刻をずらし、今回の扇形への命中を未判定にする。
+    umbraFlameFanHit_ = false;
+
+    for (UmbraFlamePortal& portal : umbraFlames_) {
+        portal.activeAge = -portal.delay * 0.55f;
+        portal.particleTimer = 0.0f;
+    }
+}
+
+// 次の攻撃まで表示物を残さないよう、発動が終わった時点で片付ける。
+void FalseKingUmbraFlame::BeginRecovery() {
+    umbraFlames_.clear();
+    umbraFlameNetwork_.reset();
+}
+
+void FalseKingUmbraFlame::PrepareUmbraFlames() {
     // 前回の魔法陣と命中履歴を消し、固定した向きと攻撃設定から今回の扇を作ります。
     umbraFlames_.clear();
     umbraFlameFanHit_ = false;
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kUmbraFlameAttackId);
-    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, lockedDirection_);
+    const EnemyAttackDefinition& attack = boss_.GetAttackDefinition(kUmbraFlameAttackId);
+    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, boss_.lockedDirection_);
     const auto [nearDistance, farDistance, fanLength, nearWidth, farWidth, forward, right] = geometry;
 
     // 手前の一点から中段二点、奥三点へ広がる扇状の術式です。
@@ -54,7 +87,7 @@ void EnemyFalseKingSlime::PrepareUmbraFlames() {
                                           engine::Vector2{nearDistance + fanLength * 0.879f, farWidth * 0.380f}};
     // 六点を結ぶ術式を先に用意します。素材がなければ接続模様を省き、各点の準備は続けます。
     umbraFlameNetwork_ = std::make_unique<EffectObject3D>();
-    umbraFlameNetwork_->Initialize(GetObjectCommon());
+    umbraFlameNetwork_->Initialize(boss_.GetObjectCommon());
 
     // 接続模様を読み込めない場合は破棄し、六点の作成へ進む。
     if (!umbraFlameNetwork_->LoadFromJson(kUmbraFlameNetworkEffect)) {
@@ -71,11 +104,11 @@ void EnemyFalseKingSlime::PrepareUmbraFlames() {
     for (size_t index = 0; index < nodes.size(); ++index) {
         UmbraFlamePortal portal;
         portal.groundPosition =
-            FindGroundPoint(attackStartPosition_ + forward * nodes[index].x + right * nodes[index].y);
+            boss_.FindGroundPoint(boss_.attackStartPosition_ + forward * nodes[index].x + right * nodes[index].y);
         portal.delay = static_cast<float>(index) * 0.12f;
         portal.age = -portal.delay;
         portal.sigil = std::make_unique<EffectObject3D>();
-        portal.sigil->Initialize(GetObjectCommon());
+        portal.sigil->Initialize(boss_.GetObjectCommon());
 
         // 個別の魔法陣を読み込めなかった地点は、素材参照を破棄して粒子の起点だけ残す。
         if (!portal.sigil->LoadFromJson(kUmbraFlameSigilEffect)) {
@@ -90,7 +123,7 @@ void EnemyFalseKingSlime::PrepareUmbraFlames() {
 
         // 一つの閉じた体積で扇全体を描き、術式の六点は粒子の起点として使います。
         if (index == 0) {
-            portal.flame = CreateRoyalVisual("FalseKing_UmbraFlameFanFlame", "Primitives/cylinder", kFireMaterialType,
+            portal.flame = boss_.CreateRoyalVisual("FalseKing_UmbraFlameFanFlame", "Primitives/cylinder", kFireMaterialType,
                                              {0.72f, 0.38f, 1.0f, 0.0f}, 2.4f);
         }
 
@@ -123,20 +156,20 @@ void EnemyFalseKingSlime::PrepareUmbraFlames() {
     }
 }
 
-void EnemyFalseKingSlime::UpdateUmbraFlameNetwork(float deltaTime, bool active) {
+void FalseKingUmbraFlame::UpdateUmbraFlameNetwork(float deltaTime, bool active) {
     // 接続模様の素材を用意できない場合は、この層の描画更新を省きます。
     if (!umbraFlameNetwork_)
         return;
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kUmbraFlameAttackId);
-    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, lockedDirection_);
+    const EnemyAttackDefinition& attack = boss_.GetAttackDefinition(kUmbraFlameAttackId);
+    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, boss_.lockedDirection_);
     const auto [nearDistance, farDistance, fanLength, nearWidth, farWidth, forward, right] = geometry;
-    const engine::Vector3 center = FindGroundPoint(attackStartPosition_ + forward * (nearDistance + fanLength * 0.5f));
+    const engine::Vector3 center = boss_.FindGroundPoint(boss_.attackStartPosition_ + forward * (nearDistance + fanLength * 0.5f));
     // 詠唱中に模様を開き、実行中は開いたまま攻撃の残り時間に合わせて薄くします。
     const float progress =
         active ? 1.0f
                : SmoothStep01(std::clamp(
-                     (1.0f - attackTimer_ / (std::max)(attackStateDuration_, 0.01f) - 0.04f) / 0.82f, 0.0f, 1.0f));
-    const float fade = active ? SmoothStep01(std::clamp(attackTimer_ / 0.70f, 0.0f, 1.0f)) : 1.0f;
+                     (1.0f - boss_.attackTimer_ / (std::max)(boss_.attackStateDuration_, 0.01f) - 0.04f) / 0.82f, 0.0f, 1.0f));
+    const float fade = active ? SmoothStep01(std::clamp(boss_.attackTimer_ / 0.70f, 0.0f, 1.0f)) : 1.0f;
     umbraFlameNetwork_->Update(deltaTime);
     umbraFlameNetwork_->SetIsVisible(progress > 0.01f && fade > 0.01f);
     umbraFlameNetwork_->SetRevealProgress(progress);
@@ -152,17 +185,17 @@ void EnemyFalseKingSlime::UpdateUmbraFlameNetwork(float deltaTime, bool active) 
     umbraFlameNetwork_->UpdateWorldMatrix();
 }
 
-void EnemyFalseKingSlime::UpdateUmbraFlames(float deltaTime, bool active) {
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kUmbraFlameAttackId);
-    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, lockedDirection_);
+void FalseKingUmbraFlame::UpdateUmbraFlames(float deltaTime, bool active) {
+    const EnemyAttackDefinition& attack = boss_.GetAttackDefinition(kUmbraFlameAttackId);
+    const UmbraFlameGeometry geometry = ResolveUmbraFlameGeometry(attack, boss_.lockedDirection_);
     const auto [nearDistance, farDistance, fanLength, nearWidth, farWidth, forward, right] = geometry;
     // 実行に入ってからの秒数を、炎が手前から奥へ広がる進行率へ変換します。
-    const float elapsed = active ? attackStateDuration_ - attackTimer_ : 0.0f;
+    const float elapsed = active ? boss_.attackStateDuration_ - boss_.attackTimer_ : 0.0f;
     // 発動から1.55秒で最奥に達する0～1の割合です。炎の出始めと広がり切る直前は前縁をゆっくり動かします。
     const float waveFront = SmoothStep01(std::clamp(elapsed / 1.55f, 0.0f, 1.0f));
 
     // 魔法陣だけで予告するため、従来の扇形ガイドは表示しません。
-    HideAttackTelegraph();
+    boss_.HideAttackTelegraph();
     UpdateUmbraFlameNetwork(deltaTime, active);
 
     for (UmbraFlamePortal& portal : umbraFlames_) {
@@ -175,7 +208,7 @@ void EnemyFalseKingSlime::UpdateUmbraFlames(float deltaTime, bool active) {
             portal.age += deltaTime;
         const float age = active ? portal.activeAge : portal.age;
         const float assembly = active ? 1.0f : SmoothStep01(std::clamp(age / 0.90f, 0.0f, 1.0f));
-        const float fade = active ? SmoothStep01(std::clamp(attackTimer_ / 0.70f, 0.0f, 1.0f)) : 1.0f;
+        const float fade = active ? SmoothStep01(std::clamp(boss_.attackTimer_ / 0.70f, 0.0f, 1.0f)) : 1.0f;
 
         // 予兆の魔法陣は準備の進行に合わせて広げ、攻撃の終盤で薄くします。
         // 魔法陣の素材を読み込めた地点だけ、表示・展開率・姿勢を更新する。
@@ -210,8 +243,8 @@ void EnemyFalseKingSlime::UpdateUmbraFlames(float deltaTime, bool active) {
                 const engine::Vector3 redOrigin = portal.groundPosition + radial + engine::Vector3{0.0f, 8.0f, 0.0f};
                 const engine::Vector3 blueOrigin = portal.groundPosition - radial + engine::Vector3{0.0f, 7.4f, 0.0f};
                 const engine::Vector3 destination = portal.groundPosition + engine::Vector3{0.0f, 0.14f, 0.0f};
-                EmitDirectedPreset(kUmbraFlameRedEnergyPreset, redOrigin, destination - redOrigin, 1.0f);
-                EmitDirectedPreset(kUmbraFlameChargePreset, blueOrigin, destination - blueOrigin, 1.0f);
+                boss_.EmitDirectedPreset(kUmbraFlameRedEnergyPreset, redOrigin, destination - redOrigin, 1.0f);
+                boss_.EmitDirectedPreset(kUmbraFlameChargePreset, blueOrigin, destination - blueOrigin, 1.0f);
                 portal.particleTimer += 0.12f;
             }
 
@@ -226,7 +259,7 @@ void EnemyFalseKingSlime::UpdateUmbraFlames(float deltaTime, bool active) {
         if (portal.flame) {
             portal.flame->SetIsVisible(rise > 0.01f && fade > 0.01f);
             const engine::Vector3 fanCenter =
-                FindGroundPoint(attackStartPosition_ + forward * (nearDistance + fanLength * 0.5f));
+                boss_.FindGroundPoint(boss_.attackStartPosition_ + forward * (nearDistance + fanLength * 0.5f));
             portal.flame->SetTranslate(fanCenter + engine::Vector3{0.0f, 4.95f, 0.0f});
             portal.flame->SetRotation({0.0f, std::atan2(forward.x, forward.z), 0.0f});
             portal.flame->SetScale({1.0f, 1.0f, 1.0f});
@@ -248,47 +281,47 @@ void EnemyFalseKingSlime::UpdateUmbraFlames(float deltaTime, bool active) {
 
     // 火の粉も六つの魔法陣ではなく、扇を進む炎の前縁から湧かせます。
     // 発動後に前縁が少し進み、終了まで0.70秒より長く残る間だけ火の粉を出す。
-    if (active && waveFront > 0.03f && attackTimer_ > 0.70f) {
-        effectTimer_ -= deltaTime;
+    if (active && waveFront > 0.03f && boss_.attackTimer_ > 0.70f) {
+        boss_.effectTimer_ -= deltaTime;
 
         // 次の発生時刻に達したら、前縁に沿う横5点から火の粉を立ち上げる。
-        if (effectTimer_ <= 0.0f) {
+        if (boss_.effectTimer_ <= 0.0f) {
             const engine::Vector3 right{forward.z, 0.0f, -forward.x};
             const float frontDistance = nearDistance + fanLength * waveFront;
             const float frontHalfWidth = (nearWidth + (farWidth - nearWidth) * waveFront) * 0.42f;
 
             for (std::int32_t lane = -2; lane <= 2; ++lane) {
-                const engine::Vector3 ground = FindGroundPoint(attackStartPosition_ + forward * frontDistance +
+                const engine::Vector3 ground = boss_.FindGroundPoint(boss_.attackStartPosition_ + forward * frontDistance +
                                                        right * (frontHalfWidth * lane * 0.5f));
-                EmitDirectedPreset(kUmbraFlameFlamePreset, ground + engine::Vector3{0.0f, 0.18f, 0.0f}, {0.0f, 1.0f, 0.0f},
+                boss_.EmitDirectedPreset(kUmbraFlameFlamePreset, ground + engine::Vector3{0.0f, 0.18f, 0.0f}, {0.0f, 1.0f, 0.0f},
                                    0.84f);
             }
 
-            effectTimer_ += 0.12f;
+            boss_.effectTimer_ += 0.12f;
         }
     }
 
     // 詠唱中、命中済み、または対象が不在・死亡・非表示の場合は、今回の命中判定を行わない。
-    if (!active || umbraFlameFanHit_ || !GetTarget() || GetTarget()->IsDead() || !GetTarget()->GetIsVisible())
+    if (!active || umbraFlameFanHit_ || !boss_.GetTarget() || boss_.GetTarget()->IsDead() || !boss_.GetTarget()->GetIsVisible())
         return;
     // 対象を扇の前後方向と横方向へ分解し、前縁の到達・扇の横幅・足元からの高さを調べます。
-    const engine::Vector3 targetPosition = GetTarget()->GetWorldPosition();
-    const engine::Vector3 offset = targetPosition - attackStartPosition_;
+    const engine::Vector3 targetPosition = boss_.GetTarget()->GetWorldPosition();
+    const engine::Vector3 offset = targetPosition - boss_.attackStartPosition_;
     const float along = offset.x * forward.x + offset.z * forward.z;
     const float side = std::abs(offset.x * right.x + offset.z * right.z);
-    const float collisionRadius = GetTarget()->GetCollisionRadius();
+    const float collisionRadius = boss_.GetTarget()->GetCollisionRadius();
     // 対象の前後距離を扇の長さで割り、前縁と同じ0～1の尺度で到達を判定します。
     const float fanRate = std::clamp((along - nearDistance) / fanLength, 0.0f, 1.0f);
     const float halfWidth = (nearWidth + (farWidth - nearWidth) * fanRate) * 0.5f;
-    const engine::Vector3 ground = FindGroundPoint(targetPosition);
+    const engine::Vector3 ground = boss_.FindGroundPoint(targetPosition);
     // 近端・遠端・炎の前縁・横幅・接地面からの高さのどれかが許容範囲外なら、命中処理を行わない。前縁の比較では対象半径を扇の長さで割る。
     if (along < nearDistance - collisionRadius || along > farDistance + collisionRadius ||
         fanRate > waveFront + collisionRadius / fanLength || side > halfWidth + collisionRadius ||
         std::abs(targetPosition.y - ground.y) > 4.0f)
         return;
     // 命中したら術者から離れる向きへ吹き飛ばし、今回の扇で再度当たらないようにします。
-    const engine::Vector3 knockback = NormalizePlanar(targetPosition - attackStartPosition_) * 5.5f;
-    DamageTargetAt(ground, collisionRadius + 0.05f, 4.0f, attack.damage, DamageType::kExplosion,
+    const engine::Vector3 knockback = NormalizePlanar(targetPosition - boss_.attackStartPosition_) * 5.5f;
+    boss_.DamageTargetAt(ground, collisionRadius + 0.05f, 4.0f, attack.damage, DamageType::kExplosion,
                    {knockback.x, 6.0f, knockback.z});
     umbraFlameFanHit_ = true;
 }
