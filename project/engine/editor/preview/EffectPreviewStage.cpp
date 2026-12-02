@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EffectPreviewStage.h"
 #include <numbers>
@@ -965,11 +966,7 @@ engine::Vector3 EffectPreviewStage::GetGroundPosition() const {
     // 隔離空間では Scene と離れた基準座標を加え、既存オブジェクトとの重なりを避ける。
     if (!isolatedSpace_)
         return origin_;
-    return {
-        isolatedBase_.x + origin_.x,
-        isolatedBase_.y + origin_.y,
-        isolatedBase_.z + origin_.z
-    };
+    return isolatedBase_ + origin_;
 }
 
 engine::Vector3 EffectPreviewStage::GetPreviewPosition() const {
@@ -1124,7 +1121,7 @@ void EffectPreviewStage::CreateEnvironmentObject(const std::string& name) {
     object->SetIsLocked(true);
     object->SetCollisionAttribute(0);
     object->SetCollisionMask(0);
-    object->SetMaterialType(0);
+    object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetBlendMode(BlendMode::kNormal);
     object->SetTexture("Resources/sprite/common/white.png");
     object->SetEnableLighting(false);
@@ -1224,11 +1221,7 @@ void EffectPreviewStage::ApplyStudioLighting() {
         studioLightDirection_.z * studioLightDirection_.z);
     // 光の向きだけを正規化する。ゼロに近い入力では除算せず、変更直前の向きを保つ。
     if (directionLength > 0.0001f) {
-        light.direction = {
-            studioLightDirection_.x / directionLength,
-            studioLightDirection_.y / directionLength,
-            studioLightDirection_.z / directionLength
-        };
+        light.direction = studioLightDirection_ / directionLength;
     }
 
     // 調整用の色と強さを適用し、通常シーンのフォグと空を一時的に外します。

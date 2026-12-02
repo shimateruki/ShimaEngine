@@ -480,7 +480,11 @@ def build_step() -> ObjBuilder:
     model.box("PavingA", (0.0, -2.365, landing_center_z), (6.20, 0.035, landing_half_depth - 0.04))
     model.box("Grass", (0.0, -2.315, landing_center_z), (4.95, 0.025, landing_half_depth - 0.08))
     for x in (-5.72, 5.72):
-        model.box("StoneLight", (x, -2.04, landing_center_z), (0.48, 0.36, landing_half_depth - 0.06))
+        if x > 0.0:
+            # ワールド左のコピー台へ抜ける部分だけ、着地床の縁石を開ける。
+            model.box("StoneLight", (x, -2.04, 14.78), (0.48, 0.36, 1.22))
+        else:
+            model.box("StoneLight", (x, -2.04, landing_center_z), (0.48, 0.36, landing_half_depth - 0.06))
 
     for index in range(step_count):
         # 入口側を2.4m下げ、闘技場側まで一段0.4mずつ上る九段の実階段にします。
@@ -497,6 +501,11 @@ def build_step() -> ObjBuilder:
             model.box("StoneLight", (x, top_y + 0.34, center_z), (0.48, 0.34, tread_depth * 0.5 - 0.06))
             if index in (0, 4, 8):
                 model.box("Gold", (x, top_y + 0.72, center_z), (0.30, 0.08, 0.34))
+    # コピー台の足場。既存踊り場と同じ石基礎・敷石・芝面を連続させる。
+    model.box("StoneLight", (5.72, -2.04, 36.67), (0.48, 0.36, 9.07))
+    model.box("StoneDark", (9.35, -2.775, 21.8), (3.15, 0.42, 5.8))
+    model.box("PavingA", (9.35, -2.365, 21.8), (3.15, 0.035, 5.8))
+    model.box("Grass", (8.725, -2.315, 21.8), (3.775, 0.025, 5.8))
     return model
 
 

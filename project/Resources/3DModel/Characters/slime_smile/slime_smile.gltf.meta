@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "78f72db86468cc04b9943a15ef079f47",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Characters/slime_smile/slime_smile.gltf",
+  "version": 1
+}

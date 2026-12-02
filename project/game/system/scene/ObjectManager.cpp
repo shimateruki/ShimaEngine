@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #ifdef USE_IMGUI
 #include <cstdint>
 #include "engine/editor/preview/SelectedActorSession.h"
@@ -20,7 +21,7 @@ namespace {
 // 透明面を除いたStageGateの枠だけを通常の不透明描画へ送ります。
 bool ShouldDrawStageGateFrame(const std::unique_ptr<engine::Object3D>& obj) {
     // 物体を取得できない場合や、ゲート面と同じ材質番号22を使っていない場合は、この例外描画の対象外。
-    if (!obj || obj->GetMaterialType() != 22)
+    if (!obj || obj->GetMaterialType() != engine::MaterialType::kGatePortal)
         return false;
     // StageGateのモデルだけを枠か面かの追加判定へ渡す。
     if (obj->GetGimmickType() != "StageGate")
@@ -137,14 +138,15 @@ void ObjectManager::Draw(ID3D12Resource* pointLight, ID3D12Resource* spotLight) 
         // 非表示の物体とカメラ用オブジェクトは、不透明パスへ渡さない。
         if (!obj->GetIsVisible() || obj->IsCameraObject())
             continue;
-        const std::int32_t materialType = obj->GetMaterialType();
+        const auto materialType = obj->GetMaterialType();
         const bool drawStageGateFrame = ShouldDrawStageGateFrame(obj);
 
         // ゲートの枠と不透明パスで扱う材質を描く。スライム用の25もここに含める。
         // 偽王のDrawは所有する槍・光刃も描くため、ここで除外すると攻撃だけが消える。
         if (drawStageGateFrame ||
-            (materialType != 1 && materialType != 7 &&
-             (materialType < 8 || materialType == 23 || materialType == 24 || materialType == 25))) {
+            (materialType != engine::MaterialType::kGlass && materialType != engine::MaterialType::kLocalFog &&
+             (materialType < engine::MaterialType::kWater || materialType == engine::MaterialType::kStylizedTerrain
+              || materialType == engine::MaterialType::kDashPanel || materialType == engine::MaterialType::kSlimeSoft))) {
             obj->Draw(pointLight, spotLight);
         }
     }
@@ -155,7 +157,7 @@ void ObjectManager::Draw(ID3D12Resource* pointLight, ID3D12Resource* spotLight) 
         if (!obj->GetIsVisible() || obj->IsCameraObject())
             continue;
         // この透明パスは材質番号1を描く。特殊材質のパスは描画側で別に進む。
-        if (obj->GetMaterialType() == 1) {
+        if (obj->GetMaterialType() == engine::MaterialType::kGlass) {
             obj->Draw(pointLight, spotLight);
         }
     }
@@ -311,7 +313,7 @@ void ObjectManager::DrawShadow() {
         if (!obj->GetCastShadow())
             continue;
         // 影パスで扱わない材質番号7の物体を飛ばす。
-        if (obj->GetMaterialType() == 7)
+        if (obj->GetMaterialType() == engine::MaterialType::kLocalFog)
             continue;
 
         // ライトの視錐台外にある物体はシャドウマップへ書き込まれないため除外する。

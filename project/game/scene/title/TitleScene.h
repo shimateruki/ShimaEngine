@@ -21,6 +21,7 @@ class LevelLoader;
 class GameRule;
 class Skybox;
 class SettingsMenuOverlay;
+struct TitlePresentationSettings;
 
 /// <summary>
 /// タイトルシーン
@@ -229,6 +230,7 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     engine::Vector2 mainMenuPromptBasePosition_ = engine::Vector2::kZero;
 
     // 配置済み主人公は借用し、カメラ追従用の補助Objectだけ所有する。
+    std::unique_ptr<TitlePresentationSettings> presentation_; // タイトル初期化で読み込む演出の調整値。
     engine::Object3D* titleHeroSlime_ = nullptr;
     std::unique_ptr<engine::Object3D> titleCameraAnchor_;
 

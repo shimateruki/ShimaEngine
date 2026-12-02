@@ -38,6 +38,7 @@ class GhostDirector : public IEditable {
     void ApplyBodyPose() { player_.ApplyBodyPose(); }
 
     // カットシーン再生器が持つ演出用Objectを描画する。
+    void DrawScreenPreview() { player_.DrawScreenSprites(); }
     void DrawSceneObjects(ID3D12Resource* pointLight, ID3D12Resource* spotLight) { player_.DrawPresentation(pointLight, spotLight); }
 
     /// 演出トラックの編集 UI を描画する。
@@ -105,6 +106,19 @@ class GhostDirector : public IEditable {
     void RemoveSelectedTrack();
 
     // 編集内容をプレイヤーへ反映し、プレビュー時刻を維持するか選びます。
+    void BeginStandbyPreview();
+    void StopStandbyPreview();
+    engine::Object3D* standbyPreview_ = nullptr; // 制作空間が所有する仮モデル。
+    engine::Vector3 standbyPosition_{}, standbyRotation_{};
+    engine::Vector4 standbyColor_{};
+    std::string standbyTexture_;
+    float standbyMetallic_ = 0, standbyRoughness_ = 0;
+    bool standbyEnvMap_ = false;
+    float standbyEmissive_ = 0;
+    bool standbyTriggered_ = false; // 本編停止後に制作モデルを待機開始前の姿勢へ戻す。
+    bool standbyAlternate_ = false;
+    CinematicPlayer::StandbyState standbyState_{};
+
     void RefreshPlayer(bool preservePreview);
 
     /// 現在のスクラブ時刻で演出を評価する。

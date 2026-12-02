@@ -21,6 +21,8 @@ class SceneManager;
 
 namespace engine {
 
+class Sprite;
+
 // 担当：一本の再生時刻からカットシーンの全トラックを評価する。
 // 関連：CinematicSequence（定義）、Object3D / Camera（対象）、GhostDirector（編集）
 // 主な入口：Load / Prepare / Play / Update。EditorはSetSequenceで編集中の設定を借用する。
@@ -44,6 +46,9 @@ class CinematicPlayer {
     // ゲーム用：前回を停止してJSONを所有する。対象はまだ生成せず、失敗時は未読込に戻る。
     bool Load(const std::string& path, SceneManager* sceneManager);
 
+    // Initialize済みのシーンと設定を使って読み込み、再生器の時計を貸し出す。
+    bool Load(const std::string& path, TimerView& timeView);
+
     // Resolver設定後に対象を準備し、共通検証を行う。失敗理由をログへ出し、生成物を復元する。
     bool Prepare();
 
@@ -54,6 +59,26 @@ class CinematicPlayer {
     // 再生中の系列を切り替える際は姿勢を戻し、新しい系列の対象を解決する。
     // sequence の所有権は受け取らず、再生中は呼び出し側が保持する。
     void SetSequence(CinematicSequence* sequence);
+    // 待機の経過秒、次の発生までの秒数と巡回位置をReplayに保持する。
+    struct StandbyState { float time = 0, remaining = 0; size_t pattern = 0; };
+    // ゲームで決まる対象集合と外観差し替えだけを供給する。未指定なら素材の対象名を解決する。
+    void SetStandbySubjects(std::function<void(std::vector<Object3D*>&)> resolver,
+                            std::function<bool()> alternate) {
+        standbySubjects_ = std::move(resolver);
+        standbyAlternate_ = std::move(alternate);
+    }
+    void PlayStandby(bool initializeMaterial = true);
+    // 接触前の距離判定ではまだ起点が決まらないため、現在の観察者を待機中だけ取得する。
+    void SetStandbyObserver(std::function<Object3D*()> observer) { standbyObserver_ = std::move(observer); }
+    // 制作空間でも同じ待機素材を試せるよう、開始時の材質適用を共有する。
+    void ApplyStandbyMaterial(Object3D& subject, bool alternate) const;
+    StandbyState& GetStandbyState() { return standbyState_; }
+    const StandbyState& GetStandbyState() const { return standbyState_; }
+    void UpdateStandby(float dt, std::span<Object3D* const> subjects, Object3D* observer, bool alternate, StandbyState& state);
+    bool Trigger(const std::string& event, TimerView& clock);
+    // Game UIパスで、現在の演出時刻に該当する投影画像を描画する。
+    void DrawScreenSprites();
+    void SetPlaybackYaw(float yaw) { playbackYaw_ = yaw; }
 
     // 制作空間では実シーンの対象ではなく、役割に対応する仮Objectへ解決する。
     void SetBindingResolver(std::function<engine::Object3D*(const CinematicObjectBinding&)> resolver) {
@@ -70,6 +95,12 @@ class CinematicPlayer {
     void SetAnimationCallback(AnimationCallback callback) { animationCallback_ = std::move(callback); }
 
     /// シグナル発火を受け取る呼び出し側の処理を登録する。
+    // 実行時に選ぶ素材と、開始姿勢を採取する直前の処理を登録する。
+    void SetAlternateVfxCondition(std::function<bool()> condition) { alternateVfx_ = std::move(condition); }
+    void SetBeforePlay(std::function<void()> prepare) { beforePlay_ = std::move(prepare); }
+    // 実行時に求めた開始位置と床の高低差を、指定の役へローカル距離で渡す。
+    void SetGroundingOffset(const std::string& role, float offset) { groundingOffsets_[role] = offset; }
+
     void SetSignalCallback(SignalCallback callback) { signalCallback_ = std::move(callback); }
 
     // 現在のシーンから対象を再解決する。シーン切替後や対象の作り直し後に呼ぶ。
@@ -84,6 +115,7 @@ class CinematicPlayer {
     // 描画と同じ式で指定秒の部品位置を求める。イベントや再生時刻は変更しない。
     std::optional<engine::Vector3> SampleObjectPosition(const std::string& name, float timeSeconds) const;
 
+
     // 指定部品の位置・回転・大きさだけを適用。秒指定で、材質・表示・イベント・時計は変えない。
     // 未準備、部品名・基準点・対象の欠落時はfalseを返し、対象を変更しない。
     bool ApplyObjectTransform(const std::string& name, float timeSeconds);
@@ -94,6 +126,8 @@ class CinematicPlayer {
     // 先頭から再生し、時刻0のイベントも一度評価する。
     // timeViewは任意の出力先。成功時に時計へ接続し、失敗時は無効にする。
     void Play(bool loop, TimerView* timeView = nullptr);
+    // 単発再生を開始する。UIが同期するときだけ戻り値を保持し、開始失敗時には空の時計を返す。
+    TimerView Play();
 
     // プレビュー中なら現在時刻から再生し、それ以外は先頭から開始する。
     void Resume(bool loop);
@@ -134,6 +168,8 @@ class CinematicPlayer {
     // 演出素材が所有する部品だけを描画する。生成・並び順・寿命は再生器側で管理する。
     void DrawPresentation(ID3D12Resource* pointLight, ID3D12Resource* spotLight);
 
+    // リプレイ復元後も同じ再生秒を参照する。ビュー自体は時計を進めない。
+    TimerView GetClock() const { return playbackTimer_.GetView(); }
     float GetCurrentTime() const { return playbackTimer_.Elapsed(); }
 
     /// 現在シーケンスの再生尺を秒で返す。
@@ -167,15 +203,15 @@ class CinematicPlayer {
     CinematicTransformKey UpdateSpringAttachment(const std::string& name, const SpringInput& input, float deltaTime);
     void ResetSpringAttachment(const std::string& name) { springStates_.erase(name); }
 
-    // 直前の視点からキーへつなぐ時間を秒で指定する。
-    void SetPresentationCameraBlend(float seconds) { presentationCameraBlend_ = seconds; }
+    // 再生中に使用している演出カメラを参照する。
+
     Camera* GetPresentationCamera() const { return presentationCamera_.get(); }
     // 借りた視点だけを戻し、オブジェクトの姿勢と再生時刻は維持する。
     void RestorePresentationCamera();
 
     // UI用の余白を空けて指定のカメラ構図を調整する。
-    static void FrameCameraForOverlay(std::span<const Vector3> points, float fov, float aspect, float margin,
-        float reveal, float uiCenterX, float subjectOffset, Vector3& eye, Vector3& target);
+    void FrameCameraForOverlay(std::span<const Vector3> points, float fov, float aspect, float margin,
+        float reveal, float uiCenterX, float subjectOffset, Vector3& eye, Vector3& target) const;
     // 実投影比率とワールド座標の包囲点から、両対象を収めるeye/targetを更新する。
     // margin/topMarginは画面寸法に対する割合。centerOffsetでUIを避ける中心補正を渡す。
     static void FitCameraToPoints(std::span<const engine::Vector3> points, float fov, float aspect,
@@ -194,6 +230,10 @@ class CinematicPlayer {
         engine::Vector3 origin{}, rotation{}, scale{1, 1, 1}, pivot{}, radial{};
         CinematicVisualKey before;
         engine::Object3D::MaterialState material{};
+        engine::Object3D* mountSubject = nullptr;
+        Vector3 mountStart{}, mountScale{1, 1, 1};
+        float mountSubjectYaw = 0.0f;
+        std::array<std::string, 2> mountEffects;
     };
     // 演出専用Objectを用意し、既存Objectを使う部品は借用先を解決する。
     void PreparePresentation();
@@ -203,6 +243,9 @@ class CinematicPlayer {
     void ReleasePresentation(bool restore);
     // 指定秒の見た目・視点を評価する。対象が失われた場合は再生を止めて復元する。
     void EvaluatePresentation(float time, float previous, bool dispatch);
+    void EvaluatePoseConstraints(float time);
+    void EvaluateBoundsMount(const CinematicObjectClip& clip, PresentationObject& state, float time);
+    void EvaluatePresentationView(float time, const std::unordered_set<engine::Object3D*>& live);
     // 現在シーンと自分が所有する部品から、参照してよいObjectの集合を作る。
     std::unordered_set<engine::Object3D*> GetLiveTargets() const;
     // 対象不足や名前重複、視点キーとCamera Shotの競合を診断結果へ追記する。
@@ -216,6 +259,8 @@ class CinematicPlayer {
     // 外部の位置解決を優先し、シーンの対象でも解決できなければ nullopt を返します。
     std::optional<engine::Vector3> PresentationPosition(const std::string& name,
         const std::unordered_set<engine::Object3D*>& live) const;
+    std::unordered_map<std::string, Vector3> mountAnchors_; // 装着トラックが評価したワールド座標。
+    std::unordered_map<std::string, float> groundingOffsets_; // 役ごとの開始時の床からの差。
     std::vector<PresentationObject> presentationObjects_;
     std::vector<std::pair<engine::Object3D*, bool>> presentationHidden_;
     std::unique_ptr<engine::Camera> presentationCamera_;
@@ -224,10 +269,17 @@ class CinematicPlayer {
         float fov; // 垂直画角、ラジアン。
     };
     std::optional<CameraBlendOrigin> presentationCameraOrigin_;
-    float presentationCameraBlend_ = 0.0f;
     engine::Camera* presentationPreviousCamera_ = nullptr; // 演出開始前の有効カメラ。借用参照。
     engine::Vector3 presentationOrigin_{}, presentationLookAt_{}, presentationScale_{1, 1, 1};
+    std::optional<float> playbackYaw_;
     float presentationYaw_ = 0.0f, presentationBars_ = 0.0f;
+    void PrepareScreenSprites();
+    bool waiting_ = false;
+    StandbyState standbyState_{};
+    std::vector<Object3D*> standbyTargets_;
+    std::function<void(std::vector<Object3D*>&)> standbySubjects_;
+    std::function<bool()> standbyAlternate_;
+    std::vector<std::shared_ptr<Sprite>> screenSprites_;
     bool presentationCaptured_ = false, finished_ = false, bindingsReady_ = false;
 
     static std::function<void(const std::string&, float, bool)> kPlayAudio;
@@ -272,6 +324,13 @@ class CinematicPlayer {
         bool captured = false;
     };
 
+    // 現在シーンの同期通知から、接触連携を使用する素材の二役だけを取得する。
+    void CaptureActiveContact();
+    // 対象を再構築する内部停止。外部からのStopは、復元後に接触情報も外す。
+    void ResetPlayback(bool restorePose);
+    // 待機用の候補集合と固定Objectを、材質初期化・毎フレームで同じ規則で取得する。
+    void CollectStandbyTargets(const std::string& role);
+    Object3D* ResolveStandbyTarget(const std::string& role) const;
     /// バインディングから現在シーンの対象を解決する。所有権は移さない。
     engine::Object3D* ResolveTarget(const CinematicObjectBinding& binding) const;
 
@@ -314,6 +373,16 @@ class CinematicPlayer {
     /// シーケンスのカメラ制御を終了する。
     void StopCameraTrack(bool switchingToNextShot = false);
 
+    // 接触相手の破棄後も再生器から解放済みObjectを返さないよう、所属シーンと永続IDを記録する。
+    BaseScene* contactScene_ = nullptr;
+    // 検索済みの配置順を使い回し、削除や並び替えの時だけ同じGUIDを探し直す。
+    struct ContactSubject {
+        std::string guid;
+        mutable size_t slot = 0;
+        Object3D* Resolve(const BaseScene& scene) const;
+    };
+    std::array<ContactSubject, 2> contactSubjects_;
+    std::function<Object3D*()> standbyObserver_;
     SceneManager* sceneManager_ = nullptr; // シーン取得元。借用参照。
     BaseScene* boundScene_ = nullptr; // 対象を解決したシーン。切替後は再解決する。
     std::unique_ptr<CinematicSequence> ownedSequence_; // Loadで読んだ設定。Editorから借用するときは空。
@@ -328,6 +397,8 @@ class CinematicPlayer {
     AnimationCallback animationCallback_;
     std::function<engine::Object3D*(const CinematicObjectBinding&)> bindingResolver_;
     std::function<std::optional<engine::Vector3>(const CinematicObjectBinding&)> positionResolver_;
+    std::function<bool()> alternateVfx_;
+    std::function<void()> beforePlay_;
     SignalCallback signalCallback_;
 
     Timer playbackTimer_; // 共通再生時刻と進行状態。外部には読み取り専用ビューを渡す。

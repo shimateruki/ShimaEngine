@@ -1,4 +1,5 @@
-﻿#include "PresetEditor.h"
+﻿#include "engine/graphics/3d/material/MaterialType.h"
+#include "PresetEditor.h"
 #include <cstdint>
 #include <numbers>
 
@@ -939,8 +940,8 @@ void PresetEditor::DrawSettingsPane() {
     const auto drawMaterialFields = [&](json& material) {
         bool fieldChanged = false;
         fieldChanged |= DrawColorField(material, "色", "color", {1.0f, 1.0f, 1.0f, 1.0f});
-        fieldChanged |= DrawIntField(material, "マテリアルタイプ", "materialType", 0);
-        const std::int32_t selectedMaterialType = ReadInt(material, "materialType", 0);
+        fieldChanged |= DrawIntField(material, "マテリアルタイプ", "materialType", ToMaterialId(engine::MaterialType::kStandard));
+        const auto selectedMaterialType = static_cast<engine::MaterialType>(ReadInt(material, "materialType", ToMaterialId(engine::MaterialType::kStandard)));
         const auto* selectedMaterial = materialRenderPolicy::Find(selectedMaterialType);
         const char* selectedName = selectedMaterial ? selectedMaterial->displayName : "未登録の番号";
         // 登録済み材質の一覧を開いた場合だけ、固定IDに対応する番号を列挙する。
@@ -948,7 +949,7 @@ void PresetEditor::DrawSettingsPane() {
             for (const auto& definition : materialRenderPolicy::kLegacyMaterials) {
                 // 別の登録済み材質を選んだら、その番号を材質の保存値に設定する。
                 if (ImGui::Selectable(definition.displayName, selectedMaterialType == definition.type)) {
-                    material["materialType"] = definition.type;
+                    material["materialType"] = ToMaterialId(definition.type);
                     fieldChanged = true;
                 }
             }

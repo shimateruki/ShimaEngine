@@ -1,0 +1,14 @@
+{
+  "_sceneAsset": {
+    "id": "stage4_ending",
+    "controller": "DEFAULT",
+    "displayName": "ステージ4・エンディング",
+    "resources": {
+      "skybox": "Resources/skybox/stage3_high_crown.dds",
+      "light": "Resources/json/light/stage3_high_crown.json"
+    },
+    "runtimeScene": "ENDING",
+    "spriteLayout": "Resources/json/sprite/stage4_ending_sprite.json",
+    "version": 4
+  }
+}

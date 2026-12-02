@@ -438,9 +438,9 @@ float IntersectRayAabb(const engine::Vector3& start, const engine::Vector3& dire
 
     // ほぼ平行な軸では成分の代わりに正の微小値を使い、方向の逆数を計算します。
     engine::Vector3 invDir = {
-        1.0f / (std::abs(direction.x) < 1e-6f ? 1e-6f : direction.x),
-        1.0f / (std::abs(direction.y) < 1e-6f ? 1e-6f : direction.y),
-        1.0f / (std::abs(direction.z) < 1e-6f ? 1e-6f : direction.z)
+        1.0f / (std::abs(direction.x) < 0.000001f ? 0.000001f : direction.x),
+        1.0f / (std::abs(direction.y) < 0.000001f ? 0.000001f : direction.y),
+        1.0f / (std::abs(direction.z) < 0.000001f ? 0.000001f : direction.z)
     };
 
     // 各軸の境界に達するレイ係数を、方向成分の逆数を掛けて求める。
@@ -508,7 +508,7 @@ float IntersectRayObb(const engine::Vector3& start, const engine::Vector3& direc
         float size = (i == 0) ? obb.size.x : (i == 1) ? obb.size.y : obb.size.z;
 
         // 軸方向の成分が十分あれば、その軸に垂直な二面までの係数を割り算で求められる。
-        if (std::abs(f) > 1e-6f) {
+        if (std::abs(f) > 0.000001f) {
             float t1 = (e + size) / f;
             float t2 = (e - size) / f;
 
@@ -552,7 +552,7 @@ float IntersectRaySphere(const engine::Vector3& start, const engine::Vector3& di
     float a = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
 
     // 方向の長さ二乗がしきい値以下なら、レイを進められないので未命中にする。
-    if (a <= 1e-6f) {
+    if (a <= 0.000001f) {
         return std::numeric_limits<float>::max();
     }
 
@@ -688,7 +688,7 @@ RaycastHit CollisionManager::Raycast(const engine::Vector3& start, const engine:
                     float length = std::sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
 
                     // 法線の長さがしきい値を超えたときだけ正規化し、ゼロに近い長さでの除算を防ぐ。
-                    if (length > 1e-6f) {
+                    if (length > 0.000001f) {
                         closestHit.normal = normal / length;
                     }
                 }

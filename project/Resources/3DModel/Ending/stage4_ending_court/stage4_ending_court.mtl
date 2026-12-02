@@ -1,0 +1,102 @@
+newmtl Bedrock
+Ka 0.43 0.37 0.36
+Kd 0.43 0.37 0.36
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Strata
+Ka 0.47 0.43 0.41
+Kd 0.47 0.43 0.41
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl RoughStone
+Ka 0.65 0.55 0.49
+Kd 0.65 0.55 0.49
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Cream
+Ka 0.93 0.84 0.72
+Kd 0.93 0.84 0.72
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Ivory
+Ka 0.97 0.88 0.69
+Kd 0.97 0.88 0.69
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Soil
+Ka 0.61 0.48 0.34
+Kd 0.61 0.48 0.34
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Lawn
+Ka 1.15 1.26 1.1
+Kd 1.15 1.26 1.1
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+map_Kd turf.png
+
+newmtl Grout
+Ka 0.37 0.32 0.3
+Kd 0.37 0.32 0.3
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl PavingA
+Ka 1.22 1.13 0.97
+Kd 1.22 1.13 0.97
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+map_Kd limestone.png
+
+newmtl PavingC
+Ka 1.29 1.2 1.02
+Kd 1.29 1.2 1.02
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+map_Kd limestone.png
+
+newmtl PavingB
+Ka 1.16 1.05 0.9
+Kd 1.16 1.05 0.9
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+map_Kd limestone.png

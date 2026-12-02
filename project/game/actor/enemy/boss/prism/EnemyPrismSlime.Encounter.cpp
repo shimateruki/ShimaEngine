@@ -1,4 +1,5 @@
 ﻿#include "game/actor/enemy/boss/prism/EnemyPrismSlime.Internal.h"
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/enemy/boss/core/MidbossEncounterEffects.h"
 
 using namespace enemyPrismSlimeImplementation;
@@ -53,7 +54,7 @@ bool EnemyPrismSlime::UpdateEncounterState(float deltaTime) {
     SetCollisionAttribute(kPrismActiveCollisionAttribute);
     SetCollisionMask(kPrismAppearanceCollisionMask);
     SetVelocity({0.0f, 0.0f, 0.0f});
-    SetMaterialType(4);
+    SetMaterialType(engine::MaterialType::kDissolve);
     SetTranslate({
         encounterBasePosition_.x,
         encounterBasePosition_.y + (1.0f - eased) * kEncounterAppearanceRise,

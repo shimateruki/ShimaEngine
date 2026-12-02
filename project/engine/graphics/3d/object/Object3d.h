@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <type_traits>
 #include <utility>
 #include "engine/utility/math/Math.h"
@@ -191,7 +192,7 @@ public:
 
         std::string modelName;
         std::string texturePath;
-        int32_t materialType = 0;
+        engine::MaterialType materialType = engine::MaterialType::kStandard;
         engine::Vector4 color = engine::colors::kWhite;
         float emissive = 1.0f;
 
@@ -523,7 +524,7 @@ public:
     void SetMaterialTime(float time);
 
     /// <summary>特殊マテリアルの種類を設定する。</summary>
-    void SetMaterialType(int32_t type);
+    void SetMaterialType(engine::MaterialType type);
     // 描画器を作成済みで通常材質タイプ0の場合のみ、Registryの追加シェーダーIDを設定する。
     void SetShaderMaterialId(const std::string& id);
     // 現在の追加シェーダーIDを取得する。描画器がなければ空文字列。
@@ -533,7 +534,7 @@ public:
     void SetShininess(float shininess);
 
     /// <summary>現在のマテリアル種類を返す。</summary>
-    int32_t GetMaterialType() const;
+    engine::MaterialType GetMaterialType() const;
 
     /// <summary>適用するライティング方式を設定する。</summary>
     void SetSelectedLighting(int32_t type);

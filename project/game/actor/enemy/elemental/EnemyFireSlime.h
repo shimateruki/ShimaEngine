@@ -53,8 +53,12 @@ class EnemyFireSlime : public BaseEnemy, public ISequencePreviewEnemy {
 
     void UpdateWildBehavior(float deltaTime, engine::Vector3& velocity);
 
-    // 編集済みシーケンスを優先し、使わない攻撃だけ従来の距離別行動へ戻す。
+    // 気付き演出と進行中の技を優先し、技が続いていなければ次の行動選択へ渡す。
     void UpdateCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 水平距離と再使用待ちを照合し、次の技を始めるか移動速度を決める。
+    void UpdateIdleCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction,
+                                  float distance, const EnemyAttackDefinition* sequenceAttack);
 
     // 索敵外は攻撃速度より遅い巡回速度で動き、進行方向へ体を向ける。
     void UpdateWanderBehavior(float deltaTime, engine::Vector3& velocity);
@@ -74,8 +78,20 @@ class EnemyFireSlime : public BaseEnemy, public ISequencePreviewEnemy {
     /// 火球の予備動作または攻撃シーケンスを開始する。
     void StartFireballWindup(const engine::Vector3& direction, float distance);
 
-    /// 予備動作の時間を進め、発射段階へ移す。
+    /// 火球の設定に従い、本体制御付き・発射のみ・従来のタイマーの各更新へ渡す。
     void UpdateFireballAttack(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 本体と発射をシーケンスで進め、指定があれば水平速度を止める。
+    void UpdateFireballActorSequence(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction,
+                                    float distance, const EnemyAttackDefinition& attack);
+
+    // 敵側で照準と予兆を更新し、発射と残り時間の基準にはシーケンスを使う。
+    void UpdateFireballProjectileSequence(float deltaTime, const engine::Vector3& direction, float distance,
+                                         const EnemyAttackDefinition& attack);
+
+    // 固有の溜め時間が尽きたフレームに発射し、色と予兆を戻す。
+    void UpdateLegacyFireballWindup(float deltaTime, const engine::Vector3& direction, float distance,
+                                   const EnemyAttackDefinition& attack);
 
     // ブレス範囲内の対象へダメージを通知します。
     void DispatchBreathDamage(const engine::Vector3& direction, float distance);

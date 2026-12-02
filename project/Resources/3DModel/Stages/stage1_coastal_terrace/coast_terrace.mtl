@@ -1,0 +1,84 @@
+newmtl TerrainPaint
+Ka 1 1 1
+Kd 1.0 1.0 1.0
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd coast_terrace_surface.png
+
+newmtl RisePaint
+Ka 1 1 1
+Kd 1.0 1.0 1.0
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd coast_rise_surface.png
+
+newmtl Topsoil
+Ka 1 1 1
+Kd 1.0 0.83 0.66
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl Strata
+Ka 1 1 1
+Kd 0.78 0.77 0.73
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl CliffFace
+Ka 1 1 1
+Kd 0.57 0.68 0.77
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl CliffLedge
+Ka 1 1 1
+Kd 0.71 0.8 0.89
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl WetStone
+Ka 1 1 1
+Kd 0.38 0.5 0.53
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl RockBlue
+Ka 1 1 1
+Kd 0.41 0.54 0.65
+Ks .025 .025 .025
+Ns 4
+illum 2
+
+newmtl RockLight
+Ka 1 1 1
+Kd 0.59 0.68 0.74
+Ks .025 .025 .025
+Ns 4
+illum 2
+
+newmtl RockDark
+Ka 1 1 1
+Kd 0.33 0.46 0.55
+Ks .025 .025 .025
+Ns 4
+illum 2
+
+newmtl Collision
+Ka 1 1 1
+Kd 1.0 1.0 1.0
+Ks .025 .025 .025
+Ns 4
+illum 2
+map_Kd coast_collision_mask.png

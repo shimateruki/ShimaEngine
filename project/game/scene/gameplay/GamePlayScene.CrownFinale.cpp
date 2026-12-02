@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/enemy/boss/false_king/BossIntroSettings.h"
 #define NOMINMAX
@@ -685,7 +686,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
     // 吸収から新しい体の形成まで、半透明の材質で吸収トラックを再生します。
     if (t>=absorbTime && t<bodyTime) {
-        player_->SetMaterialType(1);
+        player_->SetMaterialType(engine::MaterialType::kGlass);
         player_->SetColor({.72f,.95f,1,.48f});
         // 吸収トラックを適用できない場合は演出を中断して元へ戻します。
         if (!crownFinalePlayer_.ApplyObjectTransform("player_absorb", timeSeconds)) {
@@ -700,7 +701,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
     if (t>=bodyTime && t<bodyEnd) {
         const float progress = Easing::SmoothStep01((t-bodyTime)/(bodyEnd-bodyTime));
         player_->SetScale(s.playerScale);
-        player_->SetMaterialType(25);
+        player_->SetMaterialType(engine::MaterialType::kSlimeSoft);
         player_->SetColor(s.playerColor);
         engine::Object3D::PortalClipSettings clipSettings;
         clipSettings.enabled = progress < .999f;
@@ -719,7 +720,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
         s.bodyFormed=true;
         player_->ClearPortalClip();
         player_->SetModel("Characters/slime_crown/slime_crown_body.gltf");
-        player_->SetMaterialType(0);
+        player_->SetMaterialType(engine::MaterialType::kStandard);
         player_->SetColor({1,.77f,.25f,1});
     }
 

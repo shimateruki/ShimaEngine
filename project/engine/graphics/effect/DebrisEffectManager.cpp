@@ -412,7 +412,7 @@ bool DebrisEffectManager::LoadConfig(const std::filesystem::path& filePath, Debr
     config.color = ReadVector4(j, "color", config.color);
     // 設定に指定されている場合だけ、描画に渡す材質番号を上書きする。
     if (j.contains("materialType"))
-        config.materialType = j["materialType"].get<std::int32_t>();
+        config.materialType = static_cast<engine::MaterialType>(j["materialType"].get<std::int32_t>());
     // 設定に指定されている場合だけ、反射の粗さを上書きする。
     if (j.contains("roughness"))
         config.roughness = j["roughness"].get<float>();
@@ -469,7 +469,7 @@ bool DebrisEffectManager::SaveConfig(const std::filesystem::path& filePath, cons
     j["groundY"] = config.groundY;
     j["fadeStartRatio"] = config.fadeStartRatio;
     WriteVector4(j, "color", config.color);
-    j["materialType"] = config.materialType;
+    j["materialType"] = ToMaterialId(config.materialType);
     j["roughness"] = config.roughness;
     j["metallic"] = config.metallic;
     j["enableEnvMap"] = config.enableEnvMap;
@@ -499,19 +499,28 @@ void DebrisEffectManager::RegisterPreset(const std::string& presetName, const De
 }
 
 void DebrisEffectManager::PrewarmPreset(const std::string& presetName) {
+    PrewarmPresetImpl(presetName, false);
+}
+
+void DebrisEffectManager::ReloadAndPrewarmPreset(const std::string& presetName) {
+    PrewarmPresetImpl(presetName, true);
+}
+
+void DebrisEffectManager::PrewarmPresetImpl(const std::string& presetName, bool reloadFromDisk) {
     // 発生前にモデルと破片用定数バッファを用意し、初回フレームの遅延を抑える。
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
     DebrisEffectConfig config;
-    auto it = vfxAssetPath::FindPreset(presets_, presetName);
+    const auto registered = vfxAssetPath::FindPreset(presets_, presetName);
 
-    // 管理に登録済みの設定を解決できた場合は、バッファ準備にそのまま使う。
-    if (it != presets_.end()) {
-        config = it->second;
-    }
-    // 未登録でもファイルを読めた場合は、次回の発生用に登録する。
-    else if (LoadConfig(ResolvePresetPath(presetName), config)) {
+    // 再入場時に保存済みの編集を反映する指定なら、登録済みでもファイルを読み直す。
+    // 通常の先読みでは未登録時だけ読み、以降の発生用に記録する。
+    if ((reloadFromDisk || registered == presets_.end()) && LoadConfig(ResolvePresetPath(presetName), config)) {
         presets_[presetName] = config;
+    }
+    // 登録済みの設定は、通常の先読みとファイルを開けなかった場合に再利用する。
+    else if (registered != presets_.end()) {
+        config = registered->second;
     }
     // どちらからも設定を取得できなければ、名前を警告に残して準備を中止する。
     else {
@@ -885,7 +894,7 @@ bool DebrisEffectManager::InitializePieceResources(DebrisPiece& piece, const Deb
     piece.materialData->uvTransform = engine::Math::MakeIdentity4x4();
     piece.materialData->selectedLighting = 2;
     piece.materialData->shininess = 20.0f;
-    piece.materialData->materialType = config.materialType;
+    piece.materialData->materialType = ToMaterialId(config.materialType);
     piece.materialData->roughness = std::clamp(config.roughness, 0.0f, 1.0f);
     piece.materialData->metallic = std::clamp(config.metallic, 0.0f, 1.0f);
     piece.materialData->enableNormalMap = 0;

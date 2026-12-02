@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "Character.h"
 #include "game/actor/player/PlayerDefaults.h"
@@ -735,7 +736,7 @@ class Player : public Character {
     bool savedMorphAnimLoop_ = true;
     engine::Vector4 savedMorphColor_ = engine::colors::kWhite;
     engine::Vector3 savedMorphScale_ = {1.0f, 1.0f, 1.0f};
-    std::int32_t savedMorphMaterialType_ = 0;
+    engine::MaterialType savedMorphMaterialType_ = engine::MaterialType::kStandard;
     float savedMorphEmissive_ = 1.0f;
     engine::Vector4 enemyMorphTint_ = {1.0f, 1.0f, 1.0f, 1.0f};
     std::vector<bool> savedMorphChildVisible_;

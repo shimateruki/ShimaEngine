@@ -1,0 +1,72 @@
+{
+  "baseColor": [
+    0.095,
+    0.73,
+    1,
+    1
+  ],
+  "baseSize": 0.29,
+  "blendModeIndex": 1,
+  "colorEaseType": 3,
+  "colorIntensity": 10.4,
+  "colorMidTime": 0.43,
+  "emitArea": [
+    0,
+    0,
+    0
+  ],
+  "emitCount": 92,
+  "emitInterval": 1.0,
+  "emitLife": 1.44,
+  "emitPos": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emitVelocity": [
+    0,
+    0.48,
+    0
+  ],
+  "enableCollision": 0,
+  "endColor": [
+    0.011,
+    0.26,
+    0.7,
+    0
+  ],
+  "endSize": 0.061,
+  "envDrag": 0.56,
+  "envGravity": [
+    0,
+    -2.4,
+    0
+  ],
+  "envTurbulence": 0.23,
+  "envWind": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "isLooping": false,
+  "midColor": [
+    0.025,
+    0.52,
+    0.97,
+    0.98
+  ],
+  "midSize": 0.365,
+  "restitution": 0.0,
+  "rotSpeed": 0,
+  "shapeAngle": 72.0,
+  "shapeRadius": 0.19,
+  "shapeType": 1,
+  "sizeEaseType": 3,
+  "sizeMidTime": 0.33,
+  "softParticleFade": 0,
+  "texturePath": "Resources/sprite/ending/firework_spark.png",
+  "velocityVariance": 8.0,
+  "alignToVelocity": 2,
+  "velocityStretch": 0.13,
+  "maxParticles": 384
+}

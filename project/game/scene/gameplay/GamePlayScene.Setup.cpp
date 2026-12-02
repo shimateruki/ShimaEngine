@@ -403,6 +403,7 @@ SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
     // ここで列挙するのは「ロード画面中に読ませる」対象で、ゲーム中の使用可否ではありません。
     SceneLoadManifest manifest;
 
+    bool preloadMovieSkip = GetSceneLoadContext().sceneAssetId == "stage3";
     std::string objectLayoutPath = "Resources/json/3Dobject/stage1.json";
     std::string spriteLayoutPath = "Resources/json/sprite/stage1_sprite.json";
     std::string skyboxPath = GetSceneLoadContext().skyboxPath;
@@ -422,6 +423,7 @@ SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
 
         // ステージ番号が一覧の範囲内なら、対応する配置を採用する。空のSkybox指定もこの段階で補う。
         if (stageIndex >= 0 && stageIndex < static_cast<std::int32_t>(stages.size())) {
+            preloadMovieSkip = stages[stageIndex].id == "stage3";
             objectLayoutPath = stages[stageIndex].levelPath;
             spriteLayoutPath = stages[stageIndex].spritePath;
 
@@ -434,6 +436,11 @@ SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
     // 配置JSONと常設HUDは生成の前提です。ステージごとのSpriteは上で解決したパスを使います。
     manifest.AddObjectLayout(objectLayoutPath);
     manifest.AddSpriteLayout(spriteLayoutPath);
+    // ステージ3だけ、初回の入場カットより先に確認画面と選択色を読み込む。
+    if (preloadMovieSkip) {
+        manifest.AddSpriteLayout("Resources/json/sprite/stage3MovieSkip.json");
+        manifest.AddTexture("Resources/sprite/ui/settings/settings_footer_button_selected.png");
+    }
     manifest.AddSpriteLayout("Resources/json/sprite/gameplayHUD.json");
     manifest.AddSpriteLayout("Resources/json/sprite/controlsGuide.json");
     manifest.AddJson("Resources/json/animator/player_slime.json");
@@ -812,6 +819,7 @@ void GamePlayScene::OnActivated() {
 
 // ステージゲートのシーン参照を外し、Controllerへ通知した後に所有物と共通ランタイムを片付ける。
 void GamePlayScene::Finalize() {
+    movieSkip_.reset();
     GimmickStageGate::ResetSceneEntries(*this);
     // Controllerを生成済みなら、依存するシーン資源を破棄する前に終了を通知する。
     if (sceneController_) {
@@ -928,6 +936,11 @@ void GamePlayScene::LoadCurrentStageSpritesAndView(const StageData& currentStage
 }
 
 void GamePlayScene::InitializeGameplayOverlays() {
+    // ステージ3の本編だけムービー用のレイアウトをロードする。
+    if (StageManager::GetInstance()->GetCurrentStage().id == "stage3") {
+        movieSkip_ = std::make_unique<SkipConfirmationOverlay>();
+        movieSkip_->Initialize(*this, "Resources/json/sprite/stage3MovieSkip.json");
+    }
     // プレイヤー参照と SpriteCommon が揃ってから操作ガイドとメニューを作る。
     pauseGuideSession_ = false;
     pausePageSliding_ = false;
@@ -960,40 +973,14 @@ void GamePlayScene::InitializeGameplayOverlays() {
 }
 
 void GamePlayScene::ApplyGoalCrownState() {
-    // 保存済みのクリア状態でゴールの王冠を色分けする。配置一覧がなければ終了する。
+    // 待機素材の適用前に、ゴール配置に残る旧エミッターを解除する。
     if (!objectManager_) {
         return;
     }
 
-    const std::int32_t stageIndex = StageManager::GetInstance()->GetCurrentStageIndex();
-    const bool isCleared = GameDataManager::GetInstance()->IsStageCleared(stageIndex);
-
     for (auto& object : objectManager_->GetObjects()) {
-        // 実体がありゴールイベントを持つObjectだけ、既存の粒子指定と見た目を差し替える。
-        if (!object || object->GetEventType() != EventType::kGoal) {
-            continue;
-        }
-
-        object->SetGpuParticleName("");
-
-        // 偽王の報酬はモデルの金属と宝石の配色を、そのまま取得演出まで使う。
-        if (object->GetName() == kFalseKingRewardName) {
-            continue;
-        }
-
-        // クリア済みのステージでは反射を抑えた銀色の王冠にする。
-        if (isCleared) {
-            object->SetTexture("Resources/sprite/common/white.png");
-            object->SetColor({0.48f, 0.52f, 0.58f, 1.0f});
-            object->SetMetallic(0.38f);
-            object->SetRoughness(0.72f);
-            object->SetEnableEnvMap(false);
-            object->SetEmissive(0.42f);
-        } else {
-            // 未クリアのステージでは金色と強い発光で到達目標を示す。
-            object->SetColor({1.0f, 0.78f, 0.22f, 1.0f});
-            object->SetEmissive(1.65f);
-        }
+        // ゴールの粒子は演出素材から発生させるため、配置時の自動エミッターを外す。
+        if (object && object->GetEventType() == EventType::kGoal) object->SetGpuParticleName("");
     }
 }
 
@@ -1127,7 +1114,7 @@ void GamePlayScene::FinalizeGameplayResources() {
     // 通常ゴールの再生を完了扱いにせず停止し、専用カメラへ移す前の入力設定を復元する。
     goalCinematicPlayer_.Stop(false);
     goalCinematicPlayer_.RestorePresentationCamera();
-    goalCinematicTimelineLoaded_ = false;
+    goalTimelineClock_ = {};
     RestoreGoalPresentationCameraInput();
     goalPresentationCamera_.reset();
     goalCameraSnapshotValid_ = false;
@@ -1144,7 +1131,6 @@ void GamePlayScene::FinalizeGameplayResources() {
 
     // 単独で所有するリザルト・操作案内のSpriteとOverlayを順に解放する。
     saveIndicatorOverlay_.reset();
-    goalOverlayLandingRipple_.reset();
     goalOverlayReturnPrompt_.reset();
     goalOverlayReturnGlyph_.reset();
     goalOverlayResultPanel_.reset();
@@ -1169,7 +1155,7 @@ void GamePlayScene::FinalizeGameplayResources() {
     // 再入場時にゴール中の状態や前の王冠参照から再開しないよう、計測と関連フラグを戻す。
     goalPresentationState_ = GoalPresentationState::kInactive;
     goalWasStageCleared_ = false;
-    goalPresentationTimer_.Start();
+    goalPresentationTimer_.Stop();
     goalStarEmitTimer_ = 0.0f;
     goalBurstEmitTimer_ = 0.0f;
     goalPlayerSnapshotValid_ = false;

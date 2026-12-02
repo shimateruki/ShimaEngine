@@ -62,6 +62,10 @@ class GimmickStageGate : public BaseGimmick {
 
     // このゲートの進入演出がアクティブならtrue。
     bool IsEntryPresentationActive() const { return entryPresentation_.IsActive(); }
+    // 実行中の進入だけを通常のシーン遷移に渡し、二重要求を防ぐ。
+    void SkipSceneEntry() {
+        if (entryPresentation_.IsActive() && !transitionQueued_) TriggerTransition();
+    }
     // 進入演出が持つ現在の進行率を返す。
     float GetEntryPresentationProgress() const { return entryPresentation_.GetProgress(); }
 

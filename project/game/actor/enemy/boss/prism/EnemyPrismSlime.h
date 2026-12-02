@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/enemy/combat/EnemyAttackSelection.h"
 
 #include "BaseEnemy.h"
@@ -285,6 +286,12 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 予備動作、攻撃、硬直の順に更新し、終了後に再配置へ移ります。
     void UpdateAttack(float deltaTime, const engine::Vector3& direction, float distance);
 
+    // 残り時間を減らす前の値で照準の固定を判断し、予兆の更新へ渡す。
+    void UpdateAttackWindup(float deltaTime, const engine::Vector3& direction, float distance);
+
+    // 硬直の残り秒数を進め、終了したら技を片付けて再配置を始める。
+    void UpdateAttackRecovery(float deltaTime);
+
     /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
     void UpdateAttackPattern(AttackState phase, float deltaTime);
 
@@ -533,7 +540,7 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     uint32_t encounterCollisionMask_ = 0; // 登場待機中に無効化する前の衝突マスク。
 
     // 登場演出で材質を切り替える前に退避した材質番号。
-    std::int32_t encounterMaterialType_ = 27;
+    engine::MaterialType encounterMaterialType_ = engine::MaterialType::kPrismCrystal;
 
     // 登場を開始してからの経過秒数。演出時間で割って進捗を求める。
     float encounterTimer_ = 0.0f;

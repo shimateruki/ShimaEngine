@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "d9e448d962c3597987c95c950f8173d6",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_coastal_terrace/CoastalTerrace_Checkpoint.obj",
+  "version": 1
+}

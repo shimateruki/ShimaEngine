@@ -78,24 +78,13 @@ void EnemyGiantSlime::Update(float deltaTime) {
 
     UpdateTimers(deltaTime);
 
-    // 攻撃ジャンプの下降中に接地したら、次の状態を処理する前に着地衝撃を発生させます。
-    if (state_ == State::kAirborne && IsGrounded() && GetVelocity().y <= 0.5f) {
-        BeginLandingRecovery();
-    }
+    // 接地したフレームは着地衝撃を先に確定し、この後の状態更新で硬直を始める。
+    CheckJumpLanding();
 
     engine::Vector3 direction = {0.0f, 0.0f, 1.0f};
     float distance = 9999.0f;
     UpdateTargetFacing(direction, distance);
     UpdateBossTargetEngagement(distance);
-
-    // 待機中の気付きは溜めに先行させ、見た目と共通物理だけを進めます。
-    if (state_ == State::kIdle && UpdateNoticeReaction(deltaTime, distance, GetDetectionRange(), direction)) {
-        SetVelocity({0.0f, GetVelocity().y, 0.0f});
-        ApplySlimeAnimation(deltaTime);
-        SyncGroundCollisionRadius();
-        BaseEnemy::Update(deltaTime);
-        return;
-    }
 
     // このフレームの行動と見た目を確定してから、判定の半径と共通物理を更新する。
     UpdateStateMachine(deltaTime, direction, distance);
@@ -206,6 +195,13 @@ void EnemyGiantSlime::UpdateTimers(float deltaTime) {
     }
 }
 
+void EnemyGiantSlime::CheckJumpLanding() {
+    // ジャンプ攻撃の接地を捉え、その場で衝撃波と硬直を始める。
+    if (state_ == State::kAirborne && IsGrounded() && GetVelocity().y <= 0.5f) {
+        BeginLandingRecovery();
+    }
+}
+
 void EnemyGiantSlime::UpdateTargetFacing(engine::Vector3& direction, float& distance) {
     // 高低差は照準に含めず、交戦前は索敵範囲に入った対象だけへ向きを変える。
     // 対象を取得できる場合だけ、水平方向と距離を更新する。
@@ -223,9 +219,7 @@ void EnemyGiantSlime::UpdateTargetFacing(engine::Vector3& direction, float& dist
 }
 
 void EnemyGiantSlime::UpdateStateMachine(float deltaTime, const engine::Vector3& direction, float distance) {
-    // 滞空中は着地予測地点を表示し、落下時間に合わせて警告を一度だけ強める。
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kJumpPressAttackId);
-
+    // 着地判定後の状態に対応する行動を、このフレームで一度だけ進める。
     switch (state_) {
     case State::kChargeJump:
         // 跳躍前の溜めと踏み切りへの移行を UpdateJumpCharge() へ渡す。
@@ -238,24 +232,8 @@ void EnemyGiantSlime::UpdateStateMachine(float deltaTime, const engine::Vector3&
         break;
 
     case State::kAirborne:
-        // 予測した着地点を表示し、下降中だけ着地までの時間から警告を強調する。
-        // 警告をまだ出しておらず、下降速度が十分になった場合だけ残りの着地時間を見積もる。
-        if (!landingWarningTriggered_ && GetVelocity().y < -0.1f) {
-            const float height = (std::max)(0.0f, GetWorldPosition().y - landingTelegraphPosition_.y);
-            const float fallSpeed = (std::max)(1.0f, -GetVelocity().y);
-            const float estimatedTimeToLanding = height / fallSpeed;
-
-            // 見積もった残り時間が先行秒以下か、予告地点との高低差が0.65以下なら警告を強める。
-            if (estimatedTimeToLanding <= attack.warningLeadTime || height <= 0.65f) {
-                TriggerAttackTelegraphCue({1.0f, 0.32f, 0.78f, 1.0f});
-                landingWarningTriggered_ = true;
-            }
-        }
-
-        // 着地の警告は地表に置き、跳躍中の本体のアニメーションは別に進める。
-        ShowAttackTelegraphCircle(HitEffectDirector::ResolveGroundEffectPosition(landingTelegraphPosition_),
-                                  attack.radius, 1.0f, {1.0f, 0.36f, 0.82f, 0.82f});
-        ApplySlimeAnimation(deltaTime);
+        // 滞空中は着地予告と本体の姿勢を更新する。
+        UpdateAirborneState(deltaTime);
         break;
 
     case State::kIdle:
@@ -268,6 +246,13 @@ void EnemyGiantSlime::UpdateStateMachine(float deltaTime, const engine::Vector3&
 
 // 接地中に次の攻撃または小跳びを選び、空中では現在のアニメーションだけ進める。
 void EnemyGiantSlime::UpdateIdleState(float deltaTime, const engine::Vector3& direction, float distance) {
+    // 待機中の気付きが続く間は、見た目だけを進めて溜めや小跳びの選択を見送る。
+    if (state_ == State::kIdle && UpdateNoticeReaction(deltaTime, distance, GetDetectionRange(), direction)) {
+        SetVelocity({0.0f, GetVelocity().y, 0.0f});
+        ApplySlimeAnimation(deltaTime);
+        return;
+    }
+
     const EnemyAttackDefinition& attack = GetAttackDefinition(kJumpPressAttackId);
 
     // 足が地面についている間は、前の移動を減衰させてから次の行動を選ぶ。
@@ -314,6 +299,28 @@ void EnemyGiantSlime::UpdateIdleState(float deltaTime, const engine::Vector3& di
         }
     }
 
+    ApplySlimeAnimation(deltaTime);
+}
+
+void EnemyGiantSlime::UpdateAirborneState(float deltaTime) {
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kJumpPressAttackId);
+    // 予測した着地点を表示し、下降中だけ着地までの時間から警告を強調する。
+    // 警告をまだ出しておらず、下降速度が十分になった場合だけ残りの着地時間を見積もる。
+    if (!landingWarningTriggered_ && GetVelocity().y < -0.1f) {
+        const float height = (std::max)(0.0f, GetWorldPosition().y - landingTelegraphPosition_.y);
+        const float fallSpeed = (std::max)(1.0f, -GetVelocity().y);
+        const float estimatedTimeToLanding = height / fallSpeed;
+
+        // 見積もった残り時間が先行秒以下か、予告地点との高低差が0.65以下なら警告を強める。
+        if (estimatedTimeToLanding <= attack.warningLeadTime || height <= 0.65f) {
+            TriggerAttackTelegraphCue({1.0f, 0.32f, 0.78f, 1.0f});
+            landingWarningTriggered_ = true;
+        }
+    }
+
+    // 着地の警告は地表に置き、跳躍中の本体のアニメーションは別に進める。
+    ShowAttackTelegraphCircle(HitEffectDirector::ResolveGroundEffectPosition(landingTelegraphPosition_),
+                              attack.radius, 1.0f, {1.0f, 0.36f, 0.82f, 0.82f});
     ApplySlimeAnimation(deltaTime);
 }
 

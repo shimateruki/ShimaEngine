@@ -1,4 +1,5 @@
 ﻿#define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "GimmickCopyMemoryStation.h"
 #include "Easing.h"
@@ -36,9 +37,6 @@ constexpr float kCoreVisualScale = 0.92f;
 constexpr float kSelectionCooldown = 0.28f;
 constexpr float kPulseDuration = 0.85f;
 
-// 内部のコアモデルは特殊材質用の描画対象としてシーンへ登録しないため、
-// 台座にコアが一つ・三つ・四つのいずれでも、見本は通常PBRで描く。
-constexpr std::int32_t kCorePreviewMaterialType = 0;
 constexpr const char* kActivationCue = "shared/copy_memory_station_activate_cue";
 } // namespace
 
@@ -54,7 +52,7 @@ void GimmickCopyMemoryStation::Initialize(engine::Object3DCommon* common, const 
     SetStatic(false);
     SetCastShadow(true);
     SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-    SetMaterialType(0);
+    SetMaterialType(engine::MaterialType::kStandard);
     SetEmissive(0.50f);
     SetEnableEnvMap(true);
     SetEnvIntensity(0.35f);
@@ -93,7 +91,8 @@ void GimmickCopyMemoryStation::Initialize(engine::Object3DCommon* common, const 
         coreVisuals_[index]->SetColliderType(engine::ColliderType::kNone);
         coreVisuals_[index]->SetCollisionAttribute(0);
         coreVisuals_[index]->SetCollisionMask(0);
-        coreVisuals_[index]->SetMaterialType(kCorePreviewMaterialType);
+        // コアは特殊材質パスに登録しないため、通常のPBRで能力の見本を描く。
+        coreVisuals_[index]->SetMaterialType(engine::MaterialType::kStandard);
 
         // 通常のステージ照明を使い、暗い影に沈まず能力色を読める状態にします。
         coreVisuals_[index]->SetSelectedLighting(2);
@@ -544,7 +543,7 @@ void GimmickCopyMemoryStation::ConfigureCore(size_t index, const std::string& en
 
     // モデルの能力色と明るい記号を、そのまま読みやすく表示します。
     core->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-    core->SetMaterialType(kCorePreviewMaterialType);
+    core->SetMaterialType(engine::MaterialType::kStandard);
     core->SetIsVisible(true);
 }
 

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/graphics/effect/VfxAssetPath.h"
 #include "CopyAbilitySupport.h"
@@ -275,7 +276,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
         auto visual = std::make_unique<engine::Object3D>();
         visual->Initialize(scene->GetObject3DCommon());
         visual->SetModel(model);
-        visual->SetMaterialType(0);
+        visual->SetMaterialType(engine::MaterialType::kStandard);
         visual->SetBlendMode(BlendMode::kNone);
         visual->SetColliderType(engine::ColliderType::kNone);
         visual->SetCollisionAttribute(0);
@@ -292,7 +293,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
         // 元になる面を生成できなければ、材質や回転の設定は行わない。
         if (!portal) return {};
         // 背景の照明に左右されない発光ゲートを作り、姿勢はクォータニオンで合わせる。
-        portal->SetMaterialType(22);
+        portal->SetMaterialType(engine::MaterialType::kGatePortal);
         portal->SetBlendMode(BlendMode::kNormal);
         portal->SetEnableLighting(false);
         portal->SetEmissive(2.5f);
@@ -461,8 +462,8 @@ class CrownCopyAbility final : public ICopyAbilitySession {
             return true;
         const auto direction = Unit(shot.velocity);
         // 一斉命中時も金属の輪郭が残るよう、ボスの強い発光は最大溜めの中央だけに使います。
-        if (shot.isFullChargeCenter && shot.visual->GetMaterialType() != 4) {
-            shot.visual->SetMaterialType(4);
+        if (shot.isFullChargeCenter && shot.visual->GetMaterialType() != engine::MaterialType::kDissolve) {
+            shot.visual->SetMaterialType(engine::MaterialType::kDissolve);
             shot.visual->SetBlendMode(BlendMode::kNormal);
             shot.visual->SetColor({1, 1, 1, 1});
             shot.visual->SetEmissive(1.35f);

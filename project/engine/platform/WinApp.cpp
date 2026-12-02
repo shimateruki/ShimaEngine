@@ -7,11 +7,100 @@
 #include <DirectXCommon.h>
 #include "json.hpp"
 #include <fstream>
+#include <utility>
 
 
 #pragma comment(lib, "winmm.lib")
 #ifdef USE_IMGUI
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+#endif
+
+#ifndef USE_IMGUI
+namespace {
+// 配布版の単一ウィンドウで、シーンの要求と手動解除を別々に保持する。
+struct GameplayCursorState {
+    bool requested = false;
+    bool manuallyReleased = false;
+    bool altTapPending = false;
+    bool captured = false;
+    bool allowsMouseLook = false;
+    bool discardNextMouseDelta = false;
+    RECT clip{};
+};
+GameplayCursorState cursorState;
+
+// 単押しが確定するのはAltを離した時。ほかのキーや画面切り替えに使われたAltは消費しない。
+void UpdateAltTap(UINT msg, WPARAM key, LPARAM keyFlags) {
+    constexpr LPARAM kExtendedKey = 1L << 24;
+    constexpr LPARAM kPreviouslyDown = 1L << 30;
+    const bool leftAlt = key == VK_MENU && (keyFlags & kExtendedKey) == 0;
+
+    // 押下中に別のキーが押された場合は、Alt+TabやAlt+F4などの組み合わせとして扱う。
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+        if (!leftAlt) {
+            cursorState.altTapPending = false;
+        } else if ((keyFlags & kPreviouslyDown) == 0) {
+            // メニュー操作中と、すでに別の修飾キーが押されている場合は切り替えを予約しない。
+            cursorState.altTapPending = cursorState.requested &&
+                GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_SHIFT) >= 0 &&
+                GetKeyState(VK_RMENU) >= 0 && GetKeyState(VK_LWIN) >= 0 && GetKeyState(VK_RWIN) >= 0;
+        }
+        return;
+    }
+
+    // Altだけで押して離したことを確認してから、カメラ操作とポインター操作を切り替える。
+    if (leftAlt && std::exchange(cursorState.altTapPending, false)) {
+        cursorState.manuallyReleased = !cursorState.manuallyReleased;
+    }
+}
+
+// フォーカスとシーンの要求からOSのカーソル状態を更新する。捕捉矩形はスクリーン座標。
+void ApplyGameplayCursor(HWND hwnd) {
+    RECT clip{};
+    const bool wantsCapture = cursorState.requested && !cursorState.manuallyReleased &&
+        GetForegroundWindow() == hwnd && !IsIconic(hwnd);
+
+    // ポインターを表示する場面では座標に触れず、捕捉時だけクライアント矩形を画面座標へ変換する。
+    bool capture = false;
+    if (wantsCapture && GetClientRect(hwnd, &clip) && !IsRectEmpty(&clip)) {
+        POINT topLeft{clip.left, clip.top};
+        POINT bottomRight{clip.right, clip.bottom};
+        if (ClientToScreen(hwnd, &topLeft) && ClientToScreen(hwnd, &bottomRight)) {
+            clip = {topLeft.x, topLeft.y, bottomRight.x, bottomRight.y};
+
+            // フォーカス復帰や表示サイズ変更のときだけOSへ矩形を設定し、座標補正の移動量を捨てる。
+            capture = cursorState.captured && EqualRect(&cursorState.clip, &clip);
+            if (!capture) {
+                capture = ClipCursor(&clip) != FALSE;
+                cursorState.allowsMouseLook = false;
+                cursorState.discardNextMouseDelta = capture;
+            }
+        }
+    }
+
+    // 捕捉の出入りでだけ表示を変更する。別のアプリに移ったときは、このゲームが取得した制限を外す。
+    if (capture != cursorState.captured) {
+        if (!capture) {
+            ClipCursor(nullptr);
+        }
+        cursorState.allowsMouseLook = false;
+        WinApp::SetCursorVisibility(!capture);
+    }
+    cursorState.captured = capture;
+    cursorState.clip = clip;
+}
+
+void ReleaseGameplayCursor() {
+    // フォーカス喪失は同じメッセージ処理内で解除し、復帰まで単押しの予約を持ち越さない。
+    cursorState.altTapPending = false;
+    cursorState.allowsMouseLook = false;
+    if (cursorState.captured) {
+        ClipCursor(nullptr);
+        WinApp::SetCursorVisibility(true);
+        cursorState.captured = false;
+    }
+}
+}
 #endif
 
 // Windowsメッセージを受け取り、ImGui入力、終了要求、リサイズ、カーソル解除を処理する。
@@ -30,14 +119,33 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         WinApp::RequestClose();
         return 0;
 
-    // アクティブ状態が変わったときに、他のウィンドウへ操作を渡す準備をする。
+    // 非アクティブへ移るときは、別アプリへポインターを渡す。
     case WM_ACTIVATE:
-        // このウィンドウが非アクティブになった場合だけ、カーソルの移動範囲の制限を解除する。
         if (LOWORD(wparam) == WA_INACTIVE) {
+#ifdef USE_IMGUI
             ClipCursor(nullptr);
+#else
+            ReleaseGameplayCursor();
+#endif
         }
-
         break;
+
+#ifndef USE_IMGUI
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        // Altの単押しを記録しつつ、Windowsにもキーを渡して通常のショートカットを維持する。
+        UpdateAltTap(msg, wparam, lparam);
+        break;
+
+    case WM_SYSCOMMAND:
+        // Altだけでシステムメニューを選ぶ通知は、ゲームの単押し操作に使う。
+        if ((wparam & 0xFFF0) == SC_KEYMENU && lparam == 0) {
+            return 0;
+        }
+        break;
+#endif
 
     // ウィンドウの実サイズを更新し、必要なら描画側へ再作成を予約する。
     case WM_SIZE:
@@ -129,7 +237,8 @@ void WinApp::Initialize(const wchar_t* title, std::int32_t width, std::int32_t h
     // まず最大化して表示し、その後に保存済みの解像度・枠なし設定があれば適用する。
     ShowWindow(hwnd_, SW_SHOWMAXIMIZED);
 
-    // 保存済み表示設定のみ起動時に反映。破損した設定では従来の起動を維持します。
+    // 有効な保存済み表示設定を優先し、使えない場合はビルド構成ごとの初期表示を使う。
+    [[maybe_unused]] bool appliedDisplay = false;
     try {
         std::ifstream file("Resources/json/user_config.json");
         nlohmann::json config;
@@ -137,10 +246,17 @@ void WinApp::Initialize(const wchar_t* title, std::int32_t width, std::int32_t h
         // 読み取ったJSONにdisplayがあれば、保存された解像度と枠なし設定を試す。
         if (file >> config; config.contains("display")) {
             const auto& d = config.at("display");
-            SetDisplayMode(d.value("width", 1280), d.value("height", 720), d.value("borderless", false));
+            appliedDisplay = SetDisplayMode(d.value("width", 1280), d.value("height", 720),
+                d.value("borderless", false));
         }
     } catch (...) {}
-    // 保存値の適用後にクライアント寸法を再取得し、実際の表示サイズを記録する。
+#ifndef USE_IMGUI
+    // 配布版は有効な保存値がなければ、最寄りモニター全体を使う枠なしフルスクリーンで開始する。
+    if (!appliedDisplay) {
+        SetDisplayMode(width, height, true);
+    }
+#endif
+    // 表示設定の適用後にクライアント寸法を再取得し、実際の表示サイズを記録する。
     GetClientRect(hwnd_, &clientRect);
     sWindowWidth = clientRect.right;
     sWindowHeight = clientRect.bottom;
@@ -200,6 +316,11 @@ void WinApp::RestoreDisplayState(const DisplayState& state) {
 // Windowsメッセージを処理し、終了要求が来ていればtrueを返す。
 bool WinApp::Update() {
     MSG msg{};
+#ifndef USE_IMGUI
+    // シーン更新後に捕捉した場合も、その直後に取得する移動量を読み捨てる。
+    const bool discardMouseDelta = std::exchange(cursorState.discardNextMouseDelta, false);
+    cursorState.allowsMouseLook = cursorState.captured && !discardMouseDelta;
+#endif
 
     // 保留中の入力通知をまとめて配送し、ImGuiの入力遅延を防ぐ。
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -212,25 +333,9 @@ bool WinApp::Update() {
         DispatchMessage(&msg);
     }
 
-    // カーソルを中央へ戻す設定が有効で、一時停止もされていない場合だけ固定を検討する。
-    if (isCursorLocked_ && !cursorRecenteringSuppressed_) {
-        // このウィンドウがアクティブな場合だけ位置を戻し、他のアプリの操作に干渉しない。
-        if (GetActiveWindow() == hwnd_) {
-            RECT clientRect;
-            GetClientRect(hwnd_, &clientRect);
-
-            // クライアント領域の中央をピクセル単位で求める。
-            POINT center = {
-                (clientRect.right - clientRect.left) / 2,
-                (clientRect.bottom - clientRect.top) / 2
-            };
-
-            // 画面座標へ変換し、カーソルをウィンドウの中央へ戻す。
-            ClientToScreen(hwnd_, &center);
-            SetCursorPos(center.x, center.y);
-        }
-    }
-
+#ifndef USE_IMGUI
+    ApplyGameplayCursor(hwnd_);
+#endif
     return false;
 }
 
@@ -270,34 +375,17 @@ void WinApp::SetCursorVisibility(bool isVisible) {
 // カーソルをウィンドウのクライアント領域内へ制限するか解除する。
 
 
-void WinApp::SetCursorClipping(bool isClipping) {
-    isCursorClipping_ = isClipping;
-
-    // カーソル制限が要求された場合は、クライアント領域に可動範囲を設定する。
-    if (isClipping) {
-        RECT rect;
-        GetClientRect(hwnd_, &rect);
-
-        // ClipCursor()に渡せる画面座標へ、可動範囲の左上と右下を変換する。
-        POINT topLeft = { rect.left, rect.top };
-        POINT bottomRight = { rect.right, rect.bottom };
-        ClientToScreen(hwnd_, &topLeft);
-        ClientToScreen(hwnd_, &bottomRight);
-
-        rect.left = topLeft.x;
-        rect.top = topLeft.y;
-        rect.right = bottomRight.x;
-        rect.bottom = bottomRight.y;
-
-        ClipCursor(&rect);
+#ifndef USE_IMGUI
+void WinApp::SetGameplayCursorRequested(bool requested) {
+    // 場面が変わったときにAltを押し続けていても、メニュー上で離した入力は切り替えに使わない。
+    if (!requested) {
+        cursorState.altTapPending = false;
     }
-    // カーソル制限を解除する指定なら、Windowsへ制限範囲なしを渡す。
-    else {
-        ClipCursor(nullptr);
-    }
+    cursorState.requested = requested;
+    ApplyGameplayCursor(hwnd_);
 }
 
-void WinApp::SetCursorLocked(bool isLocked) {
-    // 毎フレームカーソルを画面中央へ戻すロック状態を切り替える。
-    isCursorLocked_ = isLocked;
+bool WinApp::AllowsMouseLook() {
+    return cursorState.allowsMouseLook;
 }
+#endif

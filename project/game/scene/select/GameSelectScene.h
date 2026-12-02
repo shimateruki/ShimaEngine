@@ -67,6 +67,7 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
 
     /// <summary>プレイヤー、ゲート、解放演出、帰還演出を更新する。</summary>
     void Update(float deltaTime) override;
+    bool WantsMouseLook() const override;
 
     /// <summary>ステージ選択画面のUI状態を更新する。</summary>
     void UpdateUi();

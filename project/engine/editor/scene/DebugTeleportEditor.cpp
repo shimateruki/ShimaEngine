@@ -6,6 +6,7 @@
 #include "SceneManager.h"
 #include "imgui.h"
 #include "json.hpp"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -41,6 +42,10 @@ void DebugTeleportEditor::Finalize() {
     pointsByScene_.clear();
     activeKey_.clear();
     status_.clear();
+    checkpoints_.clear();
+    selectedCheckpointId_.clear();
+    checkpointScene_ = nullptr;
+    lastDrawFrame_ = -2;
 }
 
 std::vector<DebugTeleportEditor::Point>& DebugTeleportEditor::GetPoints(const std::string& key, BaseScene& scene) {
@@ -87,6 +92,70 @@ bool DebugTeleportEditor::SavePoints(const std::string& key, const std::vector<P
     return jsonFile::UpdateObject(kStatePath, {{key, std::move(entries)}});
 }
 
+std::optional<engine::Vector3> DebugTeleportEditor::GetSelectedCheckpointPosition() const {
+    if (!scenes_ || scenes_->IsTransitioning() || checkpointScene_ != scenes_->GetCurrentScene() ||
+        selectedCheckpointId_.empty()) {
+        return std::nullopt;
+    }
+    const auto chosen = std::ranges::find(checkpoints_, selectedCheckpointId_, &Checkpoint::id);
+    return chosen == checkpoints_.end() ? std::nullopt : std::optional{chosen->start.position};
+}
+
+void DebugTeleportEditor::DrawCheckpoints(BaseScene& scene, bool refresh) {
+    if (!binding_.checkpoints || !binding_.moveToCheckpoint) return;
+
+    const bool playing = scenes_->IsPlaying();
+    // 実際の復活先は、一覧で選んだ移動先とは別にゲーム中の Player から読む。
+    if (playing && binding_.currentRespawn) {
+        if (const auto respawn = binding_.currentRespawn(scene)) {
+            ImGui::Text("現在の復活先: %s", respawn->name.c_str());
+            ImGui::TextDisabled("XYZ  %.2f / %.2f / %.2f", respawn->position.x, respawn->position.y, respawn->position.z);
+        }
+    }
+
+    if (ImGui::Button("チェックポイント一覧を更新")) refresh = true;
+    if (refresh) {
+        // 開き直しや明示更新のときだけ配置を調べ、削除済みの選択を解除する。
+        checkpoints_ = binding_.checkpoints(scene);
+        checkpointScene_ = &scene;
+        if (std::ranges::find(checkpoints_, selectedCheckpointId_, &Checkpoint::id) == checkpoints_.end()) {
+            selectedCheckpointId_.clear();
+        }
+    }
+
+    for (const auto& point : checkpoints_) {
+        ImGui::PushID(point.id.c_str());
+        const std::string label = std::string(point.isVolume ? "[範囲] " : "[旗] ") + point.start.name;
+        if (ImGui::Selectable(label.c_str(), point.id == selectedCheckpointId_)) selectedCheckpointId_ = point.id;
+        ImGui::PopID();
+    }
+    const auto selected = std::ranges::find(checkpoints_, selectedCheckpointId_, &Checkpoint::id);
+    if (selected == checkpoints_.end()) {
+        ImGui::TextDisabled(checkpoints_.empty() ? "配置済みのチェックポイントはありません。" : "チェックポイントを選択してください。");
+        return;
+    }
+
+    ImGui::Text("選択中: %s", selected->start.name.c_str());
+    const auto& p = selected->start.position;
+    ImGui::TextDisabled("XYZ  %.2f / %.2f / %.2f", p.x, p.y, p.z);
+
+    const char* action = playing ? "このチェックポイントへワープ" : "このチェックポイントから開始";
+    if (ImGui::Button(action)) {
+        // 再生中は Play を続け、停止中は通常の Play 開始後に移動要求を処理する。
+        if (binding_.moveToCheckpoint(scene, selected->id)) {
+            status_ = playing ? "次のゲーム更新でワープします。" : "選んだチェックポイントから開始します。";
+            EditorManager::GetInstance()->SetSelectedObject(this);
+        } else {
+            status_ = "移動できません。一覧を更新して配置と現在の状態を確認してください。";
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("選択を解除")) {
+        selectedCheckpointId_.clear();
+        status_.clear();
+    }
+}
+
 void DebugTeleportEditor::DrawImGui() {
     // 遷移中のSceneや移動を提供しないSceneへ要求を出さないようにします。
     if (!scenes_ || scenes_->IsTransitioning() || !binding_.sceneKey || !binding_.request) {
@@ -103,9 +172,24 @@ void DebugTeleportEditor::DrawImGui() {
     const auto& context = scenes_->GetActiveSceneLoadContext();
     const std::string key = context.IsSceneAsset() ? "asset:" + context.sceneAssetId : runtimeKey;
     // シーンを切り替えた場合は、前のシーンに出した保存・移動の結果を消す。
-    if (key != activeKey_) {
+    const bool sceneChanged = key != activeKey_;
+    if (sceneChanged) {
         activeKey_ = key;
         status_.clear();
+        checkpoints_.clear();
+        selectedCheckpointId_.clear();
+        checkpointScene_ = nullptr;
+    }
+    const int frame = ImGui::GetFrameCount();
+    const bool reopened = lastDrawFrame_ + 1 != frame;
+    lastDrawFrame_ = frame;
+
+    if (ImGui::CollapsingHeader("チェックポイント", ImGuiTreeNodeFlags_DefaultOpen)) {
+        DrawCheckpoints(*scene, sceneChanged || reopened || checkpointScene_ != scene);
+    }
+    if (!ImGui::CollapsingHeader("登録済みのデバッグ移動地点")) {
+        if (!status_.empty()) ImGui::TextUnformatted(status_.c_str());
+        return;
     }
     auto& points = GetPoints(key, *scene);
 
@@ -170,7 +254,7 @@ void DebugTeleportEditor::DrawImGui() {
         }
         ImGui::PopID();
     }
-    ImGui::TextDisabled("停止中は再生を開始してから移動します。");
+    ImGui::TextDisabled("停止中に移動を押すと、Play を開始してから移動します。");
     // 保存や移動の結果が残っている場合だけ、操作欄の下に表示する。
     if (!status_.empty()) ImGui::TextUnformatted(status_.c_str());
 }

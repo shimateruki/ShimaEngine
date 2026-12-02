@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "15eec5c821082ed1e9bb94b117aab94e",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_vegetation.obj",
+  "version": 1
+}

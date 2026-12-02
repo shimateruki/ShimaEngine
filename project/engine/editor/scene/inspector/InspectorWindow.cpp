@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/editor/assets/JsonAssetBrowser.h"
 #include "engine/editor/scene/inspector/InspectorWindow.Internal.h"
@@ -713,25 +714,26 @@ void InspectorWindow::Draw() {
                                          "箱型の草地 PBR (Solid Terrain)"
                 };
 
-                std::int32_t currentMatType = selectedObject->GetMaterialType();
+                int currentMatType = ToMaterialId(selectedObject->GetMaterialType());
                 // 未知の材質番号では Combo の配列外を参照しないよう標準材質へ表示を戻す。
                 if (currentMatType < 0)
-                    currentMatType = 0;
-                if (currentMatType > 36)
-                    currentMatType = 0;
+                    currentMatType = ToMaterialId(engine::MaterialType::kStandard);
+                if (currentMatType > ToMaterialId(engine::MaterialType::kSolidTerrain))
+                    currentMatType = ToMaterialId(engine::MaterialType::kStandard);
                 // 材質の種類を変更すると、一括対象の材質を揃え、後続の専用欄も選んだ種類へ切り替える。
                 if (ImGui::Combo(ICON_FA_PAINT_BRUSH " 質感 (Material Type)", &currentMatType, matTypes, IM_ARRAYSIZE(matTypes))) {
                     for (engine::Object3D* object : inspectorTargets) {
                         if (!object)
                             continue;
-                        object->SetMaterialType(currentMatType);
+                        object->SetMaterialType(static_cast<engine::MaterialType>(currentMatType));
                     }
 
                     MarkInspectorTargetsDirty(editor_, inspectorTargets);
                     isGraphicsChanged = true;
                 }
 
-                if (currentMatType == 32) {
+                auto material = static_cast<engine::MaterialType>(currentMatType);
+                if (material == engine::MaterialType::kMeadowPath) {
                     // 専用材質では EnvIntensity を道の幅として解釈する。共通PBR項目と意味が異なる。
                     float pathWidth = selectedObject->GetEnvIntensity();
 
@@ -746,7 +748,7 @@ void InspectorWindow::Draw() {
                     }
                 }
 
-                if (currentMatType == 30 || currentMatType == 31) {
+                if (material == engine::MaterialType::kAnimatedGrass || material == engine::MaterialType::kAnimatedFoliage) {
                     // 草・樹木では同じ保存フィールドを風揺れの強さとして使う。
                     float wind = selectedObject->GetEnvIntensity();
 
@@ -763,7 +765,7 @@ void InspectorWindow::Draw() {
                     ImGui::TextWrapped("根元を固定して葉先だけ揺らします。色・スケールで草の色と丈を調整できます。");
                 }
 
-                if (currentMatType == 36) {
+                if (material == engine::MaterialType::kSolidTerrain) {
                     // 箱型地形の道は上面の材質で描き、板を追加せず幅を調整します。
                     // 格納されるのは道の半幅です。編集欄では全幅を表示し、書き戻し時に半分へ変換します。
                     float pathWidth = selectedObject->GetEnvIntensity() * 2.0f;
@@ -779,7 +781,7 @@ void InspectorWindow::Draw() {
                 }
 
                 // 標準と地形系PBR材質では、金属度・粗さを通常の意味で一括調整する。
-                if (currentMatType == 0 || (currentMatType >= 29 && currentMatType <= 36)) {
+                if (material == engine::MaterialType::kStandard || (material >= engine::MaterialType::kMeadowTurf && material <= engine::MaterialType::kSolidTerrain)) {
                     float metallic = selectedObject->GetMetallic();
 
                     if (ImGui::SliderFloat("金属度 (Metallic)", &metallic, 0.0f, 1.0f)) {
@@ -806,7 +808,7 @@ void InspectorWindow::Draw() {
                         isGraphicsChanged = true;
                     }
                 }
-                else if (currentMatType == 23) {
+                else if (material == engine::MaterialType::kStylizedTerrain) {
                     // 地形材質は PBR の数値スロットを塗りと凹凸の調整値に転用する。
                     ImGui::Separator();
                     ImGui::TextColored(ImVec4(0.45f, 1.0f, 0.45f, 1.0f), ICON_FA_TREE " --- Stylized Terrain Settings ---");
@@ -861,7 +863,7 @@ void InspectorWindow::Draw() {
 
                     ImGui::TextDisabled("側面の陰影・色面の差・法線マップ強度をまとめて調整します");
                 }
-                else if (currentMatType == 24) {
+                else if (material == engine::MaterialType::kDashPanel) {
                     // ダッシュパネルは代表Objectの粗さ・金属度の数値枠を流速・線密度に使う。
                     ImGui::Separator();
                     ImGui::TextColored(ImVec4(0.35f, 0.95f, 1.0f, 1.0f), ICON_FA_FORWARD " --- Dash Panel Settings ---");
@@ -879,7 +881,7 @@ void InspectorWindow::Draw() {
                         isGraphicsChanged = true;
                     }
                 }
-                else if (currentMatType == 27) {
+                else if (material == engine::MaterialType::kPrismCrystal) {
                     // 結晶材質では反射・分光の調整値を個別の意味で表示する。
                     ImGui::Separator();
                     ImGui::TextColored(ImVec4(0.72f, 0.92f, 1.0f, 1.0f), ICON_FA_GEM " --- Prism Crystal Settings ---");
@@ -940,7 +942,7 @@ void InspectorWindow::Draw() {
                 ImGui::TextDisabled("大きい床や壁でPBRテクスチャが伸びる時に使います");
 
                 // ローカルフォグ材質を選び、霧データを取得できた場合だけ色や散乱をそのデータへ反映する。
-                if (currentMatType == 7) {
+                if (material == engine::MaterialType::kLocalFog) {
                     ImGui::Separator();
                     ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.5f, 1.0f), ICON_FA_SMOG " --- Local Fog Settings ---");
                     auto* fogData = selectedObject->GetLocalFogData();
@@ -958,7 +960,7 @@ void InspectorWindow::Draw() {
                     }
                 }
 
-                DrawEffectMaterialSettings(selectedObject, currentMatType, isGraphicsChanged);
+                DrawEffectMaterialSettings(selectedObject, material, isGraphicsChanged);
                 ImGui::Separator();
                 bool enableNormal = selectedObject->GetEnableNormalMap();
 
@@ -1219,7 +1221,7 @@ void InspectorWindow::Draw() {
 
                         if (ImGui::Button(ICON_FA_MAGIC " 2.5D用に整える", ImVec2(-1, 28))) {
                             ConfigureSpriteCardObject(selectedObject);
-                            currentMatType = 0;
+                            material = engine::MaterialType::kStandard;
                             isGraphicsChanged = true;
                         }
 
@@ -1312,7 +1314,7 @@ void InspectorWindow::Draw() {
                 }
 
                 // アニメ調地形は専用欄で差し色を扱うため、それ以外の材質だけ一般の色欄を表示する。
-                if (currentMatType != 23) {
+                if (material != engine::MaterialType::kStylizedTerrain) {
                     engine::Vector4 color = selectedObject->GetColor();
 
                     if (ImGui::ColorEdit4(ICON_FA_FILL_DRIP " 色 (Color)", &color.x)) {

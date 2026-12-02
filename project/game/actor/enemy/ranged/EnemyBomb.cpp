@@ -351,8 +351,7 @@ void EnemyBomb::UpdateIgnited(float deltaTime) {
     const float scaleRate = 1.0f + offset;
 
     // 見た目のスケールだけを変え、衝突半径を揺らしません。
-    engine::Vector3 targetScale = {managedBaseScale_.x * scaleRate, managedBaseScale_.y * scaleRate,
-                           managedBaseScale_.z * scaleRate};
+    engine::Vector3 targetScale = managedBaseScale_ * scaleRate;
     engine::Vector3 reactionRotation = engine::Vector3::kZero;
     ApplyDamageReactionPose(targetScale, reactionRotation, nullptr, 0.90f);
     SetScale(targetScale);

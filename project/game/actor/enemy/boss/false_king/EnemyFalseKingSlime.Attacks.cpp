@@ -1,4 +1,5 @@
 ﻿#include "game/actor/combat/CombatGroundQuery.h"
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "Easing.h"
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.Internal.h"
@@ -61,7 +62,7 @@ void EnemyFalseKingSlime::SpawnCrownLance(const engine::Vector3& groundPosition,
                                    {1.0f, 1.0f, 1.0f, 1.0f}, battlePhase_ >= 3 ? 1.95f : 1.65f);
     lance.portal =
         CreateRoyalVisual("FalseKing_CrownLancePortal_" + std::to_string(lanceSpawnSerial_), "Gimmicks/portal_surface",
-                          kGatePortalMaterialType,
+                          engine::MaterialType::kGatePortal,
                           battlePhase_ >= 3 ? engine::Vector4{0.94f, 0.30f, 1.0f, 0.94f} : engine::Vector4{1.0f, 0.66f, 0.18f, 0.94f},
                           battlePhase_ >= 3 ? 2.8f : 2.5f);
     // 槍本体は毎フレーム更新に必須です。生成できなければ、射出口も登録せずに中止します。
@@ -195,7 +196,7 @@ void EnemyFalseKingSlime::UpdateCrownLances(float deltaTime) {
         if (impactAge >= lance->impactHoldDuration) {
             // 消散率0と1で発光の加算を0にし、中間の0.5だけ加算を最大にします。
             const float edgePeak = 1.0f - std::abs(dissolveProgress * 2.0f - 1.0f);
-            lance->visual->SetMaterialType(4);
+            lance->visual->SetMaterialType(engine::MaterialType::kDissolve);
             lance->visual->SetBlendMode(BlendMode::kNormal);
             lance->visual->SetEmissive(1.65f + edgePeak * 1.35f);
             lance->visual->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
@@ -474,7 +475,7 @@ void EnemyFalseKingSlime::SpawnRoyalBeams(bool dominionPattern) {
         beam.visual = CreateRoyalMesh("FalseKing_RoyalBeam_" + std::to_string(index), kRoyalBeamModel,
                                       {1.0f, 1.0f, 1.0f, 1.0f}, dominionPattern ? 2.1f : 1.75f);
         beam.glow =
-            CreateRoyalVisual("FalseKing_RoyalBeamGlow_" + std::to_string(index), "Primitives/cube", kLaserMaterialType,
+            CreateRoyalVisual("FalseKing_RoyalBeamGlow_" + std::to_string(index), "Primitives/cube", engine::MaterialType::kLaser,
                               dominionPattern ? engine::Vector4{0.82f, 0.16f, 1.0f, 0.38f} : engine::Vector4{1.0f, 0.62f, 0.08f, 0.38f},
                               dominionPattern ? 2.2f : 1.8f);
         // 本体が無いビームは、描画と命中判定の対象に登録しません。
@@ -569,7 +570,7 @@ void EnemyFalseKingSlime::UpdateRoyalBeams(float deltaTime) {
 }
 
 std::unique_ptr<engine::Object3D> EnemyFalseKingSlime::CreateRoyalVisual(const std::string& name, const std::string& model,
-                                                                 std::int32_t materialType, const engine::Vector4& color,
+                                                                 engine::MaterialType materialType, const engine::Vector4& color,
                                                                  float emissive) const {
     // 特殊材質の演出物には衝突を付けず、実ダメージは攻撃側の時刻処理で管理します。
     // 描画オブジェクトの初期化に必要な共通部がない場合は生成失敗を返します。
@@ -600,8 +601,8 @@ std::unique_ptr<engine::Object3D> EnemyFalseKingSlime::CreateRoyalVisual(const s
     // 特殊材質のパラメータを取得できたときだけ、王冠と衝撃波で波や流れの強さを切り替えます。
     if (engine::MeshRenderer* renderer = visual->GetMeshRenderer()) {
         if (engine::MeshRenderer::WaterParamForGpu* parameter = renderer->GetWaterParamData()) {
-            const bool shockwave = materialType == kShockwaveMaterialType;
-            const bool crown = materialType == kCrownMaterialType;
+            const bool shockwave = materialType == engine::MaterialType::kShockwave;
+            const bool crown = materialType == engine::MaterialType::kCrownUnlock;
             parameter->waveSpeed = shockwave ? 2.0f : 3.1f;
             parameter->waveHeight = shockwave ? 0.18f : 0.34f;
             parameter->waveFrequency = shockwave ? 5.8f : 3.6f;
@@ -636,7 +637,7 @@ std::unique_ptr<engine::Object3D> EnemyFalseKingSlime::CreateRoyalMesh(const std
     visual->SetCollisionAttribute(0);
     visual->SetCollisionMask(0);
     // 特殊材質の補助光と重ねる土台として、環境反射を使う金属の質感を設定します。
-    visual->SetMaterialType(0);
+    visual->SetMaterialType(engine::MaterialType::kStandard);
     visual->SetBlendMode(BlendMode::kNone);
     visual->SetEnableLighting(true);
     visual->SetEnableEnvMap(true);

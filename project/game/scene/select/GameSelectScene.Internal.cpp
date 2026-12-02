@@ -23,7 +23,7 @@ float SelectEaseOutCubic(float value) {
 
 engine::Vector3 SelectLookAtRotation(const engine::Vector3& eye, const engine::Vector3& target) {
     // カメラから目標への角度を求め、同一点なら回転をゼロへ戻す。
-    engine::Vector3 direction{target.x - eye.x, target.y - eye.y, target.z - eye.z};
+    engine::Vector3 direction = target - eye;
     const float lengthSq = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
 
     // 目と注視点から安定した方向を作れない場合は、回転を全軸0で返す。

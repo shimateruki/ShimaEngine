@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "6c7b72518358acc33d94da017cb7bcf7",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/Slime_intro_eager.png",
+  "version": 1
+}

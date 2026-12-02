@@ -123,7 +123,7 @@ void FalseKingUmbraFlame::PrepareUmbraFlames() {
 
         // 一つの閉じた体積で扇全体を描き、術式の六点は粒子の起点として使います。
         if (index == 0) {
-            portal.flame = boss_.CreateRoyalVisual("FalseKing_UmbraFlameFanFlame", "Primitives/cylinder", kFireMaterialType,
+            portal.flame = boss_.CreateRoyalVisual("FalseKing_UmbraFlameFanFlame", "Primitives/cylinder", engine::MaterialType::kFire,
                                              {0.72f, 0.38f, 1.0f, 0.0f}, 2.4f);
         }
 

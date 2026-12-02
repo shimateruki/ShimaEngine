@@ -1,0 +1,49 @@
+{
+    "clearColor": [
+        0.8,
+        0.8,
+        0.8,
+        1
+    ],
+    "directionalLight": {
+        "ambientColor": [
+            0.5,
+            0.5,
+            0.5
+        ],
+        "color": [
+            1,
+            1,
+            1,
+            1
+        ],
+        "direction": [
+            0.25,
+            -0.91,
+            0.33
+        ],
+        "enableFog": 0,
+        "fogColor": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "fogEnd": 1000.0,
+        "fogHeightMax": 5.0,
+        "fogHeightMin": -5.0,
+        "fogStart": 501.0,
+        "intensity": 0.9,
+        "volumetricIntensity": 0.0,
+        "volumetricSteps": 8
+    },
+    "pointLights": [],
+    "shadow": {
+        "areaSize": 44,
+        "resolution": 2048
+    },
+    "skybox": {
+        "enabled": false,
+        "texture": "Resources/output_skybox.dds"
+    },
+    "spotLights": []
+}

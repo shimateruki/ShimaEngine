@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <fstream>
 #include "Model.h"
 #include "DirectXCommon.h"
@@ -26,7 +27,7 @@ constexpr const char* kDefaultWhiteTexture = "Resources/sprite/common/white.png"
 
 // 元の材質値を基準に倍率へ変換し、ゼロ付近では除算を避けます。
 float CalculateMaterialMultiplier(float value, float reference) {
-    constexpr float kEpsilon = 1.0e-5f;
+    constexpr float kEpsilon = 0.00001f;
 
     // 基準が十分に大きい場合だけ、材質値を基準に対する倍率として計算する。
     if (std::abs(reference) > kEpsilon) {
@@ -108,7 +109,7 @@ void Model::InitializeFromCpuData(
 
         // 境界の中心と各軸の寸法も、配置と描画側が参照できるよう保持する。
         center_ = { (min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f };
-        size_ = { max.x - min.x, max.y - min.y, max.z - min.z };
+        size_ = max - min;
     }
     // 有効な頂点がなければ、カリングなどに使う外接箱へ既定値を設定する。
     else {
@@ -225,7 +226,7 @@ void Model::InitializeFromCpuData(
     materialData_->enableLighting = true;
     materialData_->selectedLighting = 2;
     materialData_->shininess = 50;
-    materialData_->materialType = 0;
+    materialData_->materialType = ToMaterialId(engine::MaterialType::kStandard);
     materialData_->roughness = 0.5f;
     materialData_->metallic = 0.0f;
     materialData_->enableNormalMap = 1;

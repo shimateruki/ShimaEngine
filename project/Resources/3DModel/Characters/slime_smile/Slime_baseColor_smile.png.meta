@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "319e33337cfba6cf5873d3213cbf1b8c",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime_smile/Slime_baseColor_smile.png",
+  "version": 1
+}

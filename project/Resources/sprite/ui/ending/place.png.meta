@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "be20e9b0083678f54f1d2e1f6bea378b",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/ending/place.png",
+  "version": 1
+}

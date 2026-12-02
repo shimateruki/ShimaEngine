@@ -1,0 +1,8 @@
+{
+  "assetType": "JSON",
+  "guid": "a1a366ccc3d8e81e2c533ecadf976493",
+  "importSettings": {},
+  "importer": "JsonImporter",
+  "source": "Resources/json/scenario/shared/goal_clear_jump_prototype.json",
+  "version": 1
+}

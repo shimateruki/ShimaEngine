@@ -545,7 +545,7 @@ json Object3D::ExportToJson() {
     engine::Vector4 col = GetColor();
     d["color"] = { col.x, col.y, col.z, col.w };
     d["blendMode"] = static_cast<std::int32_t>(GetBlendMode());
-    d["materialType"] = GetMaterialType();
+    d["materialType"] = ToMaterialId(GetMaterialType());
     // シェーダー材質の識別子が設定されている場合だけ、材質の番号と合わせて保存する。
     if (!GetShaderMaterialId().empty())
         d["shaderMaterialId"] = GetShaderMaterialId();
@@ -936,7 +936,7 @@ void Object3D::ImportFromJson(const json& j) {
     if (j.contains("blendMode"))
         SetBlendMode(static_cast<BlendMode>(j["blendMode"]));
     if (j.contains("materialType"))
-        SetMaterialType(j["materialType"]);
+        SetMaterialType(static_cast<engine::MaterialType>(j["materialType"].get<std::int32_t>()));
     if (j.contains("shaderMaterialId") && j["shaderMaterialId"].is_string())
         SetShaderMaterialId(j["shaderMaterialId"].get<std::string>());
     if (j.contains("meshDrawIndex"))

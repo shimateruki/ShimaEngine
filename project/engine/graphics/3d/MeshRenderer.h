@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "Model.h"
 #include "Object3DCommon.h"
@@ -214,7 +215,7 @@ public:
     void DrawForCamera(engine::Camera* camera, ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource, std::int32_t previewBufferIndex = 0);
 
     // 特殊マテリアルも通常描画用WVPを上書きせず、Camera Preview専用定数で描画します。
-    void DrawSpecialMaterialForCamera(std::int32_t materialType, engine::Camera* camera, uint32_t depthSrvHandle, uint32_t colorSrvHandle, std::int32_t previewBufferIndex = 0);
+    void DrawSpecialMaterialForCamera(engine::MaterialType materialType, engine::Camera* camera, uint32_t depthSrvHandle, uint32_t colorSrvHandle, std::int32_t previewBufferIndex = 0);
 
     /// <summary>現在の材質番号に対応する特殊描画を、通常カメラの定数で実行する。</summary>
     void DrawSpecialMaterial(uint32_t depthSrvHandle, uint32_t colorSrvHandle);
@@ -254,7 +255,7 @@ public:
     void SetBlendMode(BlendMode blendMode) { blendMode_ = blendMode; }
 
     /// <summary>特殊マテリアルの種類を設定する。</summary>
-    void SetMaterialType(int32_t type);
+    void SetMaterialType(engine::MaterialType type);
     // 通常描画の共通入力で動くShader Materialを固定IDで選ぶ。
     void SetShaderMaterialId(const std::string& id) { shaderMaterialId_ = id; }
     const std::string& GetShaderMaterialId() const { return shaderMaterialId_; }
@@ -266,7 +267,7 @@ public:
     engine::Vector4 GetColor() const;
 
     /// <summary>現在のマテリアル種類を返す。</summary>
-    int32_t GetMaterialType() const;
+    engine::MaterialType GetMaterialType() const;
 
     /// <summary>現在のブレンドモードを返す。</summary>
     BlendMode GetBlendMode() const { return blendMode_; }

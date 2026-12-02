@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "2f2b36d5ee5b7a728e4cad241a4cbe2b",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_rift_inner.obj",
+  "version": 1
+}

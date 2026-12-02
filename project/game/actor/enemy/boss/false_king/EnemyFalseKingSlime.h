@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/enemy/combat/EnemyAttackSelection.h"
 
@@ -13,6 +14,8 @@
 
 class EffectObject3D;
 class BossChantVisual;
+class GamePlayScene;
+struct CrownFinaleTuning;
 class FalseKingAttack;
 struct FalseKingAttackSet;
 class FalseKingCrownLanceRain;
@@ -129,6 +132,8 @@ class EnemyFalseKingSlime final : public BaseEnemy {
 
     /// <summary>シーンから登場Timelineの再生状態と尺を秒で受け取り、停止時はポータルも閉じる。</summary>
     void SetIntroPresentationActive(bool active, float duration = 0.0f);
+    // 登場カットを飛ばした時は残りの出現待ちを終え、初撃までの猶予を保って戦闘へ移る。
+    void CompleteSkippedAppearance();
     // 登場ポータルの表示を切り替える。無効時はクリップ、ゲートと着地輪を片付ける。
     void EnableIntroPortal(bool enabled);
     // timeはTimelineの再生秒、frameDeltaTimeは経過秒。ゲート、着地輪、粒子、戦闘オーラへの繋ぎを進める。
@@ -315,6 +320,9 @@ class EnemyFalseKingSlime final : public BaseEnemy {
 
     /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
     void UpdateAttackPattern(AttackState phase, float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
+    // 硬直中は水平速度と予兆を抑え、残り秒数を使い切ったら待機へ戻る。
+    void UpdateAttackRecovery(float deltaTime, engine::Vector3& velocity);
+
     /// <summary>予備動作を終え、攻撃の有効期間へ移る。</summary>
     void BeginActive();
 
@@ -387,7 +395,7 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     void UpdateSealNightfallSatellites(float deltaTime, bool active);
 
     /// <summary>指定モデルと材質設定の王冠攻撃用Objectを生成する。</summary>
-    std::unique_ptr<engine::Object3D> CreateRoyalVisual(const std::string& name, const std::string& model, std::int32_t materialType,
+    std::unique_ptr<engine::Object3D> CreateRoyalVisual(const std::string& name, const std::string& model, engine::MaterialType materialType,
                                                 const engine::Vector4& color, float emissive) const;
 
     /// <summary>指定モデルの王冠攻撃用Meshを生成する。</summary>
@@ -531,7 +539,7 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     uint32_t authoredCollisionAttribute_ = 0;
     uint32_t authoredCollisionMask_ = 0;
 
-    std::int32_t authoredMaterialType_ = 0;
+    engine::MaterialType authoredMaterialType_ = engine::MaterialType::kStandard;
     float authoredEmissive_ = 1.0f;
 
     // 遭遇状態へ移ってからの経過秒数。登場時は専用Timelineまたは既定の尺と比較する。
@@ -662,6 +670,39 @@ class EnemyFalseKingSlime final : public BaseEnemy {
 
     /// <summary>封印結晶の状態と破壊演出を更新する。</summary>
     void UpdateCrownSeals(float deltaTime);
+
+    // 段階が切り替わる前に求めた値を、演出の後に進める詠唱と放電でも使う。
+    struct SealArenaVisualState {
+        float remainingChantTime; // 詠唱の残り秒数。
+        float chantProgress; // 詠唱演出の進行度。0から1。
+        float discharge; // 槍雨の放電の強さ。
+    };
+
+    // 結晶の被弾・破壊を反映し、王冠に届く送電の最大輝度を返す。
+    float UpdateSealCrystals(float deltaTime, const CrownFinaleTuning& tuning);
+
+    // 障壁と床の紋章を更新して、以降の演出が使う地面のワールド座標を返す。
+    engine::Vector3 UpdateSealBarrierVisuals(float deltaTime, float crownArrivalGlow, const CrownFinaleTuning& tuning);
+
+    // 地面・空の演出と詠唱残り時間を、段階が変わる前の時計で評価する。
+    SealArenaVisualState UpdateSealArenaVisuals(float deltaTime, const engine::Vector3& ground,
+                                               const GamePlayScene* scene, const CrownFinaleTuning& tuning);
+
+    // 障壁の出現とムービーの終了を確認し、操作が戻る時点から詠唱を始める。
+    void UpdateSealReveal(const GamePlayScene* scene);
+
+    // 全破壊後の余韻が終わってから、シーンへ王冠継承を要求する。
+    void UpdateBrokenSeals();
+
+    // 残り秒数を予兆へ反映し、時間切れなら槍雨の初期化を呼ぶ。
+    void UpdateSealChant(const engine::Vector3& ground, const SealArenaVisualState& visuals, const CrownFinaleTuning& tuning);
+
+    // 詠唱失敗時だけシーンのムービーと槍の一覧を用意する。
+    void BeginSealBarrage(const engine::Vector3& ground, const CrownFinaleTuning& tuning);
+
+    // 槍の落下・放電を進め、ムービー終了の時刻で復帰へ渡す。
+    void UpdateSealBarrage(float deltaTime, const engine::Vector3& ground, float discharge,
+                          const CrownFinaleTuning& tuning);
 
     /// <summary>着弾点と攻撃段階から封印結晶の破壊を判定する。</summary>
     void TryBreakCrownSeal(const engine::Vector3& impact, std::int32_t attackStage = 0, bool force = false);

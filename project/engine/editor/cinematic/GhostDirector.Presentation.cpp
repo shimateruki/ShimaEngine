@@ -27,6 +27,120 @@ void GhostDirector::DrawPresentationEditor() {
         if (DrawObjectBindingEditor(label,b,false,false)) value=b.targetName;
         text((std::string(label)+" 名・役割").c_str(),value);
     };
+    text("開始カメラの補間終了Signal", p.cameraBlendEndSignal);
+    if (ImGui::TreeNode("イベントを待つ区間")) {
+        bool enabled = p.standby.has_value();
+        if (ImGui::Checkbox("待機区間を有効にする", &enabled)) {
+            StopStandbyPreview();
+            if (enabled) p.standby.emplace(); else p.standby.reset();
+        }
+        if (p.standby) {
+            auto& s = *p.standby;
+            ImGui::BeginDisabled(standbyPreview_ != nullptr);
+            text("本編を開始するイベント", s.trigger);
+            binding("待機対象", s.subject);
+            binding("距離の基準", s.observer);
+            ImGui::DragFloat("上下の振幅", &s.bob, .01f);
+            ImGui::DragFloat("上下の角速度（rad/s）", &s.angularSpeed, .01f);
+            ImGui::DragFloat("回転速度（rad/s）", &s.yawSpeed, .01f);
+            ImGui::DragFloat("明滅の角速度（rad/s）", &s.pulseSpeed, .01f);
+            ImGui::DragFloat3("発光（基本・脈動・接近）", s.glow.data(), .01f);
+            for (bool alternate : {false, true}) {
+                // 2組とも同じ項目で調整し、未指定の値ではモデル元来の質感を保つ。
+                if (ImGui::TreeNode(alternate ? "差替時の材質" : "通常の材質")) {
+                    auto& material = alternate ? s.alternateMaterial : s.material;
+                    ImGui::TextDisabled("負の値はモデル設定を維持（色はアルファで指定）");
+                    ImGui::DragFloat4("色 RGBA",material.color.data(),.01f,-1,1);
+                    text("テクスチャ",material.texture);
+                    ImGui::DragFloat("金属度",&material.metallic,.01f,-1,1);
+                    ImGui::DragFloat("粗さ",&material.roughness,.01f,-1,1);
+                    ImGui::DragFloat("発光",&material.emissive,.01f,-1,32);
+                    ImGui::SliderInt("環境反射",&material.environment,-1,1);
+                    ImGui::TreePop();
+                }
+            }
+            ImGui::DragFloat3("差替時の発光", s.alternateGlow.data(), .01f);
+            ImGui::DragFloat("近距離", &s.nearDistance, .1f);
+            ImGui::DragFloat("遠距離", &s.farDistance, .1f);
+            ImGui::DragFloat("近距離の発生間隔（秒）", &s.nearInterval, .01f,.001f,60);
+            ImGui::DragFloat("遠距離の発生間隔（秒）", &s.farInterval, .01f,.001f,60);
+            text("待機粒子プリセット", s.particle);
+            text("強調粒子プリセット", s.accent);
+            ImGui::DragInt("強調する周期（回）", &s.accentStep, 1,1,256);
+            ImGui::DragInt("接近時の強調周期", &s.nearAccentStep, 1,1,256);
+            ImGui::SliderFloat("周期を切替える接近率", &s.accentThreshold, 0,1);
+            ImGui::DragInt("強調粒子の位置ずらし", &s.accentOffset, 1,0,256);
+            for (size_t i=0; i<s.offsets.size(); ++i) {
+                ImGui::PushID(static_cast<int32_t>(i));
+                ImGui::DragFloat3("発生位置",s.offsets[i].data(), .01f);
+                ImGui::PopID();
+            }
+            if (ImGui::Button("発生位置を追加")) s.offsets.push_back({});
+            ImGui::SameLine();
+            if (ImGui::Button("末尾の発生位置を削除") && !s.offsets.empty()) s.offsets.pop_back();
+            ImGui::EndDisabled();
+            // 差替素材の変更は次のプレビュー開始時から反映する。
+            ImGui::BeginDisabled(standbyPreview_ != nullptr);
+            if (ImGui::Checkbox("差替時の材質・VFXを確認", &standbyAlternate_)) RefreshPlayer(false);
+            ImGui::EndDisabled();
+            // 待機は制作空間の仮モデルだけで確認し、編集中の実配置を動かさない。
+            ImGui::BeginDisabled(!studioEnabled_);
+            if (!standbyPreview_ && ImGui::Button("待機をプレビュー")) BeginStandbyPreview();
+            if (standbyPreview_ && !standbyTriggered_ && ImGui::Button("イベントを発生して本編へ")) {
+                engine::TimerView clock;
+                standbyTriggered_ = player_.Trigger(s.trigger, clock);
+                currentScrubTime_ = 0.0f;
+            }
+            ImGui::SameLine();
+            if (standbyPreview_ && ImGui::Button("待機を停止")) StopStandbyPreview();
+            ImGui::EndDisabled();
+        }
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("対象に重ねる画像クリップ")) {
+        for (size_t i=0; i<p.screenSprites.size(); ++i) {
+            auto& clip=p.screenSprites[i];
+            ImGui::PushID(static_cast<int32_t>(i));
+            binding("投影対象",clip.subject);
+            text("画像パス",clip.texture);
+            text("開始の合図",clip.signal);
+            ImGui::SliderFloat("高さ（足元からの割合）",&clip.height,0,1);
+            ImGui::DragFloat("開始オフセット（秒）",&clip.delay,.01f);
+            ImGui::DragFloat("表示時間（秒）",&clip.duration,.01f,.001f,60);
+            ImGui::Checkbox("脈動して消える",&clip.pulse);
+            ImGui::DragFloat2("開始サイズ（px）",clip.startSize.data(),1);
+            ImGui::DragFloat2("終了・最大サイズ（px）",clip.endSize.data(),1);
+            ImGui::DragFloat2("基準位置からの差（px）",clip.offset.data(),1);
+            ImGui::DragFloat2("表示中の移動量（px）",clip.drift.data(),1);
+            ImGui::DragFloat4("画像の切り抜き（x,y,幅,高さ）",clip.rect.data(),1);
+            ImGui::SliderFloat("画像の不透明度",&clip.opacity,0,1);
+            ImGui::DragFloat("画像の発光",&clip.emissive,.01f);
+            const bool remove = ImGui::Button("この画像を削除");
+            ImGui::Separator();
+            ImGui::PopID();
+            if (remove) { p.screenSprites.erase(p.screenSprites.begin()+i); break; }
+        }
+        if (ImGui::Button("投影画像を追加")) p.screenSprites.emplace_back();
+        ImGui::TreePop();
+    }
+    bool frameEnabled = p.framing.has_value();
+    // 構図補正を使う演出だけ対象と余白を保存する。
+    if (ImGui::Checkbox("対象を画面に収める", &frameEnabled)) {
+        if (frameEnabled) p.framing.emplace(); else p.framing.reset();
+    }
+    if (p.framing && ImGui::TreeNode("構図と余白")) {
+        auto& frame = *p.framing;
+        binding("被写体1", frame.subjects[0]);
+        binding("被写体2", frame.subjects[1]);
+        text("余白を確保する合図", frame.revealSignal);
+        text("追加で待つ合図", frame.holdSignal);
+        ImGui::DragFloat("追加待ち時間（秒）", &frame.holdOffset, 0.01f);
+        ImGui::SliderFloat("構図の補間時間（秒）", &frame.blendSeconds, 0.001f, 10.0f);
+        ImGui::SliderFloat("画面端の余白", &frame.margin, 0.0f, 0.45f);
+        ImGui::SliderFloat("UI中心（画面幅比）", &frame.overlayCenter, 0.0f, 1.0f);
+        ImGui::DragFloat("被写体の横寄せ", &frame.subjectOffset, 0.01f);
+        ImGui::TreePop();
+    }
     // 付着先に追従したあとの位置・角度の揺れを調整する。初速と減衰を別々に指定する。
     if (ImGui::TreeNode("追従部品のばね（ゲーム側の装着先を使用）")) {
         ImGui::TextWrapped("装着先のモデル寸法はゲーム側から渡します。再生を停止して調整し、シーケンスを保存してください。");
@@ -91,7 +205,43 @@ void GhostDirector::DrawPresentationEditor() {
         text("部品名",clip.name); text("モデル（Resources/3DModel以下）",clip.model);
         binding("部品の基準対象",clip.source);
         ImGui::Checkbox("一時Objectを生成",&clip.spawn); ImGui::SameLine(); ImGui::Checkbox("部品を有効化",&clip.enabled);
+        const char* poseModes[] = {"標準", "モデルへの装着", "接地補正"};
+        std::int32_t poseMode = clip.boundsMount ? 1 : clip.grounding ? 2 : 0;
+        // 補正を切り替える場合は、選んだ補正だけを素材へ保存する。
+        if (ImGui::Combo("姿勢の補正", &poseMode, poseModes, IM_ARRAYSIZE(poseModes))) {
+            clip.boundsMount.reset();
+            clip.grounding.reset();
+            if (poseMode == 1) clip.boundsMount.emplace();
+            if (poseMode == 2) clip.grounding.emplace();
+            if (poseMode != 0) {
+                clip.spawn = false;
+                clip.animate = false;
+            }
+        }
+        ImGui::BeginDisabled(poseMode != 0);
         ImGui::Checkbox("自動再生で姿勢・見た目を適用",&clip.animate);
+        ImGui::EndDisabled();
+        // 補正つきの部品は通常の見た目トラックと別の段階で適用する。
+        if (clip.boundsMount && ImGui::TreeNode("モデルへの装着")) {
+            auto& mount = *clip.boundsMount;
+            binding("装着先", mount.subject);
+            text("水平移動を参照する部品", mount.horizontalTrack);
+            text("高さを参照する部品", mount.verticalTrack);
+            text("移動開始の合図", mount.beginSignal);
+            text("開始位置の参照名", mount.startAnchor);
+            text("頭上位置の参照名", mount.aboveAnchor);
+            text("装着位置の参照名", mount.seatAnchor);
+            ImGui::DragFloat("装着時の幅の比率", &mount.widthRatio, 0.01f, 0.01f, 3.0f);
+            ImGui::DragFloat("装着先に沈める最大距離", &mount.maxInset, 0.005f, 0.0f, 2.0f);
+            ImGui::DragFloat("装着時の向きの補正（rad）", &mount.yawOffset, 0.01f);
+            ImGui::TextUnformatted("装着部品の位置Yが頭上の高さ、倍率Xの1〜2が装着への補間率です。");
+            ImGui::TreePop();
+        }
+        if (clip.grounding && ImGui::TreeNode("接地補正")) {
+            text("接地補正を終える合図", clip.grounding->endSignal);
+            ImGui::DragFloat("床へ戻る時間（秒）", &clip.grounding->duration, 0.01f, 0.01f, 5.0f);
+            ImGui::TreePop();
+        }
         // 自動適用を無効にした部品も、ゲーム側の手動適用や位置参照に使えることを表示する。
         if (!clip.animate) ImGui::TextDisabled("ゲームからの姿勢適用と位置参照には、OFFのまま使用できます。");
         ImGui::Checkbox("基準の現在位置に追従",&clip.followPosition); ImGui::SameLine(); ImGui::Checkbox("現在の回転に追従",&clip.followRotation);

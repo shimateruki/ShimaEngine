@@ -147,31 +147,45 @@ void EnemySlime::ApplyManagedScale(const engine::Vector3& scale) {
 }
 
 void EnemySlime::Update(float deltaTime) {
+    // 休眠・運搬・撃破などのフレームは通常行動を重ねない。
+    if (UpdateInactiveState(deltaTime)) {
+        return;
+    }
+
+    // 行動で決めた状態を姿勢に反映し、その速度を基底の物理更新へ渡す。
+    EnsureBaseScale();
+    idleTimer_ += deltaTime;
+    UpdateMoveState(deltaTime);
+    ApplySlimeAnimation(deltaTime);
+    BaseEnemy::Update(deltaTime);
+}
+
+bool EnemySlime::UpdateInactiveState(float deltaTime) {
     // 個別の追跡や攻撃を進めない状態を先に処理する。
     // 休眠中は予兆や行動を更新せず、BaseEnemyに更新を任せる。
     if (IsDormant()) {
         BaseEnemy::Update(deltaTime);
-        return;
+        return true;
     }
 
     // 撃破演出に入ったら、床の予兆を消してBaseEnemy側の処理に任せる。
     if (ShouldHandleDefeatEffect()) {
         HideAttackTelegraph();
         BaseEnemy::Update(deltaTime);
-        return;
+        return true;
     }
 
     // 運搬中の位置はプレイヤー側に任せ、床の予兆だけを消します。
     if (IsCarried()) {
         HideAttackTelegraph();
-        return;
+        return true;
     }
 
     // 投げられた後の復帰中は予兆を消し、通常行動へ戻るまで基底の更新だけを行う。
     if (IsThrowRecovering()) {
         HideAttackTelegraph();
         BaseEnemy::Update(deltaTime);
-        return;
+        return true;
     }
 
     // 標的または敵パラメーターが欠けると攻撃を判断できないため、姿勢と基底の更新だけを行う。
@@ -182,72 +196,70 @@ void EnemySlime::Update(float deltaTime) {
         idleTimer_ += deltaTime;
         ApplySlimeAnimation(deltaTime);
         BaseEnemy::Update(deltaTime);
-        return;
+        return true;
     }
 
-    EnsureBaseScale();
-    idleTimer_ += deltaTime;
+    return false;
+}
 
+void EnemySlime::UpdateMoveState(float deltaTime) {
+    // 標的と敵パラメーターが揃った通常フレームで、移動と攻撃が共用する距離を確定する。
     float targetDistance = 0.0f;
-    engine::Vector3 targetDirection = GetTargetPlanarDirection(&targetDistance);
-    float effectiveDetectionRange = GetDetectionRange();
-
-    // 敵パラメーターの探知距離が個体の設定値より広ければ、広い方を判定に使う。
-    if (GetParameters().has_value()) {
-        effectiveDetectionRange = (std::max)(effectiveDetectionRange, GetParameters()->detectionRange);
-    }
-
+    const engine::Vector3 targetDirection = GetTargetPlanarDirection(&targetDistance);
+    // 個体設定と共通ステータスの広い方を探知に使い、技の最大射程で上限を掛ける。
+    const float detectionRange = (std::max)(GetDetectionRange(), GetParameters()->detectionRange);
     const EnemyAttackDefinition& attack = GetAttackDefinition(kDiveAttackId);
-
-    // 探知設定が広くても、突進攻撃の最大射程を越えて予備動作を始めない。
-    effectiveDetectionRange = (std::min)(effectiveDetectionRange, attack.maxRange);
+    const float effectiveDetectionRange = (std::min)(detectionRange, attack.maxRange);
     const bool canDiveAtTarget = targetDistance <= effectiveDetectionRange && targetDistance >= attack.minRange;
 
-    // 待機・徘徊中に敵を発見したら、溜めより先に気付き演出を終えます。
+    // 徘徊中に発見演出を再生したフレームは、向きと速度だけを合わせて溜めの開始を待つ。
     if (moveState_ == MoveState::kWander &&
         UpdateNoticeReaction(deltaTime, targetDistance, effectiveDetectionRange, targetDirection)) {
         FaceDirection(targetDirection, deltaTime * 10.0f);
         SetVelocity({0.0f, GetVelocity().y, 0.0f});
-        ApplySlimeAnimation(deltaTime);
-        BaseEnemy::Update(deltaTime);
         return;
     }
 
-    if (moveState_ == MoveState::kDive && IsGrounded() && diveTimer_ > 0.18f && GetVelocity().y <= 0.0f) {
-        // 跳び始めの接地判定で即座に着地扱いしないよう、最短滞空時間を設ける。
-        BeginLandingRecovery();
-    }
-
-    if (moveState_ == MoveState::kRecover) {
-        // 着地後は勢いを落としてから次の行動を選びます。
-        UpdateLandingRecovery(deltaTime);
-    } else if (moveState_ == MoveState::kRise) {
-        // 上昇中は対象へ向き直り、頂点で突進へ切り替えます。
+    switch (moveState_) {
+    case MoveState::kWander:
+    case MoveState::kCharge:
+        // 接地と射程を照合し、徘徊・溜めのどちらを続けるか決める。
+        UpdateGroundMovement(deltaTime, targetDirection, targetDistance, canDiveAtTarget);
+        break;
+    case MoveState::kRise:
+        // 頂点または時間上限に達すると急降下へ渡す。
         UpdateRise(deltaTime);
-    } else if (moveState_ == MoveState::kDive) {
-        // 突進中は過去の予兆を消し、追尾と体当たりの動きを維持します。
+        break;
+    case MoveState::kDive:
+        // 接地条件で硬直へ移り、空中では追尾と落下を進める。
         UpdateDive(deltaTime);
-    } else if (IsGrounded()) {
-        // 接地中の待機・溜めだけ、射程に応じて次の攻撃か徘徊を選びます。
-        // 攻撃可能な最小距離から実効探知距離までの範囲に標的がいるときだけ溜める。
-        if (canDiveAtTarget) {
-            UpdateCharge(deltaTime, targetDirection, targetDistance);
-        // 標的が近すぎるか遠すぎるときは溜めを解除して徘徊に戻る。
-        } else {
-            UpdateWander(deltaTime);
-        }
-    // 空中の通常移動では溜めも徘徊も始めず、床に残る予兆を消す。
-    } else {
+        break;
+    case MoveState::kRecover:
+        // 着地後は硬直が尽きるまで勢いと姿勢を戻す。
+        UpdateLandingRecovery(deltaTime);
+        break;
+    }
+}
+
+void EnemySlime::UpdateGroundMovement(float deltaTime, const engine::Vector3& direction, float distance,
+                                      bool canDiveAtTarget) {
+    // 空中の通常移動から溜めや徘徊を始めず、床の予兆を消す。
+    if (!IsGrounded()) {
         HideAttackTelegraph();
+        return;
     }
 
-    // 遷移後の状態で描画姿勢を更新してから、基底側に毎フレームの更新を引き渡す。
-    ApplySlimeAnimation(deltaTime);
-    BaseEnemy::Update(deltaTime);
+    // 技の最小距離から実効探知距離までに標的がいる場合だけ溜める。
+    if (canDiveAtTarget) {
+        UpdateCharge(deltaTime, direction, distance);
+    } else {
+        // 近すぎるか遠すぎる場合は、溜めを解除して徘徊へ戻る。
+        UpdateWander(deltaTime);
+    }
 }
 
 float EnemySlime::GetBodyAttackDamage() const {
-    // 接触ダメージは突進中だけ有効にし、溜め・着地中の接触を攻撃にしない。
+    // Player::ApplyContactDamage() が接触時に参照する威力。急降下中だけ本体に攻撃力を持たせる。
     return moveState_ == MoveState::kDive ? GetAttackDefinition(kDiveAttackId).damage : 0.0f;
 }
 
@@ -539,7 +551,15 @@ void EnemySlime::BeginDive(const engine::Vector3& direction, float distance) {
 }
 
 void EnemySlime::UpdateDive(float deltaTime) {
-    // 横方向の追尾と落下加速を別々に補間し、軌跡の表示間隔もここで進める。
+    // 飛び始めの接地を拾わないよう、最低滞空時間を過ぎて下向きに接地した場合だけ硬直へ移る。
+    if (IsGrounded() && diveTimer_ > 0.18f && GetVelocity().y <= 0.0f) {
+        BeginLandingRecovery();
+        // 着地を検出したフレームから硬直の時間を進め、急降下の速度は重ねない。
+        UpdateLandingRecovery(deltaTime);
+        return;
+    }
+
+    // 空中では横方向の追尾と落下加速を別々に補間し、軌跡の表示間隔もここで進める。
     HideAttackTelegraph();
     diveTimer_ += deltaTime;
     SpawnDiveTrailEffect(deltaTime);

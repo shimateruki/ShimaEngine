@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "9732b95b09f35374b9fc467d353da8b3",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_coastal_terrace/CoastalTerrace_Floor_24.obj",
+  "version": 1
+}

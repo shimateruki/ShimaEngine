@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/scene/gameplay/GamePlayScene.h"
 #include "engine/graphics/3d/light/SceneLighting.h"
@@ -288,7 +289,7 @@ void GamePlayScene::InitializeLifeLostPresentationObjects() {
     lifeLostStunObject_->Initialize(GetObject3DCommon());
     lifeLostStunObject_->SetName("LifeLostStun");
     lifeLostStunObject_->SetModel("Primitives/sphere");
-    lifeLostStunObject_->SetMaterialType(18);
+    lifeLostStunObject_->SetMaterialType(engine::MaterialType::kStunBind);
     lifeLostStunObject_->SetBlendMode(BlendMode::kNormal);
     lifeLostStunObject_->SetColor({1.0f, 0.94f, 0.28f, 0.78f});
     lifeLostStunObject_->SetIsVisible(false);

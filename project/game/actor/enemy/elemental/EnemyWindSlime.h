@@ -59,16 +59,32 @@ class EnemyWindSlime : public BaseEnemy {
     // 攻撃の変形が始まる前の配置スケールを一度だけ記録する。
     void EnsureBaseScale();
 
+    // 現在または攻撃開始時の標的を決め、待機と攻撃のどちらを更新するか選ぶ。
     void UpdateWildBehavior(float deltaTime, engine::Vector3& velocity);
 
-    // 攻撃中は通常の水平移動を止め、状態ごとの高度・予告・発射だけを更新する。
+    // 索敵と距離調整を進め、使用できる技のうち近距離ブレスを先に選ぶ。
+    void UpdateIdleBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 攻撃中の水平移動を止め、このフレームの攻撃段階に更新を渡す。
     void UpdateAttackState(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
 
-    // 照準確定から押し出し終了まで突風の状態を進める。
-    void UpdateGustAttack(float deltaTime, const engine::Vector3& direction, float distance);
+    // 予兆を進め、溜めの前半に限って突風の向きと距離を更新する。
+    void UpdateGustWindup(float deltaTime, const engine::Vector3& direction, float distance);
 
-    // 予兆付きの離陸、空中連射、着地の順に進める。
-    void UpdateAerialVolley(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+    // 突風を当てる周期と粒子の周期を進め、持続時間が終わったら硬直へ移る。
+    void UpdateGustActive(float deltaTime, float distance);
+
+    // 上昇中の着弾予告と手元の風弾を更新し、完了後に連射へ移る。
+    void UpdateVolleyTakeoff(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 浮遊高度を保持しながら風弾を順に発射し、全弾発射後に下降へ移る。
+    void UpdateVolleyActive(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 下降中は手元の風弾を隠し、着地時に接地と硬直を確定する。
+    void UpdateVolleyLanding(float deltaTime, engine::Vector3& velocity);
+
+    // 攻撃の硬直が満了したときだけ、待機に戻す。
+    void UpdateAttackRecovery(float deltaTime);
 
     /// 対象方向を固定して突風の予備動作を開始する。
     void StartGustBreath(const engine::Vector3& direction);

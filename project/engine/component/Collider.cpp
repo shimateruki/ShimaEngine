@@ -56,18 +56,10 @@ bool OverlapOnAxes(const std::vector<engine::Vector3>& a, const std::vector<engi
     return testEdges(a) && testEdges(b);
 }
 
-engine::Vector3 CrossSurface(const engine::Vector3& a, const engine::Vector3& b) {
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-
-float DotSurface(const engine::Vector3& a, const engine::Vector3& b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
 engine::Vector3 UpwardSurfaceNormal(const engine::Vector3& a, const engine::Vector3& b,
                                     const engine::Vector3& c) {
-    engine::Vector3 normal = CrossSurface(b - a, c - a);
-    const float length = std::sqrt(DotSurface(normal, normal));
+    engine::Vector3 normal = engine::Math::Cross(b - a, c - a);
+    const float length = engine::Math::Length(normal);
 
     // 三角形から安定した長さの法線を得られない場合は、上向きの単位軸を返す。
     if (length <= 0.000001f)
@@ -140,17 +132,17 @@ void Collider::UpdateWorldHullCache() const {
     const engine::Vector3 x{world.m[0][0],world.m[0][1],world.m[0][2]};
     const engine::Vector3 y{world.m[1][0],world.m[1][1],world.m[1][2]};
     const engine::Vector3 z{world.m[2][0],world.m[2][1],world.m[2][2]};
-    const bool mirrored=convexCollision::Dot(x,convexCollision::Cross(y,z))<0;
+    const bool mirrored=engine::Math::Dot(x,engine::Math::Cross(y,z))<0;
     // 分離軸に使える単位方向だけを、同じ軸は一つにまとめて保持する。
     const auto addDirection=[](std::vector<engine::Vector3>& list,engine::Vector3 direction){
-        const float length=std::sqrt(convexCollision::Dot(direction,direction));
+        const float length=engine::Math::Length(direction);
         // 長さがほぼゼロの候補は、正規化できないため除外する。
-        if(length<1e-6f)
+        if (length < 0.000001f)
             return;
         direction=direction/length;
         for(const auto& n:list)
             // 既に同軸の方向があれば、正負を問わず追加しない。
-            if(std::abs(convexCollision::Dot(n,direction))>0.99999f)
+            if(std::abs(engine::Math::Dot(n,direction))>0.99999f)
                 return;
         list.push_back(direction);
     };
@@ -176,7 +168,7 @@ void Collider::UpdateWorldHullCache() const {
 
         for (std::int32_t i = 0; i < 3; ++i) {
             auto it = std::find_if(hullPoints_.begin(), hullPoints_.end(), [&](const auto& p) {
-                return convexCollision::Dot(face[i]-p,face[i]-p)<1e-10f;
+                return engine::Math::Dot(face[i]-p,face[i]-p)<1e-10f;
             });
             indices[i] = static_cast<size_t>(it-hullPoints_.begin());
             // 許容範囲内の同じ点が登録済みでなければ、新しい頂点として記録する。
@@ -191,7 +183,7 @@ void Collider::UpdateWorldHullCache() const {
             if (edge.count == 0)
                 edge.firstNormal = normal;
             // 次の面の法線が最初の面と異なれば、辺を折れ目として記録する。
-            else if (convexCollision::Dot(edge.firstNormal,normal)<0.999999f) edge.crease = true;
+            else if (engine::Math::Dot(edge.firstNormal,normal)<0.999999f) edge.crease = true;
             ++edge.count;
         }
     }
@@ -372,7 +364,7 @@ engine::Obb Collider::GetObb() const {
 
     for (std::int32_t axis = 0; axis < 3; ++axis) {
         const engine::Vector3& value = worldAxes[axis];
-        const float length = std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
+        const float length = engine::Math::Length(value);
 
         // 親の拡大率も含む行列から軸と長さを分け、子の箱判定を見た目に追従させる。
         obb.orientations[axis] = length > 0.000001f ? value / length : fallbackAxes[axis];
@@ -561,24 +553,24 @@ bool Collider::RaycastModelSurface(const engine::Vector3& start, const engine::V
         const engine::Vector3 c = engine::Math::Transform(triangle.c, world);
         const engine::Vector3 edge1 = b - a;
         const engine::Vector3 edge2 = c - a;
-        const engine::Vector3 p = CrossSurface(direction, edge2);
+        const engine::Vector3 p = engine::Math::Cross(direction, edge2);
         // 値が0に近い場合はレイが面と平行に近く、交点を求める際の除算が不安定なので調べない。
-        const float determinant = DotSurface(edge1, p);
+        const float determinant = engine::Math::Dot(edge1, p);
         // 面にほぼ平行なレイは、除算を避けるため判定しない。
         if (std::abs(determinant) < 0.000001f)
             continue;
         const float inverse = 1.0f / determinant;
         const engine::Vector3 fromA = start - a;
-        const float u = DotSurface(fromA, p) * inverse;
+        const float u = engine::Math::Dot(fromA, p) * inverse;
         // 第一の三角形座標が0〜1の範囲外なら、面の内側へ届かない。
         if (u < 0.0f || u > 1.0f)
             continue;
-        const engine::Vector3 q = CrossSurface(fromA, edge1);
-        const float v = DotSurface(direction, q) * inverse;
+        const engine::Vector3 q = engine::Math::Cross(fromA, edge1);
+        const float v = engine::Math::Dot(direction, q) * inverse;
         // もう一方の座標と合わせて三角形の中に収まる場合にだけ距離を調べる。
         if (v < 0.0f || u + v > 1.0f)
             continue;
-        const float distance = DotSurface(edge2, q) * inverse;
+        const float distance = engine::Math::Dot(edge2, q) * inverse;
         // 開始点より後ろか、現在の最短より遠い交点を省く。
         if (distance < 0.0f || distance > nearest)
             continue;
@@ -840,7 +832,7 @@ bool Collider::SampleTerrain(const Collider* terrain, const engine::Vector3& wor
     const float gradX = ((heightAt(xp, z0) - heightAt(xm, z0)) * scaleY) / cellX;
     const float gradZ = ((heightAt(x0, zp) - heightAt(x0, zm)) * scaleY) / cellZ;
     outNormal = { -gradX, 1.0f, -gradZ };
-    const float vectorLength = std::sqrt(outNormal.x * outNormal.x + outNormal.y * outNormal.y + outNormal.z * outNormal.z);
+    const float vectorLength = engine::Math::Length(outNormal);
 
     // 勾配から作った法線を正規化できる場合に、押し出しに使える長さへ揃える。
     if (vectorLength > 0.0001f) {

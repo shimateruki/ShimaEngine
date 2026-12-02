@@ -1,9 +1,13 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/animation/cinematic/CinematicPlayer.h"
 #include "BaseScene.h"
 #include "SceneManager.h"
 #include "CameraManager.h"
+#include "Sprite.h"
+#include "SpriteCommon.h"
+#include "WinApp.h"
 #include "PostEffect.h"
 #include "Easing.h"
 #include "engine/utility/math/AnimationInterpolation.h"
@@ -15,6 +19,186 @@
 
 namespace engine {
 
+
+// テクスチャとSpriteの確保は束縛時に済ませ、着地するフレームにファイル読込を持ち込まない。
+void CinematicPlayer::PrepareScreenSprites() {
+    screenSprites_.clear();
+    if (!sequence_ || !boundScene_ || !boundScene_->GetSpriteCommon()) return;
+    auto* common = boundScene_->GetSpriteCommon();
+    const auto& clips = sequence_->presentation.screenSprites;
+    screenSprites_.resize(clips.size());
+    for (size_t i = 0; i < clips.size(); ++i) {
+        const auto& clip = clips[i];
+        if (clip.texture.empty()) continue;
+        auto& sprite = screenSprites_[i];
+        sprite = std::make_shared<Sprite>();
+        sprite->Initialize(common, Sprite::LoadTexture(clip.texture));
+        sprite->SetAnchorPoint({0.5f,0.5f});
+        if (clip.rect[2] > 0 && clip.rect[3] > 0)
+            sprite->SetTextureRect({clip.rect[0],clip.rect[1]},{clip.rect[2],clip.rect[3]});
+    }
+}
+
+void CinematicPlayer::DrawScreenSprites() {
+    // 別シーンや停止後には、前回のモデル・カメラ・画像を使わない。
+    if (!sequence_ || !sceneManager_ || sceneManager_->GetCurrentScene() != boundScene_ || !boundScene_ ||
+        (!IsPlaying() && !IsPreviewing() && !IsFinished()) || sequence_->presentation.screenSprites.empty()) return;
+    auto* common = boundScene_->GetSpriteCommon();
+    auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+    if (!common || !camera) return;
+
+    const auto& clips = sequence_->presentation.screenSprites;
+    if (screenSprites_.size() != clips.size()) return;
+    const float width = static_cast<float>(WinApp::GetClientWidth());
+    const float height = static_cast<float>(WinApp::GetClientHeight());
+    const float scale = std::min(width / 1280.0f, height / 720.0f);
+    for (size_t i = 0; i < clips.size(); ++i) {
+        const auto& clip = clips[i];
+        const float start = sequence_->GetSignalTime(clip.signal) + clip.delay;
+        const float age = GetCurrentTime() - start;
+        // 範囲外では確保・描画を行わず、シーク時も現在フレームのみを再現する。
+        if (age < 0 || age >= clip.duration || clip.texture.empty()) continue;
+        auto* object = ResolveTarget({clip.subject,-1});
+        if (!object || !object->GetModel()) continue;
+        auto& sprite = screenSprites_[i];
+        if (!sprite) continue;
+        const auto lo = object->GetModel()->GetLocalAabbMin();
+        const auto hi = object->GetModel()->GetLocalAabbMax();
+        const auto world = Math::Transform({(lo.x+hi.x)*0.5f, std::lerp(lo.y,hi.y,clip.height), (lo.z+hi.z)*0.5f},object->GetWorldMatrix());
+        const auto ndc = Math::Transform(world,camera->GetViewProjectionMatrix());
+        const float t = age / clip.duration;
+        const float pulse = std::sin(std::numbers::pi_v<float> * std::sqrt(t));
+        const float blend = clip.pulse ? pulse : Easing::OutCubic01(t);
+        sprite->SetPosition({(1+ndc.x)*width*0.5f + (clip.offset[0]+clip.drift[0]*t)*scale,
+                             (1-ndc.y)*height*0.5f + (clip.offset[1]+clip.drift[1]*t)*scale});
+        sprite->SetSize({std::lerp(clip.startSize[0],clip.endSize[0],blend)*scale,
+                         std::lerp(clip.startSize[1],clip.endSize[1],blend)*scale});
+        sprite->SetColor({1,1,1,clip.opacity*(clip.pulse ? pulse : 1-t)});
+        sprite->SetEmissive(clip.emissive);
+        sprite->Update();
+        sprite->Draw();
+    }
+}
+
+void CinematicPlayer::ApplyStandbyMaterial(Object3D& subject, bool alternate) const {
+    // 待機区間のない素材は、配置時の材質をそのまま使う。
+    if (!sequence_ || !sequence_->presentation.standby) return;
+    const auto& clip = *sequence_->presentation.standby;
+    const auto& m = alternate ? clip.alternateMaterial : clip.material;
+    // 指定された成分だけを置き換え、他の質感はシーンの設定を引き継ぐ。
+    if (m.color[3] >= 0) subject.SetColor({m.color[0],m.color[1],m.color[2],m.color[3]});
+    if (!m.texture.empty()) subject.SetTexture(m.texture);
+    if (m.metallic >= 0) subject.SetMetallic(m.metallic);
+    if (m.roughness >= 0) subject.SetRoughness(m.roughness);
+    if (m.emissive >= 0) subject.SetEmissive(m.emissive);
+    if (m.environment >= 0) subject.SetEnableEnvMap(m.environment != 0);
+}
+
+Object3D* CinematicPlayer::ResolveStandbyTarget(const std::string& role) const {
+    // 接触前の起点には現在の観察者を使い、固定対象は素材の指定を解決する。
+    if (role == "$Actor" && standbyObserver_) return standbyObserver_();
+    return ResolveTarget({role, -1});
+}
+
+void CinematicPlayer::CollectStandbyTargets(const std::string& role) {
+    standbyTargets_.clear();
+    // 接触前は相手が未確定なので、ゲームが供給する候補すべてに待機演出を適用する。
+    if (role == "$Gate" && standbySubjects_) {
+        standbySubjects_(standbyTargets_);
+    } else if (auto* target = ResolveStandbyTarget(role)) {
+        // 単体の役や固定対象は同じ一覧に一つだけ入れる。
+        standbyTargets_.push_back(target);
+    }
+}
+
+void CinematicPlayer::PlayStandby(bool initializeMaterial) {
+    contactScene_ = nullptr;
+    waiting_ = sequence_ && sequence_->presentation.standby.has_value();
+    // 一時プレビューから戻る時は復元済みの姿勢・材質を保つ。
+    if (!waiting_ || !initializeMaterial) return;
+    const auto& role = sequence_->presentation.standby->subject;
+    CollectStandbyTargets(role);
+    const bool alternate = standbyAlternate_ && standbyAlternate_();
+    for (auto* target : standbyTargets_) {
+        // 対象が消えた場合は次の待機対象へ進む。
+        if (target) ApplyStandbyMaterial(*target, alternate);
+    }
+}
+
+bool CinematicPlayer::Trigger(const std::string& event, TimerView& clock) {
+    // 待機区間を持つ素材は、指定されたイベントでのみ本編を開始する。
+    if (IsPlaying() || !sequence_ || (sequence_->presentation.standby && sequence_->presentation.standby->trigger != event)) return false;
+    bindingsReady_ = false;
+    Play(false, &clock);
+    return IsPlaying();
+}
+
+void CinematicPlayer::UpdateStandby(float deltaTime, std::span<Object3D* const> subjects, Object3D* observer,
+                                    bool alternate, StandbyState& state) {
+    // 待機対象がないフレームは発生タイマーや姿勢を進めない。
+    if (!sequence_ || !sequence_->presentation.standby || subjects.empty()) return;
+    const auto& clip = *sequence_->presentation.standby;
+    // 上下動は前フレームとの差分だけ加え、配置の高さに揺れを積み重ねない。
+    const float previousTime = state.time;
+    state.time += deltaTime;
+    state.remaining -= deltaTime;
+
+    const float previousBob = std::sin(previousTime * clip.angularSpeed) * clip.bob;
+    const float currentBob = std::sin(state.time * clip.angularSpeed) * clip.bob;
+    const float bobDelta = currentBob - previousBob;
+    const bool emitSparkle = state.remaining <= 0.0f;
+    const float emissivePulse = (std::sin(state.time * clip.pulseSpeed) + 1.0f) * 0.5f;
+    float strongestNearRate = 0.0f;
+    const auto& glow = alternate ? clip.alternateGlow : clip.glow;
+    for (auto* object : subjects) {
+        float nearRate = 0.0f;
+
+        // プレイヤーがいる場合は、距離から発光の強さと粒子の発生間隔に使う接近率を求める。
+        if (observer) {
+            const engine::Vector3 delta = object->GetWorldPosition() - observer->GetWorldPosition();
+            const float distance = Math::Length(delta);
+            nearRate = 1.0f - std::clamp((distance - clip.nearDistance) / std::max(0.001f, clip.farDistance - clip.nearDistance), 0.0f, 1.0f);
+            strongestNearRate = std::max(strongestNearRate, nearRate);
+        }
+
+        // 配置の姿勢へ上下動と回転を足し、今フレームのワールド位置を先に確定する。
+        engine::Vector3 position = object->GetTranslate();
+        position.y += bobDelta;
+        object->SetTranslate(position);
+
+        engine::Vector3 rotation = object->GetRotation();
+        rotation.y += clip.yawSpeed * deltaTime;
+        object->SetRotation(rotation);
+        object->SetEmissive(glow[0] + emissivePulse * glow[1] + nearRate * glow[2]);
+        object->UpdateLocalMatrix();
+        object->UpdateWorldMatrix();
+
+        const engine::Matrix4x4& subjectWorld = object->GetWorldMatrix();
+
+        // 粒子の発生時刻に達したときは、対象の回転後のワールド位置に輝きを出す。
+        if (emitSparkle && !clip.offsets.empty()) {
+            const auto& localOffset = clip.offsets[state.pattern % clip.offsets.size()];
+            if (!clip.particle.empty()) GpuParticleManager::GetInstance()->Emit(clip.particle, engine::Math::Transform({localOffset[0],localOffset[1],localOffset[2]}, subjectWorld));
+
+            const bool emitHeroTwinkle =
+                state.pattern % std::max(1, clip.accentStep) == 0 || (nearRate >= clip.accentThreshold && state.pattern % std::max(1, clip.nearAccentStep) == 0);
+            // 4回ごとの発生、または十分に近づいたときの偶数回では、別の位置に強い輝きも出す。
+            if (emitHeroTwinkle && !clip.accent.empty()) {
+                const auto& twinkleOffset =
+                    clip.offsets[(state.pattern + std::max(0, clip.accentOffset)) % clip.offsets.size()];
+                GpuParticleManager::GetInstance()->Emit(clip.accent,
+                                                        engine::Math::Transform({twinkleOffset[0],twinkleOffset[1],twinkleOffset[2]}, subjectWorld));
+            }
+        }
+    }
+
+    // 粒子を出したフレームだけ、最も近い対象に合わせて次回時刻を決め、発生位置を次へ進める。
+    if (emitSparkle) {
+        state.remaining +=
+            std::max(0.001f, std::lerp(clip.farInterval, clip.nearInterval, strongestNearRate));
+        ++state.pattern;
+    }
+}
 
 CinematicPlayer::SpringState CinematicPlayer::GetSpringState(const std::string& name) const {
     // 指定部品をまだ積分していない場合は、未初期化の状態を返す。
@@ -139,10 +323,13 @@ CinematicTransformKey CinematicPlayer::UpdateSpringAttachment(const std::string&
 }
 
 void CinematicPlayer::FrameCameraForOverlay(std::span<const Vector3> points, float fov, float aspect, float margin,
-    float reveal, float uiCenterX, float subjectOffset, Vector3& eye, Vector3& target) {
+    float reveal, float uiCenterX, float subjectOffset, Vector3& eye, Vector3& target) const {
+    // 直接リザルトへ進む呼び出しは、タイムラインを再生していなくても既定の構図で動く。
+    const CinematicFrameSettings defaults;
+    const auto& settings = sequence_ && sequence_->presentation.framing ? *sequence_->presentation.framing : defaults;
     // 結果へ切り替える間だけ見下ろしを緩め、海と足元の両方が画面に入りやすい角度にする。
     const auto direction = target - eye;
-    eye.y += direction.y * (0.36f * reveal);
+    eye.y += direction.y * (settings.pitchRelease * reveal);
     engine::CinematicPlayer::FitCameraToPoints(points, fov, aspect, margin, margin, {},
                                                {0.0f, 0.0f, 1.0f}, eye, target);
     const auto forward = engine::Math::Normalize(target - eye);
@@ -150,7 +337,7 @@ void CinematicPlayer::FrameCameraForOverlay(std::span<const Vector3> points, flo
     const float tanX = std::tan(fov * 0.5f) * aspect;
     const float left = -1.0f + 2.0f * margin;
     // UIの左端より手前でモデルを止め、編集でカードを左に動かしたときにも余白を広げる。
-    const float resultRight = std::clamp(2.0f * uiCenterX - 1.0f - 0.45f, -0.34f, 0.10f);
+    const float resultRight = std::clamp(2.0f * uiCenterX - 1.0f - settings.overlayPadding, settings.minRight, settings.maxRight);
     const float rightLimit = std::max(left + 0.02f, animationInterpolation::Lerp(-left, resultRight, reveal));
     const float adjustedOffset = std::clamp(subjectOffset * 0.033f, -0.12f, 0.12f);
     const float screenCenter = std::clamp((left + rightLimit) * 0.5f + adjustedOffset * reveal, left + 0.005f, rightLimit - 0.005f);
@@ -235,6 +422,15 @@ CinematicViewKey ViewAt(const std::vector<CinematicViewKey>& keys, float time) {
         return k;
     });
 }
+// 行ベクトルの長さから、回転を含むワールド行列の軸倍率を求める。
+Vector3 WorldScale(const Object3D* object) {
+    if (!object) return {1, 1, 1};
+    const auto& m = object->GetWorldMatrix();
+    return {Math::Length({m.m[0][0], m.m[0][1], m.m[0][2]}),
+            Math::Length({m.m[1][0], m.m[1][1], m.m[1][2]}),
+            Math::Length({m.m[2][0], m.m[2][1], m.m[2][2]})};
+}
+
 template<class State> engine::Vector3 PositionAt(const State& s, const CinematicObjectClip& clip, const CinematicVisualKey& k) {
     const auto pivot=Rotate(Product(clip.pivot,s.scale),s.rotation.y);
     auto offset=k.position;
@@ -281,6 +477,7 @@ std::unordered_set<engine::Object3D*> CinematicPlayer::GetLiveTargets() const {
 void CinematicPlayer::PreparePresentation() {
     // シーケンスまたは対象Sceneがなければ、生成物や参照元を準備できない。
     if (!sequence_ || !boundScene_) return;
+    mountAnchors_.clear();
     // 名前は素材内で完結し、生成Objectをシーンの保存用配列へ混ぜない。
     for (const auto& clip:sequence_->presentation.objects) {
         PresentationObject s;
@@ -295,12 +492,26 @@ void CinematicPlayer::PreparePresentation() {
             // 演出だけが扱う部品として名前を設定し、編集対象や衝突対象を増やさないようにする。
             s.target->SetName(clip.name); s.target->SetEditorInternal(true);
             s.target->SetCollisionAttribute(0); s.target->SetCollisionMask(0);
-            s.target->SetMaterialType(clip.additive?1:0); s.target->SetEnableLighting(clip.lit);
+            s.target->SetMaterialType(clip.additive ? engine::MaterialType::kGlass : engine::MaterialType::kStandard); s.target->SetEnableLighting(clip.lit);
             s.target->SetEnableEnvMap(clip.lit); s.target->SetEnvIntensity(0.55f);
             // 加算材質を指定する部品だけ、加算ブレンドへ切り替える。
             if (clip.additive) s.target->SetBlendMode(BlendMode::kAdd);
         // 生成しない設定の場合は名前の一致する配置済みObjectを借用する。
-        } else if (!clip.spawn) s.target=ResolveTarget({clip.name,-1});
+        } else if (!clip.spawn) {
+            s.target=ResolveTarget({clip.name,-1});
+            // 姿勢を書き込まない参照専用クリップは、名前付き実体がなくても基準Objectを借りられる。
+            if (!s.target && (!clip.animate || clip.boundsMount || clip.grounding)) {
+                s.target=s.source;
+            }
+        }
+        // 装着トラックは次の姿勢評価で基準点を更新する。準備時には存在を登録しておく。
+        if (clip.enabled && clip.boundsMount) {
+            const auto& mount = *clip.boundsMount;
+            s.mountSubject = ResolveTarget({mount.subject,-1});
+            for (const auto* name : {&mount.startAnchor, &mount.aboveAnchor, &mount.seatAnchor}) {
+                mountAnchors_.try_emplace(*name);
+            }
+        }
         presentationObjects_.push_back(std::move(s));
     }
 }
@@ -331,6 +542,25 @@ void CinematicPlayer::AddPresentationIssues(std::vector<std::string>& issues) co
         // 生成または取得に失敗した部品と、消失した基準対象を診断する。
         if (i>=presentationObjects_.size() || !live.contains(presentationObjects_[i].target) || !live.contains(presentationObjects_[i].source))
             issues.push_back(clip.name+": 演出Objectまたは基準対象が見つかりません。");
+        if (clip.boundsMount) {
+            const auto& mount = *clip.boundsMount;
+            const auto trackExists = [&](const std::string& name) {
+                return std::any_of(p.objects.begin(), p.objects.end(), [&](const auto& other) {
+                    return other.name == name && other.enabled && !other.animate && !other.boundsMount && !other.grounding;
+                });
+            };
+            // 位置を評価する部品、役、開始合図が揃っていれば装着を開始できる。
+            if (i >= presentationObjects_.size() || !live.contains(presentationObjects_[i].mountSubject) ||
+                !trackExists(mount.horizontalTrack) || !trackExists(mount.verticalTrack) ||
+                mount.startAnchor.empty() || mount.aboveAnchor.empty() || mount.seatAnchor.empty() ||
+                sequence_->GetSignalTime(mount.beginSignal, -1.0f) < 0.0f) {
+                issues.push_back(clip.name + ": 装着先、参照トラック、基準点名または開始合図が見つかりません。");
+            }
+        }
+        if (clip.grounding && (clip.grounding->duration <= 0.0f ||
+            sequence_->GetSignalTime(clip.grounding->endSignal, -1.0f) < 0.0f)) {
+            issues.push_back(clip.name + ": 接地時間または接地補正の終了合図が無効です。");
+        }
         for (const auto& key : clip.keys)
             for (const auto& name : {key.positionReference, key.positionTarget})
                 // キーに指定された基準点・移動先のうち、実位置へ解決できない名前だけを報告する。
@@ -378,6 +608,9 @@ std::optional<engine::Vector3> CinematicPlayer::PresentationPosition(const std::
     if (positionResolver_)
         // 外部解決が座標を返した場合は、その結果を使いシーンを検索しない。
         if (const auto position=positionResolver_({name,-1})) return position;
+    if (const auto point = mountAnchors_.find(name); point != mountAnchors_.end()) {
+        return point->second;
+    }
     auto* target=ResolveTarget({name,-1});
     return live.contains(target) ? std::optional(target->GetTranslate()) : std::nullopt;
 }
@@ -499,6 +732,24 @@ void CinematicPlayer::CapturePresentation() {
         s.before.position=s.target->GetTranslate(); s.before.rotation=s.target->GetRotation();
         s.before.scale=s.target->GetScale(); s.before.visible=s.target->GetIsVisible();
         s.material=s.target->CaptureMaterialState();
+        if (clip.boundsMount) {
+            s.mountEffects = {s.target->GetMeshEffect1Name(), s.target->GetMeshEffect2Name()};
+        }
+        // 装着倍率は変形前の幅で決め、装着先の高さだけをフレームごとに更新する。
+        if (clip.boundsMount && s.mountSubject && s.mountSubject->GetModel() && s.target->GetModel()) {
+            const auto& mount = *clip.boundsMount;
+            const auto& subject = *s.mountSubject;
+            const auto size = subject.GetModel()->GetLocalAabbMax() - subject.GetModel()->GetLocalAabbMin();
+            const auto targetSize = s.target->GetModel()->GetLocalAabbMax() - s.target->GetModel()->GetLocalAabbMin();
+            const auto subjectScale = WorldScale(&subject);
+            const auto parentScale = WorldScale(s.target->GetParent());
+            const float uniform = std::max(size.x * subjectScale.x, size.z * subjectScale.z) * mount.widthRatio /
+                                  std::max({0.001f, targetSize.x, targetSize.z});
+            s.mountScale = {uniform / std::max(parentScale.x, 0.001f), uniform / std::max(parentScale.y, 0.001f),
+                            uniform / std::max(parentScale.z, 0.001f)};
+            s.mountStart = s.target->GetWorldPosition();
+            s.mountSubjectYaw = subject.GetRotation().y;
+        }
     }
     for (const auto& name:p.hideObjects)
         // 非表示対象が実際に解決できた場合だけ、元の表示を退避して隠す。
@@ -552,6 +803,19 @@ void CinematicPlayer::ReleasePresentation(bool restore) {
             // 後処理の設定を取得できた場合だけ、保存した帯の高さを書き戻す。
             if (auto* params=PostEffect::GetInstance()->GetParams()) params->cinemaBarHeight=presentationBars_;
     }
+    // 材質と別に管理される付属エフェクトを、借りた装着物に戻す。
+    if (restore && presentationCaptured_ && sequence_) {
+        const auto live = GetLiveTargets();
+        for (size_t i = 0; i < presentationObjects_.size() && i < sequence_->presentation.objects.size(); ++i) {
+            const auto& state = presentationObjects_[i];
+            if (sequence_->presentation.objects[i].boundsMount && state.mountSubject && live.contains(state.target)) {
+                state.target->SetMeshEffect1Name(state.mountEffects[0]);
+                state.target->SetMeshEffect2Name(state.mountEffects[1]);
+                state.target->UpdateAttachedEffects(0.0f);
+            }
+        }
+    }
+    mountAnchors_.clear();
     // カメラの上書きを解除してから専用部品を破棄する。
     if (!restore) {
         presentationPreviousCamera_ = nullptr;
@@ -591,7 +855,7 @@ void CinematicPlayer::EvaluatePresentation(float time, float previous, bool disp
             return;
         }
         // 静止部品は準備時の状態を維持し、キーによる見た目の切り替えを行わない。
-        if (!clip.animate) continue;
+        if (!clip.animate || clip.boundsMount || clip.grounding) continue;
         const auto k=SampleCinematicVisual(clip,time,sequence_);
         const auto scale=clip.followScale?s.source->GetScale():s.scale;
         // 再生中の位置参照が失われ、姿勢を適用できない場合は時計と表示を止めて復元する。
@@ -647,8 +911,120 @@ void CinematicPlayer::EvaluatePresentation(float time, float previous, bool disp
                 GpuParticleManager::GetInstance()->EmitDirected(clip.preset,position,direction,clip.scale);
             }
         }
-    // 演出専用カメラと視点キーが揃っている間だけ構図を時間から更新する。
-    if (presentationCamera_ && !p.view.empty()) {
+    // 姿勢適用後の補正がない演出では、従来どおり先に視点キーを評価する。
+    if (!sequence_->presentation.framing) {
+        EvaluatePresentationView(time, live);
+    }
+}
+
+void CinematicPlayer::EvaluatePoseConstraints(float time) {
+    // 比較・評価に必要な実体がなければ、通常トラックの姿勢を維持する。
+    if (!sequence_ || !presentationCaptured_) return;
+    const auto& clips = sequence_->presentation.objects;
+    // 補正を持たない演出は、ここで生存一覧を作り直す必要がない。
+    if (std::none_of(clips.begin(), clips.end(), [](const auto& clip) {
+        return clip.enabled && (clip.boundsMount || clip.grounding);
+    })) {
+        return;
+    }
+    const auto live = GetLiveTargets();
+    for (size_t i = 0; i < clips.size() && i < presentationObjects_.size(); ++i) {
+        const auto& clip = clips[i];
+        auto& state = presentationObjects_[i];
+        // 接地は接触対象の姿勢を更新するため、装着位置を求める前に適用する。
+        if (!clip.enabled || !clip.grounding || !live.contains(state.target) ||
+            time >= sequence_->GetSignalTime(clip.grounding->endSignal)) {
+            continue;
+        }
+        const auto key = SampleCinematicVisual(clip, time, sequence_);
+        const auto scale = Product(state.before.scale, key.scale);
+        const float bottom = state.target->GetModel() ? state.target->GetModel()->GetLocalAabbMin().y : -0.5f;
+        const auto height = groundingOffsets_.find(clip.source);
+        const float weight = 1.0f - animationInterpolation::ApplyEasing(time / clip.grounding->duration,
+            animationInterpolation::EasingType::kSmootherStep);
+        auto position = state.before.position;
+        // 足の位置を維持しつつ、空中取得の開始高度を設定秒数で床まで戻す。
+        position.y += (height == groundingOffsets_.end() ? 0.0f : height->second) * weight +
+                      bottom * (state.before.scale.y - scale.y);
+        state.target->SetTranslate(position);
+        state.target->SetRotation(state.before.rotation + key.rotation);
+        state.target->SetScale(scale);
+        state.target->UpdateWorldMatrix(true);
+    }
+    for (size_t i = 0; i < clips.size() && i < presentationObjects_.size(); ++i) {
+        auto& state = presentationObjects_[i];
+        // 装着先の今フレームの姿勢が確定してから、付属物をカメラとVFXより先に配置する。
+        if (clips[i].enabled && clips[i].boundsMount && live.contains(state.target) && live.contains(state.mountSubject)) {
+            EvaluateBoundsMount(clips[i], state, time);
+        }
+    }
+}
+
+void CinematicPlayer::EvaluateBoundsMount(const CinematicObjectClip& clip, PresentationObject& state, float time) {
+    const auto& mount = *clip.boundsMount;
+    auto& object = *state.target;
+    const auto& subject = *state.mountSubject;
+    // メッシュが準備できないフレームでは、既存の配置と見た目を保持する。
+    if (!object.GetModel() || !subject.GetModel()) return;
+    const auto key = SampleCinematicVisual(clip, time, sequence_);
+    const float fit = std::clamp(key.scale.x - 1.0f, 0.0f, 1.0f);
+    const auto initialRotation = state.before.rotation + key.rotation;
+    const auto angle = subject.GetRotation();
+    const Vector3 mountedRotation{angle.x, state.before.rotation.y + mount.yawOffset + angle.y - state.mountSubjectYaw, angle.z};
+    const auto scale = Math::Lerp(state.before.scale, state.mountScale, fit);
+    const auto rotation = animationInterpolation::SlerpEuler(initialRotation, mountedRotation, fit);
+    const auto min = object.GetModel()->GetLocalAabbMin();
+    const auto max = object.GetModel()->GetLocalAabbMax();
+    const Vector3 bottom{(min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f};
+    const auto* parent = object.GetParent();
+    const auto bottomOffset = [&](const Vector3& size, const Vector3& yaw) {
+        const auto offset = Math::TransformNormal(bottom, Math::MakeAffineMatrix(size, yaw, {}));
+        return parent ? Math::TransformNormal(offset, parent->GetWorldMatrix()) : offset;
+    };
+
+    // 装着先を丸みのある断面と見なし、幅に応じて上端から許容範囲内だけ沈める。
+    const auto lo = subject.GetModel()->GetLocalAabbMin();
+    const auto hi = subject.GetModel()->GetLocalAabbMax();
+    const auto subjectScale = WorldScale(&subject);
+    const auto parentScale = WorldScale(parent);
+    const auto& world = subject.GetWorldMatrix();
+    const auto top = Math::Transform({(lo.x + hi.x) * 0.5f, hi.y, (lo.z + hi.z) * 0.5f}, world);
+    const float width = std::max({0.001f, (hi.x - lo.x) * subjectScale.x, (hi.z - lo.z) * subjectScale.z});
+    const float mountWidth = std::min((max.x - min.x) * state.mountScale.x * parentScale.x,
+                                     (max.z - min.z) * state.mountScale.z * parentScale.z);
+    const float radius = std::clamp(mountWidth * 0.72f / width, 0.0f, 0.68f);
+    const float inset = (hi.y - lo.y) * subjectScale.y * 0.5f * (1.0f - std::sqrt(1.0f - radius * radius));
+    const auto seat = top - Math::Normalize(Math::TransformNormal({0, 1, 0}, world)) * std::min(mount.maxInset, inset);
+    mountAnchors_[mount.startAnchor] = state.mountStart + bottomOffset(state.before.scale, initialRotation);
+    mountAnchors_[mount.aboveAnchor] = seat + Vector3{0, key.position.y, 0};
+    mountAnchors_[mount.seatAnchor] = seat;
+
+    const bool moving = time >= sequence_->GetSignalTime(mount.beginSignal);
+    auto position = state.mountStart;
+    // 水平と高さは別々のトラックを評価し、足元基準の軌道からモデル原点へ変換する。
+    if (moving) {
+        auto contact = SampleObjectPosition(mount.horizontalTrack, time).value_or(seat);
+        contact.y = SampleObjectPosition(mount.verticalTrack, time).value_or(seat).y;
+        position = contact - bottomOffset(scale, rotation);
+    }
+    object.SetTranslate(parent ? Math::Transform(position, Math::Inverse(parent->GetWorldMatrix())) : position);
+    object.SetScale(scale);
+    object.SetRotation(rotation);
+    object.UpdateWorldMatrix(true);
+    // 装着開始時に待機用の付属エフェクトを消す。シークで開始前へ戻せる。
+    object.SetMeshEffect1Name(moving ? "" : state.mountEffects[0]);
+    object.SetMeshEffect2Name(moving ? "" : state.mountEffects[1]);
+    if (mount.reflectionMin >= 0.0f) {
+        object.SetEnableEnvMap(true);
+        object.SetEnvIntensity(std::max(mount.reflectionMin, object.GetEnvIntensity()));
+    }
+    if (mount.roughnessMax >= 0.0f) object.SetRoughness(std::min(mount.roughnessMax, object.GetRoughness()));
+}
+
+void CinematicPlayer::EvaluatePresentationView(float time, const std::unordered_set<engine::Object3D*>& live) {
+    // 演出専用カメラと視点キーが揃っている間だけ構図を更新する。
+    if (sequence_ && presentationCamera_ && !sequence_->presentation.view.empty()) {
+        const auto& p = sequence_->presentation;
         const auto k=ViewAt(p.view,time);
         const auto from=k.reference.empty()?std::optional(presentationOrigin_):PresentationPosition(k.reference,live);
         const auto to=k.lookToward.empty()?std::optional(presentationLookAt_):PresentationPosition(k.lookToward,live);
@@ -657,18 +1033,48 @@ void CinematicPlayer::EvaluatePresentation(float time, float previous, bool disp
         if (!from || !to || !eyeAnchor) {
             playbackTimer_.Pause(); isPreviewing_=false; finished_=false; ReleasePresentation(true); return;
         }
-        const float yaw=p.viewWorldSpace?0.0f:presentationYaw_;
+        const float yaw = p.viewWorldSpace ? 0.0f : playbackYaw_.value_or(presentationYaw_);
         auto target=engine::Math::Lerp(*from,*to,k.focusMix)+
             Product(k.scaledFocusOffset,presentationScale_)+Rotate(k.focusOffset,yaw);
-        auto eye=(k.eyeReference.empty()?target:*eyeAnchor)+Rotate(k.eyeOffset,yaw)+k.jitter;
+        auto eye=(k.eyeReference.empty()?target:*eyeAnchor)+Rotate(k.eyeOffset,yaw)+(p.viewWorldSpace || !playbackYaw_ ? k.jitter : Rotate(k.jitter,yaw));
         float fov = k.fov;
         // 通常操作から入ったときは、開始前の視点を基準に指定秒数で補間する。
-        if (presentationCameraOrigin_ && time < presentationCameraBlend_) {
+        const float blendEnd = p.cameraBlendEndSignal.empty() ? 0.0f : sequence_->GetSignalTime(p.cameraBlendEndSignal);
+        if (presentationCameraOrigin_ && time < blendEnd) {
             const float rate = Easing::SmoothStep01(
-                animationInterpolation::SegmentRate(time, 0.0f, presentationCameraBlend_));
+                animationInterpolation::SegmentRate(time, 0.0f, blendEnd));
             eye = animationInterpolation::Lerp(presentationCameraOrigin_->eye, eye, rate);
             target = animationInterpolation::Lerp(presentationCameraOrigin_->target, target, rate);
             fov = animationInterpolation::Lerp(presentationCameraOrigin_->fov, fov, rate);
+        }
+        // 画面の安全領域に対象を収める場合は、補間後の画角と実際の投影比を使う。
+        if (p.framing) {
+            const auto& projection = presentationCamera_->GetProjectionMatrix();
+            const float aspect = std::abs(projection.m[0][0]) > 0.0001f
+                ? std::abs(projection.m[1][1] / projection.m[0][0]) : 16.0f / 9.0f;
+            const auto& frame = *p.framing;
+            std::array<Vector3, 16> corners;
+            size_t count = 0;
+            for (const auto& name : frame.subjects) {
+                // 名前未指定の枠はシーンを検索しない。消えた対象の境界箱も使わない。
+                if (name.empty()) continue;
+                auto* object = ResolveTarget({name, -1});
+                if (!object || !live.contains(object)) continue;
+                const auto* model = object->GetModel();
+                const auto lo = model ? model->GetLocalAabbMin() : Vector3{-0.5f,-0.5f,-0.5f};
+                const auto hi = model ? model->GetLocalAabbMax() : Vector3{0.5f,0.5f,0.5f};
+                for (size_t i = 0; i < 8; ++i) {
+                    corners[count++] = Math::Transform({(i&1)?hi.x:lo.x,(i&2)?hi.y:lo.y,(i&4)?hi.z:lo.z}, object->GetWorldMatrix());
+                }
+            }
+            // 最後の対象姿勢を使い、二つの合図の遅い方で余白を確保し終える。
+            if (count) {
+                const float end = std::max(sequence_->GetSignalTime(frame.revealSignal),
+                    sequence_->GetSignalTime(frame.holdSignal) + frame.holdOffset);
+                const float blend = Easing::SmoothStep01(animationInterpolation::SegmentRate(time, end - std::max(frame.blendSeconds, 0.001f), end));
+                FrameCameraForOverlay(std::span(corners).first(count), fov, aspect, frame.margin, blend,
+                                      frame.overlayCenter, frame.subjectOffset, eye, target);
+            }
         }
         const auto d=target-eye;
         // 注視点との差からピッチとヨーをラジアンで求め、ロールは0とします。

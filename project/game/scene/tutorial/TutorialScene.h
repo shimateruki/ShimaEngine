@@ -1,4 +1,5 @@
 #pragma once
+#include "game/ui/SkipConfirmationOverlay.h"
 #include <cstdint>
 #include <array>
 #include "BaseScene.h"
@@ -58,7 +59,6 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     void Initialize() override;
 
     /// 配布版ではチュートリアルのボタンをマウスで操作できるようにする。
-    void OnActivated() override;
 
     /// 読み込み画面中に必要な初期化を段階的に開始する。
     void BeginLoadingInitialize() override;
@@ -77,6 +77,7 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
 
     /// 操作ガイド、チュートリアル進行、配置物を更新する。
     void Update(float deltaTime) override;
+    bool WantsMouseLook() const override;
 
     /// 確認画面が開いている間は配置物の固定刻み更新も止める。
     void FixedUpdate(float fixedDeltaTime) override;
@@ -213,23 +214,11 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     uint32_t skyboxTextureHandle_ = 0;
 
     // スキップボタンと確認画面の描画順を定義する。
-    enum class SkipUiPart : size_t { kOpen, kOpenLabel, kBackdrop, kPanel, kTitle,
-                                    kDescription, kSaveError, kCancel, kCancelLabel, kConfirm, kConfirmLabel, kHint, kCount };
     void InitializeSkipUi();
     bool UpdateSkipUi();
     void DrawSkipUi();
 
-    std::array<std::unique_ptr<engine::Sprite>, static_cast<size_t>(SkipUiPart::kCount)> skipSprites_;
-    uint32_t skipButtonNormal_ = 0;
-    uint32_t skipButtonSelected_ = 0;
-    bool skipMenuOpen_ = false;
-    bool skipButtonHovered_ = false;
-    bool skipConfirmSelected_ = false;
-    bool skipSaveFailed_ = false;
-#ifndef USE_IMGUI
-    bool skipCursorEnabled_ = false;
-    bool skipPreviousCursorVisible_ = false;
-#endif
+    SkipConfirmationOverlay skipOverlay_;
 
     bool isGoal_ = false;
     bool goalSavePerformed_ = false;
@@ -244,7 +233,40 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     CopyStyleHud copyStyleHud_;
     PlayerHealthHud healthHud_;
 
-    std::int32_t loadingInitializePhase_ = 0;
+    // 初期化の実行順。進捗は各段階と個別の先読み件数を数える。
+    enum class LoadingPhase : std::uint8_t {
+        kInputAndCamera,
+        kSceneSystems,
+        kCombatSystems,
+        kGpuParticles,
+        kGpuParticlePresets,
+        kMeshEffects,
+        kDebrisManager,
+        kDebrisPresets,
+        kVfxSequences,
+        kSkybox,
+        kSceneObjects,
+        kHud,
+        kTutorialGuides,
+        kView,
+        kComplete,
+    };
+
+    // 一段階分を計上し、次の段階の項目番号を初期化する。
+    void AdvanceLoadingPhase();
+
+    // 配置を最大4件ずつ生成し、親子参照まで解決できたら true を返す。
+    bool AdvanceSceneObjectLoad();
+
+    // 配置済みのプレイヤーを参照するため、オブジェクトの生成完了後に呼ぶ。
+    void InitializeHud();
+    void InitializeTutorialGuides();
+
+    // 照明とカメラの状態を揃え、前シーンの追従補間を解除する。
+    void InitializeTutorialView();
+
+    LoadingPhase loadingInitializePhase_ = LoadingPhase::kInputAndCamera;
+    bool loadingSceneObjectsStarted_ = false; // 同じ配置の分割読込を途中で開始し直さない。
     size_t loadingInitializeItemIndex_ = 0;
     size_t loadingInitializeCompletedUnits_ = 0;
     size_t loadingInitializeTotalUnits_ = 1;

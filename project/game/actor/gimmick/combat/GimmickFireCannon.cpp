@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "GimmickFireCannon.h"
 #include "Easing.h"
 #include <numbers>
@@ -388,7 +389,7 @@ void GimmickFireCannon::FireProjectile(const engine::Vector3& direction) {
     // 岩の芯と炎の見た目を弾の判定半径から作り、プレビュー弾には生成元の砲台を付けます。
     BulletVisualConfig visual;
     visual.collisionRadiusIsWorld = true;
-    visual.materialType = 0;
+    visual.materialType = engine::MaterialType::kStandard;
     visual.blendMode = BlendMode::kNormal;
     visual.color = {1.0f, 1.0f, 1.0f, 1.0f};
     visual.emissive = 1.7f;
@@ -513,7 +514,7 @@ void GimmickFireCannon::FireBombard() {
     visual.visualScale = radius * 0.60f / 1.043f; // 岩の芯を小さくし、外側の炎に輪郭を任せます。
     visual.collisionRadiusIsWorld = true;
     visual.explosionRadius = std::clamp(GetParameters()->healAmount, 0.5f, 8.0f);
-    visual.materialType = 0;
+    visual.materialType = engine::MaterialType::kStandard;
     visual.blendMode = BlendMode::kNormal;
     visual.color = {1.0f, 1.0f, 1.0f, 1.0f};
     visual.emissive = 1.7f;

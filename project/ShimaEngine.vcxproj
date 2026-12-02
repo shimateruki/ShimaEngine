@@ -190,6 +190,13 @@
     <ClCompile Include="game\actor\enemy\boss\prism\attacks\PrismWindWaveAttack.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Attacks.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaEruptionFieldAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaFireColumnAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaFloodAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaLavaRushAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaLavaSpiralAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaMortarAttack.cpp" />
+    <ClCompile Include="game\actor\enemy\boss\magma\attacks\MagmaVolcanicSlamAttack.cpp" />
     <ClCompile Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Encounter.cpp" />
     <ClCompile Include="game\actor\enemy\boss\core\MidbossEncounterEffects.cpp" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.cpp" />
@@ -271,11 +278,13 @@
     <ClCompile Include="externals\imgui\imgui_widgets.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="game\scene\ending\EndingScene.cpp" />
     <ClCompile Include="game\scene\gameover\GameOverScene.cpp" />
     <ClCompile Include="game\ui\ControlsGuideOverlay.cpp" />
     <ClCompile Include="game\ui\ControlsGuideOverlay.Video.cpp" />
     <ClCompile Include="game\ui\PlayerHealthHud.cpp" />
     <ClCompile Include="game\ui\PauseMenuOverlay.cpp" />
+    <ClCompile Include="game\ui\SkipConfirmationOverlay.cpp" />
     <ClCompile Include="game\ui\SaveIndicatorOverlay.cpp" />
     <ClCompile Include="game\ui\SettingsMenuOverlay.cpp" />
     <ClCompile Include="game\system\rules\GameRule.cpp" />
@@ -339,7 +348,9 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="engine\core\Framework.cpp" />
-    <ClCompile Include="engine\core\Game.cpp" />
+    <ClCompile Include="engine\core\Game.cpp">
+      <AdditionalOptions Condition="'$(Configuration)'=='Debug'">/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="engine\editor\core\GameEditorController.cpp" />
     <ClCompile Include="engine\editor\core\EditorCommon.cpp" />
     <ClCompile Include="engine\editor\preview\SelectedActorSession.cpp" />
@@ -355,6 +366,7 @@
     <ClCompile Include="game\scene\gameplay\GamePlayScene.LifeLost.cpp" />
     <ClCompile Include="game\scene\gameplay\GamePlayScene.Setup.cpp" />
     <ClCompile Include="game\scene\gameplay\GamePlayScene.Update.cpp" />
+    <ClCompile Include="game\scene\gameplay\GamePlayScene.MovieSkip.cpp" />
     <ClCompile Include="game\scene\gameplay\GamePlayScene.CrownFinale.cpp" />
     <ClCompile Include="game\scene\gameplay\GamePlayScene.CrownFinalePreview.cpp" />
     <ClCompile Include="game\scene\gameplay\GamePlayScene.CrownDefeat.cpp" />
@@ -418,6 +430,7 @@
     <ClCompile Include="engine\editor\scene\SpriteDebugEditor.cpp" />
     <ClCompile Include="engine\graphics\2d\Text.cpp" />
     <ClCompile Include="game\scene\title\TitleScene.cpp" />
+    <ClCompile Include="game\scene\title\TitlePresentationSettings.cpp" />
     <ClCompile Include="game\component\MoveStrategy2D.cpp" />
     <ClCompile Include="game\component\MoveStrategy3D.cpp" />
     <ClCompile Include="engine\animation\path\GhostRecorder.cpp" />
@@ -489,6 +502,7 @@
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Item.cpp" />
     <ClCompile Include="engine\editor\assets\AssetAuditWindow.cpp" />
     <ClCompile Include="game\editor\CharacterStatusEditor.cpp" />
+    <ClCompile Include="game\editor\CharacterStatusEditor.Csv.cpp" />
     <ClCompile Include="engine\editor\audio\AudioSettingsWindow.cpp" />
     <ClCompile Include="engine\editor\packaging\ExecutablePackageWindow.cpp" />
     <ClCompile Include="engine\editor\packaging\ExecutablePackageWindow.Packaging.cpp" />
@@ -715,6 +729,14 @@
     <ClInclude Include="game\actor\enemy\boss\prism\attacks\PrismAttackSet.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\EnemyMagmaSlime.Internal.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaEruptionFieldAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaFireColumnAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaFloodAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaLavaRushAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaLavaSpiralAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaMortarAttack.h" />
+    <ClInclude Include="game\actor\enemy\boss\magma\attacks\MagmaVolcanicSlamAttack.h" />
     <ClInclude Include="game\actor\enemy\boss\magma\MagmaAttackVfx.h" />
     <ClInclude Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.h" />
     <ClInclude Include="game\actor\enemy\boss\false_king\attacks\FalseKingAttacks.h" />
@@ -959,6 +981,7 @@
     <ClInclude Include="externals\SDL2\include\SDL_version.h" />
     <ClInclude Include="externals\SDL2\include\SDL_video.h" />
     <ClInclude Include="externals\SDL2\include\SDL_vulkan.h" />
+    <ClInclude Include="game\scene\ending\EndingScene.h" />
     <ClInclude Include="game\scene\gameover\GameOverScene.h" />
     <ClInclude Include="game\system\rules\GameRule.h" />
     <ClInclude Include="game\system\scene\RuntimePresetCatalog.h" />
@@ -1023,6 +1046,7 @@
     <ClInclude Include="game\scene\select\GameSelectScene.Internal.h" />
     <ClInclude Include="game\ui\ControlsGuideOverlay.h" />
     <ClInclude Include="game\ui\PauseMenuOverlay.h" />
+    <ClInclude Include="game\ui\SkipConfirmationOverlay.h" />
     <ClInclude Include="game\ui\SaveIndicatorOverlay.h" />
     <ClInclude Include="game\ui\SettingsMenuOverlay.h" />
     <ClInclude Include="engine\utility\SystemDebug\ImGuiManager.h" />
@@ -1048,6 +1072,7 @@
     <ClInclude Include="engine\editor\scene\SpriteDebugEditor.h" />
     <ClInclude Include="engine\graphics\2d\Text.h" />
     <ClInclude Include="game\scene\title\TitleScene.h" />
+    <ClInclude Include="game\scene\title\TitlePresentationSettings.h" />
     <ClInclude Include="game\system\settings\GameAudioSettings.h" />
     <ClInclude Include="game\system\settings\GameSettingsManager.h" />
     <ClInclude Include="game\ui\SpriteLayoutScaler.h" />
@@ -1079,6 +1104,7 @@
     <ClInclude Include="game\system\combat\LockOnSystem.h" />
     <ClInclude Include="engine\graphics\3d\MeshRenderer.h" />
     <ClInclude Include="engine\graphics\3d\material\MaterialInstance.h" />
+    <ClInclude Include="engine\graphics\3d\material\MaterialType.h" />
     <ClInclude Include="engine\graphics\3d\material\SpecialMaterialPipelines.h" />
     <ClInclude Include="game\system\scene\ObjectManager.h" />
     <ClInclude Include="game\system\scene\ItemFactory.h" />
@@ -1122,6 +1148,7 @@
     <ClInclude Include="engine\editor\scene\inspector\InspectorTextureCatalog.h" />
     <ClInclude Include="engine\editor\assets\AssetAuditWindow.h" />
     <ClInclude Include="game\editor\CharacterStatusEditor.h" />
+    <ClInclude Include="game\editor\CharacterStatusEditor.Csv.h" />
     <ClInclude Include="engine\editor\audio\AudioSettingsWindow.h" />
     <ClInclude Include="engine\editor\packaging\ExecutablePackageWindow.h" />
     <ClInclude Include="engine\editor\packaging\ExecutablePackageWindow.Internal.h" />

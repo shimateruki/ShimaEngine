@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/scene/select/GameSelectScene.h"
 #include "ParticleSystem.h"
@@ -58,7 +59,7 @@ void GameSelectScene::UpdateStageSelectDecorations(float deltaTime) {
             island->SetCollisionMask(kStageSelectSolidMask);
 
             // 新しいPBR地形は日照色を維持する。解放・選択表示はゲートと台座が担当する。
-            const bool gardenTerrain = island->GetMaterialType() == 34;
+            const bool gardenTerrain = island->GetMaterialType() == engine::MaterialType::kGardenProp;
             island->SetColor(gardenTerrain ? engine::Vector4{1, 1, 1, 1}
                                            : GetStageIslandColor(stageIndex, unlocked, selected, unlocking, pulse));
             island->SetEmissive(gardenTerrain ? 1.0f : GetStageIslandEmissive(unlocked, selected, unlocking, pulse));

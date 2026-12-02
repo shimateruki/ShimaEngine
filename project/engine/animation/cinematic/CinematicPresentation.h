@@ -2,6 +2,8 @@
 #include <cstdint>
 
 #include "engine/utility/math/Math.h"
+#include <array>
+#include <optional>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -84,6 +86,22 @@ struct CinematicMotionSegment {
     float emissiveAmplitude = 0.0f, emissiveFrequency = 0.0f; // 発光の振幅と角速度(rad/秒)。
 };
 
+// モデルの上端へ底面を合わせる装着トラック。位置参照と素材変更はタイムラインで指定する。
+struct CinematicBoundsMount {
+    std::string subject, horizontalTrack, verticalTrack;
+    std::string startAnchor, aboveAnchor, seatAnchor, beginSignal;
+    float widthRatio = 1.0f; // 装着先の横幅に対する装着物の倍率。
+    float maxInset = 0.0f; // 上端から許容する沈み込み、ワールド距離。
+    float yawOffset = 0.0f; // 取得時の向きに加える角度、ラジアン。
+    float reflectionMin = -1.0f, roughnessMax = -1.0f; // 負値で材質変更なし。
+};
+
+// 接地補正と接地後の見た目キーを、指定の合図までは同じ姿勢基準から評価する。
+struct CinematicGrounding {
+    std::string endSignal;
+    float duration = 0.45f; // 開始時の床からのずれが消えるまでの秒数。
+};
+
 // spawn=trueの部品は再生器が所有する。falseならシーンの既存Objectを操作する。
 // 関連：CinematicSequence（保存）、CinematicPlayer（生成・評価）、GhostDirector（編集）
 struct CinematicObjectClip {
@@ -101,6 +119,8 @@ struct CinematicObjectClip {
     float clipCenterOffset = 0.0f;
     float clipEdgeWidth = 0.075f, clipDissolve = 0.20f;
     engine::Vector4 clipColor{1, 1, 1, 1};
+    std::optional<CinematicBoundsMount> boundsMount;
+    std::optional<CinematicGrounding> grounding;
     std::vector<CinematicVisualKey> keys;
     std::vector<CinematicMotionSegment> motions; // キー形式とは排他。区間そのものを保存・評価する。
 };
@@ -157,12 +177,60 @@ struct CinematicSpringSettings {
     float compressionScale = 0.14f;
 };
 
+// 結果表示などで画面の片側を空ける際の、視点の傾きと投影領域（NDC単位）。
+struct CinematicFrameSettings {
+    std::array<std::string, 2> subjects; // 構図へ収める対象名または役名。
+    std::string revealSignal, holdSignal;
+    float holdOffset = 0.0f, blendSeconds = 0.55f;
+    float margin = 0.10f, overlayCenter = 0.5f, subjectOffset = 0.55f;
+    float pitchRelease = 0.36f;
+    float overlayPadding = 0.45f;
+    float minRight = -0.34f;
+    float maxRight = 0.10f;
+};
+
+// モデルの境界箱上の点を画面へ投影し、指定した秒数だけ画像を重ねるクリップ。
+struct CinematicScreenSprite {
+    std::string subject, signal, texture;
+    float height = 0, delay = 0, duration = 1, opacity = 1, emissive = 1;
+    bool pulse = false;
+    // 1280×720基準の位置・移動量・始終サイズ。切抜矩形だけは画像上のpx。
+    std::array<float,2> offset{}, drift{}, startSize{}, endSize{};
+    std::array<float,4> rect{};
+};
+
+// 待機開始時に上書きする材質。負値または空の項目は配置済みモデルの値を引き継ぐ。
+struct CinematicStandbyMaterial {
+    std::array<float,4> color{1,1,1,-1};
+    std::string texture;
+    float metallic = -1, roughness = -1, emissive = -1;
+    int environment = -1; // -1: 維持、0: 無効、1: 有効。
+};
+
+// イベントを待つ間、対象の配置に相対的な浮遊・回転・明滅を重ねる。
+struct CinematicStandby {
+    // ステージ側で与えた条件で選ぶ2組。待機開始時に対象のうち指定した成分だけを変更する。
+    CinematicStandbyMaterial material, alternateMaterial;
+    std::string trigger, subject, observer, particle, accent;
+    float bob = 0, angularSpeed = 0, yawSpeed = 0, pulseSpeed = 0;
+    float nearDistance = 0, farDistance = 1, nearInterval = 1, farInterval = 1;
+    // 発光の基本値、脈動幅、接近時の加算。通常と差し替え時の2組を保持する。
+    std::array<float,3> glow{}, alternateGlow{};
+    std::vector<std::array<float,3>> offsets;
+    int32_t accentStep = 4, nearAccentStep = 2, accentOffset = 3;
+    float accentThreshold = 0.55f;
+};
+
 // カットシーンに含まれる一時部品・カメラ・粒子。ゲーム固有のクラスや状態は参照しない。
 // 関連：CinematicSequence（保存）、CinematicPlayer（生成・評価）、GhostDirector（編集）
 struct CinematicPresentation {
     // 名前は呼出側の追従部品ID。シーンや敵の型には依存しない。
     std::unordered_map<std::string, CinematicSpringSettings> springs;
+    std::optional<CinematicFrameSettings> framing;
+    std::optional<CinematicStandby> standby;
+    std::vector<CinematicScreenSprite> screenSprites;
     std::string reference, lookToward;
+    std::string cameraBlendEndSignal; // 開始カメラから最初のカットへ移り終える合図。
     bool viewWorldSpace = false;
     std::vector<std::string> hideObjects;
     std::vector<CinematicObjectClip> objects;

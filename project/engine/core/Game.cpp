@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #ifdef USE_IMGUI
 #include <cstdint>
 #include "engine/editor/preview/SelectedActorSession.h"
@@ -19,6 +20,9 @@
 #include "game/system/settings/GameAudioSettings.h"
 #include "game/system/progress/GameDataManager.h"
 #include "game/system/settings/GameSettingsManager.h"
+#ifndef USE_IMGUI
+#include "game/ui/SettingsMenuOverlay.h"
+#endif
 #include "InputManager.h"
 #include "KeyConfig.h"
 #include "LightManager.h"
@@ -261,9 +265,6 @@ void Game::ConfigureInitialPlayState() {
 	CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
 #else
 	isPlaying_ = true;
-	WinApp::SetCursorVisibility(false);
-	GetWindow()->SetCursorClipping(true);
-	GetWindow()->SetCursorLocked(true);
 	CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
 #endif
 }
@@ -287,6 +288,10 @@ void Game::Finalize() {
 	}
 #endif
 
+#ifndef USE_IMGUI
+	// 配布版の終了では、ウィンドウ破棄を待たずにカーソルをOSへ返す。
+	GetWindow()->SetGameplayCursorRequested(false);
+#endif
 	engine::Framework::Finalize();
 }
 
@@ -383,6 +388,12 @@ void Game::Update() {
 		finalDeltaTime = 0.0f;
 #endif
 	UpdateGameSystems(deltaTime, finalDeltaTime);
+#ifndef USE_IMGUI
+	// シーン更新で開閉したメニューを反映してから描画し、遷移中と設定操作中はポインターを使えるようにする。
+	const BaseScene* scene = sceneManager_->GetCurrentScene();
+	GetWindow()->SetGameplayCursorRequested(scene && !sceneManager_->IsTransitioning() &&
+		!SettingsMenuOverlay::IsAnyActive() && scene->WantsMouseLook());
+#endif
 
 	// コインの連続取得を短時間まとめ、シーン切替中は保留分を確定する。
 	GameDataManager::GetInstance()->TickAutosave(deltaTime);
@@ -500,12 +511,12 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
                 }
 
                 // 水材質と描画器を持つ実体には、実時間による波の時計を渡す。
-                if (object && object->GetMaterialType() == 8 && object->GetMeshRenderer()) {
+                if (object && object->GetMaterialType() == engine::MaterialType::kWater && object->GetMeshRenderer()) {
                     object->GetMeshRenderer()->AdvanceWaterAnimation(deltaTime);
                 }
 
                 // 材質番号30または31を使う実体の描画器には、材質の時計だけを進める。
-                if (object && (object->GetMaterialType() == 30 || object->GetMaterialType() == 31)
+                if (object && (object->GetMaterialType() == engine::MaterialType::kAnimatedGrass || object->GetMaterialType() == engine::MaterialType::kAnimatedFoliage)
                     && object->GetMeshRenderer()) {
                     object->GetMeshRenderer()->AdvanceMaterialTime(deltaTime);
                 }
@@ -872,6 +883,9 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 			if (sceneManager_) {
 				sceneManager_->DrawUi();
 			}
+			// Directorのプレビューもゲームと同じUI描画パスで投影画像を重ねる。
+			if (editorController_ && sceneManager_ && !sceneManager_->IsPlaying() && !sceneManager_->IsTransitioning())
+				editorController_->DrawScreenPreview();
 		}
 
 		GetDirectX()->EndGpuProfile("  ゲームUI");

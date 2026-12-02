@@ -291,14 +291,14 @@ Matrix4x4 Math::MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, co
 }
 
 Vector3 Math::Normalize(const Vector3& v) {
-	float length = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+	const float length = Length(v);
 
 	// ほぼ長さ0の方向は除算で丸め誤差が増幅するため、単位化せずゼロ方向を返します。
 	if (length < 0.000001f) {
 		return { 0.0f, 0.0f, 0.0f };
 	}
 
-	return { v.x / length, v.y / length, v.z / length };
+	return v / length;
 }
 
 // ラジアンの軸回転をZ→X→Yの順に合成する。
@@ -433,7 +433,7 @@ bool Math::IntersectRayAabb(const Ray& ray, const Vector3& minBox, const Vector3
 	float tMax = 100000.0f; // レイのパラメーターtの上限。
 
 	// X成分がほぼ0なら、レイに沿ってXの範囲をまたがない。
-	if (std::abs(ray.diff.x) < 1e-6f) {
+	if (std::abs(ray.diff.x) < 0.000001f) {
 		// X成分が変わらず始点が箱のX範囲外なら、交差する区間が存在しない。
 		if (ray.origin.x < minBox.x || ray.origin.x > maxBox.x)
 			return false;
@@ -454,7 +454,7 @@ bool Math::IntersectRayAabb(const Ray& ray, const Vector3& minBox, const Vector3
 	}
 
 	// Y方向の移動成分がほぼ0の場合は除算せず、始点がYの範囲内かだけ調べます。
-	if (std::abs(ray.diff.y) < 1e-6f) {
+	if (std::abs(ray.diff.y) < 0.000001f) {
 		// 始点のYが箱の外側で、レイのY成分がほぼ0なら箱へ入れない。
 		if (ray.origin.y < minBox.y || ray.origin.y > maxBox.y)
 			return false;
@@ -475,7 +475,7 @@ bool Math::IntersectRayAabb(const Ray& ray, const Vector3& minBox, const Vector3
 	}
 
 	// Z成分がほぼ0の場合も、始点がZの範囲外なら他軸で交差していても棄却します。
-	if (std::abs(ray.diff.z) < 1e-6f) {
+	if (std::abs(ray.diff.z) < 0.000001f) {
 		// 始点のZが箱の外側で、レイのZ成分がほぼ0なら箱へ入れない。
 		if (ray.origin.z < minBox.z || ray.origin.z > maxBox.z)
 			return false;
@@ -508,7 +508,7 @@ bool Math::IntersectRayAabb(const Ray& ray, const Vector3& minBox, const Vector3
 		// 箱の中心を原点にして各面の近さを調べ、当たった面の向きの目安を作る。
 		Vector3 center = { (minBox.x + maxBox.x) * 0.5f, (minBox.y + maxBox.y) * 0.5f, (minBox.z + maxBox.z) * 0.5f };
 		Vector3 size = { (maxBox.x - minBox.x) * 0.5f, (maxBox.y - minBox.y) * 0.5f, (maxBox.z - minBox.z) * 0.5f };
-		Vector3 p = { hit->point.x - center.x, hit->point.y - center.y, hit->point.z - center.z };
+		Vector3 p = hit->point - center;
 
 		// 検出点の丸め誤差を吸収するため、面と見なす境界を箱の内側へ少し寄せます。
 		float bias = 1.001f; // 誤差対策

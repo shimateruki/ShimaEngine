@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "534bcb1c6d1bc6abcab69f0c26ec63e1",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_court/stage4_ending_court.obj",
+  "version": 1
+}

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "AttackSequence.h"
 #include <numbers>
@@ -376,7 +377,7 @@ void AttackSequence::Execute(const AttackSequenceEvent& event, const AttackSeque
     if (part.style == "fire") {
         // 火球は指定された地形との接触で着弾演出を出して終了する。
         visual.destroyOnSolidCastHit = true;
-        visual.materialType = 11;
+        visual.materialType = engine::MaterialType::kFire;
         const auto& appearance = part.appearance;
         visual.color = {appearance.red, appearance.green, appearance.blue, appearance.alpha};
         visual.emissive = appearance.emissive;

@@ -2,6 +2,7 @@
 
 // EnemyPrismSlimeの分割実装で共有する定数・計算。攻撃の選択と進行はEnemyPrismSlimeが担当する。
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/combat/CombatMath.h"
 #include <numbers>
@@ -86,8 +87,6 @@ inline constexpr const char* kPrismWindTornadoInnerEffect =
     "Resources/json/effect/shared/effect_player_wind_tornado_inner.json";
 
 // 素材、衝突、技の発生間隔、遭遇演出に使う調整値。
-inline constexpr std::int32_t kFireMaterialType = 11;
-inline constexpr std::int32_t kPrismCrystalMaterialType = 27;
 inline constexpr float kPi = std::numbers::pi_v<float>;
 inline constexpr float kHalfPi = kPi * 0.5f;
 inline constexpr float kGroundCollisionWorldRadius = 3.25f;
@@ -183,7 +182,7 @@ inline float DistanceSquaredToSegment(const engine::Vector3& point, const engine
 // プリズムが放つ火球の素材、軌跡、命中時の表示設定をまとめます。
 inline BulletVisualConfig MakePrismFireVisual() {
     BulletVisualConfig visual;
-    visual.materialType = kFireMaterialType;
+    visual.materialType = engine::MaterialType::kFire;
     visual.blendMode = BlendMode::kNormal;
     visual.color = {1.0f, 0.30f, 0.055f, 0.98f};
     visual.emissive = 3.0f;

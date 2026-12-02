@@ -46,7 +46,7 @@ void EnemyPrismSlime::Initialize(engine::Object3DCommon* common, const std::stri
     SetName("Enemy_PrismSlime");
     SetEnemyType("PrismSlime");
     ReloadAttackProfile();
-    SetMaterialType(kPrismCrystalMaterialType);
+    SetMaterialType(engine::MaterialType::kPrismCrystal);
     SetColor({0.34f, 0.22f, 0.62f, 1.0f});
     SetMetallic(0.84f);
     SetRoughness(0.12f);
@@ -677,38 +677,52 @@ std::int32_t EnemyPrismSlime::GetDebugChantVisibleLayerCount() const {
 }
 
 void EnemyPrismSlime::UpdateAttack(float deltaTime, const engine::Vector3& direction, float distance) {
-    // 予兆中は必要に応じて照準を更新し、確定させた向きで予兆の処理を進める。
-    if (attackState_ == AttackState::kWindup) {
-        // 着弾位置を先に決める攻撃は、表示・判定・発生位置の向きを固定します。
-        const bool hasFixedGroundTarget = currentAttack_ == AttackKind::kPrismSpikes ||
-                                          currentAttack_ == AttackKind::kThunderChain ||
-                                          currentAttack_ == AttackKind::kWindWave;
-        // 地面の座標を先に決める技を除き、警告を出す残り時間に達する前まで標的を追い直す。
-        if (!hasFixedGroundTarget && attackTimer_ > GetCurrentAttackDefinition().warningLeadTime) {
-            lockedDirection_ = NormalizePlanar(direction);
-            lockedTargetDistance_ = distance;
-        }
-
-        UpdateFacing(lockedDirection_);
-        UpdateAttackPattern(AttackState::kWindup, deltaTime);
-        return;
-    }
-
-    // 実行中は確定済みの向きで技だけを更新する。
-    if (attackState_ == AttackState::kActive) {
+    // 更新開始時の段階だけを処理し、切り替え先は次のフレームに進める。
+    switch (attackState_) {
+    case AttackState::kWindup:
+        // 技の照準を必要に応じて追い直してから予兆を更新する。
+        UpdateAttackWindup(deltaTime, direction, distance);
+        break;
+    case AttackState::kActive:
+        // 実行中は確定済みの向きに合わせた後、当フレーム分の発射や判定を進める。
         UpdateFacing(lockedDirection_);
         UpdateAttackPattern(AttackState::kActive, deltaTime);
-        return;
+        break;
+    case AttackState::kRecovery:
+        // 硬直中は予兆を隠して技の終了を待つ。
+        UpdateAttackRecovery(deltaTime);
+        break;
+    case AttackState::kIdle:
+    case AttackState::kReposition:
+        // 待機中の行動選択と再配置の移動は UpdateBehavior() が担当する。
+        break;
+    }
+}
+
+void EnemyPrismSlime::UpdateAttackWindup(float deltaTime, const engine::Vector3& direction, float distance) {
+    // 照準を固定するかは、予兆の時計を減らす前の残り時間で判断する。
+    // 着弾位置を先に決める攻撃は、表示・判定・発生位置の向きを固定します。
+    const bool hasFixedGroundTarget = currentAttack_ == AttackKind::kPrismSpikes ||
+                                      currentAttack_ == AttackKind::kThunderChain ||
+                                      currentAttack_ == AttackKind::kWindWave;
+    // 地面の座標を先に決める技を除き、警告を出す残り時間に達する前まで標的を追い直す。
+    if (!hasFixedGroundTarget && attackTimer_ > GetCurrentAttackDefinition().warningLeadTime) {
+        lockedDirection_ = NormalizePlanar(direction);
+        lockedTargetDistance_ = distance;
     }
 
-    // 硬直中は予告を隠し、残り時間がゼロになった時点で技を終了する。
-    if (attackState_ == AttackState::kRecovery) {
-        attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-        HideAttackTelegraph();
+    UpdateFacing(lockedDirection_);
+    UpdateAttackPattern(AttackState::kWindup, deltaTime);
+}
 
-        if (attackTimer_ <= 0.0f) {
-            FinishAttack();
-        }
+void EnemyPrismSlime::UpdateAttackRecovery(float deltaTime) {
+    // 予兆を消した状態で硬直の残り秒数を進める。
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    HideAttackTelegraph();
+
+    // 硬直が終わったフレームに技を片付け、次の更新から再配置を進める。
+    if (attackTimer_ <= 0.0f) {
+        FinishAttack();
     }
 }
 
@@ -1066,7 +1080,7 @@ void EnemyPrismSlime::InitializeFaceParts() {
             continue;
         }
 
-        prismPart->SetMaterialType(kPrismCrystalMaterialType);
+        prismPart->SetMaterialType(engine::MaterialType::kPrismCrystal);
         prismPart->SetMetallic(0.88f);
         prismPart->SetRoughness(0.10f);
         prismPart->SetEnableEnvMap(true);

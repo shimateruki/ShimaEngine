@@ -489,7 +489,7 @@ void TrailEmitterEditor::DrawImGui() {
 
             engine::Vector3 curPos  = targetObject_->GetWorldPosition();
             engine::Vector3 lastPos = emitter_.GetLastEmitPos();
-            engine::Vector3 diff    = { curPos.x - lastPos.x, curPos.y - lastPos.y, curPos.z - lastPos.z };
+            engine::Vector3 diff    = curPos - lastPos;
             float distance = sqrtf(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z);
 
             ImGui::TextDisabled("  現在位置: (%.2f, %.2f, %.2f)", curPos.x, curPos.y, curPos.z);

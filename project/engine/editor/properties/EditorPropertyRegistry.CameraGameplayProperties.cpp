@@ -86,6 +86,8 @@ void EditorPropertyRegistry::RegisterBuiltInCameraAndGameplayProperties() {
     registerRegion("color", "範囲の色", EditorPropertyType::kVector4);
     registerRegion("priority", "範囲の優先度", EditorPropertyType::kInteger);
     registerRegion("activationDelay", "範囲の切替待ち時間", EditorPropertyType::kNumber);
+    registerRegion("distanceBlendEnabled", "距離で切り替える", EditorPropertyType::kBool);
+    registerRegion("approachDistance", "切り替え開始距離", EditorPropertyType::kNumber);
     registerRegion("exitMargin", "範囲の退出余白", EditorPropertyType::kNumber);
     registerRegion("clearForegroundBarriers", "手前バリアの上部を透過", EditorPropertyType::kBool);
     registerRegion("barrierFloorHeight", "バリアの床高さ", EditorPropertyType::kNumber);

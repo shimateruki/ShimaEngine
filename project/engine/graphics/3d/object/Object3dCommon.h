@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "DirectXCommon.h"
 #include <array>
@@ -57,7 +58,7 @@ public:
     void SetPipelineState(BlendMode blendMode);
 
     /// <summary>材質に専用シェーダがある場合はそれを、なければ通常描画パイプラインを設定する。</summary>
-    void SetMaterialPipelineState(BlendMode blendMode, std::int32_t materialType, const std::string& shaderMaterialId = {});
+    void SetMaterialPipelineState(BlendMode blendMode, engine::MaterialType materialType, const std::string& shaderMaterialId = {});
 
     /// <summary>所有しないDirectX基盤への参照を返す。</summary>
     engine::DirectXCommon* GetDxCommon() const { return dxCommon_; }

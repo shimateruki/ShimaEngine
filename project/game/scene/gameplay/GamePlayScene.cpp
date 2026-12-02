@@ -27,6 +27,7 @@
 #include "game/system/rules/GameRule.h"
 #include "game/system/scene/ObjectManager.h"
 #include "MeshEffectManager.h"
+#include "engine/graphics/3d/MeshRenderer.h"
 #include "WinApp.h"
 #include "IconsFontAwesome5.h"
 #ifdef _DEBUG
@@ -176,8 +177,14 @@ bool GamePlayScene::DrawDepthReadingEffects(
     const bool gpuParticlesNeedGrab = hasGpuParticles && gpuParticleManager->RequiresSceneColorCopy();
     bool sceneColorCopied = false;
 
-    // 特殊材質またはGPU粒子を描く場合は、深度を読み取る区間を用意する。
-    if (hasSpecialMaterialDraws || hasGpuParticles) {
+    // 本編の誘導視点と領域構図で、自機を追うメインカメラだけが遮蔽シルエットを描く。
+    auto* cameras = CameraManager::GetInstance();
+    const bool drawSilhouette = !isFirstPerson && &camera == cameras->GetMainCamera() && cameras->GetVisibilityFrame().enabled &&
+        (camera.IsGuidedGameplay() || camera.IsOverridden()) && player_ && camera.GetFollowTarget() == player_ &&
+        player_->GetIsRenderVisible() && player_->GetMeshRenderer() && camera.GetVisibilitySettings().silhouetteColor[3] > 0.0f;
+
+    // 影だけのフレームでも深度を読めるようにする。影のための背景色コピーは不要。
+    if (hasSpecialMaterialDraws || hasGpuParticles || drawSilhouette) {
         // 特殊マテリアルか歪みパーティクルが背景色を使う時だけ、画面全体をコピーする。
         if (hasSpecialMaterialDraws || gpuParticlesNeedGrab) {
             commands.CopySceneColor();
@@ -204,6 +211,11 @@ bool GamePlayScene::DrawDepthReadingEffects(
             }
 
             BulletManager::GetInstance()->DrawSpecial(depthSrvHandle, sceneColorSrvHandle);
+        }
+
+        // 不透明地形より奥にある自機の画素だけを重ね、手前で光る粒子はその後に描く。
+        if (drawSilhouette) {
+            player_->GetMeshRenderer()->DrawVisibilitySilhouette(commands.GetDepthSrvHandle(), commands.GetSceneColorSrvHandle());
         }
 
         // GPU粒子が稼働している場合だけ、現カメラの行列と深度を渡して描く。
@@ -275,6 +287,7 @@ void GamePlayScene::DrawUi() {
     if (isGoal_) {
         drawGuideSigns(nullptr);
         DrawGoalPresentationOverlay();
+        if (CanSkipMovie()) movieSkip_->Draw();
         return;
     }
 
@@ -285,9 +298,10 @@ void GamePlayScene::DrawUi() {
 
     // 黒帯を使うムービーでは通常HUD、照準、配置Sprite、案内をまとめて隠します。
     // 演出状態が解除された次のフレームから通常描画へ戻ります。
-    if (stageEntryPresentationActive_ || arenaBossIntroActive_ || arenaBossRewardActive_ ||
+    if ((movieSkip_ && exitGateMovieActive_) || stageEntryPresentationActive_ || arenaBossIntroActive_ || arenaBossRewardActive_ ||
         sealBarrageMovie_.active || crownFinale_.active || crownDefeat_.active) {
         drawGuideSigns(nullptr);
+        if (CanSkipMovie()) movieSkip_->Draw();
         return;
     }
 

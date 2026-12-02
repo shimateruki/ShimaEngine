@@ -158,7 +158,7 @@ int main(){
             const auto hull=ground.GetWorldHull();
 
             for(const auto& t:triangles)for(const auto& p:{t.a,t.b,t.c})for(const auto& f:hull)
-                Require(convexCollision::Dot(convexCollision::Normal(f),p-f[0])<.0003f,"hull clips visible mesh");
+                Require(engine::Math::Dot(convexCollision::Normal(f),p-f[0])<.0003f,"hull clips visible mesh");
             const auto bounds=ground.GetAabb();
             const auto center=(bounds.min+bounds.max)*.5f;
             Require(ground.RaycastModelVolume({center.x,bounds.max.y+10,center.z},{0,-1,0},100,distance,normal)&&normal.y>0,"terrain top");

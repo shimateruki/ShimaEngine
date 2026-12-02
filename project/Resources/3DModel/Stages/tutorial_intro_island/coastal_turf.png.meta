@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "04832f7d852142d87d85cdbc136412f4",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/coastal_turf.png",
+  "version": 1
+}

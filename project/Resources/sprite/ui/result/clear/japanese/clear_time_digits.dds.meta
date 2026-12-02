@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "653b2a8a6562adb987cb63eb368b472c",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/clear_time_digits.dds",
+  "version": 1
+}

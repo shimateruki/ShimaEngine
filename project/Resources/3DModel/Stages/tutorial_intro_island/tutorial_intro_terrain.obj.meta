@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "27085e46ac2509f795c04d5246091946",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_terrain.obj",
+  "version": 1
+}

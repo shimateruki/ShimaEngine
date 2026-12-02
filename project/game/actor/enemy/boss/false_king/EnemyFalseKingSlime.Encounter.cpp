@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/graphics/effect/VfxAssetPath.h"
 #include "BossIntroSettings.h"
@@ -225,6 +226,12 @@ void EnemyFalseKingSlime::ApplyDormantState() {
 }
 
 // 登場終了後に配置時の衝突設定を戻して戦闘AIを再開します。
+void EnemyFalseKingSlime::CompleteSkippedAppearance() {
+    // 起動シグナルで登場に入った個体だけを完了させ、開始済みのAIを再初期化しない。
+    if (encounterState_ == EncounterState::kAppearing) FinishAppearance();
+}
+
+// 配置時の当たり判定と姿勢を復帰し、初撃までの待ち時間を設定する。
 void EnemyFalseKingSlime::FinishAppearance() {
     ResetLocomotion();
     encounterState_ = EncounterState::kActive;
@@ -440,7 +447,7 @@ void EnemyFalseKingSlime::UpdateIntroPortal(float time, float frameDeltaTime) {
         visual->SetModel("Gimmicks/portal_surface");
         visual->SetColliderType(engine::ColliderType::kNone);
         visual->SetCollisionAttribute(0);
-        visual->SetMaterialType(22);
+        visual->SetMaterialType(engine::MaterialType::kGatePortal);
         visual->SetBlendMode(BlendMode::kNormal);
         visual->SetEnableLighting(false);
         visual->SetEmissive(1.0f);
@@ -612,7 +619,7 @@ void EnemyFalseKingSlime::UpdateAuraVisual(float strength, float poseBurst, floa
         bossAura_->SetModel("Gimmicks/portal_surface");
         bossAura_->SetColliderType(engine::ColliderType::kNone);
         bossAura_->SetCollisionAttribute(0);
-        bossAura_->SetMaterialType(22);
+        bossAura_->SetMaterialType(engine::MaterialType::kGatePortal);
         bossAura_->SetBlendMode(BlendMode::kNormal);
         bossAura_->SetEnableLighting(false);
         bossAura_->SetEmissive(1);

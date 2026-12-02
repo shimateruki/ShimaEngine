@@ -351,6 +351,11 @@ class GameDataManager {
             ids.push_back(eventId);
     }
 
+#ifdef USE_IMGUI
+    // デバッグ画面で発動元を表示する。再開要求は消費しない。
+    const StageCheckpointRespawn& GetPendingStageCheckpointRespawn() const { return pendingStageCheckpointRespawn_; }
+#endif
+
     // Consume 系の要求は返却時に空にし、シーン再生成で二重再生しません。
     StageCheckpointRespawn ConsumeStageCheckpointRespawn() {
         StageCheckpointRespawn request = pendingStageCheckpointRespawn_;

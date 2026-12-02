@@ -15,16 +15,12 @@
 namespace convexCollision {
 using V = engine::Vector3;
 using Face = std::array<V, 3>;
-// 二つのベクトルの内積を返す。
-inline float Dot(const V& a, const V& b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
-// 二つのベクトルに垂直な外積ベクトルを返す。
-inline V Cross(const V& a, const V& b) { return {a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x}; }
 // 三角形の単位法線を返す。面積ゼロならゼロベクトル。
 inline V Normal(const Face& f) {
     // 面積ゼロの面からNaNを広げない。
-    const V n = Cross(f[1]-f[0], f[2]-f[0]);
-    const float length = std::sqrt(Dot(n,n));
-    return length > 1e-7f ? n / length : V{};
+    const V n = engine::Math::Cross(f[1]-f[0], f[2]-f[0]);
+    const float length = engine::Math::Length(n);
+    return length > 0.0000001f ? n / length : V{};
 }
 // 入力点は同一座標系で渡す。立体の初期四面体を作れない点列は空の凸包になる。
 inline std::vector<Face> Build(const std::vector<V>& input) {
@@ -32,7 +28,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
     std::vector<V> points;
     for (const V& p : input) {
         // 既存点から距離の二乗が10のマイナス10乗未満の点は重複とみなし、離れた点だけを使う。
-        if (std::none_of(points.begin(), points.end(), [&](const V& q) { return Dot(p-q,p-q)<1e-10f; }))
+        if (std::none_of(points.begin(), points.end(), [&](const V& q) { return engine::Math::Dot(p-q,p-q)<1e-10f; }))
             points.push_back(p);
     }
     // 重複頂点を除いた後で四面体を作れる点数がなければ、体積を持つ凸包を作れない。
@@ -42,7 +38,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
     size_t a=0,b=0,c=0,d=0;
     float best=0;
     for (size_t i=1;i<points.size();++i) {
-        const float value=Dot(points[i]-points[a],points[i]-points[a]);
+        const float value=engine::Math::Dot(points[i]-points[a],points[i]-points[a]);
         // 基準点aからより遠い点があれば、二つ目の頂点候補を更新する。
         if (value>best) {
             best=value;
@@ -51,8 +47,8 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
     }
     best=0;
     for (size_t i=0;i<points.size();++i) {
-        const V n=Cross(points[b]-points[a],points[i]-points[a]);
-        const float value=Dot(n,n);
+        const V n=engine::Math::Cross(points[b]-points[a],points[i]-points[a]);
+        const float value=engine::Math::Dot(n,n);
         // abとの外積がより大きい場合は、直線abからより遠い点として三つ目の候補を更新する。
         if(value>best) {
             best=value;
@@ -66,7 +62,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
     const V n=Normal({points[a],points[b],points[c]});
     best=0;
     for(size_t i=0;i<points.size();++i) {
-        const float value=std::abs(Dot(n,points[i]-points[a]));
+        const float value=std::abs(engine::Math::Dot(n,points[i]-points[a]));
         // 初期平面からの距離が最大となる点を、四つ目の候補にする。
         if(value>best) {
             best=value;
@@ -74,7 +70,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
         }
     }
     // 全点が初期平面に近すぎるなら、体積のある四面体を作れないため凸包を返さない。
-    if(best<1e-6f)
+    if(best<0.000001f)
         return {};
     const V inside=(points[a]+points[b]+points[c]+points[d])*0.25f;
     // 内部点を基準に全ての面を外向きへ揃え、後続の平面判定で符号を統一する。
@@ -82,7 +78,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
     std::vector<Indices> faces;
     const auto add=[&](size_t x,size_t y,size_t z) {
         // 面の法線が内部点を向く場合は二頂点を入れ替え、法線を外へ向ける。
-        if(Dot(Cross(points[y]-points[x],points[z]-points[x]),inside-points[x])>0)
+        if(engine::Math::Dot(engine::Math::Cross(points[y]-points[x],points[z]-points[x]),inside-points[x])>0)
             std::swap(y,z);
         faces.push_back({x,y,z});
     };
@@ -96,7 +92,7 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
         std::vector<Indices> kept;
         for(const auto& f:faces) {
             // 追加点が面の外側に十分離れていなければ、その面は現在の凸包に残す。
-            if(Dot(Normal({points[f[0]],points[f[1]],points[f[2]]}),points[i]-points[f[0]])<=1e-5f) {
+            if(engine::Math::Dot(Normal({points[f[0]],points[f[1]],points[f[2]]}),points[i]-points[f[0]])<=0.00001f) {
                 kept.push_back(f);
                 continue;
             }
@@ -124,12 +120,12 @@ inline std::vector<Face> Build(const std::vector<V>& input) {
 inline V Closest(const V& p,const Face& f) {
     // 三角形の面・辺・頂点の領域を分け、球が角に触れる場合も距離を正しく求める。
     const V a=f[0],b=f[1],c=f[2],ab=b-a,ac=c-a,ap=p-a;
-    const float d1=Dot(ab,ap),d2=Dot(ac,ap);
+    const float d1=engine::Math::Dot(ab,ap),d2=engine::Math::Dot(ac,ap);
     // 点がABにもACにも逆側へ投影される場合は、頂点Aが最も近い。
     if(d1<=0 && d2<=0)
         return a;
     const V bp=p-b;
-    const float d3=Dot(ab,bp),d4=Dot(ac,bp);
+    const float d3=engine::Math::Dot(ab,bp),d4=engine::Math::Dot(ac,bp);
     // Bから見てABの先側にあり、BC側へ出ていなければ、頂点Bが最も近い。
     if(d3>=0 && d4<=d3)
         return b;
@@ -139,7 +135,7 @@ inline V Closest(const V& p,const Face& f) {
     if(vc<=0 && d1>=0 && d3<=0)
         return a+ab*(d1/(d1-d3));
     const V cp=p-c;
-    const float d5=Dot(ab,cp),d6=Dot(ac,cp);
+    const float d5=engine::Math::Dot(ab,cp),d6=engine::Math::Dot(ac,cp);
     // Cから見てACの先側にあり、BC側へ出ていなければ、頂点Cが最も近い。
     if(d6>=0 && d5<=d6)
         return c;
@@ -166,12 +162,12 @@ inline bool Ray(const std::vector<Face>& hull,const V& start,const V& direction,
     bool inside=true;
     for(const auto& f:hull) {
         const V n=Normal(f);
-        const float signedDistance=Dot(n,start-f[0]),speed=Dot(n,direction);
-        inside=inside && signedDistance<=1e-5f;
+        const float signedDistance=engine::Math::Dot(n,start-f[0]),speed=engine::Math::Dot(n,direction);
+        inside=inside && signedDistance<=0.00001f;
         // レイの法線方向速度がほぼゼロなら、その面と平行として時刻の除算を省く。
-        if(std::abs(speed)<1e-7f) {
+        if(std::abs(speed)<0.0000001f) {
             // 平行で始点が面の外にあれば、どれだけ進んでも凸包内へ入れない。
-            if(signedDistance>1e-5f)
+            if(signedDistance>0.00001f)
                 return false;
             continue;
         }
@@ -197,7 +193,7 @@ inline bool Ray(const std::vector<Face>& hull,const V& start,const V& direction,
     // 始点が凸包内なら最初に出る面、外なら最初に入る面を接触として返す。
     distance=inside?exit:enter;
     normal=inside?exitNormal:enterNormal;
-    return distance>=0 && distance<=limit && Dot(normal,normal)>0.5f;
+    return distance>=0 && distance<=limit && engine::Math::Dot(normal,normal)>0.5f;
 }
 
 // 凸包と球の重なりを調べ、接触時に深さと法線を返す。
@@ -208,7 +204,7 @@ inline bool Sphere(const std::vector<Face>& hull,const V& center,float radius,fl
     bool inside=true;
     for(const auto& f:hull) {
         const V n=Normal(f);
-        const float signedDistance=Dot(n,center-f[0]);
+        const float signedDistance=engine::Math::Dot(n,center-f[0]);
         // 符号付き距離が最も大きい面を、内部から抜ける際の候補として保持する。
         if(signedDistance>plane){
             plane=signedDistance;
@@ -216,7 +212,7 @@ inline bool Sphere(const std::vector<Face>& hull,const V& center,float radius,fl
         }
         inside=inside && signedDistance<=0;
         const V q=Closest(center,f);
-        const float squared=Dot(center-q,center-q);
+        const float squared=engine::Math::Dot(center-q,center-q);
         // 三角形までの距離の二乗が最小なら、外側からの最接近点を更新する。
         if(squared<nearest){
             nearest=squared;
@@ -235,7 +231,7 @@ inline bool Sphere(const std::vector<Face>& hull,const V& center,float radius,fl
     if(distance>=radius)
         return false;
     depth=radius-distance;
-    normal=distance>1e-6f?(center-closest)/distance:planeNormal;
+    normal=distance>0.000001f?(center-closest)/distance:planeNormal;
     return true;
 }
 
@@ -248,7 +244,7 @@ inline bool Polyhedra(const std::vector<V>& pointsA, const std::vector<V>& norma
     // 重複比較すると二乗以上の負荷になるため、生成した軸をその場で判定する。
     depth = (std::numeric_limits<float>::max)();
     const auto test = [&](V axis) {
-        const float squaredLength = Dot(axis, axis);
+        const float squaredLength = engine::Math::Dot(axis, axis);
         // ゼロに近い外積は分離方向に使えないので、この軸で交差を否定しない。
         if (squaredLength < 1e-12f)
             return true;
@@ -256,12 +252,12 @@ inline bool Polyhedra(const std::vector<V>& pointsA, const std::vector<V>& norma
         float minA = (std::numeric_limits<float>::max)(), maxA = -minA;
         float minB = minA, maxB = -minB;
         for (const V& point : pointsA) {
-            const float value = Dot(point, axis);
+            const float value = engine::Math::Dot(point, axis);
             minA = (std::min)(minA, value);
             maxA = (std::max)(maxA, value);
         }
         for (const V& point : pointsB) {
-            const float value = Dot(point, axis);
+            const float value = engine::Math::Dot(point, axis);
             minB = (std::min)(minB, value);
             maxB = (std::max)(maxB, value);
         }
@@ -290,7 +286,7 @@ inline bool Polyhedra(const std::vector<V>& pointsA, const std::vector<V>& norma
     for (const V& edgeA : edgesA)
         for (const V& edgeB : edgesB)
             // 辺の外積で分離軸が見つかれば、交差なしで終了する。
-            if (!test(Cross(edgeA, edgeB)))
+            if (!test(engine::Math::Cross(edgeA, edgeB)))
                 return false;
     return !pointsA.empty() && !pointsB.empty();
 }
@@ -300,22 +296,22 @@ inline bool Box(const std::vector<V>& points, const std::vector<V>& normals, con
     // 箱の投影幅は3軸の内積から直接計算し、頂点・軸の重複生成を接触ごとに行わない。
     depth=(std::numeric_limits<float>::max)();
     const auto test=[&](V axis) {
-        const float length=std::sqrt(Dot(axis,axis));
+        const float length=engine::Math::Length(axis);
         // ほぼ長さの無い軸では投影を比較できないため飛ばす。
-        if(length<1e-6f)
+        if(length<0.000001f)
             return true;
         axis=axis/length;
         float minimum=(std::numeric_limits<float>::max)(),maximum=-minimum;
         for(const V& point:points){
-            const float value=Dot(point,axis);
+            const float value=engine::Math::Dot(point,axis);
             minimum=(std::min)(minimum,value);
             maximum=(std::max)(maximum,value);
         }
-        const float middle=Dot(center,axis);
+        const float middle=engine::Math::Dot(center,axis);
         // それぞれの箱の軸を判定軸へ射影し、半寸法で重みを付けて中心からの幅を得る。
-        const float extent=std::abs(Dot(boxAxes[0],axis))*halfSize.x+
-                           std::abs(Dot(boxAxes[1],axis))*halfSize.y+
-                           std::abs(Dot(boxAxes[2],axis))*halfSize.z;
+        const float extent=std::abs(engine::Math::Dot(boxAxes[0],axis))*halfSize.x+
+                           std::abs(engine::Math::Dot(boxAxes[1],axis))*halfSize.y+
+                           std::abs(engine::Math::Dot(boxAxes[2],axis))*halfSize.z;
         const float positive=maximum-(middle-extent),negative=(middle+extent)-minimum;
         // 凸包と箱の投影が離れるか接するだけなら、この軸で重なりを否定できる。
         if(positive<=0 || negative<=0)
@@ -339,7 +335,7 @@ inline bool Box(const std::vector<V>& points, const std::vector<V>& normals, con
     for(const V& edge:edges)
         for(std::int32_t i=0;i<3;++i)
             // 凸包の辺と箱の軸の外積で分離できる場合も、交差しない。
-            if(!test(Cross(edge,boxAxes[i])))
+            if(!test(engine::Math::Cross(edge,boxAxes[i])))
                 return false;
     return !points.empty();
 }

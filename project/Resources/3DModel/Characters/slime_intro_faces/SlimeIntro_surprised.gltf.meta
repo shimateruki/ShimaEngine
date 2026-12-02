@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "575f1e30c91e35641005a469e7c831bd",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/SlimeIntro_surprised.gltf",
+  "version": 1
+}

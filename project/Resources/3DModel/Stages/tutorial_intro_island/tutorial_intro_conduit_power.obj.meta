@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "7f589658c61e97a765cc6a5be91e1cf4",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_conduit_power.obj",
+  "version": 1
+}

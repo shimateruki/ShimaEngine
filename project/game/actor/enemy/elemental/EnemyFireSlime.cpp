@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EnemyFireSlime.h"
 #include <numbers>
@@ -25,7 +26,6 @@ constexpr float kMoveHopPower = 4.7f;
 constexpr float kFireSlimeModelYawOffset = std::numbers::pi_v<float>;
 constexpr float kHeadFlameHeight = 0.95f;
 constexpr float kHeadFlameBaseScale = 0.78f;
-constexpr std::int32_t kHeadFlameMaterialType = 11;
 constexpr float kHeadFlameEffectType = 2.0f;
 constexpr float kBreathFlameEffectType = 5.0f;
 constexpr std::int32_t kBreathFlameVisualCount = 7;
@@ -54,7 +54,7 @@ BulletVisualConfig MakeFireVisual(float scale) {
     BulletVisualConfig visual;
     // シーケンスを使わない火球も、床・壁で停止したまま残さない。
     visual.destroyOnSolidCastHit = true;
-    visual.materialType = 11;
+    visual.materialType = engine::MaterialType::kFire;
     visual.blendMode = BlendMode::kNormal;
     visual.color = {1.0f, 0.34f, 0.07f, 0.96f};
     visual.emissive = 2.8f;
@@ -253,10 +253,9 @@ void EnemyFireSlime::UpdateWildBehavior(float deltaTime, engine::Vector3& veloci
 
 void EnemyFireSlime::UpdateCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction,
                                           float distance) {
-    // 編集済みシーケンスを優先し、使わない攻撃だけ従来の距離別行動へ戻す。
-    const EnemyAttackDefinition& breathAttack = GetAttackDefinition(kBreathAttackId);
-    const EnemyAttackDefinition& fireballAttack = GetAttackDefinition(kFireballAttackId);
+    // 重み付き抽選の乱数を消費する位置も従来と同じにし、選べた候補は待機時だけ使う。
     const EnemyAttackDefinition* sequenceAttack = SelectSequenceAttack(distance);
+
     // 攻撃を準備・実行しておらず、発見リアクションが続く間は、水平移動と新しい攻撃を開始しません。
     if (breathTimer_ <= 0.0f && fireballWindupTimer_ <= 0.0f && !fireballSequence_.IsRunning() &&
         UpdateNoticeReaction(deltaTime, distance, GetDetectionRange(), direction)) {
@@ -266,14 +265,31 @@ void EnemyFireSlime::UpdateCombatBehavior(float deltaTime, engine::Vector3& velo
         return;
     }
 
-    // 火球の溜めが残るかシーケンスが進行中なら、別の技は始めず火球を進めます。
+    // 火球の溜めやシーケンスが残っている間は、照準と発射を火球側で進める。
     if (fireballWindupTimer_ > 0.0f || fireballSequence_.IsRunning()) {
         UpdateFireballAttack(deltaTime, velocity, direction, distance);
-    // 火球が進行しておらずブレスの時間が残っていれば、その攻撃を継続します。
-    } else if (breathTimer_ > 0.0f) {
+        return;
+    }
+
+    // ブレスが持続している場合は、その攻撃の判定と表示を進める。
+    if (breathTimer_ > 0.0f) {
         UpdateBreath(deltaTime, direction, distance);
+        return;
+    }
+
+    // 継続する技がないため、現在の距離から攻撃開始か移動かを選ぶ。
+    UpdateIdleCombatBehavior(deltaTime, velocity, direction, distance, sequenceAttack);
+}
+
+void EnemyFireSlime::UpdateIdleCombatBehavior(float deltaTime, engine::Vector3& velocity,
+                                              const engine::Vector3& direction, float distance,
+                                              const EnemyAttackDefinition* sequenceAttack) {
+    // シーケンス、ブレス、従来の火球の順に選び、開始条件を満たさなければ距離に応じて移動する。
+    const EnemyAttackDefinition& breathAttack = GetAttackDefinition(kBreathAttackId);
+    const EnemyAttackDefinition& fireballAttack = GetAttackDefinition(kFireballAttackId);
+
     // 使用可能なシーケンス攻撃があり、再使用までの時間が終わっていれば優先して開始します。
-    } else if (sequenceAttack && attackCooldown_ <= 0.0f) {
+    if (sequenceAttack && attackCooldown_ <= 0.0f) {
         selectedFireball_ = *sequenceAttack;
         StartFireballWindup(direction, distance);
     // シーケンス攻撃を選ばず、ブレスの距離範囲と再使用条件を満たす場合はブレスを始めます。
@@ -472,64 +488,85 @@ void EnemyFireSlime::StartFireballWindup(const engine::Vector3& direction, float
 
 void EnemyFireSlime::UpdateFireballAttack(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction,
                                           float distance) {
-    // 火球の更新は、シーケンスが本体を制御する場合、発射だけ任せる場合、従来処理の三通り。
     const EnemyAttackDefinition& attack = selectedFireball_;
 
-    // 本体制御付きでは姿勢や動きをシーケンスが進めるため、火球側の照準・予兆経路へは入らない。
+    // 本体制御を含む技は、姿勢・移動と発射を同じシーケンスで進める。
     if (attack.sequence.enabled && attack.sequence.actorControl.enabled) {
-        fireballSequence_.Update(deltaTime, MakeSequenceContext(direction, distance));
-        // 本体制御側に移動停止が設定されている場合だけ、水平速度をゼロにします。
-        if (attack.sequence.actorControl.stopMovement)
-            velocity.x = velocity.z = 0;
-        // 共通シーケンスを終えた場合は、次の攻撃の再使用待ちを始めます。
-        if (!fireballSequence_.IsRunning())
-            attackCooldown_ = attack.cooldown;
+        UpdateFireballActorSequence(deltaTime, velocity, direction, distance, attack);
         return;
     }
 
+    // 本体をシーケンスで制御しない火球では、敵側で足を止めてから照準を更新する。
     velocity.x = 0.0f;
     velocity.z = 0.0f;
 
-    // 発射だけ任せる設定では、照準と予兆をこの関数で管理し、発射時刻は共通時計を使う。
+    // 発射時刻をシーケンスで管理する技では、共有の再生時計から進み具合を得る。
     if (attack.sequence.enabled) {
-        const float elapsed = fireballSequence_.GetElapsed();
+        UpdateFireballProjectileSequence(deltaTime, direction, distance, attack);
+    } else {
+        // 従来の火球では、固有の溜め時間が尽きた時点で発射する。
+        UpdateLegacyFireballWindup(deltaTime, direction, distance, attack);
+    }
+}
 
-        // 警告で固定されるまでは、向きと予測距離を対象の現在位置へ合わせる。
-        if (!fireballAimLocked_) {
-            pendingFireballDirection_ = direction;
-            pendingFireballDistance_ = distance;
-            UpdateFacing(direction);
-        }
+void EnemyFireSlime::UpdateFireballActorSequence(float deltaTime, engine::Vector3& velocity,
+                                                const engine::Vector3& direction, float distance,
+                                                const EnemyAttackDefinition& attack) {
+    // 編集したシーケンスで本体と発射を更新し、完了したら再使用待ちへ移す。
+    fireballSequence_.Update(deltaTime, MakeSequenceContext(direction, distance));
+    // 本体制御側に移動停止が設定されている場合だけ、水平速度をゼロにします。
+    if (attack.sequence.actorControl.stopMovement) {
+        velocity.x = velocity.z = 0;
+    }
+    // 共通シーケンスを終えた場合は、次の攻撃の再使用待ちを始めます。
+    if (!fireballSequence_.IsRunning()) {
+        attackCooldown_ = attack.cooldown;
+    }
+}
 
-        // シーケンスの時刻が溜め時間未満の場合だけ、固定前後の照準に沿って予告を更新します。
-        if (elapsed < attack.windupDuration) {
-            ShowAttackTelegraphLine(GetWorldPosition(), pendingFireballDirection_,
-                std::clamp(pendingFireballDistance_, attack.minRange, attack.maxRange), attack.radius * 2,
-                elapsed / (std::max)(0.001f, attack.windupDuration), {1, 0.34f, 0.06f, 0.8f});
-            // 次の時計更新で警告時刻を跨ぐフレームに通知し、同時に向きと距離を固定する。
-            if (!fireballWarningTriggered_ && elapsed + deltaTime >= attack.windupDuration - attack.warningLeadTime) {
-                TriggerAttackTelegraphCue({1, 0.32f, 0.04f, 1});
-                fireballWarningTriggered_ = fireballAimLocked_ = true;
-            }
-        // 溜め時間を過ぎた場合は、火球を放つ位置の予告を消します。
-        } else HideAttackTelegraph();
-        fireballSequence_.Update(deltaTime, MakeSequenceContext(pendingFireballDirection_, distance));
+void EnemyFireSlime::UpdateFireballProjectileSequence(float deltaTime, const engine::Vector3& direction,
+                                                     float distance, const EnemyAttackDefinition& attack) {
+    // 発射だけを任せる場合は、現在の再生秒数で照準・予兆を決めてからシーケンスを進める。
+    const float elapsed = fireballSequence_.GetElapsed();
 
-        // 既存の溜め姿勢も共通時計へ追従させ、残り時間を二重に積算しません。
-        fireballWindupTimer_ = (std::max)(0.0f, attack.windupDuration - fireballSequence_.GetElapsed());
-
-        // シーケンスの終了後に硬直・再使用待ちを始め、予兆と溜め色を片付ける。
-        if (!fireballSequence_.IsRunning()) {
-            fireballWindupTimer_ = 0;
-            attackCooldown_ = attack.cooldown;
-            attackTimer_ = attack.recoveryDuration;
-            HideAttackTelegraph();
-            SetColor(GetDefaultColor());
-        }
-
-        return;
+    // 警告で固定されるまでは、向きと予測距離を対象の現在位置へ合わせる。
+    if (!fireballAimLocked_) {
+        pendingFireballDirection_ = direction;
+        pendingFireballDistance_ = distance;
+        UpdateFacing(direction);
     }
 
+    // シーケンスの時刻が溜め時間未満の場合だけ、固定前後の照準に沿って予告を更新します。
+    if (elapsed < attack.windupDuration) {
+        ShowAttackTelegraphLine(GetWorldPosition(), pendingFireballDirection_,
+            std::clamp(pendingFireballDistance_, attack.minRange, attack.maxRange), attack.radius * 2,
+            elapsed / (std::max)(0.001f, attack.windupDuration), {1, 0.34f, 0.06f, 0.8f});
+        // 次の時計更新で警告時刻を跨ぐフレームに通知し、同時に向きと距離を固定する。
+        if (!fireballWarningTriggered_ && elapsed + deltaTime >= attack.windupDuration - attack.warningLeadTime) {
+            TriggerAttackTelegraphCue({1, 0.32f, 0.04f, 1});
+            fireballWarningTriggered_ = fireballAimLocked_ = true;
+        }
+    // 溜め時間を過ぎた場合は、火球を放つ位置の予告を消します。
+    } else {
+        HideAttackTelegraph();
+    }
+    fireballSequence_.Update(deltaTime, MakeSequenceContext(pendingFireballDirection_, distance));
+
+    // 既存の溜め姿勢も共通時計へ追従させ、残り時間を二重に積算しません。
+    fireballWindupTimer_ = (std::max)(0.0f, attack.windupDuration - fireballSequence_.GetElapsed());
+
+    // シーケンスの終了後に硬直・再使用待ちを始め、予兆と溜め色を片付ける。
+    if (!fireballSequence_.IsRunning()) {
+        fireballWindupTimer_ = 0;
+        attackCooldown_ = attack.cooldown;
+        attackTimer_ = attack.recoveryDuration;
+        HideAttackTelegraph();
+        SetColor(GetDefaultColor());
+    }
+}
+
+void EnemyFireSlime::UpdateLegacyFireballWindup(float deltaTime, const engine::Vector3& direction,
+                                               float distance, const EnemyAttackDefinition& attack) {
     // 従来設定でも予告する直前まで対象を追う。発射には確定した値を使う。
     if (!fireballAimLocked_) {
         pendingFireballDirection_ = direction;
@@ -539,7 +576,6 @@ void EnemyFireSlime::UpdateFireballAttack(float deltaTime, engine::Vector3& velo
 
     // シーケンスがない場合だけ、火球自身の予兆タイマーを減らす。
     fireballWindupTimer_ = (std::max)(0.0f, fireballWindupTimer_ - deltaTime);
-    const float windupDuration = (std::max)(0.01f, attack.windupDuration);
     const float progress = attack.GetPhaseProgressFromRemaining(AttackAbilityPhase::kWindup, fireballWindupTimer_);
     const float predictedDistance =
         std::clamp(pendingFireballDistance_ + attack.radius, attack.minRange, attack.maxRange);
@@ -712,7 +748,7 @@ void EnemyFireSlime::EnsureHeadFlameVisual() {
     flame->SetCollisionAttribute(0);
     flame->SetCollisionMask(0);
     flame->SetBlendMode(BlendMode::kNormal);
-    flame->SetMaterialType(kHeadFlameMaterialType);
+    flame->SetMaterialType(engine::MaterialType::kFire);
     flame->SetSelectedLighting(0);
     flame->SetEnableLighting(false);
     flame->SetColor({1.0f, 0.24f, 0.04f, 0.82f});
@@ -910,7 +946,7 @@ void EnemyFireSlime::EnsureBreathFlameVisuals() {
         flame->SetCollisionAttribute(0);
         flame->SetCollisionMask(0);
         flame->SetBlendMode(BlendMode::kNormal);
-        flame->SetMaterialType(kHeadFlameMaterialType);
+        flame->SetMaterialType(engine::MaterialType::kFire);
         flame->SetSelectedLighting(0);
         flame->SetEnableLighting(false);
         flame->SetIsVisible(false);

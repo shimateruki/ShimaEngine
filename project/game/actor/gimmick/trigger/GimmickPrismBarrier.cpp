@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "GimmickPrismBarrier.h"
 #include "Easing.h"
 #include <numbers>
@@ -33,7 +34,7 @@ void GimmickPrismBarrier::Initialize(engine::Object3DCommon* common, const std::
     SetName("Gimmick_PrismBarrier");
     SetStatic(false);
     SetCastShadow(false);
-    SetMaterialType(22);
+    SetMaterialType(engine::MaterialType::kGatePortal);
     SetBlendMode(BlendMode::kNormal);
     SetEnableEnvMap(false);
     SetColor({0.30f, 0.86f, 1.0f, 0.84f});

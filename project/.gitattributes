@@ -220,3 +220,7 @@ Resources/3DModel/Stages/zimen/zimen.bin export-ignore
 Resources/3DModel/Stages/zimen/zimen.bin.meta export-ignore
 Resources/3DModel/Stages/zimen/zimen.gltf export-ignore
 Resources/3DModel/Stages/zimen/zimen.gltf.meta export-ignore
+
+# 開発指示と週報はソース配布ZIPから除外する。
+/AGENTS.md export-ignore
+/docs/sprint-2026-07-10.md export-ignore

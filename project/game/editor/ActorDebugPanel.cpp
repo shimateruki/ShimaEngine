@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #ifdef USE_IMGUI
 #include <cstdint>
 #include "game/editor/ActorDebugPanel.h"
@@ -258,7 +259,7 @@ void ActorDebugPanel::BuildRuntime(bool requestCameraRecenter) {
         // 接触応答はmask=0で止め、共通攻撃のPhysics Queryには標的として見える状態にします。
         player->SetCollisionAttribute(engine::collisionCategories::Get("player"));
         player->SetCollisionMask(0);
-        player->SetMaterialType(25);
+        player->SetMaterialType(engine::MaterialType::kSlimeSoft);
         player->SetEnableLighting(true);
         player->SetIsControlActive(false);
         player->SetMoveYaw(kPi);

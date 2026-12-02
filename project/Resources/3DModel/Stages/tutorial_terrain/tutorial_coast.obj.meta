@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "bea093c2f1715cc6ac576fbb20f9b4e1",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_terrain/tutorial_coast.obj",
+  "version": 1
+}

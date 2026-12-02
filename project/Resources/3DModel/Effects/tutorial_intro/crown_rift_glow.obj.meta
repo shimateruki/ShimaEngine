@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "203cde1c0053e70b419fccd4c68035dd",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_rift_glow.obj",
+  "version": 1
+}

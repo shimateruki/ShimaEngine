@@ -100,6 +100,7 @@ void DrawToolWindows(
 	void ExportCapturedHudPortraits();
 
 	/// <summary>編集対象シーンの3Dプレビューを描画する。</summary>
+	void DrawScreenPreview();
 	void DrawScenePreview(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource);
 
 	/// <summary>シーン上のギズモなどのデバッグ表示を描画する。</summary>

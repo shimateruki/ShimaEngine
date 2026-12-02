@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "83201687cff4018a3c59c4c0506548e1",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_recording/studio_tile_light.obj",
+  "version": 1
+}

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EnemyWindSlime.h"
 #include "Easing.h"
@@ -21,7 +22,6 @@
 namespace {
 constexpr const char* kGustAttackId = "gust_breath";
 constexpr const char* kVolleyAttackId = "aerial_wind_volley";
-constexpr std::int32_t kWindOrbMaterialType = 26;
 constexpr float kWindSlimeModelYawOffset = std::numbers::pi_v<float>;
 constexpr float kGroundCollisionWorldRadius = 0.82f;
 constexpr float kThrownCollisionWorldRadius = 1.18f;
@@ -70,7 +70,7 @@ constexpr const char* kSoarLandEffectPath = "Resources/json/effect/shared/effect
 BulletVisualConfig MakeWindOrbVisual(const EnemyAttackDefinition& attack) {
     // 発射後も手持ち時の材質と色を使い、軌跡と着弾は攻撃設定から選ぶ。
     BulletVisualConfig visual;
-    visual.materialType = kWindOrbMaterialType;
+    visual.materialType = engine::MaterialType::kWindOrb;
     visual.blendMode = BlendMode::kNormal;
     visual.color = {0.42f, 1.0f, 0.80f, 0.96f};
     visual.emissive = 1.9f;
@@ -279,6 +279,11 @@ void EnemyWindSlime::UpdateWildBehavior(float deltaTime, engine::Vector3& veloci
         return;
     }
 
+    UpdateIdleBehavior(deltaTime, velocity, direction, distance);
+}
+
+void EnemyWindSlime::UpdateIdleBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance) {
+    // 待機中に索敵と距離調整を行い、射程に合う攻撃を選ぶ。
     // 対象かパラメーターが無い場合は追跡せず、徘徊速度とその方向を適用します。
     if (!GetTarget() || !GetParameters().has_value()) {
         const float speed = GetParameters().has_value() ? (std::max)(0.55f, GetParameters()->speed * 0.45f) : 0.8f;
@@ -323,72 +328,36 @@ void EnemyWindSlime::UpdateWildBehavior(float deltaTime, engine::Vector3& veloci
 }
 
 void EnemyWindSlime::UpdateAttackState(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance) {
-    // 攻撃中は通常の水平移動を止め、状態ごとの高度・予告・発射だけを更新する。
+    // 攻撃を進める間は、通常の歩行を加えずそのフレームの段階だけを処理する。
     velocity.x = 0.0f;
     velocity.z = 0.0f;
 
-    // 後隙では予告を消し、タイマー終了で待機へ戻る。
-    if (attackState_ == AttackState::kRecover) {
-        HideAttackTelegraph();
-        attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
-
-        // 硬直タイマーがゼロになった時点で、次の更新から待機行動に戻れるようにします。
-        if (attackStateTimer_ <= 0.0f) {
-            attackState_ = AttackState::kIdle;
-        }
-
-        return;
-    }
-
-    // 空中連射は離陸・発射・着地まで同じ技として進める。
     switch (attackState_) {
-    case AttackState::kVolleyTakeoff:
-    case AttackState::kVolleyActive:
-    case AttackState::kVolleyLanding:
-        // 空中連射の各段階は、発射と予告を一緒に管理する処理に任せます。
-        UpdateAerialVolley(deltaTime, velocity, direction, distance);
+    case AttackState::kGustWindup:
+        UpdateGustWindup(deltaTime, direction, distance);
         break;
-
-    default:
-        // ここへ来るブレスの溜めと発動は、方向を固定する共通処理に任せます。
-        UpdateGustAttack(deltaTime, direction, distance);
+    case AttackState::kGustActive:
+        UpdateGustActive(deltaTime, distance);
+        break;
+    case AttackState::kVolleyTakeoff:
+        UpdateVolleyTakeoff(deltaTime, velocity, direction, distance);
+        break;
+    case AttackState::kVolleyActive:
+        UpdateVolleyActive(deltaTime, velocity, direction, distance);
+        break;
+    case AttackState::kVolleyLanding:
+        UpdateVolleyLanding(deltaTime, velocity);
+        break;
+    case AttackState::kRecover:
+        UpdateAttackRecovery(deltaTime);
+        break;
+    case AttackState::kIdle:
+        // 待機中の索敵と技の選択は UpdateIdleBehavior() が担当する。
         break;
     }
 }
 
-void EnemyWindSlime::UpdateGustAttack(float deltaTime, const engine::Vector3& direction, float distance) {
-    // ブレス中は固定した方向へ周期的に押し出し判定と風粒子を出す。
-    if (attackState_ == AttackState::kGustActive) {
-        const EnemyAttackDefinition& attack = GetAttackDefinition(kGustAttackId);
-        attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
-        breathParticleTimer_ -= deltaTime;
-        breathPushTimer_ -= deltaTime;
-        const engine::Vector3 origin = GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f};
-        const float pushProgress =
-            breathPushTimer_ <= 0.0f ? 1.0f : 1.0f - std::clamp(breathPushTimer_ / kBreathPushInterval, 0.0f, 1.0f);
-
-        ShowAttackTelegraphCone(GetWorldPosition(), lockedAttackDirection_, attack.maxRange, 0.72f,
-                                attack.radius * 2.0f, pushProgress, {0.46f, 1.0f, 0.84f, 0.72f});
-        // 見た目の風は外力より短い間隔で足し、切れ目なく見せる。
-        if (breathParticleTimer_ <= 0.0f) {
-            EmitWindBreathParticles(origin, lockedAttackDirection_, attack.maxRange);
-            breathParticleTimer_ += kBreathParticleInterval;
-        }
-
-        // 予告円錐の進みと同じ周期で外力を与え、一続きのブレスでも毎フレーム押さない。
-        if (breathPushTimer_ <= 0.0f) {
-            DispatchEnemyBreathPush(lockedAttackDirection_, distance);
-            breathPushTimer_ += kBreathPushInterval;
-        }
-
-        // 持続時間を使い切ったら予告を消し、硬直へ進む。
-        if (attackStateTimer_ <= 0.0f) {
-            BeginRecover(attack);
-        }
-
-        return;
-    }
-
+void EnemyWindSlime::UpdateGustWindup(float deltaTime, const engine::Vector3& direction, float distance) {
     // ブレスの予備動作の前半だけ方向を追い、予告後は狙いを固定する。
     const EnemyAttackDefinition& attack = GetAttackDefinition(kGustAttackId);
     const float duration = (std::max)(0.01f, attack.windupDuration);
@@ -429,136 +398,169 @@ void EnemyWindSlime::UpdateGustAttack(float deltaTime, const engine::Vector3& di
     }
 }
 
-void EnemyWindSlime::UpdateAerialVolley(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance) {
-    // 弾幕の準備中は上昇しながら着弾地点を示し、後半に狙いを固定する。
-    if (attackState_ == AttackState::kVolleyTakeoff) {
-        const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
-        const float duration = (std::max)(0.01f, attack.windupDuration);
-        attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
-        breathParticleTimer_ -= deltaTime;
-        const float progress = std::clamp(1.0f - attackStateTimer_ / duration, 0.0f, 1.0f);
+void EnemyWindSlime::UpdateGustActive(float deltaTime, float distance) {
+    // ブレスが持続する間、固定方向への押し出しと風粒子をそれぞれの周期で発生させる。
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kGustAttackId);
+    attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
+    breathParticleTimer_ -= deltaTime;
+    breathPushTimer_ -= deltaTime;
+    const engine::Vector3 origin = GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f};
+    const float pushProgress =
+        breathPushTimer_ <= 0.0f ? 1.0f : 1.0f - std::clamp(breathPushTimer_ / kBreathPushInterval, 0.0f, 1.0f);
 
-        // 離陸準備の64%までは対象の位置を追い、三つの着弾地点を更新します。
-        if (progress < 0.64f) {
-            // 離陸前半だけ追尾し、後半は着弾予告の中心を固定する。
-            lockedAttackDirection_ = direction;
-            lockedTargetDistance_ = distance;
-            UpdateVolleyImpactCenters();
-        }
-
-        UpdateFacing(lockedAttackDirection_);
-        // 地面から滞空位置までの高度を滑らかに補間し、地上の予兆と手元の弾を同じ進行率で更新する。
-        const float height = volleyGroundY_ + (volleyHoverY_ - volleyGroundY_) * Easing::SmoothStep01(progress);
-        HoldVolleyAltitude(height, deltaTime, velocity);
-        ShowVolleyImpactTelegraphs(progress);
-        UpdateHeldWindOrbs(deltaTime, Easing::SmoothStep01((progress - 0.38f) / 0.52f));
-
-        // 地上の上昇風と本体の溜め粒子を同時に出し、離陸開始位置が分かるようにする。
-        if (breathParticleTimer_ <= 0.0f) {
-            const engine::Vector3 liftOrigin = {GetWorldPosition().x, volleyGroundY_ + 0.12f, GetWorldPosition().z};
-            EmitDirectedWindPreset(kUpdraftPreset, liftOrigin,
-                                   {-lockedAttackDirection_.x * 0.12f, 1.0f, -lockedAttackDirection_.z * 0.12f},
-                                   1.0f + progress * 0.72f);
-            EmitDirectedWindPreset(kChargePreset, GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f}, {0.0f, 1.0f, 0.0f},
-                                   0.88f + progress * 0.64f);
-            breathParticleTimer_ += 0.065f;
-        }
-
-        // 実行へ移る少し前に一度だけ予兆を強調し、上昇中に毎フレーム通知を出さない。
-        if (!warningTriggered_ && attackStateTimer_ <= attack.warningLeadTime) {
-            TriggerAttackTelegraphCue({0.72f, 1.0f, 0.92f, 1.0f});
-            warningTriggered_ = true;
-        }
-
-        // 上昇完了後に弾の保持演出を発射段階へ移す。
-        if (attackStateTimer_ <= 0.0f) {
-            attackState_ = AttackState::kVolleyActive;
-            // 設定の発動時間が短くても、全弾の発射間隔と最後の余韻に必要な時間を確保する。
-            const float minimumActive = kVolleyFirstShotDelay + kVolleyShotInterval * 2.0f + 0.28f;
-            attackStateTimer_ = (std::max)(minimumActive, attack.activeDuration);
-            volleyShotTimer_ = kVolleyFirstShotDelay;
-            volleyShotCount_ = 0;
-            volleyVisualTimer_ = 0.0f;
-            EmitWindPreset(kBurstPreset, GetWorldPosition() + engine::Vector3{0.0f, 0.82f, 0.0f});
-        }
-
-        return;
+    ShowAttackTelegraphCone(GetWorldPosition(), lockedAttackDirection_, attack.maxRange, 0.72f,
+                            attack.radius * 2.0f, pushProgress, {0.46f, 1.0f, 0.84f, 0.72f});
+    // 見た目の風は外力より短い間隔で足し、切れ目なく見せる。
+    if (breathParticleTimer_ <= 0.0f) {
+        EmitWindBreathParticles(origin, lockedAttackDirection_, attack.maxRange);
+        breathParticleTimer_ += kBreathParticleInterval;
     }
 
-    // 空中では次弾の予告を保ち、発射数が尽きた後に着地へ進む。
-    if (attackState_ == AttackState::kVolleyActive) {
-        const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
-        attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
-        volleyShotTimer_ -= deltaTime;
-        // 実行中は浮遊高度を保ちつつ向きを対象へ合わせる。着弾予兆の中心を決める離陸中の処理とは別。
-        const float hoverBob = std::sin(idleTimer_ * 5.8f) * 0.10f;
-        HoldVolleyAltitude(volleyHoverY_ + hoverBob, deltaTime, velocity);
-        UpdateFacing(direction);
+    // 予告円錐の進みと同じ周期で外力を与え、一続きのブレスでも毎フレーム押さない。
+    if (breathPushTimer_ <= 0.0f) {
+        DispatchEnemyBreathPush(lockedAttackDirection_, distance);
+        breathPushTimer_ += kBreathPushInterval;
+    }
+
+    // 持続時間を使い切ったら予告を消し、硬直へ進む。
+    if (attackStateTimer_ <= 0.0f) {
+        BeginRecover(attack);
+    }
+}
+
+void EnemyWindSlime::UpdateVolleyTakeoff(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance) {
+    // 風弾の準備中に上昇と着弾予告を進め、上昇を終えたら発射段階へ移る。
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
+    const float duration = (std::max)(0.01f, attack.windupDuration);
+    attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
+    breathParticleTimer_ -= deltaTime;
+    const float progress = std::clamp(1.0f - attackStateTimer_ / duration, 0.0f, 1.0f);
+
+    // 離陸準備の64%までは対象の位置を追い、三つの着弾地点を更新します。
+    if (progress < 0.64f) {
+        // 離陸前半だけ追尾し、後半は着弾予告の中心を固定する。
         lockedAttackDirection_ = direction;
         lockedTargetDistance_ = distance;
-
-        // 最初の発射待ちと連射間隔を分け、未発射の弾に対応する予兆を残す。
-        if (volleyShotCount_ < kVolleyOrbCount) {
-            const float shotInterval = volleyShotCount_ == 0 ? (std::max)(kVolleyFirstShotDelay, 0.01f)
-                                                             : (std::max)(kVolleyShotInterval, 0.01f);
-            const float shotProgress = 1.0f - std::clamp(volleyShotTimer_ / shotInterval, 0.0f, 1.0f);
-            ShowVolleyImpactTelegraphs(shotProgress);
-        // 三発が発射済みなら、地上に残っている着弾予告を隠します。
-        } else {
-            HideAttackTelegraph();
-        }
-
-        UpdateHeldWindOrbs(deltaTime);
-
-        // 大きなdeltaTimeで発射時刻を跨いでも、必要な弾数を順に処理する。
-        while (volleyShotCount_ < kVolleyOrbCount && volleyShotTimer_ <= 0.0f) {
-            FireAerialWindOrb(volleyShotCount_);
-            ++volleyShotCount_;
-            volleyRecoilTimer_ = 0.18f;
-            volleyShotTimer_ += kVolleyShotInterval;
-        }
-
-        // 時間だけで着地せず、予定したすべての弾を発射してから下降へ移る。
-        if (attackStateTimer_ <= 0.0f && volleyShotCount_ >= kVolleyOrbCount) {
-            BeginVolleyLanding(attack);
-        }
-
-        return;
+        UpdateVolleyImpactCenters();
     }
 
-    // 着地中は保持弾を隠し、地面に戻った時点で接地状態と衝撃演出を確定する。
-    if (attackState_ == AttackState::kVolleyLanding) {
-        const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
-        const float duration = (std::max)(0.16f, attack.recoveryDuration);
-        attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
-        const float progress = std::clamp(1.0f - attackStateTimer_ / duration, 0.0f, 1.0f);
-        // 下降を始めた高さから地面へ補間し、連射が終わったので保持弾を隠す。
-        const float height = volleyLandingStartY_ + (volleyGroundY_ - volleyLandingStartY_) * Easing::SmoothStep01(progress);
-        HoldVolleyAltitude(height, deltaTime, velocity);
-        HideHeldWindOrbs();
-        breathParticleTimer_ -= deltaTime;
+    UpdateFacing(lockedAttackDirection_);
+    // 地面から滞空位置までの高度を滑らかに補間し、地上の予兆と手元の弾を同じ進行率で更新する。
+    const float height = volleyGroundY_ + (volleyHoverY_ - volleyGroundY_) * Easing::SmoothStep01(progress);
+    HoldVolleyAltitude(height, deltaTime, velocity);
+    ShowVolleyImpactTelegraphs(progress);
+    UpdateHeldWindOrbs(deltaTime, Easing::SmoothStep01((progress - 0.38f) / 0.52f));
 
-        // 下降中に粒子の周期を迎えたら、足元から下向きの風を出します。
-        if (breathParticleTimer_ <= 0.0f) {
-            EmitDirectedWindPreset(kUpdraftPreset, GetWorldPosition(), {0.0f, -1.0f, 0.0f}, 0.78f);
-            breathParticleTimer_ += 0.09f;
-        }
+    // 地上の上昇風と本体の溜め粒子を同時に出し、離陸開始位置が分かるようにする。
+    if (breathParticleTimer_ <= 0.0f) {
+        const engine::Vector3 liftOrigin = {GetWorldPosition().x, volleyGroundY_ + 0.12f, GetWorldPosition().z};
+        EmitDirectedWindPreset(kUpdraftPreset, liftOrigin,
+                               {-lockedAttackDirection_.x * 0.12f, 1.0f, -lockedAttackDirection_.z * 0.12f},
+                               1.0f + progress * 0.72f);
+        EmitDirectedWindPreset(kChargePreset, GetWorldPosition() + engine::Vector3{0.0f, 0.72f, 0.0f}, {0.0f, 1.0f, 0.0f},
+                               0.88f + progress * 0.64f);
+        breathParticleTimer_ += 0.065f;
+    }
 
-        // 下降タイマーが満了したら、接地位置を確定して硬直へ移ります。
-        if (attackStateTimer_ <= 0.0f) {
-            // 下降が完了したら地面へ座標を固定し、衝撃を出して短い硬直へ移る。
-            engine::Vector3 position = GetTranslate();
-            position.y = volleyGroundY_;
-            SetTranslate(position);
-            velocity.y = 0.0f;
-            SetGrounded(true);
-            EmitWindPreset(kImpactPreset, position + engine::Vector3{0.0f, 0.16f, 0.0f});
-            attackState_ = AttackState::kRecover;
-            recoveryDuration_ = 0.18f;
-            attackStateTimer_ = recoveryDuration_;
-        }
+    // 実行へ移る少し前に一度だけ予兆を強調し、上昇中に毎フレーム通知を出さない。
+    if (!warningTriggered_ && attackStateTimer_ <= attack.warningLeadTime) {
+        TriggerAttackTelegraphCue({0.72f, 1.0f, 0.92f, 1.0f});
+        warningTriggered_ = true;
+    }
 
-        return;
+    // 上昇完了後に弾の保持演出を発射段階へ移す。
+    if (attackStateTimer_ <= 0.0f) {
+        attackState_ = AttackState::kVolleyActive;
+        // 設定の発動時間が短くても、全弾の発射間隔と最後の余韻に必要な時間を確保する。
+        const float minimumActive = kVolleyFirstShotDelay + kVolleyShotInterval * 2.0f + 0.28f;
+        attackStateTimer_ = (std::max)(minimumActive, attack.activeDuration);
+        volleyShotTimer_ = kVolleyFirstShotDelay;
+        volleyShotCount_ = 0;
+        volleyVisualTimer_ = 0.0f;
+        EmitWindPreset(kBurstPreset, GetWorldPosition() + engine::Vector3{0.0f, 0.82f, 0.0f});
+    }
+}
+
+void EnemyWindSlime::UpdateVolleyActive(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance) {
+    // 浮遊高度を保ちながら三発の風弾を順に放ち、全弾と発動時間を消化してから下降する。
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
+    attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
+    volleyShotTimer_ -= deltaTime;
+    // 実行中は浮遊高度を保ちつつ向きを対象へ合わせる。着弾予兆の中心を決める離陸中の処理とは別。
+    const float hoverBob = std::sin(idleTimer_ * 5.8f) * 0.10f;
+    HoldVolleyAltitude(volleyHoverY_ + hoverBob, deltaTime, velocity);
+    UpdateFacing(direction);
+    lockedAttackDirection_ = direction;
+    lockedTargetDistance_ = distance;
+
+    // 最初の発射待ちと連射間隔を分け、未発射の弾に対応する予兆を残す。
+    if (volleyShotCount_ < kVolleyOrbCount) {
+        const float shotInterval = volleyShotCount_ == 0 ? (std::max)(kVolleyFirstShotDelay, 0.01f)
+                                                         : (std::max)(kVolleyShotInterval, 0.01f);
+        const float shotProgress = 1.0f - std::clamp(volleyShotTimer_ / shotInterval, 0.0f, 1.0f);
+        ShowVolleyImpactTelegraphs(shotProgress);
+    // 三発が発射済みなら、地上に残っている着弾予告を隠します。
+    } else {
+        HideAttackTelegraph();
+    }
+
+    UpdateHeldWindOrbs(deltaTime);
+
+    // 大きなdeltaTimeで発射時刻を跨いでも、必要な弾数を順に処理する。
+    while (volleyShotCount_ < kVolleyOrbCount && volleyShotTimer_ <= 0.0f) {
+        FireAerialWindOrb(volleyShotCount_);
+        ++volleyShotCount_;
+        volleyRecoilTimer_ = 0.18f;
+        volleyShotTimer_ += kVolleyShotInterval;
+    }
+
+    // 時間だけで着地せず、予定したすべての弾を発射してから下降へ移る。
+    if (attackStateTimer_ <= 0.0f && volleyShotCount_ >= kVolleyOrbCount) {
+        BeginVolleyLanding(attack);
+    }
+}
+
+void EnemyWindSlime::UpdateVolleyLanding(float deltaTime, engine::Vector3& velocity) {
+    // 着地高度まで下がり、接地を確定してから硬直に入る。
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kVolleyAttackId);
+    const float duration = (std::max)(0.16f, attack.recoveryDuration);
+    attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
+    const float progress = std::clamp(1.0f - attackStateTimer_ / duration, 0.0f, 1.0f);
+    // 下降を始めた高さから地面へ補間し、連射が終わったので保持弾を隠す。
+    const float height = volleyLandingStartY_ + (volleyGroundY_ - volleyLandingStartY_) * Easing::SmoothStep01(progress);
+    HoldVolleyAltitude(height, deltaTime, velocity);
+    HideHeldWindOrbs();
+    breathParticleTimer_ -= deltaTime;
+
+    // 下降中に粒子の周期を迎えたら、足元から下向きの風を出します。
+    if (breathParticleTimer_ <= 0.0f) {
+        EmitDirectedWindPreset(kUpdraftPreset, GetWorldPosition(), {0.0f, -1.0f, 0.0f}, 0.78f);
+        breathParticleTimer_ += 0.09f;
+    }
+
+    // 下降タイマーが満了したら、接地位置を確定して硬直へ移ります。
+    if (attackStateTimer_ <= 0.0f) {
+        // 下降が完了したら地面へ座標を固定し、衝撃を出して短い硬直へ移る。
+        engine::Vector3 position = GetTranslate();
+        position.y = volleyGroundY_;
+        SetTranslate(position);
+        velocity.y = 0.0f;
+        SetGrounded(true);
+        EmitWindPreset(kImpactPreset, position + engine::Vector3{0.0f, 0.16f, 0.0f});
+        attackState_ = AttackState::kRecover;
+        recoveryDuration_ = 0.18f;
+        attackStateTimer_ = recoveryDuration_;
+    }
+}
+
+void EnemyWindSlime::UpdateAttackRecovery(float deltaTime) {
+    // 予告を消して硬直を進め、満了したら待機に戻る。
+    HideAttackTelegraph();
+    attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
+
+    // 硬直タイマーがゼロになった時点で、次の更新から待機行動に戻れるようにします。
+    if (attackStateTimer_ <= 0.0f) {
+        attackState_ = AttackState::kIdle;
     }
 }
 
@@ -755,7 +757,7 @@ void EnemyWindSlime::EnsureHeldWindOrbs() {
         orb->SetModel("Primitives/sphere");
         orb->SetCollisionAttribute(0);
         orb->SetCollisionMask(0);
-        orb->SetMaterialType(kWindOrbMaterialType);
+        orb->SetMaterialType(engine::MaterialType::kWindOrb);
         orb->SetBlendMode(BlendMode::kNormal);
         orb->SetColor({0.46f, 1.0f, 0.82f, 0.94f});
         orb->SetEmissive(1.8f);

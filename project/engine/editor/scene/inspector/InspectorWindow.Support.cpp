@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/editor/scene/inspector/InspectorWindow.Internal.h"
 #include "engine/graphics/3d/material/ShaderMaterialRegistry.h"
@@ -210,7 +211,7 @@ void ConfigureSpriteCardObject(engine::Object3D* object) {
     }
 
     // 色・透過・発光を設定し、モデル用の法線・照明や接触判定を切る。
-    object->SetMaterialType(0);
+    object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetBlendMode(BlendMode::kNormal);
     object->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
     object->SetEnableNormalMap(false);
@@ -781,10 +782,16 @@ void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Ob
             if (!endCamera) ImGui::TextDisabled("終点がない場合は、このCamera単体の構図を使います。");
         }
         regionEdit(ImGui::DragInt("範囲の優先度", &region.priority, 1.0f, -10000, 10000));
+        regionEdit(ImGui::Checkbox("距離で切り替える（誘導視点）", &region.distanceBlendEnabled));
+        // 外縁から何m手前で次の構図を見せるかを、カメラごとに調整する。
+        if (region.distanceBlendEnabled) {
+            regionEdit(ImGui::DragFloat("切り替え開始距離", &region.approachDistance, 0.1f, 0.1f, 1000.0f, "%.1f m", ImGuiSliderFlags_AlwaysClamp));
+            ImGui::TextDisabled("範囲の外縁で100%%。手前で止まると、その位置の割合を保ちます。");
+        }
         regionEdit(ImGui::DragFloat("切替までの待ち時間", &region.activationDelay, 0.02f, 0.0f, 10.0f, "%.2f 秒"));
         regionEdit(ImGui::DragFloat("退出時の余白", &region.exitMargin, 0.05f, 0.0f, 20.0f));
         ImGui::TextDisabled("大きい優先度を選択。同優先度では現在の範囲を維持します。");
-        ImGui::TextDisabled("出入りの補間時間は下のBlend In / Outを使います。");
+        ImGui::TextDisabled("時間で切り替える場合は下のBlend In / Outを使います。");
         auto* cameraEditor = CameraEditor::GetInstance();
         bool editRange = cameraEditor->IsEditingRegionGizmo();
         // ギズモ編集の設定を変えたらCamera Editorへ渡し、開始時は自由カメラとガイド表示も有効にする。
@@ -1387,13 +1394,13 @@ void DrawMaterialInstancePanel(
     const auto* selectedShader = shaderMaterials.Find(selectedShaderId);
     ImGui::TextDisabled("Shader Materialの変更時は共有Materialとのリンクを解除します。");
     // 通常材質タイプ0の代表だけにShader Materialの選択を出し、同タイプの選択先だけを切り替える。
-    if (selectedObject->GetMaterialType() == 0) {
+    if (selectedObject->GetMaterialType() == engine::MaterialType::kStandard) {
         if (ImGui::BeginCombo("Shader Material", selectedShader ? selectedShader->displayName.c_str() :
                               (selectedShaderId.empty() ? "標準" : "未登録のID"))) {
             // 標準を選んだ場合は共有材質のリンクとShader Material IDを消す。
             if (ImGui::Selectable("標準", selectedShaderId.empty())) {
                 for (engine::Object3D* target : targets)
-                    if (target && target->GetMaterialType() == 0) {
+                    if (target && target->GetMaterialType() == engine::MaterialType::kStandard) {
                         target->ClearMaterialInstanceLink();
                         target->SetShaderMaterialId({});
                     }
@@ -1403,7 +1410,7 @@ void DrawMaterialInstancePanel(
                 // 登録済みの別の材質を選んだ場合も、共有材質のリンクは外してIDを選択値へ更新する。
                 if (ImGui::Selectable(definition.displayName.c_str(), definition.id == selectedShaderId)) {
                     for (engine::Object3D* target : targets)
-                        if (target && target->GetMaterialType() == 0) {
+                        if (target && target->GetMaterialType() == engine::MaterialType::kStandard) {
                             target->ClearMaterialInstanceLink();
                             target->SetShaderMaterialId(definition.id);
                         }

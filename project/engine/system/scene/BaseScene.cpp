@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "CameraManager.h"
 #include "BaseScene.h"
@@ -229,7 +230,7 @@ void BaseScene::DrawCameraPreview(engine::Camera* camera, std::int32_t previewBu
             return;
         }
 
-        const std::int32_t materialType = object->GetMaterialType();
+        const auto materialType = object->GetMaterialType();
         const auto materialPass = materialRenderPolicy::GetPass(materialType);
         const bool isTransparent = materialPass == materialRenderPolicy::Pass::kTransparent;
         const bool isSpecialMaterial = materialPass == materialRenderPolicy::Pass::kLocalFog ||
@@ -409,7 +410,7 @@ bool BaseScene::IsAlive(engine::Sprite* sprite) {
     });
 }
 
-bool BaseScene::IsSpecialMaterialType(std::int32_t materialType) const {
+bool BaseScene::IsSpecialMaterialType(engine::MaterialType materialType) const {
     // Scene Color や深度を参照する材質を専用パスへ振り分けます。
     return materialRenderPolicy::IsSpecial(materialType);
 }
@@ -424,7 +425,7 @@ bool BaseScene::IsCameraNearViewActor(const engine::Camera* camera, const engine
     engine::Vector3 chest = viewActor->GetWorldPosition();
     chest.y += 1.0f;
     const engine::Vector3& eye = camera->GetEye();
-    const engine::Vector3 offset = {eye.x - chest.x, eye.y - chest.y, eye.z - chest.z};
+    const engine::Vector3 offset = eye - chest;
     const float distance = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
     return distance < 3.0f;
 }
@@ -466,7 +467,7 @@ bool BaseScene::DrawLocalFogObjects(const std::vector<std::unique_ptr<engine::Ob
 
     for (auto& obj : objects) {
         // 描画可視でフォグ材質を持ち、一人称の除外にも該当しない物があるか確認する。
-        if (obj && obj->GetIsRenderVisible() && obj->GetMaterialType() == 7 && !IsHiddenByFirstPerson(obj.get(), viewActor, isFirstPerson)) {
+        if (obj && obj->GetIsRenderVisible() && obj->GetMaterialType() == engine::MaterialType::kLocalFog && !IsHiddenByFirstPerson(obj.get(), viewActor, isFirstPerson)) {
             hasFog = true;
             break;
         }
@@ -481,7 +482,7 @@ bool BaseScene::DrawLocalFogObjects(const std::vector<std::unique_ptr<engine::Ob
 
     for (auto& obj : objects) {
         // 準備時と同じ条件の霧だけに、現在の深度 SRV を渡す。
-        if (obj && obj->GetIsRenderVisible() && obj->GetMaterialType() == 7 && !IsHiddenByFirstPerson(obj.get(), viewActor, isFirstPerson)) {
+        if (obj && obj->GetIsRenderVisible() && obj->GetMaterialType() == engine::MaterialType::kLocalFog && !IsHiddenByFirstPerson(obj.get(), viewActor, isFirstPerson)) {
             obj->DrawLocalFog(commands->GetDepthSrvHandle());
         }
     }
@@ -785,4 +786,15 @@ void BaseScene::PrepareGpuParticles(GpuParticlePresetScope scope) {
 #endif
     particles->Initialize(dxCommon);
     particles->LoadAllPresets("Resources/json/gpu_particles/");
+}
+
+BaseScene::ContactScope::ContactScope(BaseScene* scene, engine::Object3D* actor, engine::Object3D* target)
+    : scene_(scene), previous_(scene ? scene->activeContact_ : nullptr), actor_(actor), target_(target) {
+    // シーンを持つ通知だけ、そのシーンの再生器から参照できるようにする。
+    if (scene_) scene_->activeContact_ = this;
+}
+
+BaseScene::ContactScope::~ContactScope() {
+    // 早期returnや入れ子の接触でも、外側の通知が持っていた相手へ戻す。
+    if (scene_) scene_->activeContact_ = previous_;
 }

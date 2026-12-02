@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "63bc3205cf095c6f872f12a68f99ee65",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/ending/place_confirm.png",
+  "version": 1
+}

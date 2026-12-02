@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/bullet/Bullet.h"
 #include <list>
 #include <memory>
@@ -17,7 +18,7 @@ struct BulletVisualConfig {
     bool collisionRadiusIsWorld = false; // 新しい弾部品では表示スケールと判定半径を独立させます。
     float explosionRadius = 0.0f; // 0なら爆発範囲を付けない。正値は爆風判定の半径。
 
-    int32_t materialType = 0;
+    engine::MaterialType materialType = engine::MaterialType::kStandard;
     BlendMode blendMode = BlendMode::kNormal;
     engine::Vector4 color = engine::colors::kWhite;
     float emissive = 1.0f;

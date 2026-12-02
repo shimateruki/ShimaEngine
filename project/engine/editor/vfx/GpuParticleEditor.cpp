@@ -695,13 +695,13 @@ void GpuParticleEditor::EmitWithPreview() {
         if (camera) {
             engine::Vector3 camEye = camera->GetEye();
             engine::Vector3 camTarget = camera->GetTargetPoint();
-            engine::Vector3 dir = { camTarget.x - camEye.x, camTarget.y - camEye.y, camTarget.z - camEye.z };
+            engine::Vector3 dir = camTarget - camEye;
             float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
             engine::Vector3 forward = { 0, 0, 1 };
 
             // 視線ベクトルに十分な長さがあれば正規化する。短すぎる場合は正のZを基準にする。
             if (length > 0.0001f) {
-                forward = { dir.x / length, dir.y / length, dir.z / length };
+                forward = dir / length;
             }
 
             // プレビュー距離はワールド単位。正規化した視線の先へ一時コピーの発生位置を置く。

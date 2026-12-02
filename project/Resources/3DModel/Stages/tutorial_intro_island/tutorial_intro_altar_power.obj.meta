@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "d9f2a83aff5f471ac274935d758375b8",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_altar_power.obj",
+  "version": 1
+}

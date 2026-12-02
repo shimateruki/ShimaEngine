@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// EnemyMagmaSlimeの分割実装で共有する定数と攻撃用の計算。進行状態はEnemyMagmaSlimeが保持する。
+// EnemyMagmaSlimeの分割実装と専用の攻撃クラスで使う定数・座標計算をまとめる。
 
 #include "game/actor/enemy/boss/magma/EnemyMagmaSlime.h"
 #include "game/actor/enemy/boss/magma/MagmaAttackVfx.h"
@@ -43,9 +43,6 @@ constexpr const char* kSpiralSurgePreset = "enemy/magma_slime/magma_slime_spiral
 constexpr const char* kSpiralTrailPreset = "enemy/magma_slime/magma_slime_spiral_trail";
 
 
-constexpr std::int32_t kMagmaMaterialType = 9;
-constexpr std::int32_t kFireMaterialType = 11;
-constexpr std::int32_t kShockwaveMaterialType = 14;
 
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kMagmaSlimeModelYawOffset = kPi;

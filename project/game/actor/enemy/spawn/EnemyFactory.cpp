@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/enemy/spawn/EnemyFactory.h"
 #include "EnemySlime.h"
@@ -15,8 +16,6 @@
 #include <algorithm>
 
 namespace {
-constexpr std::int32_t kSlimeSoftMaterialType = 25;
-constexpr std::int32_t kPrismCrystalMaterialType = 27;
 
 bool IsSlimeEnemyType(const std::string& enemyType) {
     // 共通の柔らかい材質を適用する種族だけを列挙し、爆弾などは含めない。
@@ -38,7 +37,7 @@ void ApplySlimeMaterialDefault(BaseEnemy* enemy) {
     }
 
     // プリズム種には結晶材質を使い、残りの対象種には軟質材質を使う。
-    enemy->SetMaterialType(enemy->GetEnemyType() == "PrismSlime" ? kPrismCrystalMaterialType : kSlimeSoftMaterialType);
+    enemy->SetMaterialType(enemy->GetEnemyType() == "PrismSlime" ? engine::MaterialType::kPrismCrystal : engine::MaterialType::kSlimeSoft);
 }
 } // namespace
 

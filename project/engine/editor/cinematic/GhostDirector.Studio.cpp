@@ -169,6 +169,7 @@ void GhostDirector::PlaceStudioCamera() {
 }
 
 void GhostDirector::EndStudio() {
+    StopStandbyPreview();
     // 仮オブジェクトを遅延削除し、元のシーンがまだ有効ならカメラ設定を復元します。
     if (!studioEnabled_)
         return;
@@ -244,7 +245,11 @@ void GhostDirector::DrawStudioControls() {
             BeginStudio();
     }
 
-    // 制作空間では、利用可能なモデル一覧から仮オブジェクトの外見だけを差し替える。
+    // オフの素材や接触のないプレビューは、従来通りシーンの役割割り当てを使う。
+    if (ImGui::Checkbox("接触イベントの起点・相手を使う", &sequence_.useContactSubjects))
+        RefreshPlayer(false);
+
+    // 制作空間では仮モデル、実ステージでは配置済みObjectを見本にする。
     if (studioEnabled_) {
         ImGui::TextColored({0.4f, 0.9f, 0.7f, 1}, "制作空間 ON / 実ステージのObjectは操作しません");
         // 全体表示ボタンで再生を停止し、入口の固定視点に戻る。
@@ -401,7 +406,7 @@ void GhostDirector::DrawStudioControls() {
             ImGui::PopID();
         }
 
-        ImGui::TextWrapped("これはエディター上の確認用割り当てです。ゲームの入口処理には接続しません。");
+        ImGui::TextWrapped("接触イベントの対象を使う場合、演出対象は起こした側、基準オブジェクトはその相手です。接触のないプレビューにはここで選んだ実体を使います。");
         ImGui::TreePop();
     }
 

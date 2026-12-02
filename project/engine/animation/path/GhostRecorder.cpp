@@ -624,11 +624,7 @@ std::vector<GhostFrame> GhostRecorder::BuildPreviewSamples(std::int32_t sampleCo
 			FindAnchor();
 
 			if (anchor_) {
-				basePos = {
-					anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x,
-					anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y,
-					anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z
-				};
+				basePos = anchor_->GetTranslate() + genParams_.anchorOffsetPos;
 
 				baseRot = AddEuler(anchor_->GetRotation(), genParams_.anchorOffsetRot);
 			}
@@ -694,27 +690,19 @@ std::vector<GhostFrame> GhostRecorder::BuildPreviewSamples(std::int32_t sampleCo
 		engine::Vector3 currentRot = target_->GetRotation();
 
 		if (anchor_) {
-			currentBase = {
-				anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x,
-				anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y,
-				anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z
-			};
+			currentBase = anchor_->GetTranslate() + genParams_.anchorOffsetPos;
 
 			currentRot = AddEuler(anchor_->GetRotation(), genParams_.anchorOffsetRot);
 		}
 
-		drawOffset = {
-			currentBase.x - genParams_.startPos.x,
-			currentBase.y - genParams_.startPos.y,
-			currentBase.z - genParams_.startPos.z
-		};
+		drawOffset = currentBase - genParams_.startPos;
 
 		drawRotOffset = SubEuler(currentRot, genParams_.startRot);
 	}
 
 	// まだ記録がない場合は、始点・経由点・終点を現在の配置基準へ寄せ、見本用の制御点を組み立てます。
 	auto addPos = [&](const engine::Vector3& p) {
-		positions.push_back({ p.x + drawOffset.x, p.y + drawOffset.y, p.z + drawOffset.z });
+		positions.push_back(p + drawOffset);
 		};
 
 	auto addRot = [&](const engine::Vector3& r) {
@@ -978,7 +966,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 		FindAnchor();
 
 		if (state_ == State::kPlaying || isScrubbing_ || isReadOnly) {
-			drawOffset = { basePosition_.x - genParams_.startPos.x, basePosition_.y - genParams_.startPos.y, basePosition_.z - genParams_.startPos.z };
+			drawOffset = basePosition_ - genParams_.startPos;
 
 			// プレビュー時の回転オフセットをクォータニオンで算出
 			drawRotOffset = SubEuler(baseRotation_, genParams_.startRot);
@@ -988,11 +976,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 			engine::Vector3 currentRot = target_->GetRotation();
 
 			if (anchor_) {
-				currentBase = {
-					anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x,
-					anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y,
-					anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z
-				};
+				currentBase = anchor_->GetTranslate() + genParams_.anchorOffsetPos;
 
 				// アンカー時の回転オフセットをクォータニオン合成
 				currentRot = AddEuler(anchor_->GetRotation(), genParams_.anchorOffsetRot);
@@ -1007,7 +991,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 				drawRotOffset = sCachedRotOffset;
 			}
 			else {
-				drawOffset = { currentBase.x - genParams_.startPos.x, currentBase.y - genParams_.startPos.y, currentBase.z - genParams_.startPos.z };
+				drawOffset = currentBase - genParams_.startPos;
 
 				// クォータニオンによる差分計算
 				drawRotOffset = SubEuler(currentRot, genParams_.startRot);
@@ -1017,7 +1001,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 		}
 	}
 
-	auto applyOffset = [&](const engine::Vector3& p) { return engine::Vector3{ p.x + drawOffset.x, p.y + drawOffset.y, p.z + drawOffset.z }; };
+	auto applyOffset = [&](const engine::Vector3& p) { return p + drawOffset; };
 
 	// 回転の適用もクォータニオン合成で実行
 	auto applyRotOffset = [&](const engine::Vector3& r) { return AddEuler(r, drawRotOffset); };
@@ -1346,22 +1330,22 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 			// 同じ画面座標を深度0の近面と1の遠面へ逆投影し、両点を通るマウスレイを作ります。
 			engine::Vector3 rayOrigin = screenToWorld(mousePos, 0.0f);
 			engine::Vector3 rayEnd = screenToWorld(mousePos, 1.0f);
-			engine::Vector3 rayDir = engine::Math::Normalize({ rayEnd.x - rayOrigin.x, rayEnd.y - rayOrigin.y, rayEnd.z - rayOrigin.z });
+			engine::Vector3 rayDir = engine::Math::Normalize(rayEnd - rayOrigin);
 
 			engine::Vector3 currentBase = target_->GetTranslate();
 
 			if (anchor_) {
-				currentBase = { anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x, anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y, anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z };
+				currentBase = anchor_->GetTranslate() + genParams_.anchorOffsetPos;
 			}
 
 			// 基準点（最後に打ったWaypoint、またはStart位置）とのカメラ距離を維持して配置
 			engine::Vector3 refPos = currentBase;
 
 			if (!genParams_.waypoints.empty()) {
-				refPos = { genParams_.waypoints.back().pos.x + drawOffset.x, genParams_.waypoints.back().pos.y + drawOffset.y, genParams_.waypoints.back().pos.z + drawOffset.z };
+				refPos = genParams_.waypoints.back().pos + drawOffset;
 			}
 			else {
-				refPos = { genParams_.startPos.x + drawOffset.x, genParams_.startPos.y + drawOffset.y, genParams_.startPos.z + drawOffset.z };
+				refPos = genParams_.startPos + drawOffset;
 			}
 
 			// 2. カメラ(rayOrigin)から基準点までの「距離」を計算する
@@ -1372,7 +1356,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 
 			// 線に当たらない場合に使う候補です。近面のレイ始点から基準点と同じ距離だけ進めます。
 			engine::Vector3 hitPos = { rayOrigin.x + rayDir.x * distToRef, rayOrigin.y + rayDir.y * distToRef, rayOrigin.z + rayDir.z * distToRef };
-			engine::Vector3 localPos = { hitPos.x - drawOffset.x, hitPos.y - drawOffset.y, hitPos.z - drawOffset.z };
+			engine::Vector3 localPos = hitPos - drawOffset;
 
 			SaveHistory();
 
@@ -1397,7 +1381,7 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 						return engine::Math::Lerp(allPos[elementIndex], allPos[elementIndex + 1], lt);
 					}();
 
-				wp.pos = { onPathPos.x - drawOffset.x, onPathPos.y - drawOffset.y, onPathPos.z - drawOffset.z };
+				wp.pos = onPathPos - drawOffset;
 				wp.rot = (hitSegmentIndex == 0) ? genParams_.startRot : genParams_.waypoints[hitSegmentIndex - 1].rot;
 				std::int32_t insertIdx = std::min(hitSegmentIndex, (std::int32_t)genParams_.waypoints.size());
 				genParams_.waypoints.insert(genParams_.waypoints.begin() + insertIdx, wp);
@@ -1735,11 +1719,7 @@ void GhostRecorder::DrawImGui() {
 
 				// 相対生成でアンカーがある場合にのみ始点との差を保持する。それ以外は差分をゼロにする。
 				if (anchor_ && genParams_.generateRelative) {
-					genParams_.anchorOffsetPos = {
-						genParams_.startPos.x - anchor_->GetTranslate().x,
-						genParams_.startPos.y - anchor_->GetTranslate().y,
-						genParams_.startPos.z - anchor_->GetTranslate().z
-					};
+					genParams_.anchorOffsetPos = genParams_.startPos - anchor_->GetTranslate();
 
 					// クォータニオンでの差分計算（アンカー回転からのオフセット）
 					genParams_.anchorOffsetRot = SubEuler(genParams_.startRot, anchor_->GetRotation());
@@ -2189,11 +2169,7 @@ void GhostRecorder::CaptureBasePose() {
 
 	if (anchor_ && genParams_.generateRelative) {
 
-		basePosition_ = {
-			anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x,
-			anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y,
-			anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z
-		};
+		basePosition_ = anchor_->GetTranslate() + genParams_.anchorOffsetPos;
 
 		// アンカーの回転にオフセットをクォータニオン合成
 		baseRotation_ = AddEuler(anchor_->GetRotation(), genParams_.anchorOffsetRot);
@@ -2213,11 +2189,7 @@ void GhostRecorder::RestoreBasePose() {
 		FindAnchor();
 
 		if (anchor_) {
-			target_->SetTranslate({
-				anchor_->GetTranslate().x + genParams_.anchorOffsetPos.x,
-				anchor_->GetTranslate().y + genParams_.anchorOffsetPos.y,
-				anchor_->GetTranslate().z + genParams_.anchorOffsetPos.z
-				});
+			target_->SetTranslate(anchor_->GetTranslate() + genParams_.anchorOffsetPos);
 
 			// アンカーの回転にオフセットをクォータニオン合成
 			target_->SetRotation(AddEuler(anchor_->GetRotation(), genParams_.anchorOffsetRot));

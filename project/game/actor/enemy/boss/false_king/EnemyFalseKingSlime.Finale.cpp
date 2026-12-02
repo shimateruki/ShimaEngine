@@ -247,7 +247,7 @@ void EnemyFalseKingSlime::InitializeCrownSeals() {
 
     // 中ボスの封鎖壁と同じ GatePortal マテリアルを、円筒の代理形状で描画します。
     crownShieldBarrier_ = CreateRoyalVisual("FalseKing_CrownBarrier", "Gimmicks/portal_surface",
-                                            kGatePortalMaterialType, {0.30f, 0.86f, 1.0f, 0.84f}, 2.4f);
+                                            engine::MaterialType::kGatePortal, {0.30f, 0.86f, 1.0f, 0.84f}, 2.4f);
     // 障壁の実体が作れた場合は隠しておき、描画時にカメラ遮蔽で薄くする設定を適用する。
     if (crownShieldBarrier_) {
         crownShieldBarrier_->SetBlendMode(BlendMode::kNormal);
@@ -375,6 +375,44 @@ void EnemyFalseKingSlime::UpdateCrownSeals(float deltaTime) {
     SetVelocity({});
     HideAttackTelegraph();
 
+    // 結晶が壊れた状態を表示へ反映し、それから現在の封印段階を進める。
+    const float crownArrivalGlow = UpdateSealCrystals(deltaTime, tuning);
+    const engine::Vector3 ground = UpdateSealBarrierVisuals(deltaTime, crownArrivalGlow, tuning);
+    const auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    const auto visuals = UpdateSealArenaVisuals(deltaTime, ground, scene, tuning);
+
+    switch (sealState_) {
+    case SealState::kBroken:
+        // 全破壊後は槍雨を止め、王冠継承をシーンへ渡す。
+        UpdateBrokenSeals();
+        break;
+    case SealState::kReveal:
+        // 障壁の完成とカットの終了が揃うまで、詠唱時計は始めない。
+        UpdateSealReveal(scene);
+        break;
+    case SealState::kChant:
+        // 結晶を破壊できる間は、詠唱の時計と予兆を進める。
+        UpdateSealChant(ground, visuals, tuning);
+        // 時間切れで槍を準備したフレームから、槍雨の描画と攻撃段階を更新する。
+        if (sealState_ == SealState::kAttack) {
+            UpdateSealBarrage(deltaTime, ground, visuals.discharge, tuning);
+        }
+        break;
+    case SealState::kAttack:
+        // 槍雨の時計に合わせて着弾と放電を進める。
+        UpdateSealBarrage(deltaTime, ground, visuals.discharge, tuning);
+        break;
+    case SealState::kRecover:
+        attackState_ = AttackState::kRecovery;
+        // 失敗後の待ち時間を使い切れば、結晶と予告を作り直して挑戦を再開する。
+        if (sealStateTimer_ >= tuning.sealBarrageRecovery) {
+            InitializeCrownSeals();
+        }
+        break;
+    }
+}
+
+float EnemyFalseKingSlime::UpdateSealCrystals(float deltaTime, const CrownFinaleTuning& tuning) {
     // 結晶のHPは既存のダメージイベントが減らす。描画と衝突は同じ位置へ同期します。
     float crownArrivalGlow = 0.0f;
     for (std::int32_t i = 0; i < static_cast<std::int32_t>(crownSeals_.size()); ++i) {
@@ -500,7 +538,11 @@ void EnemyFalseKingSlime::UpdateCrownSeals(float deltaTime) {
             seal.gem->Update(deltaTime);
         }
     }
+    return crownArrivalGlow;
+}
 
+engine::Vector3 EnemyFalseKingSlime::UpdateSealBarrierVisuals(float deltaTime, float crownArrivalGlow,
+                                                            const CrownFinaleTuning& tuning) {
     // 障壁は出現時に立ち上げ、全破壊後に閉じます。残る結晶の数で光の強さも変えます。
     const float barrierBuild = sealState_ == SealState::kReveal
                                    ? SmoothStep01((sealVisualAge_ - kSealBarrierStart) / kSealBarrierForm)
@@ -550,9 +592,12 @@ void EnemyFalseKingSlime::UpdateCrownSeals(float deltaTime) {
     UpdateFinaleLayer(crownCastFloor_.get(), deltaTime, barrierVisible,
                       ground + engine::Vector3{0.0f, 0.12f, 0.0f}, {5.2f, 1.0f, 5.2f},
                       {0.76f, 0.34f, 1.0f, 0.66f});
+    return ground;
+}
 
-    // ムービーで先に術式を起動し、制限時間の進行は Chant に入ってから別に数えます。
-    const auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+EnemyFalseKingSlime::SealArenaVisualState EnemyFalseKingSlime::UpdateSealArenaVisuals(
+    float deltaTime, const engine::Vector3& ground, const GamePlayScene* scene, const CrownFinaleTuning& tuning) {
+    // ムービーの術式表示と、操作できる詠唱中の制限時間を別の時計で更新する。
     const float revealTime = scene && sealState_ == SealState::kReveal ? scene->GetSealRevealMovieTime() : 0.0f;
     const float groundAge = revealTime - SealRevealTiming::GroundSurge;
     const float groundSpread = SmoothStep01(groundAge / .56f);
@@ -655,320 +700,320 @@ void EnemyFalseKingSlime::UpdateCrownSeals(float deltaTime) {
                       skyCenter + engine::Vector3{0.0f, -0.18f, 0.0f},
                       {skyRadius * 0.66f, 1.0f, skyRadius * 0.66f},
                       {0.54f, 0.80f, 1.0f, .46f * skyLight});
+    return {remaining, chantProgress, discharge};
+}
 
-    // 全破壊後は余韻を1.2秒保ち、ゲームプレイシーンへ王冠継承を要求します。
-    if (sealState_ == SealState::kBroken) {
-        attackState_ = AttackState::kRecovery;
-
-        // 全破壊から1.2秒以上たち、現在のシーンがゲーム本編であれば継承を予約する。
-        if (sealStateTimer_ >= 1.2f) {
-            auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
-
-            if (scene)
-                scene->RequestCrownFinale(this);
-        }
-
-        return;
-    }
-
-    // 結晶・障壁が出現する間は予備動作を維持し、このフレームの後続段階を進めない。
-    if (sealState_ == SealState::kReveal) {
-        attackState_ = AttackState::kWindup;
-
-        // 障壁が完成してもカット中は時計を開始しない。Playerに操作を返してから詠唱へ進む。
-        if (sealVisualAge_ >= kSealBarrierStart + kSealBarrierForm && (!scene || !scene->IsSealRevealMovieActive())) {
-            sealState_ = SealState::kChant;
-            sealStateTimer_ = 0.0f;
-        }
-
-        return;
-    }
-
-    // 詠唱中は攻撃タイマーを制限時間に合わせ、結晶を破壊できる時間をプレイヤーに残します。
-    if (sealState_ == SealState::kChant) {
-        attackState_ = AttackState::kWindup;
-        currentAttack_ = AttackKind::kNightfallLances;
-        attackStateDuration_ = tuning.sealCastTime;
-        attackTimer_ = std::max(0.0f, remaining);
-
-        // 粒子の発生間隔を過ぎたら、王の火花、周囲の火花、地表の電流を同じフレームで出す。
-        if (sealVfxTimer_ >= 0.18f) {
-            sealVfxTimer_ = 0.0f;
-            EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
-                               GetTranslate() + engine::Vector3{0.0f, baseScale_.y * 1.5f, 0.0f},
-                               {0.0f, 1.0f, 0.0f}, 1.2f + sealStateTimer_ / tuning.sealCastTime);
-
-            // 空間に散らした赤い火花も詠唱後半ほど密になります。
-            const std::int32_t emberSites = 2 + static_cast<std::int32_t>(chantProgress * 7.0f);
-
-            for (std::int32_t index = 0; index < emberSites; ++index) {
-                const float angle = index * 2.4f + idleTimer_ * 0.47f;
-                const float radius = tuning.sealBarrageRadius * (0.18f + 0.09f * index);
-                EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
-                    ground + engine::Vector3{radius * std::cos(angle), 0.24f, radius * std::sin(angle)},
-                    {0.0f, 1.0f, 0.0f}, 0.6f + chantProgress * 1.4f);
-            }
-
-            // 地表の電流は火花とは別に円内へ分散し、詠唱の進行に合わせて密度と速さを上げる。
-            const std::int32_t currentSites = 5 + static_cast<std::int32_t>(chantProgress * 14.0f);
-
-            for (std::int32_t index = 0; index < currentSites; ++index) {
-                const float angle = index * 2.39996f + std::floor(idleTimer_ * 5.0f) * 0.23f;
-                const float radius = tuning.sealBarrageRadius * std::sqrt((index + 0.5f) / currentSites);
-                EmitDirectedPreset("enemy/false_king/false_king_seal_ground_sparks",
-                    ground + engine::Vector3{radius * std::cos(angle), 0.28f, radius * std::sin(angle)},
-                    {std::cos(angle + 1.5f), 0.025f, std::sin(angle + 1.5f)}, 6.0f + chantProgress * 8.0f);
-            }
-
-        }
-
-        // 制限時間が残る間は結晶を壊せる詠唱段階に留まる。
-        if (sealStateTimer_ < tuning.sealCastTime)
-            return;
-
-        // 失敗が確定してから操作を止める。詠唱中の結晶破壊は最後まで可能です。
-        auto* gameplay = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
-        const engine::Vector3 heroGround = GetTarget() ? FindGroundPoint(GetTarget()->GetWorldPosition()) : ground;
-        // 本編のシーンに限って、対象の地表を基準に操作制限を伴う槍雨ムービーを始める。
-        if (gameplay && debugPreviewAttackId_.empty())
-            gameplay->StartSealBarrageMovie(this, heroGround);
-
-        // 主役の大槍をプレイヤーの位置へ置き、小槍は広域攻撃の広がりだけを担います。
-        sealState_ = SealState::kAttack;
-        sealStateTimer_ = 0.0f;
-        sealBarrageDamageApplied_ = false;
-        sealBarrage_.clear();
-        const auto makeEffect = [this](const char* path) {
-            auto effect = std::make_unique<EffectObject3D>();
-            effect->Initialize(GetObjectCommon());
-            // 演出データを読めない層は空として返し、槍の進行は続ける。
-            if (!effect->LoadFromJson(path))
-                return std::unique_ptr<EffectObject3D>{};
-            effect->SetIsVisible(false);
-            effect->Play(8.0f);
-            return effect;
-        };
-
-        // 主槍の着弾点を中心に固定し、残りは闘技場の内周と外周へ時差をつけて配置する。
-        for (std::int32_t ring = 0; ring < 3; ++ring) {
-            std::int32_t count = 1;
-            float radius = 0.0f;
-            if (ring == 1) {
-                count = 6;
-                radius = tuning.sealBarrageRadius * 0.42f;
-            } else if (ring == 2) {
-                count = 10;
-                radius = tuning.sealBarrageRadius * 0.83f;
-            }
-
-            for (std::int32_t index = 0; index < count; ++index) {
-                const float angle = count == 1 ? 0.0f : (static_cast<float>(index) + 0.5f * ring) * kTwoPi / count;
-                SealBarrageSpear spear;
-                spear.hero = ring == 0;
-                spear.ground = spear.hero ? heroGround : FindGroundPoint(ground + engine::Vector3{
-                    radius * std::cos(angle), 0.0f, radius * std::sin(angle)});
-                spear.delay = spear.hero ? 2.13f : (ring == 1 ? 1.30f + index * 0.085f
-                                                               : 1.47f + index * 0.050f);
-                spear.size = tuning.sealBarrageSpearScale * (spear.hero ? 1.68f : (ring == 1 ? 0.86f : 0.64f));
-                spear.model = CreateRoyalMesh("FalseKing_ShadowSpear_" + std::to_string(sealBarrage_.size()),
-                                              kCrownBarrageSpearModel, {1.0f, 1.0f, 1.0f, 1.0f}, 0.45f);
-                // 生成直後の槍は画面に出さず、表示後も影を落とさない。
-                if (spear.model) {
-                    spear.model->SetCastShadow(false);
-                    spear.model->SetIsVisible(false);
-                }
-
-                spear.glow = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_red_aura.json");
-                spear.portal = makeEffect(kNightfallLancesRingEffect);
-                spear.impactLightning = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_discharge_burst.json");
-                spear.groundArc = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_ground_current.json");
-                spear.impactArc = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_ground_current.json");
-                // 縦の着弾光は主槍だけに付け、どの槍も時差・位置と一緒に更新一覧へ渡す。
-                if (spear.hero)
-                    spear.impactBeam = makeEffect(kNightfallImpactBeamEffect);
-                sealBarrage_.push_back(std::move(spear));
-            }
-        }
-    }
-
-    // 詠唱失敗後は、槍雨ムービーの時間を基準に各槍の落下と消散を進めます。
-    if (sealState_ == SealState::kAttack) {
-        attackState_ = AttackState::kActive;
-        attackStateDuration_ = tuning.sealBarrageMovieDuration;
-        attackTimer_ = std::max(0.0f, attackStateDuration_ - sealStateTimer_);
-        const bool emitAirAura = sealVfxTimer_ >= 0.12f;
-        // 槍雨中は0.12秒以上経過するたびに粒子の発生時計を戻す。
-        if (emitAirAura)
-            sealVfxTimer_ = 0.0f;
-        const float dissolveStart = tuning.sealBarrageMovieDuration - 0.80f;
-
-        // 粒子を出す時刻に限り地表を走る火花を更新し、全域放電中は空中にもオーラを立てる。
-        if (emitAirAura) {
-            const std::int32_t sites = discharge > 0.0f ? 36 : 20;
-
-            for (std::int32_t index = 0; index < sites; ++index) {
-                const float angle = index * 2.39996f + std::floor(idleTimer_ * 7.0f) * 0.31f;
-                const float radius = tuning.sealBarrageRadius * std::sqrt((index + 0.5f) / sites);
-                const engine::Vector3 site = ground + engine::Vector3{radius * std::cos(angle), 0.3f, radius * std::sin(angle)};
-                EmitDirectedPreset("enemy/false_king/false_king_seal_ground_sparks", site,
-                    {std::cos(angle), 0.03f, std::sin(angle)}, discharge > 0.0f ? 18.0f : 10.0f);
-                if (discharge > 0.0f)
-                    EmitDirectedPreset("enemy/false_king/false_king_seal_air_aura", site + engine::Vector3{0.0f, 1.6f, 0.0f},
-                        {0.0f, 1.0f, 0.0f}, 4.0f);
-            }
-        }
-
-        // 各槍の開始時刻を引いて落下の進行を求め、消散には全体で共通の時刻を使います。
-        for (auto& spear : sealBarrage_) {
-            const float age = sealStateTimer_ - spear.delay;
-            const float fall = std::pow(std::clamp(age / 0.63f, 0.0f, 1.0f), 1.55f);
-            const float reveal = SmoothStep01(sealStateTimer_ / (spear.hero ? 0.54f : 0.77f));
-            const float dissolve = SmoothStep01((sealStateTimer_ - dissolveStart) / 0.70f);
-            const float fade = 1.0f - dissolve;
-            const bool visible = reveal > 0.01f && fade > 0.01f;
-            const float spearScale = spear.size * std::max(0.05f, reveal);
-            const float centerHeight = 4.90f * spearScale + tuning.sealBarrageSkyHeight * (1.0f - fall) - fall * 0.55f;
-            const engine::Vector3 center = spear.ground + engine::Vector3{0.0f, centerHeight, 0.0f};
-            const float spin = idleTimer_ * (spear.hero ? 0.40f : 0.78f) + spear.delay * 3.4f;
-
-            // 槍のモデルがあれば落下位置と光を反映し、消散中は上から切り取る。
-            if (spear.model) {
-                spear.model->SetIsVisible(visible);
-                spear.model->SetTranslate(center);
-                spear.model->SetRotation({0.0f, spin, 0.0f});
-                spear.model->SetScale({spearScale, spearScale, spearScale});
-                spear.model->SetEmissive((spear.hero ? 0.65f : 0.42f) + 0.35f * (1.0f - fall));
-
-                // 槍を上端からノイズ付きの赤い縁で崩し、破片と火花に引き継ぎます。
-                {
-                    engine::Object3D::PortalClipSettings clipSettings;
-                    spear.model->SetMaterialTime(idleTimer_);
-                    clipSettings.enabled = dissolve > 0.0f ? true : false;
-                    clipSettings.progress = 0.5f;
-                    clipSettings.center = spear.ground + engine::Vector3{0.0f,
-                        (centerHeight + 4.3f * spearScale + 0.8f) * (1.0f - dissolve) - dissolve, 0.0f};
-                    clipSettings.normal = {0.0f, 1.0f, 0.0f};
-                    clipSettings.edgeWidth = 0.18f * spear.size;
-                    clipSettings.dissolve = 0.7f;
-                    clipSettings.color = {4.0f, 0.20f, 0.025f, 1.0f};
-                    spear.model->SetPortalClip(clipSettings);
-                }
-
-                spear.model->UpdateLocalMatrix();
-                spear.model->UpdateWorldMatrix(true);
-            }
-
-            // 着地を条件にせず、空中の形成段階から槍全体を赤いオーラで包みます。
-            UpdateFinaleLayer(spear.glow.get(), deltaTime, visible, center,
-                              {2.7f * spearScale, 1.0f, 6.4f * spearScale},
-                              {1.0f, 0.018f, 0.008f, reveal * fade * (0.36f + 0.16f * fall)},
-                              FinaleBillboardRotation(center));
-            // 粒子の発生時刻で、見えている槍にだけ空中オーラと火花を足す。
-            if (emitAirAura && visible) {
-                EmitDirectedPreset("enemy/false_king/false_king_seal_air_aura", center,
-                    {0.0f, 1.0f, 0.0f}, 1.0f);
-                EmitPreset("enemy/false_king/false_king_seal_embers", center);
-            }
-
-            // 落下に合わせて空中の射出口を消し、地面には後続の放電を予告する電流を残します。
-            const float portalFade = reveal * (1.0f - SmoothStep01(age / 0.45f));
-            UpdateFinaleLayer(spear.portal.get(), deltaTime, portalFade > 0.01f,
-                              spear.ground + engine::Vector3{0.0f, tuning.sealBarrageSkyHeight - 0.08f, 0.0f},
-                              {spear.hero ? 4.1f : 2.4f, 1.0f, spear.hero ? 4.1f : 2.4f},
-                              {1.0f, 0.20f, 0.40f, portalFade * 0.82f});
-
-            // 予測線は使わず、地表を這う電流が時刻とともに広がります。
-            const float charge = SmoothStep01(sealStateTimer_ / 2.35f);
-            const float chargeRadius = (spear.hero ? 5.4f : 2.8f) * (0.96f + charge * 0.04f);
-            const float chargeFlicker = 0.82f + 0.18f * std::sin(idleTimer_ * 17.0f + spear.delay * 7.0f);
-            UpdateFinaleLayer(spear.groundArc.get(), deltaTime, charge > 0.01f,
-                              spear.ground + engine::Vector3{0.0f, 0.20f, 0.0f},
-                              {chargeRadius, 1.0f, chargeRadius},
-                              {1.0f, 1.0f, 1.0f,
-                               (0.18f + 0.46f * charge) * chargeFlicker * fade},
-                              {0.0f, spear.delay * 3.4f, 0.0f});
-            // 着地からの経過時間で稲妻と地面の輪を弱め、縦の光柱は主槍だけに出します。
-            const float strikeAge = age - 0.63f;
-            const float lightningFade = std::max(discharge * 0.78f,
-                strikeAge >= 0.0f ? 1.0f - SmoothStep01(strikeAge / 0.90f) : 0.0f);
-            const engine::Vector3 boltCenter = spear.ground + engine::Vector3{0.0f, spear.hero ? 4.0f : 2.8f, 0.0f};
-            UpdateFinaleLayer(spear.impactLightning.get(), deltaTime, lightningFade > 0.01f,
-                              boltCenter, {spear.hero ? 9.0f : 7.0f, 1.0f, spear.hero ? 7.0f : 5.0f},
-                              {1.0f, 1.0f, 1.0f, lightningFade * 0.90f}, FinaleBillboardRotation(boltCenter));
-            const float arcFade = strikeAge >= 0.0f ? 1.0f - SmoothStep01(strikeAge / 0.52f) : 0.0f;
-            const float arcRadius = (2.2f + 5.2f * SmoothStep01(strikeAge / 0.36f)) *
-                                    (spear.hero ? 1.30f : 0.78f);
-            UpdateFinaleLayer(spear.impactArc.get(), deltaTime, arcFade > 0.01f,
-                              spear.ground + engine::Vector3{0.0f, 0.28f, 0.0f},
-                              {arcRadius, 1.0f, arcRadius},
-                              {1.0f, 1.0f, 1.0f, arcFade * 0.82f}, {0.0f, spin, 0.0f});
-            const float beamFade = spear.hero && strikeAge >= 0.0f
-                                       ? 1.0f - SmoothStep01(strikeAge / 0.85f)
-                                       : 0.0f;
-            UpdateFinaleLayer(spear.impactBeam.get(), deltaTime, beamFade > 0.01f,
-                              spear.ground + engine::Vector3{0.0f, 8.2f, 0.0f},
-                              {2.8f, 1.8f, 2.8f}, {1.0f, 0.84f, 0.90f, beamFade});
-            // 落下開始と着地で時刻をまたいだフレームだけ、それぞれの粒子を発生させます。
-            if (age >= 0.0f && age - deltaTime < 0.0f)
-                EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
-                                   spear.ground + engine::Vector3{0.0f, tuning.sealBarrageSkyHeight, 0.0f},
-                                   {0.0f, -1.0f, 0.0f}, spear.hero ? 4.1f : 1.6f);
-            if (strikeAge >= 0.0f && strikeAge - deltaTime < 0.0f) {
-                EmitDirectedPreset("enemy/false_king/false_king_seal_impact", spear.ground,
-                                   {0.0f, 1.0f, 0.0f}, spear.hero ? 4.5f : 1.7f);
-                EmitPreset("enemy/false_king/false_king_seal_embers", spear.ground + engine::Vector3{0.0f, 0.24f, 0.0f});
-            }
-        }
-
-        // 槍の消散が始まる瞬間に、全ての接地点で描画から破片と火花へ引き継ぎます。
-        if (sealStateTimer_ >= dissolveStart && sealStateTimer_ - deltaTime < dissolveStart) {
-            for (const auto& spear : sealBarrage_) {
-                const engine::Vector3 breakup = spear.ground + engine::Vector3{0.0f, 3.4f * spear.size, 0.0f};
-                DebrisEffectManager::GetInstance()->SpawnOnGround("shared/false_king_seal_shatter", breakup, spear.ground.y);
-                EmitPreset("enemy/false_king/false_king_seal_dissolve", breakup);
-            }
-        }
-
-        // 2.76秒の放電を一度だけ確定し、対象がいる場合は全域の致死ダメージを送ります。
-        if (!sealBarrageDamageApplied_ && sealStateTimer_ >= 2.76f) {
-            sealBarrageDamageApplied_ = true;
-
-            // 標的が存在すれば、回避無敵を無視する致死ダメージをイベントで送る。
-            if (GetTarget()) {
-                DamageEvent event;
-                event.target = GetTarget();
-                event.attacker = this;
-                event.damageAmount = tuning.sealBarrageDamage;
-                event.lethalPlayerDamage = true;
-                event.damageType = DamageType::kElectric;
-                event.knockbackVelocity = {0.0f, 5.0f, 0.0f};
-                event.bypassPlayerInvincibility = true;
-                EventManager::GetInstance()->Dispatch(event);
-            }
-
-            // 主槍の着弾を合図に、全ての接地点から同時に放電粒子を噴き上げます。
-            for (const auto& spear : sealBarrage_)
-                EmitDirectedPreset("enemy/false_king/false_king_seal_impact", spear.ground + engine::Vector3{0.0f, 0.2f, 0.0f},
-                    {0.0f, 1.0f, 0.0f}, spear.hero ? 2.0f : 1.0f);
-            // 主カメラが利用できる場合は、全域放電に合わせて揺らす。
-            if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera())
-                camera->StartShake(0.65f, 0.22f, 23.0f, {0.7f, 0.7f, 0.35f});
-        }
-
-        // ムービー尺を使い切ったら槍の描画物を消し、次の結晶を作るまでの待機に入ります。
-        if (sealStateTimer_ >= tuning.sealBarrageMovieDuration) {
-            sealState_ = SealState::kRecover;
-            sealStateTimer_ = 0.0f;
-            sealBarrage_.clear();
-        }
-
-        return;
-    }
-
+void EnemyFalseKingSlime::UpdateBrokenSeals() {
+    // 全破壊の余韻を硬直として扱い、継承を待つ間は別の技を始めない。
     attackState_ = AttackState::kRecovery;
-    // 失敗後の待ち時間を満たしたら、結晶・詠唱・予告を初期化して挑戦を再開します。
-    if (sealState_ == SealState::kRecover && sealStateTimer_ >= tuning.sealBarrageRecovery)
-        InitializeCrownSeals();
+
+    // 全破壊から1.2秒以上たち、現在のシーンがゲーム本編であれば継承を予約する。
+    if (sealStateTimer_ >= 1.2f) {
+        auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+
+        // 本編を離れたフレームでは継承演出の受け手がいない。
+        if (scene) {
+            scene->RequestCrownFinale(this);
+        }
+    }
+}
+
+void EnemyFalseKingSlime::UpdateSealReveal(const GamePlayScene* scene) {
+    // 結晶と障壁が出現する間は予備動作を保つ。
+    attackState_ = AttackState::kWindup;
+
+    // 障壁が完成してもカット中は時計を開始しない。Playerに操作を返してから詠唱へ進む。
+    if (sealVisualAge_ >= kSealBarrierStart + kSealBarrierForm && (!scene || !scene->IsSealRevealMovieActive())) {
+        sealState_ = SealState::kChant;
+        sealStateTimer_ = 0.0f;
+    }
+}
+
+void EnemyFalseKingSlime::UpdateSealChant(const engine::Vector3& ground, const SealArenaVisualState& visuals,
+                                          const CrownFinaleTuning& tuning) {
+    // 制限時間の残りを攻撃タイマーへ映し、結晶を壊せる間は予兆を維持する。
+    attackState_ = AttackState::kWindup;
+    currentAttack_ = AttackKind::kNightfallLances;
+    attackStateDuration_ = tuning.sealCastTime;
+    attackTimer_ = std::max(0.0f, visuals.remainingChantTime);
+
+    // 粒子の発生間隔を過ぎたら、王の火花、周囲の火花、地表の電流を同じフレームで出す。
+    if (sealVfxTimer_ >= 0.18f) {
+        sealVfxTimer_ = 0.0f;
+        EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
+                           GetTranslate() + engine::Vector3{0.0f, baseScale_.y * 1.5f, 0.0f},
+                           {0.0f, 1.0f, 0.0f}, 1.2f + sealStateTimer_ / tuning.sealCastTime);
+
+        // 空間に散らした赤い火花も詠唱後半ほど密になります。
+        const std::int32_t emberSites = 2 + static_cast<std::int32_t>(visuals.chantProgress * 7.0f);
+
+        for (std::int32_t index = 0; index < emberSites; ++index) {
+            const float angle = index * 2.4f + idleTimer_ * 0.47f;
+            const float radius = tuning.sealBarrageRadius * (0.18f + 0.09f * index);
+            EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
+                ground + engine::Vector3{radius * std::cos(angle), 0.24f, radius * std::sin(angle)},
+                {0.0f, 1.0f, 0.0f}, 0.6f + visuals.chantProgress * 1.4f);
+        }
+
+        // 地表の電流は火花とは別に円内へ分散し、詠唱の進行に合わせて密度と速さを上げる。
+        const std::int32_t currentSites = 5 + static_cast<std::int32_t>(visuals.chantProgress * 14.0f);
+
+        for (std::int32_t index = 0; index < currentSites; ++index) {
+            const float angle = index * 2.39996f + std::floor(idleTimer_ * 5.0f) * 0.23f;
+            const float radius = tuning.sealBarrageRadius * std::sqrt((index + 0.5f) / currentSites);
+            EmitDirectedPreset("enemy/false_king/false_king_seal_ground_sparks",
+                ground + engine::Vector3{radius * std::cos(angle), 0.28f, radius * std::sin(angle)},
+                {std::cos(angle + 1.5f), 0.025f, std::sin(angle + 1.5f)}, 6.0f + visuals.chantProgress * 8.0f);
+        }
+    }
+
+    // 制限時間が残る間は結晶を壊せる詠唱段階に留まる。
+    if (sealStateTimer_ < tuning.sealCastTime) {
+        return;
+    }
+
+    BeginSealBarrage(ground, tuning);
+}
+
+void EnemyFalseKingSlime::BeginSealBarrage(const engine::Vector3& ground, const CrownFinaleTuning& tuning) {
+    // 失敗が確定してから操作を止める。詠唱中の結晶破壊は最後まで可能です。
+    auto* gameplay = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    const engine::Vector3 heroGround = GetTarget() ? FindGroundPoint(GetTarget()->GetWorldPosition()) : ground;
+    // 本編のシーンに限って、対象の地表を基準に操作制限を伴う槍雨ムービーを始める。
+    if (gameplay && debugPreviewAttackId_.empty())
+        gameplay->StartSealBarrageMovie(this, heroGround);
+
+    // 主役の大槍をプレイヤーの位置へ置き、小槍は広域攻撃の広がりだけを担います。
+    sealState_ = SealState::kAttack;
+    sealStateTimer_ = 0.0f;
+    sealBarrageDamageApplied_ = false;
+    sealBarrage_.clear();
+    const auto makeEffect = [this](const char* path) {
+        auto effect = std::make_unique<EffectObject3D>();
+        effect->Initialize(GetObjectCommon());
+        // 演出データを読めない層は空として返し、槍の進行は続ける。
+        if (!effect->LoadFromJson(path))
+            return std::unique_ptr<EffectObject3D>{};
+        effect->SetIsVisible(false);
+        effect->Play(8.0f);
+        return effect;
+    };
+
+    // 主槍の着弾点を中心に固定し、残りは闘技場の内周と外周へ時差をつけて配置する。
+    for (std::int32_t ring = 0; ring < 3; ++ring) {
+        std::int32_t count = 1;
+        float radius = 0.0f;
+        // 中心に主槍を1本置き、内周と外周は半径と本数を分ける。
+        if (ring == 1) {
+            count = 6;
+            radius = tuning.sealBarrageRadius * 0.42f;
+        } else if (ring == 2) {
+            count = 10;
+            radius = tuning.sealBarrageRadius * 0.83f;
+        }
+
+        for (std::int32_t index = 0; index < count; ++index) {
+            const float angle = count == 1 ? 0.0f : (static_cast<float>(index) + 0.5f * ring) * kTwoPi / count;
+            SealBarrageSpear spear;
+            spear.hero = ring == 0;
+            spear.ground = spear.hero ? heroGround : FindGroundPoint(ground + engine::Vector3{
+                radius * std::cos(angle), 0.0f, radius * std::sin(angle)});
+            spear.delay = spear.hero ? 2.13f : (ring == 1 ? 1.30f + index * 0.085f
+                                                           : 1.47f + index * 0.050f);
+            spear.size = tuning.sealBarrageSpearScale * (spear.hero ? 1.68f : (ring == 1 ? 0.86f : 0.64f));
+            spear.model = CreateRoyalMesh("FalseKing_ShadowSpear_" + std::to_string(sealBarrage_.size()),
+                                          kCrownBarrageSpearModel, {1.0f, 1.0f, 1.0f, 1.0f}, 0.45f);
+            // 生成直後の槍は画面に出さず、表示後も影を落とさない。
+            if (spear.model) {
+                spear.model->SetCastShadow(false);
+                spear.model->SetIsVisible(false);
+            }
+
+            spear.glow = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_red_aura.json");
+            spear.portal = makeEffect(kNightfallLancesRingEffect);
+            spear.impactLightning = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_discharge_burst.json");
+            spear.groundArc = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_ground_current.json");
+            spear.impactArc = makeEffect("Resources/json/effect/enemy/false_king/effect_false_king_seal_ground_current.json");
+            // 縦の着弾光は主槍だけに付け、どの槍も時差・位置と一緒に更新一覧へ渡す。
+            if (spear.hero)
+                spear.impactBeam = makeEffect(kNightfallImpactBeamEffect);
+            sealBarrage_.push_back(std::move(spear));
+        }
+    }
+}
+
+void EnemyFalseKingSlime::UpdateSealBarrage(float deltaTime, const engine::Vector3& ground, float discharge,
+                                            const CrownFinaleTuning& tuning) {
+    // 槍雨の開始時刻から着弾、放電、消散を進め、ムービーが終わったら復帰へ渡す。
+    attackState_ = AttackState::kActive;
+    attackStateDuration_ = tuning.sealBarrageMovieDuration;
+    attackTimer_ = std::max(0.0f, attackStateDuration_ - sealStateTimer_);
+    const bool emitAirAura = sealVfxTimer_ >= 0.12f;
+    // 槍雨中は0.12秒以上経過するたびに粒子の発生時計を戻す。
+    if (emitAirAura)
+        sealVfxTimer_ = 0.0f;
+    const float dissolveStart = tuning.sealBarrageMovieDuration - 0.80f;
+
+    // 粒子を出す時刻に限り地表を走る火花を更新し、全域放電中は空中にもオーラを立てる。
+    if (emitAirAura) {
+        const std::int32_t sites = discharge > 0.0f ? 36 : 20;
+
+        for (std::int32_t index = 0; index < sites; ++index) {
+            const float angle = index * 2.39996f + std::floor(idleTimer_ * 7.0f) * 0.31f;
+            const float radius = tuning.sealBarrageRadius * std::sqrt((index + 0.5f) / sites);
+            const engine::Vector3 site = ground + engine::Vector3{radius * std::cos(angle), 0.3f, radius * std::sin(angle)};
+            EmitDirectedPreset("enemy/false_king/false_king_seal_ground_sparks", site,
+                {std::cos(angle), 0.03f, std::sin(angle)}, discharge > 0.0f ? 18.0f : 10.0f);
+            // 広域放電の間だけ、地面の火花に空中の発光を重ねる。
+            if (discharge > 0.0f)
+                EmitDirectedPreset("enemy/false_king/false_king_seal_air_aura", site + engine::Vector3{0.0f, 1.6f, 0.0f},
+                    {0.0f, 1.0f, 0.0f}, 4.0f);
+        }
+    }
+
+    // 各槍の開始時刻を引いて落下の進行を求め、消散には全体で共通の時刻を使います。
+    for (auto& spear : sealBarrage_) {
+        const float age = sealStateTimer_ - spear.delay;
+        const float fall = std::pow(std::clamp(age / 0.63f, 0.0f, 1.0f), 1.55f);
+        const float reveal = SmoothStep01(sealStateTimer_ / (spear.hero ? 0.54f : 0.77f));
+        const float dissolve = SmoothStep01((sealStateTimer_ - dissolveStart) / 0.70f);
+        const float fade = 1.0f - dissolve;
+        const bool visible = reveal > 0.01f && fade > 0.01f;
+        const float spearScale = spear.size * std::max(0.05f, reveal);
+        const float centerHeight = 4.90f * spearScale + tuning.sealBarrageSkyHeight * (1.0f - fall) - fall * 0.55f;
+        const engine::Vector3 center = spear.ground + engine::Vector3{0.0f, centerHeight, 0.0f};
+        const float spin = idleTimer_ * (spear.hero ? 0.40f : 0.78f) + spear.delay * 3.4f;
+
+        // 槍のモデルがあれば落下位置と光を反映し、消散中は上から切り取る。
+        if (spear.model) {
+            spear.model->SetIsVisible(visible);
+            spear.model->SetTranslate(center);
+            spear.model->SetRotation({0.0f, spin, 0.0f});
+            spear.model->SetScale({spearScale, spearScale, spearScale});
+            spear.model->SetEmissive((spear.hero ? 0.65f : 0.42f) + 0.35f * (1.0f - fall));
+
+            // 槍を上端からノイズ付きの赤い縁で崩し、破片と火花に引き継ぎます。
+            {
+                engine::Object3D::PortalClipSettings clipSettings;
+                spear.model->SetMaterialTime(idleTimer_);
+                clipSettings.enabled = dissolve > 0.0f ? true : false;
+                clipSettings.progress = 0.5f;
+                clipSettings.center = spear.ground + engine::Vector3{0.0f,
+                    (centerHeight + 4.3f * spearScale + 0.8f) * (1.0f - dissolve) - dissolve, 0.0f};
+                clipSettings.normal = {0.0f, 1.0f, 0.0f};
+                clipSettings.edgeWidth = 0.18f * spear.size;
+                clipSettings.dissolve = 0.7f;
+                clipSettings.color = {4.0f, 0.20f, 0.025f, 1.0f};
+                spear.model->SetPortalClip(clipSettings);
+            }
+
+            spear.model->UpdateLocalMatrix();
+            spear.model->UpdateWorldMatrix(true);
+        }
+
+        // 着地を条件にせず、空中の形成段階から槍全体を赤いオーラで包みます。
+        UpdateFinaleLayer(spear.glow.get(), deltaTime, visible, center,
+                          {2.7f * spearScale, 1.0f, 6.4f * spearScale},
+                          {1.0f, 0.018f, 0.008f, reveal * fade * (0.36f + 0.16f * fall)},
+                          FinaleBillboardRotation(center));
+        // 粒子の発生時刻で、見えている槍にだけ空中オーラと火花を足す。
+        if (emitAirAura && visible) {
+            EmitDirectedPreset("enemy/false_king/false_king_seal_air_aura", center,
+                {0.0f, 1.0f, 0.0f}, 1.0f);
+            EmitPreset("enemy/false_king/false_king_seal_embers", center);
+        }
+
+        // 落下に合わせて空中の射出口を消し、地面には後続の放電を予告する電流を残します。
+        const float portalFade = reveal * (1.0f - SmoothStep01(age / 0.45f));
+        UpdateFinaleLayer(spear.portal.get(), deltaTime, portalFade > 0.01f,
+                          spear.ground + engine::Vector3{0.0f, tuning.sealBarrageSkyHeight - 0.08f, 0.0f},
+                          {spear.hero ? 4.1f : 2.4f, 1.0f, spear.hero ? 4.1f : 2.4f},
+                          {1.0f, 0.20f, 0.40f, portalFade * 0.82f});
+
+        // 予測線は使わず、地表を這う電流が時刻とともに広がります。
+        const float charge = SmoothStep01(sealStateTimer_ / 2.35f);
+        const float chargeRadius = (spear.hero ? 5.4f : 2.8f) * (0.96f + charge * 0.04f);
+        const float chargeFlicker = 0.82f + 0.18f * std::sin(idleTimer_ * 17.0f + spear.delay * 7.0f);
+        UpdateFinaleLayer(spear.groundArc.get(), deltaTime, charge > 0.01f,
+                          spear.ground + engine::Vector3{0.0f, 0.20f, 0.0f},
+                          {chargeRadius, 1.0f, chargeRadius},
+                          {1.0f, 1.0f, 1.0f,
+                           (0.18f + 0.46f * charge) * chargeFlicker * fade},
+                          {0.0f, spear.delay * 3.4f, 0.0f});
+        // 着地からの経過時間で稲妻と地面の輪を弱め、縦の光柱は主槍だけに出します。
+        const float strikeAge = age - 0.63f;
+        const float lightningFade = std::max(discharge * 0.78f,
+            strikeAge >= 0.0f ? 1.0f - SmoothStep01(strikeAge / 0.90f) : 0.0f);
+        const engine::Vector3 boltCenter = spear.ground + engine::Vector3{0.0f, spear.hero ? 4.0f : 2.8f, 0.0f};
+        UpdateFinaleLayer(spear.impactLightning.get(), deltaTime, lightningFade > 0.01f,
+                          boltCenter, {spear.hero ? 9.0f : 7.0f, 1.0f, spear.hero ? 7.0f : 5.0f},
+                          {1.0f, 1.0f, 1.0f, lightningFade * 0.90f}, FinaleBillboardRotation(boltCenter));
+        const float arcFade = strikeAge >= 0.0f ? 1.0f - SmoothStep01(strikeAge / 0.52f) : 0.0f;
+        const float arcRadius = (2.2f + 5.2f * SmoothStep01(strikeAge / 0.36f)) *
+                                (spear.hero ? 1.30f : 0.78f);
+        UpdateFinaleLayer(spear.impactArc.get(), deltaTime, arcFade > 0.01f,
+                          spear.ground + engine::Vector3{0.0f, 0.28f, 0.0f},
+                          {arcRadius, 1.0f, arcRadius},
+                          {1.0f, 1.0f, 1.0f, arcFade * 0.82f}, {0.0f, spin, 0.0f});
+        const float beamFade = spear.hero && strikeAge >= 0.0f
+                                   ? 1.0f - SmoothStep01(strikeAge / 0.85f)
+                                   : 0.0f;
+        UpdateFinaleLayer(spear.impactBeam.get(), deltaTime, beamFade > 0.01f,
+                          spear.ground + engine::Vector3{0.0f, 8.2f, 0.0f},
+                          {2.8f, 1.8f, 2.8f}, {1.0f, 0.84f, 0.90f, beamFade});
+        // 落下開始と着地で時刻をまたいだフレームだけ、それぞれの粒子を発生させます。
+        if (age >= 0.0f && age - deltaTime < 0.0f)
+            EmitDirectedPreset("enemy/false_king/false_king_seal_embers",
+                               spear.ground + engine::Vector3{0.0f, tuning.sealBarrageSkyHeight, 0.0f},
+                               {0.0f, -1.0f, 0.0f}, spear.hero ? 4.1f : 1.6f);
+        if (strikeAge >= 0.0f && strikeAge - deltaTime < 0.0f) {
+            EmitDirectedPreset("enemy/false_king/false_king_seal_impact", spear.ground,
+                               {0.0f, 1.0f, 0.0f}, spear.hero ? 4.5f : 1.7f);
+            EmitPreset("enemy/false_king/false_king_seal_embers", spear.ground + engine::Vector3{0.0f, 0.24f, 0.0f});
+        }
+    }
+
+    // 槍の消散が始まる瞬間に、全ての接地点で描画から破片と火花へ引き継ぎます。
+    if (sealStateTimer_ >= dissolveStart && sealStateTimer_ - deltaTime < dissolveStart) {
+        for (const auto& spear : sealBarrage_) {
+            const engine::Vector3 breakup = spear.ground + engine::Vector3{0.0f, 3.4f * spear.size, 0.0f};
+            DebrisEffectManager::GetInstance()->SpawnOnGround("shared/false_king_seal_shatter", breakup, spear.ground.y);
+            EmitPreset("enemy/false_king/false_king_seal_dissolve", breakup);
+        }
+    }
+
+    // 2.76秒の放電を一度だけ確定し、対象がいる場合は全域の致死ダメージを送ります。
+    if (!sealBarrageDamageApplied_ && sealStateTimer_ >= 2.76f) {
+        sealBarrageDamageApplied_ = true;
+
+        // 標的が存在すれば、回避無敵を無視する致死ダメージをイベントで送る。
+        if (GetTarget()) {
+            DamageEvent event;
+            event.target = GetTarget();
+            event.attacker = this;
+            event.damageAmount = tuning.sealBarrageDamage;
+            event.lethalPlayerDamage = true;
+            event.damageType = DamageType::kElectric;
+            event.knockbackVelocity = {0.0f, 5.0f, 0.0f};
+            event.bypassPlayerInvincibility = true;
+            EventManager::GetInstance()->Dispatch(event);
+        }
+
+        // 主槍の着弾を合図に、全ての接地点から同時に放電粒子を噴き上げます。
+        for (const auto& spear : sealBarrage_)
+            EmitDirectedPreset("enemy/false_king/false_king_seal_impact", spear.ground + engine::Vector3{0.0f, 0.2f, 0.0f},
+                {0.0f, 1.0f, 0.0f}, spear.hero ? 2.0f : 1.0f);
+        // 主カメラが利用できる場合は、全域放電に合わせて揺らす。
+        if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera())
+            camera->StartShake(0.65f, 0.22f, 23.0f, {0.7f, 0.7f, 0.35f});
+    }
+
+    // ムービー尺を使い切ったら槍の描画物を消し、次の結晶を作るまでの待機に入ります。
+    if (sealStateTimer_ >= tuning.sealBarrageMovieDuration) {
+        sealState_ = SealState::kRecover;
+        sealStateTimer_ = 0.0f;
+        sealBarrage_.clear();
+    }
 }
 
 void EnemyFalseKingSlime::OnCrownFinaleStarted() {

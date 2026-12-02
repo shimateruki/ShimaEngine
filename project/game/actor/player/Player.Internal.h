@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 
 // Playerの分割実装から使う、コピー・引き寄せ・シーン参照の内部補助。Playerの代わりに状態を所有しない。
@@ -135,11 +136,11 @@ inline bool FindLethalLiquidSurface(Player& player, float& contactY) {
         // 空の参照、プレイヤー自身、非表示の物体を液面の候補から外す。
         if (!liquid || liquid == &player || !liquid->GetIsVisible())
             continue;
-        const std::int32_t material = liquid->GetMaterialType();
+        const auto material = liquid->GetMaterialType();
 
         // 水材質か、マグマ材質を使う対象ギミック・ステージブロックに絞る。敵や弾のマグマ表現は除く。
-        if (material != 8 &&
-            !(material == 9 && (liquid->GetGimmickType() == "MagmaHazard" ||
+        if (material != engine::MaterialType::kWater &&
+            !(material == engine::MaterialType::kMagma && (liquid->GetGimmickType() == "MagmaHazard" ||
                                 liquid->GetGimmickType() == "LiquidLevel" || liquid->GetModelName() == "Stages/block")))
             continue;
         const auto* renderer = liquid->GetMeshRenderer();
@@ -149,7 +150,7 @@ inline bool FindLethalLiquidSurface(Player& player, float& contactY) {
             continue;
         const bool isWaterGrid = params->effectType < .5f || (params->effectType >= 1.5f && params->effectType < 2.5f);
         // 水材質でも水面の板を使う種類でなければ、水平な致死液面として扱わない。
-        if (material == 8 && !isWaterGrid)
+        if (material == engine::MaterialType::kWater && !isWaterGrid)
             continue;
         const auto& world = liquid->GetWorldMatrix();
 
@@ -163,7 +164,7 @@ inline bool FindLethalLiquidSurface(Player& player, float& contactY) {
             const engine::Vector3 local = engine::Math::Transform(probe, inverse);
             float surface = 0.0f;
             // 水はローカルXZの板と、ワールド高さに足す変位から判定する。
-            if (material == 8) {
+            if (material == engine::MaterialType::kWater) {
                 // ローカルの水面板の幅または奥行きから外れる足元点は飛ばす。
                 if (std::abs(local.x) > 1.0f || std::abs(local.z) > 1.0f)
                     continue;

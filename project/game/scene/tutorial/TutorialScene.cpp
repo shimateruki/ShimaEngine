@@ -55,8 +55,6 @@
 #include <PostEffect.h>
 #include "game/system/progress/StageManager.h"
 #include "game/system/progress/GameDataManager.h"
-#include "game/ui/MenuControls.h"
-#include "game/ui/SpriteLayoutFactory.h"
 #include "DirectXCommon.h"
 #include "game/system/settings/GameSettingsManager.h"
 #include "game/system/tutorial/TutorialDirector.h"
@@ -68,6 +66,9 @@ namespace {
 constexpr const char* kExitGuideName = "Tutorial_ExitGuideArrow";
 constexpr const char* kExitGuideModel = "Stages/tutorial_gate_arrow/tutorial_gate_arrow.obj";
 constexpr const char* kExitGuideSettings = "Resources/json/navigation/tutorial_exit_guide.json";
+constexpr const char* kTutorialObjectLayout = "Resources/json/3Dobject/tutorial.json";
+constexpr const char* kTutorialSpriteLayout = "Resources/json/sprite/tutorialScene.json";
+constexpr const char* kTutorialControlsLayout = "Resources/json/sprite/controlsGuide.json";
 
 // シーンで管理する出口案内の描画物を探す。リプレイ上で除去済みのものは除く。
 engine::Object3D* FindExitGuideArrow(const BaseScene& scene) {
@@ -295,11 +296,11 @@ SceneLoadManifest TutorialScene::BuildAsyncLoadManifest() const {
     manifest.AddModel(kExitGuideModel);
     manifest.AddObjectLayout(HasSceneAssetContext() && !GetSceneLoadContext().objectLayoutPath.empty()
                                  ? GetSceneLoadContext().objectLayoutPath
-                                 : "Resources/json/3Dobject/tutorial.json");
+                                 : kTutorialObjectLayout);
     manifest.AddSpriteLayout(HasSceneAssetContext() && !GetSceneLoadContext().spriteLayoutPath.empty()
                                  ? GetSceneLoadContext().spriteLayoutPath
-                                 : "Resources/json/sprite/tutorialScene.json");
-    manifest.AddSpriteLayout("Resources/json/sprite/controlsGuide.json");
+                                 : kTutorialSpriteLayout);
+    manifest.AddSpriteLayout(kTutorialControlsLayout);
 
     // 操作ガイドとコピー能力HUDの画像はcontrolsGuide.jsonの参照から収集します。
     manifest.AddTexture("Resources/sprite/common/circle2.png");
@@ -348,47 +349,52 @@ void TutorialScene::Initialize() {
 }
 
 void TutorialScene::BeginLoadingInitialize() {
-    // 段階ごとの完了数を初期化し、読み込み進捗へ反映する。
-    loadingInitializePhase_ = 0;
+    // 各段階の完了に加え、個別に準備する素材も一件ずつ進捗へ反映する。
+    loadingInitializePhase_ = LoadingPhase::kInputAndCamera;
+    loadingSceneObjectsStarted_ = false;
     loadingInitializeItemIndex_ = 0;
     loadingInitializeCompletedUnits_ = 0;
     loadingInitializeTotalUnits_ =
-        10 + std::size(kTutorialGpuParticlePresetsToPreload) + std::size(kTutorialMeshEffectsToPreload) +
-        std::size(kTutorialDebrisPresetsToPreload) + std::size(kTutorialVfxSequencesToPreload);
+        static_cast<size_t>(LoadingPhase::kComplete) + std::size(kTutorialGpuParticlePresetsToPreload) +
+        std::size(kTutorialMeshEffectsToPreload) + std::size(kTutorialDebrisPresetsToPreload) +
+        std::size(kTutorialVfxSequencesToPreload);
 }
 
+// 素材の先読みとステージ配置は途中で制御を返し、ロード画面の描画を挟む。
 bool TutorialScene::InitializeLoadingStep() {
-    // 一度の呼び出しでは一段階だけ進め、読込画面が途中経過を描けるようにする。
-    auto completeUnit = [this]() { ++loadingInitializeCompletedUnits_; };
-
-    for (;;) {
-        switch (loadingInitializePhase_) {
-        // 入力と共有カメラを先に接続し、配置を作る前の基盤を整えます。
-        case 0: {
-            inputManager_ = engine::InputManager::GetInstance();
-            LOG("Tutorial Scene Initialized!");
-            const StageData& currentStage = StageManager::GetInstance()->GetCurrentStage();
-            CameraManager::GetInstance()->Initialize();
-            CameraManager::GetInstance()->SetInputManager(inputManager_);
-            ++loadingInitializePhase_;
-            completeUnit();
+    const auto preloadNext = [this](const auto& paths, auto preload) {
+        // 一覧を消化したときは実作業がないため、呼び出し元で次の段階へ進む。
+        if (loadingInitializeItemIndex_ == std::size(paths)) {
             return false;
         }
 
-        case 1:
-            // Sceneが所有する描画基盤を先に作る。各Managerにはその後で借用ポインタを渡す。
+        preload(paths[loadingInitializeItemIndex_++]);
+        ++loadingInitializeCompletedUnits_;
+        return true;
+    };
+
+    for (;;) {
+        switch (loadingInitializePhase_) {
+        case LoadingPhase::kInputAndCamera:
+            // 入力を先に接続し、カメラと後続のロックオンで同じ参照を使う。
+            inputManager_ = engine::InputManager::GetInstance();
+            LOG("Tutorial Scene Initialized!");
+            CameraManager::GetInstance()->Initialize();
+            CameraManager::GetInstance()->SetInputManager(inputManager_);
+            break;
+
+        case LoadingPhase::kSceneSystems:
+            // シーンが描画基盤を所有し、各マネージャーには借用参照を渡す。
             particleSystem_ = std::make_unique<engine::ParticleSystem>();
             particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/circle2.png");
             ParticleManager::GetInstance()->Initialize(particleSystem_.get());
             gameRule_ = std::make_unique<GameRule>();
             gameRule_->Initialize(this);
             LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
+            break;
 
-        // 対象集合を用意した後で、ロックオン表示と弾の衝突管理を結び付けます。
-        case 2: {
+        case LoadingPhase::kCombatSystems: {
+            // 対象集合を先に作り、ロックオン表示と弾の衝突管理を準備する。
             objectManager_ = std::make_unique<ObjectManager>();
             lockOnSystem_ = std::make_unique<LockOnSystem>();
             lockOnSystem_->Initialize(inputManager_);
@@ -398,196 +404,182 @@ bool TutorialScene::InitializeLoadingStep() {
             lockOnSprite_->SetAnchorPoint({0.5f, 0.5f});
             lockOnSprite_->SetSize({64.0f, 64.0f});
             BulletManager::GetInstance()->Initialize(GetObject3DCommon(), engine::CollisionManager::GetInstance());
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
+            break;
         }
 
-        case 3:
-            // プリセットの先読みより前にGPU粒子の管理器と共有テクスチャを用意する。
+        case LoadingPhase::kGpuParticles:
+            // 個別プリセットより先に管理器と共有テクスチャを用意する。
             PrepareGpuParticles();
             gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
-            ++loadingInitializePhase_;
-            loadingInitializeItemIndex_ = 0;
-            completeUnit();
-            return false;
+            break;
 
-        case 4:
-            // 重い先読みは一項目ずつ返し、ロード画面の描画機会を残す。
-            // 未処理のGPUプリセットがあれば一件だけ先読みし、以降は次回の呼び出しへ残す。
-            if (loadingInitializeItemIndex_ < std::size(kTutorialGpuParticlePresetsToPreload)) {
-                GpuParticleManager::GetInstance()->PreloadPresetSystem(
-                    kTutorialGpuParticlePresetsToPreload[loadingInitializeItemIndex_++]);
-                completeUnit();
+        case LoadingPhase::kGpuParticlePresets:
+            // 一件を処理した回はロード画面へ戻り、続きは次の更新で準備する。
+            if (preloadNext(kTutorialGpuParticlePresetsToPreload, [](const char* name) {
+                    GpuParticleManager::GetInstance()->PreloadPresetSystem(name);
+                })) {
                 return false;
             }
-
-            ++loadingInitializePhase_;
-            loadingInitializeItemIndex_ = 0;
+            AdvanceLoadingPhase();
             continue;
 
-        // メッシュエフェクトも一項目ずつ準備し、描画開始時の初回読込を減らします。
-        case 5:
-            // 未処理のメッシュ演出があれば一件だけ準備し、今回の呼び出しを戻す。
-            if (loadingInitializeItemIndex_ < std::size(kTutorialMeshEffectsToPreload)) {
-                MeshEffectManager::GetInstance()->PreloadEffect(
-                    kTutorialMeshEffectsToPreload[loadingInitializeItemIndex_++]);
-                completeUnit();
+        case LoadingPhase::kMeshEffects:
+            // メッシュと関連素材の準備を一件ずつ進め、同じ更新に詰め込まない。
+            if (preloadNext(kTutorialMeshEffectsToPreload, [](const char* path) {
+                    MeshEffectManager::GetInstance()->PreloadEffect(path);
+                })) {
                 return false;
             }
-
-            ++loadingInitializePhase_;
-            loadingInitializeItemIndex_ = 0;
+            AdvanceLoadingPhase();
             continue;
 
-        // 破片の個別先読みより先に、プリセット定義全体を管理器へ読み込みます。
-        case 6:
+        case LoadingPhase::kDebrisManager:
+            // 破片用の描画基盤を先に接続する。設定は次の段階で必要な名前から読む。
             DebrisEffectManager::GetInstance()->Initialize(GetObject3DCommon());
-            DebrisEffectManager::GetInstance()->LoadAllPresets("Resources/json/debris/");
-            ++loadingInitializePhase_;
-            loadingInitializeItemIndex_ = 0;
-            completeUnit();
-            return false;
+            break;
 
-        // チュートリアルで使う破片だけを個別に先読みします。
-        case 7:
-            // 使う破片プリセットをすべて準備するまで、一件ごとに描画側へ制御を返す。
-            if (loadingInitializeItemIndex_ < std::size(kTutorialDebrisPresetsToPreload)) {
-                DebrisEffectManager::GetInstance()->PrewarmPreset(
-                    kTutorialDebrisPresetsToPreload[loadingInitializeItemIndex_++]);
-                completeUnit();
+        case LoadingPhase::kDebrisPresets:
+            // このシーンが先読みする破片だけを、最新のファイルから一件ずつ準備する。
+            if (preloadNext(kTutorialDebrisPresetsToPreload, [](const char* name) {
+                    DebrisEffectManager::GetInstance()->ReloadAndPrewarmPreset(name);
+                })) {
                 return false;
             }
-
-            ++loadingInitializePhase_;
-            loadingInitializeItemIndex_ = 0;
+            AdvanceLoadingPhase();
             continue;
 
-        // 技から参照されるVFXシーケンスを毎回一件ずつ読みます。
-        case 8:
-            // 残っているシーケンスを一件だけ読み、共有キャッシュへ入れる。
-            if (loadingInitializeItemIndex_ < std::size(kTutorialVfxSequencesToPreload)) {
-                VfxSequencer sequence;
-                sequence.Load(kTutorialVfxSequencesToPreload[loadingInitializeItemIndex_++]);
-                completeUnit();
+        case LoadingPhase::kVfxSequences:
+            // 一件ずつ既存キャッシュを準備し、初回発動での読込を減らす。
+            if (preloadNext(kTutorialVfxSequencesToPreload, [](const char* name) {
+                    VfxSequencer sequence;
+                    sequence.Load(name);
+                })) {
                 return false;
             }
-
-            ++loadingInitializePhase_;
+            AdvanceLoadingPhase();
             continue;
 
-        // 環境画像を取得し、配置を展開する前に背景用の空を準備します。
-        case 9:
+        case LoadingPhase::kSkybox:
+            // 配置の生成前に、このシーンの背景を準備する。
             skyboxTextureHandle_ =
                 engine::TextureManager::GetInstance()->Load(ResolveSceneSkyboxPath("Resources/output_skybox.dds"));
             skybox_ = std::make_unique<Skybox>();
             skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
+            break;
 
-        // 先に3D配置を展開し、次の段階でHUDからプレイヤーを参照できるようにします。
-        case 10:
-            levelLoader_ = std::make_unique<LevelLoader>();
-            levelLoader_->LoadObjectLayout(this, "Resources/json/3Dobject/tutorial.json");
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
-
-        // レイアウトにある能力表示とHPの名前を結び付け、チュートリアル中だけ保護を有効にします。
-        case 11:
-            levelLoader_->LoadSpriteLayout(this, "Resources/json/sprite/tutorialScene.json");
-            copyStyleHud_.Bind(GetSpriteByName("hud_copy_style"));
-            healthHud_.Bind(GetSpriteByName("hud_hp_icon"), GetSpriteByName("hud_hp_damage_fill"),
-                            GetSpriteByName("hud_hp_fill"), GetSpriteByName("hud_hp_highlight"),
-                            GetSpriteByName("hud_hp_frame"), player_);
-
-            // 配置からプレイヤーを生成できたときだけ、練習中の被害防止を有効にする。
-            if (player_) {
-                player_->SetTutorialSafetyEnabled(true);
+        case LoadingPhase::kSceneObjects:
+            // 配置と親子参照が揃うまで、プレイヤーを参照するHUDの初期化を待つ。
+            if (!AdvanceSceneObjectLoad()) {
+                return false;
             }
+            break;
 
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
+        case LoadingPhase::kHud:
+            // 配置済みプレイヤーと、シーンのスプライトを結び付ける。
+            InitializeHud();
+            break;
 
-        // 案内・保存表示と出口の目印を用意し、手順管理の初期化に成功したときだけ完了通知を受けます。
-        case 12:
-            controlsGuideOverlay_ = std::make_unique<ControlsGuideOverlay>();
-            controlsGuideOverlay_->Initialize(GetSpriteCommon(), player_);
-            saveIndicatorOverlay_ = std::make_unique<SaveIndicatorOverlay>();
-            saveIndicatorOverlay_->Initialize(GetSpriteCommon());
-            InitializeExitGuide();
-            InitializeSkipUi();
-            tutorialDirector_ = std::make_unique<TutorialDirector>();
+        case LoadingPhase::kTutorialGuides:
+            // 表示先を用意してから手順管理を初期化する。
+            InitializeTutorialGuides();
+            break;
 
-            // 手順管理が正常に接続できた場合だけ、達成時の保存処理を登録する。
-            if (tutorialDirector_->Initialize(this, player_, inputManager_)) {
-                tutorialDirector_->SetCompletionCallback([this]() { HandleTutorialFlowCompleted(); });
-            }
+        case LoadingPhase::kView:
+            // 最後に視点と照明をそろえ、通常更新へ移れる状態にする。
+            InitializeTutorialView();
+            break;
 
-            ++loadingInitializePhase_;
-            completeUnit();
-            return false;
-
-        // 照明とカメラの初期状態をそろえてから、ロード完了を呼び出し側へ通知します。
-        case 13:
-            engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/light_layout.json"));
-            CameraEditor::GetInstance()->Initialize();
-
-            // 本編と同じ三人称カメラ設定を共有します。
-            CameraEditor::GetInstance()->LoadFile("game_camera.json");
-            CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
-
-            // メインカメラを取得できたら、前シーンから引き継いだ追従の補間を消す。
-            if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
-                camera->ResetFollowSmoothing();
-            }
-
-            ++loadingInitializePhase_;
-            completeUnit();
-            return true;
-
-        // 最終段階を通過済みの場合は、初期化済みとして返す。
-        default:
+        case LoadingPhase::kComplete:
+            // 完了後は再度呼ばれても初期化を実行しない。
             return true;
         }
+
+        AdvanceLoadingPhase();
+        return loadingInitializePhase_ == LoadingPhase::kComplete;
+    }
+}
+
+void TutorialScene::AdvanceLoadingPhase() {
+    // 宣言順に進め、個別先読みの索引を次の段階へ持ち越さない。
+    loadingInitializePhase_ =
+        static_cast<LoadingPhase>(static_cast<std::uint8_t>(loadingInitializePhase_) + 1);
+    loadingInitializeItemIndex_ = 0;
+    ++loadingInitializeCompletedUnits_;
+}
+
+bool TutorialScene::AdvanceSceneObjectLoad() {
+    // 最初の呼び出しだけ配置を開き、以降は同じローダーで作業を続ける。
+    if (!loadingSceneObjectsStarted_) {
+        levelLoader_ = std::make_unique<LevelLoader>();
+        levelLoader_->BeginObjectLayoutLoad(this, kTutorialObjectLayout);
+        loadingSceneObjectsStarted_ = true;
+    }
+
+    return levelLoader_->ContinueObjectLayoutLoad(this, 4);
+}
+
+void TutorialScene::InitializeHud() {
+    // スプライトを生成してから、コピー能力表示とHP表示の参照先を確定する。
+    levelLoader_->LoadSpriteLayout(this, kTutorialSpriteLayout);
+    copyStyleHud_.Bind(GetSpriteByName("hud_copy_style"));
+    healthHud_.Bind(GetSpriteByName("hud_hp_icon"), GetSpriteByName("hud_hp_damage_fill"),
+                    GetSpriteByName("hud_hp_fill"), GetSpriteByName("hud_hp_highlight"),
+                    GetSpriteByName("hud_hp_frame"), player_);
+
+    // 練習中のプレイヤーにだけチュートリアル用の被害防止を設定する。
+    if (player_) {
+        player_->SetTutorialSafetyEnabled(true);
+    }
+}
+
+void TutorialScene::InitializeTutorialGuides() {
+    // 非同期先読みで解析した案内レイアウトを消費する。同期初期化では案内側で開く。
+    json controlsLayout;
+    const bool hasPreparedControlsLayout = TakePreparedJson(kTutorialControlsLayout, controlsLayout);
+    controlsGuideOverlay_ = std::make_unique<ControlsGuideOverlay>();
+    controlsGuideOverlay_->Initialize(GetSpriteCommon(), player_, kTutorialControlsLayout,
+                                      hasPreparedControlsLayout ? &controlsLayout : nullptr);
+
+    // 保存表示と出口の目印を用意し、手順進行が表示先を参照できるようにする。
+    saveIndicatorOverlay_ = std::make_unique<SaveIndicatorOverlay>();
+    saveIndicatorOverlay_->Initialize(GetSpriteCommon());
+    InitializeExitGuide();
+    InitializeSkipUi();
+    tutorialDirector_ = std::make_unique<TutorialDirector>();
+
+    // 手順管理が初期化できた場合だけ、達成時の保存処理を登録する。
+    if (tutorialDirector_->Initialize(this, player_, inputManager_)) {
+        tutorialDirector_->SetCompletionCallback([this]() { HandleTutorialFlowCompleted(); });
+    }
+}
+
+void TutorialScene::InitializeTutorialView() {
+    // シーンの照明を選び、カメラには本編と同じ三人称設定を反映する。
+    engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/light_layout.json"));
+    CameraEditor::GetInstance()->Initialize();
+    CameraEditor::GetInstance()->LoadFile("game_camera.json");
+    CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
+
+    // メインカメラが作られていれば、前シーンからの追従補間を消す。
+    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+        camera->ResetFollowSmoothing();
     }
 }
 
 float TutorialScene::GetLoadingInitializeProgress() const {
+    // 分割中だけ配置進捗の端数を加える。完了後は段階の一件分に置き換わる。
+    const float objectProgress = loadingInitializePhase_ == LoadingPhase::kSceneObjects &&
+            loadingSceneObjectsStarted_ && levelLoader_
+        ? levelLoader_->GetObjectLayoutLoadProgress()
+        : 0.0f;
+    const float completed = static_cast<float>(loadingInitializeCompletedUnits_) + objectProgress;
+
     // 初期化前の分母ゼロは完了扱いにし、進捗表示を有効範囲に収める。
     return loadingInitializeTotalUnits_ == 0 ? 1.0f
-                                             : std::clamp(static_cast<float>(loadingInitializeCompletedUnits_) /
-                                                              static_cast<float>(loadingInitializeTotalUnits_),
-                                                          0.0f, 1.0f);
-}
-
-void TutorialScene::OnActivated() {
-    BaseScene::OnActivated();
-#ifndef USE_IMGUI
-    // 配布版は通常カーソルを中央固定するため、このシーンにいる間だけポインターの移動を許す。
-    if (auto* window = engine::DirectXCommon::GetInstance()->GetWinApp()) {
-        CURSORINFO cursor{sizeof(CURSORINFO)};
-        skipPreviousCursorVisible_ = GetCursorInfo(&cursor) && (cursor.flags & CURSOR_SHOWING) != 0;
-        window->SetCursorRecenteringSuppressed(true);
-        WinApp::SetCursorVisibility(true);
-        skipCursorEnabled_ = true;
-    }
-#endif
+        : std::clamp(completed / static_cast<float>(loadingInitializeTotalUnits_), 0.0f, 1.0f);
 }
 
 void TutorialScene::Finalize() {
-#ifndef USE_IMGUI
-    // ローディング途中で破棄された場合はカーソル状態を変更しない。
-    if (skipCursorEnabled_) {
-        if (auto* window = engine::DirectXCommon::GetInstance()->GetWinApp()) {
-            window->SetCursorRecenteringSuppressed(false);
-            WinApp::SetCursorVisibility(skipPreviousCursorVisible_);
-        }
-        skipCursorEnabled_ = false;
-    }
-#endif
     // 配置の管理を破棄する前に、出口とゲートが持つ一時状態を解除します。
     HideExitGuide();
     exitGuide_.Reset();
@@ -614,7 +606,7 @@ void TutorialScene::Finalize() {
     BulletManager::GetInstance()->Finalize();
     // このシーンが所有する表示資源を解放します。HP表示の借用参照はSpriteを消す前に外します。
     saveIndicatorOverlay_.reset();
-    for (auto& sprite : skipSprites_) sprite.reset();
+    skipOverlay_ = {};
     particleSystem_.reset();
     healthHud_.Reset();
     sprites_.clear();
@@ -623,14 +615,32 @@ void TutorialScene::Finalize() {
 }
 
 void TutorialScene::FixedUpdate(float fixedDeltaTime) {
-    if (!skipMenuOpen_) BaseScene::FixedUpdate(fixedDeltaTime);
+    if (!skipOverlay_.IsOpen()) BaseScene::FixedUpdate(fixedDeltaTime);
+}
+
+bool TutorialScene::WantsMouseLook() const {
+    // ムービー、全体スキップの確認、操作ガイドの間はUI用のポインターを使う。
+    return player_ && !player_->IsCinematicLocked() && !isGoal_ && !skipOverlay_.IsOpen() &&
+        !(tutorialDirector_ && tutorialDirector_->IsCinematicPlaying()) &&
+        !(controlsGuideOverlay_ && controlsGuideOverlay_->IsActive());
 }
 
 void TutorialScene::Update(float deltaTime) {
+    auto closePromptVideo = [this]() {
+        // シーンの案内を隠すフレームで、準備中の動画も無効にします。
+        if (tutorialDirector_) {
+            tutorialDirector_->UpdatePromptVideo(0.0f, false);
+        }
+    };
+
     // 途中ムービーや操作案内も、全体スキップの確認を開いている間は一時停止する。
-    if (UpdateSkipUi()) return;
+    if (UpdateSkipUi()) {
+        closePromptVideo();
+        return;
+    }
     // ゲート演出が時間を引き受ける間は、案内を隠し、通常のゲーム更新を行いません。
     if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime)) {
+        closePromptVideo();
         HideExitGuide();
         // ゲート演出に切り替わっても、保存の表示が存在する場合は進める。
         if (saveIndicatorOverlay_) saveIndicatorOverlay_->Update(deltaTime);
@@ -647,6 +657,7 @@ void TutorialScene::Update(float deltaTime) {
 
     // ゴール後はクリアを一度だけ保存し、保存演出が終わるまで選択画面へ進めない。
     if (isGoal_) {
+        closePromptVideo();
         goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
 
         // ゴール済みで保存が未完了なら、再試行の待ちが終わった時点で書き込む。
@@ -687,6 +698,7 @@ void TutorialScene::Update(float deltaTime) {
 
     // 操作ガイドが入力を受け持ったフレームは、保存通知の表示だけを進めます。
     if (HandleControlsGuideOverlay(deltaTime)) {
+        closePromptVideo();
         HideExitGuide();
         // 操作案内の表示でも、保存通知が存在する場合は更新する。
         if (saveIndicatorOverlay_) {
@@ -799,6 +811,7 @@ void TutorialScene::Update(float deltaTime) {
     if (tutorialDirector_) {
         tutorialDirector_->NotifyLockOnTarget(lockOnSystem_->IsLockingOn() ? lockOnSystem_->GetTarget() : nullptr);
         tutorialDirector_->Update(deltaTime);
+        tutorialDirector_->UpdatePromptVideo(deltaTime, !isGoal_);
     }
 
     objectManager_->Update(deltaTime);
@@ -839,9 +852,9 @@ void TutorialScene::Draw() {
         engine::Vector3 pPos = player_->GetWorldPosition();
         pPos.y += 1.0f;
         engine::Vector3 cPos = camera->GetEye();
-        engine::Vector3 toCam = {cPos.x - pPos.x, cPos.y - pPos.y, cPos.z - pPos.z};
+        engine::Vector3 toCam = cPos - pPos;
         // 足元から1ワールド単位上を頭側の目安とし、視点が3ワールド単位より近いときに本体を描画から外す。
-        float distance = std::sqrt(toCam.x * toCam.x + toCam.y * toCam.y + toCam.z * toCam.z);
+        float distance = engine::Math::Length(toCam);
 
         // 視点から基準点まで3ワールド単位未満の場合は、一人称と同じように身体を非表示にする。
         if (distance < 3.0f) {
@@ -898,9 +911,12 @@ void TutorialScene::DrawUi() {
         return;
     }
 
-    for (auto& sprite : sprites_)
-        // HUDが個別に順序を決めて描くHPの部品は、汎用のスプライト列から除く。
-        if (!healthHud_.Owns(sprite.get())) sprite->Draw();
+    for (auto& sprite : sprites_) {
+        // HP部品と動画枠は専用の描画で扱い、読込待ちの動画枠を白く表示しない。
+        if (!healthHud_.Owns(sprite.get()) && sprite->GetName() != "tutorial_prompt_video") {
+            sprite->Draw();
+        }
+    }
     healthHud_.Draw();
     // ロックオンが投影可能で照準の実体がある場合に照準を重ねる。
     if (isDrawLockOn_ && lockOnSprite_)
@@ -908,6 +924,11 @@ void TutorialScene::DrawUi() {
     // プレイヤーが存在する場合は、プレイヤー側にUIの描画機会を渡す。
     if (player_)
         player_->DrawUi();
+    // 動画は課題の案内と一緒に表示し、確認画面や操作ガイドは手前に重ねます。
+    if (tutorialDirector_) {
+        tutorialDirector_->DrawPromptVideo();
+    }
+
     // 操作案内が開いている間だけ、通常UIより前に重ねる。
     if (controlsGuideOverlay_ && controlsGuideOverlay_->IsActive()) {
         controlsGuideOverlay_->Draw();
@@ -921,140 +942,32 @@ void TutorialScene::DrawUi() {
 }
 
 void TutorialScene::InitializeSkipUi() {
-    // レイアウトを読み、通常ボタンと確認画面の描画部品を初期化する。
-    json layout;
-    constexpr const char* layoutPath = "Resources/json/sprite/tutorialSkip.json";
-    if (!TakePreparedJson(layoutPath, layout)) {
-        std::ifstream input(layoutPath);
-        if (input) layout = json::parse(input, nullptr, false);
-    }
-    if (!layout.is_object() || !layout.contains("sprites") || !layout["sprites"].is_array()) return;
-
-    constexpr std::array<const char*, static_cast<size_t>(SkipUiPart::kCount)> names{
-        "skip_open", "skip_open_label", "skip_backdrop", "skip_panel", "skip_title",
-        "skip_description", "skip_save_error", "skip_cancel", "skip_cancel_label", "skip_confirm", "skip_confirm_label", "skip_hint"
-    };
-
-    // Sprite Editorの基準解像度とアンカーを描画・クリックの両方で使用する。
-    const auto scale = spriteLayoutScaler::Make(layout);
-    for (const auto& entry : layout["sprites"]) {
-        const auto name = spriteLayoutScaler::ReadString(entry, "name", "");
-        const auto found = std::find(names.begin(), names.end(), name);
-        if (found == names.end()) continue;
-        auto sprite = spriteLayoutFactory::Create(GetSpriteCommon(), entry, scale, *found);
-        const auto crop = entry.find("textureCrop");
-        if (crop != entry.end() && crop->is_array() && crop->size() == 4 &&
-            std::all_of(crop->begin(), crop->end(), [](const auto& value) { return value.is_number(); })) {
-            sprite->SetTextureRect({(*crop)[0].get<float>(), (*crop)[1].get<float>()},
-                                   {(*crop)[2].get<float>(), (*crop)[3].get<float>()});
-        }
-        skipSprites_[static_cast<size_t>(found - names.begin())] = std::move(sprite);
-    }
-    skipButtonNormal_ = engine::Sprite::LoadTexture("ui/settings/settings_footer_button.png");
-    skipButtonSelected_ = engine::Sprite::LoadTexture("ui/settings/settings_footer_button_selected.png");
-    skipMenuOpen_ = skipButtonHovered_ = skipConfirmSelected_ = skipSaveFailed_ = false;
+    skipOverlay_.Initialize(*this, "Resources/json/sprite/tutorialSkip.json");
 }
 
 bool TutorialScene::UpdateSkipUi() {
-    // 編集停止中やゴール確定済みの画面からは、スキップを開始しない。
-    auto* sceneManager = SceneManager::GetInstance();
-    if (!sceneManager->IsPlaying() || isGoal_ || !inputManager_) {
-        skipMenuOpen_ = false;
-        skipButtonHovered_ = false;
+    auto* manager = SceneManager::GetInstance();
+    // 編集中とゴール後は入力を通常更新へ戻す。
+    if (!manager->IsPlaying() || isGoal_ || !inputManager_) {
+        skipOverlay_.Close();
         return false;
     }
-
-    // ウィンドウの黒帯や、Game View以外のエディター領域はクリック対象から外す。
-    auto pointer = inputManager_->GetMousePosition();
-    auto area = WinApp::CalculateGameViewRect(WinApp::GetWindowWidth(), WinApp::GetWindowHeight());
-#ifdef USE_IMGUI
-    if (auto* editor = GetDebugEditor()) {
-        std::int32_t left = 0, top = 0, right = 0, bottom = 0;
-        POINT screen{};
-        if (editor->GetGameViewScreenRect(left, top, right, bottom) && GetCursorPos(&screen)) {
-            area = {static_cast<float>(left), static_cast<float>(top),
-                static_cast<float>(right - left), static_cast<float>(bottom - top)};
-            pointer = {static_cast<float>(screen.x), static_cast<float>(screen.y)};
+    const auto result = skipOverlay_.Update(*inputManager_, GetDebugEditor());
+    // 確定した時だけ完了記録を保存し、失敗した場合は同じ画面に留める。
+    if (result == SkipConfirmationOverlay::Result::kConfirmed) {
+        auto* data = GameDataManager::GetInstance();
+        if (!data->IsStageCleared(-1) && !data->CommitStageClear(-1, {})) {
+            skipOverlay_.ShowSaveError();
         } else {
-            area = {};
+            manager->ChangeScene("SELECT");
         }
     }
-#endif
-    WinApp::ClientToGamePosition(pointer.x, pointer.y, area, pointer.x, pointer.y);
-    const auto hit = [&](SkipUiPart part) {
-        const auto& sprite = skipSprites_[static_cast<size_t>(part)];
-        if (!sprite) return false;
-        const auto position = sprite->GetPosition();
-        const auto anchor = sprite->GetAnchorPoint();
-        const auto size = sprite->GetSize();
-        const float x = position.x - anchor.x * size.x;
-        const float y = position.y - anchor.y * size.y;
-        return pointer.x >= x && pointer.x < x + size.x && pointer.y >= y && pointer.y < y + size.y;
-    };
-
-    // 開いた入力を決定に使い回さず、初期選択は「もどる」にする。
-    const bool clicked = inputManager_->IsMouseButtonTriggered(0);
-    const bool openButton = inputManager_->IsKeyTriggered(DIK_F8) ||
-                            inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_START);
-    if (!skipMenuOpen_) {
-        skipButtonHovered_ = hit(SkipUiPart::kOpen);
-        if (!skipSprites_[static_cast<size_t>(SkipUiPart::kPanel)] ||
-            !(openButton || (clicked && skipButtonHovered_))) return false;
-        skipConfirmSelected_ = false;
-        skipSaveFailed_ = false;
-        skipMenuOpen_ = true;
-        return true;
-    }
-
-    // マウスは各ボタンを直接選び、キー・パッドは既存メニューと同じ左右・決定操作を使う。
-    const auto menu = menuControls::Read(menuControls::Screen::kPause, *inputManager_);
-    const bool clickCancel = clicked && hit(SkipUiPart::kCancel);
-    const bool clickConfirm = clicked && hit(SkipUiPart::kConfirm);
-    if (menu.Horizontal() != 0) skipConfirmSelected_ = menu.Horizontal() > 0;
-    if (clickCancel || menu.cancel || inputManager_->IsKeyTriggered(DIK_BACK) || openButton ||
-        (menu.confirm && !skipConfirmSelected_ && !clickConfirm)) {
-        skipMenuOpen_ = false;
-        return true;
-    }
-
-    // 保存に失敗した場合は確認画面に留まり、再試行と取消を受け付ける。
-    if (clickConfirm || menu.confirm) {
-        auto* saveData = GameDataManager::GetInstance();
-        if (!saveData->IsStageCleared(-1) && !saveData->CommitStageClear(-1, {})) {
-            skipSaveFailed_ = true;
-            return true;
-        }
-        sceneManager->ChangeScene("SELECT");
-    }
-    return true;
+    return result != SkipConfirmationOverlay::Result::kPass;
 }
 
 void TutorialScene::DrawSkipUi() {
-    if (isGoal_ || !SceneManager::GetInstance()->IsPlaying()) return;
-    const auto draw = [&](SkipUiPart part, uint32_t texture = 0) {
-        const auto& sprite = skipSprites_[static_cast<size_t>(part)];
-        if (!sprite) return;
-        if (texture && texture != sprite->GetTextureHandle()) sprite->SetTextureHandle(texture);
-        sprite->SetVisible(true);
-        sprite->Update();
-        sprite->Draw();
-    };
-    if (!skipMenuOpen_) {
-        draw(SkipUiPart::kOpen, skipButtonHovered_ ? skipButtonSelected_ : skipButtonNormal_);
-        draw(SkipUiPart::kOpenLabel);
-        return;
-    }
-
-    // 保存に失敗した場合もボタンの位置を保ち、説明だけをエラー表示に切り替える。
-    draw(SkipUiPart::kBackdrop);
-    draw(SkipUiPart::kPanel);
-    draw(SkipUiPart::kTitle);
-    draw(skipSaveFailed_ ? SkipUiPart::kSaveError : SkipUiPart::kDescription);
-    draw(SkipUiPart::kCancel, skipConfirmSelected_ ? skipButtonNormal_ : skipButtonSelected_);
-    draw(SkipUiPart::kCancelLabel);
-    draw(SkipUiPart::kConfirm, skipConfirmSelected_ ? skipButtonSelected_ : skipButtonNormal_);
-    draw(SkipUiPart::kConfirmLabel);
-    draw(SkipUiPart::kHint);
+    // 実プレイ中だけ操作可能な確認画面を重ねる。
+    if (!isGoal_ && SceneManager::GetInstance()->IsPlaying()) skipOverlay_.Draw();
 }
 
 void TutorialScene::DrawShadow() {

@@ -24,19 +24,11 @@ bool Inside(engine::Vector2 p, float x, float y, float w, float h) {
     return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
 }
 
-WinApp* Window() {
-    // 表示モードとカーソル制御は描画に使用中のウィンドウへ適用する。
-    return engine::DirectXCommon::GetInstance()->GetWinApp();
-}
-
-// 最初の通常メニューを開く前のOSカーソル状態。最後の通常メニューを閉じたときに使う。
-RECT previousCursorClip{};
-bool previousCursorVisible = true;
 } // namespace
 
 SettingsMenuOverlay::SettingsMenuOverlay() = default;
 SettingsMenuOverlay::~SettingsMenuOverlay() {
-    // メニューを開いたまま破棄してもカーソル状態を戻す。
+    // メニューを開いたまま破棄しても、開いている画面数と未確定の設定を片付ける。
     Finalize();
 }
 
@@ -133,24 +125,13 @@ void SettingsMenuOverlay::ReadValues() {
 }
 
 void SettingsMenuOverlay::SetActive(bool active) {
-    // 複数の設定画面が重なっても、最初の開閉だけでカーソル状態を切り替える。
     // 表示の状態が既に要求と同じなら、カーソルや編集値を再初期化しない。
     if (active_ == active)
         return;
     // 開く場合は入力を受け取る画面として登録し、現在の設定から編集を始める。
     if (active) {
-        if (sActiveCount == 0) {
-            // 最初に開く画面だけがOSのクリップ矩形と表示状態を退避し、複数の画面で保存値を上書きしない。
-            GetClipCursor(&previousCursorClip);
-            CURSORINFO cursor{sizeof(CURSORINFO)};
-            previousCursorVisible = !GetCursorInfo(&cursor) || (cursor.flags & CURSOR_SHOWING) != 0;
-            ClipCursor(nullptr);
-            WinApp::SetCursorVisibility(true);
-        }
-
         // 入力を預かる画面が増えたことを記録し、選択・スクロール・押しっぱなしの状態を開くたびに初期化します。
         ++sActiveCount;
-        Window()->SetCursorRecenteringSuppressed(true);
         ReadValues();
         animationTime_ = 0.0f;
         horizontalHeldDirection_ = 0;
@@ -162,19 +143,9 @@ void SettingsMenuOverlay::SetActive(bool active) {
         status_.clear();
         suppressInput_ = true;
         replayOnly_ = false;
-    // 閉じる場合は画面数を減らし、他の設定画面が残っているかを確認する。
+    // 閉じる場合は入力を預かる画面数を減らす。
     } else {
         --sActiveCount;
-        Window()->SetCursorRecenteringSuppressed(sActiveCount > 0);
-
-        // 最後の通常画面を閉じたときだけ実カーソルを戻し、別ウィンドウへ移っていたらクリップは適用しません。
-        if (sActiveCount == 0 && !replayOnly_) {
-            // ゲームのウィンドウが前面にある場合だけ、元のクリップ矩形を適用する。
-            if (GetForegroundWindow() == Window()->GetHwnd())
-                ClipCursor(&previousCursorClip);
-            WinApp::SetCursorVisibility(previousCursorVisible);
-        }
-
         // 未適用の音量プレビューを終了し、最後に確定した値へ戻します。
         if (!replayOnly_) {
             // 最後に適用した値を音量プレビューへ戻し、閉じる直前の調整をキャンセルする。
@@ -806,11 +777,10 @@ void SettingsMenuOverlay::RestoreReplayState(const nlohmann::json& state) {
         return;
     const bool active = state.value("active", false);
 
-    // 再生時も設定画面が出ている間は、中央へ戻すカーソル処理を抑止します。
+    // リプレイに表示中の設定画面も、共有する表示画面の数に反映する。
     if (active_ != active) {
         sActiveCount += active ? 1 : -1;
         active_ = active;
-        Window()->SetCursorRecenteringSuppressed(sActiveCount > 0);
     }
 
     replayOnly_ = true;

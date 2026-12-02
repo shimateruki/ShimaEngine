@@ -1,0 +1,247 @@
+{
+    "objects": [
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": false,
+                "blendInDuration": 0.44999998807907104,
+                "blendOutDuration": 0.4000000059604645,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 0,
+                "eyeFollowResponse": 12.0,
+                "eyeObjectName": "",
+                "eyeOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 0,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -8.0,
+                    2.8,
+                    0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.7,
+                "nearClip": 0.10000000149011612,
+                "role": 1,
+                "targetFollowMode": 0,
+                "targetFollowResponse": 14.0,
+                "targetMode": 0,
+                "targetObjectName": "",
+                "targetOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "7890ab6e-339f-5bf2-85f9-2962eaf39bb7",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Studio_Camera_MoveJump",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                -9.0,
+                4.8,
+                -13.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": false,
+                "blendInDuration": 0.44999998807907104,
+                "blendOutDuration": 0.4000000059604645,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 0,
+                "eyeFollowResponse": 12.0,
+                "eyeObjectName": "",
+                "eyeOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 0,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    11.0,
+                    2.95,
+                    0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.68,
+                "nearClip": 0.10000000149011612,
+                "role": 1,
+                "targetFollowMode": 0,
+                "targetFollowResponse": 14.0,
+                "targetMode": 0,
+                "targetObjectName": "",
+                "targetOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "993817cf-ae12-5a56-86bc-4fc0a486cfd6",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Studio_Camera_PullThrow",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                9.5,
+                7.6,
+                -16.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": false,
+                "blendInDuration": 0.44999998807907104,
+                "blendOutDuration": 0.4000000059604645,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 0,
+                "eyeFollowResponse": 12.0,
+                "eyeObjectName": "",
+                "eyeOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 0,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    9.1,
+                    1.0,
+                    1.05
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.62,
+                "nearClip": 0.10000000149011612,
+                "role": 1,
+                "targetFollowMode": 0,
+                "targetFollowResponse": 14.0,
+                "targetMode": 0,
+                "targetObjectName": "",
+                "targetOffset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "c530f4ff-9ef6-56b6-adf4-e80f5c0ddcbe",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Studio_Camera_PullAbsorb",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                8.2,
+                4.6,
+                -10.9
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        }
+    ]
+}

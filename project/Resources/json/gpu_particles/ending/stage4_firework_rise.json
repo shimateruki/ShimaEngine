@@ -1,0 +1,72 @@
+{
+  "baseColor": [
+    1,
+    0.68,
+    0.21,
+    0.98
+  ],
+  "baseSize": 0.205,
+  "blendModeIndex": 1,
+  "colorEaseType": 3,
+  "colorIntensity": 5.9,
+  "colorMidTime": 0.24,
+  "emitArea": [
+    0.015,
+    0.03,
+    0.015
+  ],
+  "emitCount": 2,
+  "emitInterval": 1.0,
+  "emitLife": 0.39,
+  "emitPos": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emitVelocity": [
+    0,
+    -0.28,
+    0
+  ],
+  "enableCollision": 0,
+  "endColor": [
+    1,
+    0.72,
+    0.26,
+    0
+  ],
+  "endSize": 0.03,
+  "envDrag": 0.63,
+  "envGravity": [
+    0,
+    -0.7,
+    0
+  ],
+  "envTurbulence": 0.22,
+  "envWind": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "isLooping": false,
+  "midColor": [
+    1,
+    0.42,
+    0.08,
+    0.72
+  ],
+  "midSize": 0.122,
+  "restitution": 0.0,
+  "rotSpeed": 0,
+  "shapeAngle": 72.0,
+  "shapeRadius": 0.24,
+  "shapeType": 0,
+  "sizeEaseType": 3,
+  "sizeMidTime": 0.27,
+  "softParticleFade": 0,
+  "texturePath": "Resources/sprite/particle/soft_dot.png",
+  "velocityVariance": 0.38,
+  "alignToVelocity": 0,
+  "velocityStretch": 0,
+  "maxParticles": 256
+}

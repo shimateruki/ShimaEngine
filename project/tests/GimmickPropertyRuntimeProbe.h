@@ -160,7 +160,7 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
         if (type.id == "DashPanelWhiteGlass") {
             Require(dynamic_cast<GimmickBreakableBlock*>(object.get()) && object->GetParameters() &&
                 object->GetParameters()->actionMode == GimmickBreakableBlock::kDashPanelOnly &&
-                object->GetMaterialType() == 10 && object->GetModelName() == "Stages/star_garden_glass_panel",
+                object->GetMaterialType() == engine::MaterialType::kThickIce && object->GetModelName() == "Stages/star_garden_glass_panel",
                 "dash panel white glass defaults");
         }
         Require(type.matches && type.matches(*object), "factory runtime class");
@@ -297,7 +297,7 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
     Require(!returns->enabled(*volume), "volume exit conflict enabled");
     // 通常材質の噴出口でも、泡の調整値を旧waterParamへ保存して復元します。
     auto magma = factory->CreateGimmick("MagmaGeyser", common);
-    Require(magma->GetMaterialType() == 0, "magma render material changed");
+    Require(magma->GetMaterialType() == engine::MaterialType::kStandard, "magma render material changed");
     const std::string boiling = "class.Game_MagmaGeyser.boiling_effectScaleX";
     Require(registry->SetValue(magma.get(), boiling, 1.65f), "boiling edit");
     auto magmaSave = magma->ExportToJson();

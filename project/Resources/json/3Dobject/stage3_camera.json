@@ -627,6 +627,8 @@
                 "fovY": 0.8500000238418579,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -746,6 +748,8 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -865,6 +869,8 @@
                 "fovY": 0.8399999737739563,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -1103,6 +1109,8 @@
                 "fovY": 1.0,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -1341,6 +1349,8 @@
                 "fovY": 0.8500000238418579,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,

@@ -13,19 +13,9 @@ namespace {
 constexpr float kMinimumDistance = 0.0001f;
 constexpr float kDegreesToRadians = std::numbers::pi_v<float> / 180.0f;
 
-float Dot(const engine::Vector3& lhs, const engine::Vector3& rhs) {
-    // 衝突法線に対する速度成分を得るための局所的な内積。
-    return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
-float Length(const engine::Vector3& value) {
-    // Sweep の移動距離をワールド空間で測る。
-    return std::sqrt(Dot(value, value));
-}
-
 engine::Vector3 NormalizeOrZero(const engine::Vector3& value) {
     // ほぼゼロの変位は方向を作らず、SphereCast に不正な値を渡さない。
-    const float length = Length(value);
+    const float length = engine::Math::Length(value);
     return length > kMinimumDistance ? value * (1.0f / length) : engine::Vector3{};
 }
 
@@ -102,7 +92,7 @@ void CharacterMotor::ResolveCollision(engine::Vector3& position, engine::Vector3
     // 食い込んだ分だけ法線方向へ戻し、面に向かう速度成分だけを打ち消して接線方向の速度を残します。
     position += info.normal * info.penetration;
 
-    const float velocityIntoSurface = Dot(velocity, info.normal);
+    const float velocityIntoSurface = engine::Math::Dot(velocity, info.normal);
 
     // 内積が負なら速度に面へ入る成分があるので、その成分だけ打ち消す。
     if (velocityIntoSurface < 0.0f) {
@@ -133,7 +123,7 @@ bool CharacterMotor::IsWalkable(const engine::Vector3& normal) const {
 bool CharacterMotor::TryStep(engine::Object3D& owner, engine::Vector3& position, engine::Vector3& velocity, bool& grounded,
                              const engine::Vector3& planarDisplacement, float queryRadius) {
     // 段差越えの高さが0以下か、水平変位がしきい値以下なら、持ち上げの判定を始めない。
-    if (settings_.stepHeight <= 0.0f || Length(planarDisplacement) <= kMinimumDistance) {
+    if (settings_.stepHeight <= 0.0f || engine::Math::Length(planarDisplacement) <= kMinimumDistance) {
         return false;
     }
 
@@ -143,7 +133,7 @@ bool CharacterMotor::TryStep(engine::Object3D& owner, engine::Vector3& position,
     filter.includeTriggers = false;
 
     // 段差の上に相当する高さに上げ、同じ水平移動を遮る物がないか確認します。
-    const float planarDistance = Length(planarDisplacement);
+    const float planarDistance = engine::Math::Length(planarDisplacement);
     const engine::Vector3 direction = NormalizeOrZero(planarDisplacement);
     const engine::Vector3 raisedPosition = position + engine::Vector3{0.0f, settings_.stepHeight, 0.0f};
     const engine::Vector3 raisedCenter = ResolveQueryCenter(owner, raisedPosition);
@@ -179,7 +169,7 @@ void CharacterMotor::MoveSwept(engine::Object3D& owner, engine::Vector3& positio
 
     const float queryRadius = ResolveQueryRadius(owner, settings_.skinWidth);
     const engine::Vector3 planarDisplacement = {displacement.x, 0.0f, displacement.z};
-    const float planarDistance = Length(planarDisplacement);
+    const float planarDistance = engine::Math::Length(planarDisplacement);
 
     // 水平の移動距離がしきい値を超えるときだけ、横方向の掃引を行う。
     if (planarDistance > kMinimumDistance) {
@@ -200,7 +190,7 @@ void CharacterMotor::MoveSwept(engine::Object3D& owner, engine::Vector3& positio
             position += planarDirection * travelledDistance;
 
             engine::Vector3 remaining = planarDisplacement - planarDirection * travelledDistance;
-            const float intoSurface = Dot(remaining, hit.normal);
+            const float intoSurface = engine::Math::Dot(remaining, hit.normal);
 
             // 残りの変位が壁へ向かう場合は、法線方向の成分を引いて壁に沿う移動を残す。
             if (intoSurface < 0.0f) {
@@ -210,7 +200,7 @@ void CharacterMotor::MoveSwept(engine::Object3D& owner, engine::Vector3& positio
             position += remaining;
 
             // 残り変位の補正を終えたら、次の移動に引き継ぐ速度も壁の法線と比較する。
-            const float velocityIntoSurface = Dot(velocity, hit.normal);
+            const float velocityIntoSurface = engine::Math::Dot(velocity, hit.normal);
 
             // 次回に持ち越す速度がまだ壁へ向いていれば、壁向きの成分だけを取り除く。
             if (velocityIntoSurface < 0.0f) {

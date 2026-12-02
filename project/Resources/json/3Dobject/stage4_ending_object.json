@@ -1,0 +1,2475 @@
+{
+  "objects": [
+    {
+      "name": "Stage4_CeremonyCourt",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "56aa11d5-54f5-5fdf-a6dc-0d596ceec52b",
+      "modelName": "Ending/stage4_ending_court/stage4_ending_court.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_ProcessionCarpet",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "eae416f6-f807-5e69-af9e-6fc2ac44937d",
+      "modelName": "Ending/stage4_ending_carpet/stage4_ending_carpet.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_LandingAndDais",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "ad9b2767-14ad-593a-aef2-12e014e272f0",
+      "modelName": "Ending/stage4_ending_platforms/stage4_ending_platforms.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_PromenadeGardens",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "127d21d9-0f20-5736-9eef-60ec8990445e",
+      "modelName": "Ending/stage4_ending_gardens/stage4_ending_gardens.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_CrownArcade",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "7951bd04-3112-5c31-a4cb-1c86768e100e",
+      "modelName": "Ending/stage4_ending_crown_arcade/stage4_ending_crown_arcade.obj",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_MonumentCrown",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "84f5c39b-721b-5638-b127-06275df6ec4d",
+      "modelName": "Characters/false_king_slime/false_king_final_form_crown.obj",
+      "position": [
+        0,
+        1.44,
+        -25.4
+      ],
+      "scale": [
+        1.7,
+        1.7,
+        1.7
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "enableLighting": false,
+      "emissive": 1.8
+    },
+    {
+      "name": "Stage4_SmileSlime_Left",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "e9361331-32d1-5fc9-966c-1200893db98c",
+      "modelName": "Characters/slime_smile/slime_smile.gltf",
+      "position": [
+        -4.95,
+        0.081,
+        -22.0
+      ],
+      "rotation": [
+        0,
+        -2.96,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "isStatic": false,
+      "castShadow": true,
+      "materialType": 25,
+      "enableLighting": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "animation": {
+        "animName": "",
+        "isAnimLoop": true,
+        "animatorController": "stage4_smile_slime_left"
+      },
+      "emissive": 1.22
+    },
+    {
+      "name": "Stage4_SmileSlime_Right",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "dff03c4f-de5c-5aff-9b18-3b6ff0956400",
+      "modelName": "Characters/slime_smile/slime_smile.gltf",
+      "position": [
+        4.95,
+        0.081,
+        -22.32
+      ],
+      "rotation": [
+        0,
+        2.96,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "isStatic": false,
+      "castShadow": true,
+      "materialType": 25,
+      "enableLighting": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "animation": {
+        "animName": "",
+        "isAnimLoop": true,
+        "animatorController": "stage4_smile_slime_right"
+      },
+      "emissive": 1.22
+    },
+    {
+      "name": "Stage4_ThanksInWorld",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "f05990dd-a395-5303-ba80-a8f53e48121a",
+      "modelName": "Ending/stage4_ending_thanks/stage4_ending_thanks.obj",
+      "position": [
+        0,
+        11.25,
+        -31.7
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "blendMode": 1,
+      "enableLighting": false,
+      "emissive": 2.0
+    },
+    {
+      "name": "Ending_Exit",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "7c8f6efd-a05d-567b-be0c-7cae3e4aa629",
+      "modelName": "Gimmicks/portal_gate/portal_gate.obj",
+      "position": [
+        18.5,
+        0.073,
+        -32.9
+      ],
+      "scale": [
+        1.27,
+        1.27,
+        1.27
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_ExitLight",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "2e66a131-28e5-5a09-9582-38939eacf969",
+      "modelName": "Gimmicks/portal_surface",
+      "position": [
+        18.5,
+        1.683,
+        -32.882
+      ],
+      "scale": [
+        1.35,
+        1.08,
+        1
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "materialType": 22,
+      "blendMode": 1,
+      "color": [
+        0.66,
+        0.92,
+        1,
+        0.88
+      ],
+      "waterParam": {
+        "effectIntensity": 1.25,
+        "effectSoftness": 0.57,
+        "effectScale": 1.0,
+        "effectType": 2.0,
+        "waveSpeed": 1.2,
+        "waveFrequency": 11.0,
+        "waveHeight": 0.58,
+        "uvOffsetY": 1.0
+      }
+    },
+    {
+      "name": "[Collision] Stage4_Floor",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "43f92fc2-6c74-51f1-a418-b003cd91c2b0",
+      "position": [
+        0,
+        -1.39,
+        0
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          24.0,
+          1.5,
+          38.1
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArrivalStep",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "70d8693d-baf0-5dd5-867a-7c5598ab221f",
+      "position": [
+        0,
+        -0.1,
+        28.6
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          4.36,
+          0.53,
+          3.82
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArrivalPlatform",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "5acfd9d7-5cc5-5a20-892d-89f4c9384081",
+      "position": [
+        0,
+        -0.1,
+        28.7
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          3.9,
+          0.79,
+          3.19
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_DaisStep",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "6e9c7746-f749-547b-8e17-4d1709c638db",
+      "position": [
+        0,
+        -0.13,
+        -25.45
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          5.8,
+          0.65,
+          4.27
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_CrownDais",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "34128e72-3efa-5653-a8a6-d4e56d41b60a",
+      "position": [
+        0,
+        -0.13,
+        -25.62
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          5.16,
+          1.08,
+          3.63
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_Perimeter_North",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "1d4d4bc0-5077-5a6f-bfd0-4e835c02ff4c",
+      "position": [
+        0,
+        5.2,
+        -36.48
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          23.45,
+          6.7,
+          0.73
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_Perimeter_South",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "ca26f60a-98d3-55bf-9fa9-3cd72d15865e",
+      "position": [
+        0,
+        5.2,
+        36.48
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          23.45,
+          6.7,
+          0.73
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_Perimeter_West",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "2b054705-9643-55d4-b134-305840e80b8c",
+      "position": [
+        -22.75,
+        5.2,
+        0
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.82,
+          6.7,
+          37.1
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_Perimeter_East",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "7e79dfad-0903-50fa-8b16-8272ad7a9ecc",
+      "position": [
+        22.75,
+        5.2,
+        0
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.82,
+          6.7,
+          37.1
+        ]
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_01",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "1ec4d68e-1306-5b7c-92f9-814190ebabd7",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_01.obj",
+      "position": [
+        -13.290000000000001,
+        0.191,
+        -26.7
+      ],
+      "scale": [
+        0.83,
+        0.83,
+        0.83
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        -0.49,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_17",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "94e07891-746c-5892-8ea8-abeafeb9980a",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_0.obj",
+      "position": [
+        -11.32,
+        0.2,
+        -27.32
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_02",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "551042fc-a175-5c14-a8d1-0739b2f153a8",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_03.obj",
+      "position": [
+        -12.82,
+        0.191,
+        -17.3
+      ],
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        0.27,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_03",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "0eac3f22-239a-55d1-803a-9d678a74723f",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_02.obj",
+      "position": [
+        -13.19,
+        0.191,
+        -8
+      ],
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        1.03,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_20",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "bad58aab-04d6-5be6-b11f-a2142ae4af71",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_1.obj",
+      "position": [
+        -11.32,
+        0.2,
+        -8.62
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_04",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "81e9e0a2-60e6-510d-9785-b34c63d6ae9a",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_01.obj",
+      "position": [
+        -12.9,
+        0.191,
+        1.2
+      ],
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        1.7900000000000003,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_05",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "cdd90a8b-4529-5e3b-bb5a-0397089aea02",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_03.obj",
+      "position": [
+        -13.26,
+        0.191,
+        10.4
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        2.55,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_23",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "cf31fb55-b72e-5226-991f-726fc8224855",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_2.obj",
+      "position": [
+        -11.32,
+        0.2,
+        9.780000000000001
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_06",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "33621949-bad4-5d06-8ba1-87e25a588ea3",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_02.obj",
+      "position": [
+        -12.94,
+        0.191,
+        19.6
+      ],
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        3.3099999999999996,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_07",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "4f5ef9d6-847a-52c6-9e2f-3178b5477008",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_01.obj",
+      "position": [
+        -13.18,
+        0.191,
+        29.1
+      ],
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        4.07,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_26",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "0d5c7cc0-6f3a-5f20-863e-6f4658973f6f",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_3.obj",
+      "position": [
+        -11.32,
+        0.2,
+        28.48
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_08",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "aa6f62aa-33ee-50ac-86aa-d7a648e0cf38",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_02.obj",
+      "position": [
+        13.290000000000001,
+        0.191,
+        -26.48
+      ],
+      "scale": [
+        0.8424499999999999,
+        0.8424499999999999,
+        0.8424499999999999
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        0.1,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_28",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "91f72201-e831-5be0-b74c-de271137dc13",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_0.obj",
+      "position": [
+        12.68,
+        0.2,
+        -27.32
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_09",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "035a4a1d-42f1-5a15-9f3e-fd3969f32571",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_01.obj",
+      "position": [
+        12.82,
+        0.191,
+        -17.61
+      ],
+      "scale": [
+        0.8835,
+        0.8835,
+        0.8835
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        0.86,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_10",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "1e7153b0-395d-5ec2-a374-5fa5e7027321",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_03.obj",
+      "position": [
+        13.19,
+        0.191,
+        -7.78
+      ],
+      "scale": [
+        1.0555999999999999,
+        1.0555999999999999,
+        1.0555999999999999
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        1.62,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_31",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "bad78672-af15-5386-9c03-fc44623d9deb",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_1.obj",
+      "position": [
+        12.68,
+        0.2,
+        -8.62
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_11",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "84142a59-214c-5586-b4ab-653f0b187367",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_02.obj",
+      "position": [
+        12.9,
+        0.191,
+        0.8899999999999999
+      ],
+      "scale": [
+        0.9215,
+        0.9215,
+        0.9215
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        2.3800000000000003,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_12",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "76de163b-1edd-56cb-88f7-531828158f29",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_01.obj",
+      "position": [
+        13.26,
+        0.191,
+        10.620000000000001
+      ],
+      "scale": [
+        1.0352999999999999,
+        1.0352999999999999,
+        1.0352999999999999
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        3.14,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_34",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "7a312efa-bc15-527e-b74f-e4fb9aea9e04",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_2.obj",
+      "position": [
+        12.68,
+        0.2,
+        9.780000000000001
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "Stage4_GroveTree_13",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "e2bd66ac-ad72-5952-b6be-aa62f5aa7f26",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_03.obj",
+      "position": [
+        12.94,
+        0.191,
+        19.290000000000003
+      ],
+      "scale": [
+        0.9119999999999999,
+        0.9119999999999999,
+        0.9119999999999999
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        3.9,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_GroveTree_14",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "a4db0ed4-2f0a-5ed2-9d16-a58f472d3f42",
+      "modelName": "Ending/stage4_ending_grove/grove_tree_02.obj",
+      "position": [
+        13.18,
+        0.191,
+        29.32
+      ],
+      "scale": [
+        1.02515,
+        1.02515,
+        1.02515
+      ],
+      "isStatic": true,
+      "castShadow": true,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      },
+      "rotation": [
+        0,
+        4.66,
+        0
+      ]
+    },
+    {
+      "name": "Stage4_TutorialGrass_37",
+      "type": "Model",
+      "saveCategory": "Object",
+      "guid": "53352555-8af7-5989-b9d0-8c95dcc1f278",
+      "modelName": "Stages/tutorial_terrain/tutorial_grass_patch_3.obj",
+      "position": [
+        12.68,
+        0.2,
+        28.48
+      ],
+      "scale": [
+        0.042,
+        0.62,
+        0.042
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 0,
+      "collisionMask": 0,
+      "collider": {
+        "type": 0
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "ea45df5c-8b52-5458-964c-5697bef7b7d6",
+      "position": [
+        -5.82,
+        0.85,
+        24.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "e2878e1c-5b0e-5859-826a-534d0af8fc46",
+      "position": [
+        -5.82,
+        0.85,
+        16.2
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_2",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "27c952d8-63b2-52c7-a0b0-7715b4f30321",
+      "position": [
+        -5.82,
+        0.85,
+        8
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_3",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "cd8c2a7f-fe72-5cef-ac3f-a0a5f6163c4a",
+      "position": [
+        -5.82,
+        0.85,
+        0
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_4",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "2b69a405-6496-5b0c-99fc-464f080c6897",
+      "position": [
+        -5.82,
+        0.85,
+        -8.2
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_-1_5",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "e1995946-ea6c-5bba-8ff3-2d405681957a",
+      "position": [
+        -5.82,
+        0.85,
+        -16.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArcadeColumn_-1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "d4b10196-cb9c-588a-8b4d-af1f06aea8a2",
+      "position": [
+        -9.85,
+        3.1,
+        -29.5
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.65,
+          3.07,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArcadeColumn_-1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "2503f536-9c85-557e-89a2-2b4a7311566d",
+      "position": [
+        -14.3,
+        3.1,
+        -30.8
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.65,
+          3.07,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "9ff0f8a6-1ffc-5ce3-ba66-a7bf40ea0ca9",
+      "position": [
+        -13.290000000000001,
+        1.6269,
+        -26.7
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.4731,
+          1.4359,
+          0.4731
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "6cde16d7-5c07-52cb-86e3-2e3bcaee2010",
+      "position": [
+        -12.82,
+        1.7999,
+        -17.3
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5301,
+          1.6089,
+          0.5301
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_2",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "04620c8e-284f-5455-b19f-8410739bad1a",
+      "position": [
+        -13.19,
+        1.9902000000000002,
+        -8
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5928,
+          1.7992,
+          0.5928
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_3",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "345b9e69-b872-5fa9-a41e-2db1f25a7524",
+      "position": [
+        -12.9,
+        1.8691,
+        1.2
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5529,
+          1.6781,
+          0.5529
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_4",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "1492b494-6c7f-54aa-bfe6-631a4a9c7741",
+      "position": [
+        -13.26,
+        1.9556,
+        10.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5814,
+          1.7646,
+          0.5814
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_5",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "81748143-be0a-5796-aa63-1afc3e982cca",
+      "position": [
+        -12.94,
+        1.8518,
+        19.6
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5472,
+          1.6608,
+          0.5472
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_-1_6",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "3a9c9054-de95-5315-a8fd-929735145c23",
+      "position": [
+        -13.18,
+        1.9383000000000001,
+        29.1
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5757,
+          1.7473,
+          0.5757
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "0e8dbbc5-9121-5383-8645-2db72c934955",
+      "position": [
+        5.82,
+        0.85,
+        24.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "45dddef5-401f-5331-ae3b-2ed04803c3d3",
+      "position": [
+        5.82,
+        0.85,
+        16.2
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_2",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "8bf4817a-19a3-58d5-b111-bdfe66feff14",
+      "position": [
+        5.82,
+        0.85,
+        8
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_3",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "0fb98f54-b845-5466-a312-2faee6340731",
+      "position": [
+        5.82,
+        0.85,
+        0
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_4",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "36cc8243-c632-5935-874e-348d7b1cfe94",
+      "position": [
+        5.82,
+        0.85,
+        -8.2
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_RopePost_1_5",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "eca6609b-b8f7-5170-9423-073592edf296",
+      "position": [
+        5.82,
+        0.85,
+        -16.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.33,
+          0.81,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArcadeColumn_1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "6155f3e9-35d0-5c19-b02a-5302073bdbbc",
+      "position": [
+        9.85,
+        3.1,
+        -29.5
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.65,
+          3.07,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_ArcadeColumn_1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "9a4e012d-8bcb-5783-bbf2-56111ae4e1b3",
+      "position": [
+        14.3,
+        3.1,
+        -30.8
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.65,
+          3.07,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_0",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "c0bd20eb-588f-5ab9-af9d-9be48a9662fd",
+      "position": [
+        13.290000000000001,
+        1.6484385,
+        -26.48
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.4802,
+          1.4574,
+          0.4802
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_1",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "f5c6b202-52c9-5ad9-872d-6c213dd6dd0b",
+      "position": [
+        12.82,
+        1.719455,
+        -17.61
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5036,
+          1.5285,
+          0.5036
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_2",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "4f963985-04a6-5834-a771-c1b4356bed97",
+      "position": [
+        13.19,
+        2.0171879999999995,
+        -7.78
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.6017,
+          1.8262,
+          0.6017
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_3",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "b950fc62-f36a-5eb1-9563-cc40021ea28b",
+      "position": [
+        12.9,
+        1.785195,
+        0.8899999999999999
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5253,
+          1.5942,
+          0.5253
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_4",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "e2ec9fde-e170-5f99-9880-3e447cbbcbef",
+      "position": [
+        13.26,
+        1.9820689999999999,
+        10.620000000000001
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5901,
+          1.7911,
+          0.5901
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_5",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "0c3a95d9-25c5-59d4-b0d9-cdfab70cad5e",
+      "position": [
+        12.94,
+        1.7687599999999999,
+        19.290000000000003
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5198,
+          1.5778,
+          0.5198
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_TreeTrunk_1_6",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "8a279700-8b56-5afd-afb1-385544ec9c0f",
+      "position": [
+        13.18,
+        1.9645095000000001,
+        29.32
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          0.5843,
+          1.7735,
+          0.5843
+        ]
+      }
+    },
+    {
+      "name": "[Collision] Stage4_CrownDisplay",
+      "type": "InvisibleBox",
+      "saveCategory": "Object",
+      "guid": "5fdce72a-2dde-5d83-8e49-02bd798898a8",
+      "position": [
+        0,
+        2.65,
+        -25.4
+      ],
+      "isStatic": true,
+      "castShadow": false,
+      "collisionAttribute": 4,
+      "collisionAttributeIds": [
+        "ground"
+      ],
+      "collisionMask": 1,
+      "collisionMaskIds": [
+        "player"
+      ],
+      "collider": {
+        "type": 3,
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "size": [
+          3.4,
+          1.67,
+          3.11
+        ]
+      }
+    }
+  ]
+}

@@ -164,12 +164,13 @@ engine::Vector2 SetGlyphTexture(engine::Sprite* sprite, const InputGlyphSpec& gl
 }
 } // namespace
 
-void ControlsGuideOverlay::Initialize(engine::SpriteCommon* spriteCommon, Player* player, const std::string& layoutPath) {
+void ControlsGuideOverlay::Initialize(engine::SpriteCommon* spriteCommon, Player* player,
+                                      const std::string& layoutPath, const nlohmann::json* preparedLayout) {
     // レイアウト読込後に現在能力と入力機器を反映し、表示は閉じた状態から始める。
     spriteCommon_ = spriteCommon;
     inputManager_ = engine::InputManager::GetInstance();
     player_ = player;
-    LoadLayout(layoutPath);
+    LoadLayout(layoutPath, preparedLayout);
     BindLayoutSprites();
     RefreshAbilityVisuals();
     RefreshInputGlyphs(true);
@@ -475,7 +476,7 @@ void ControlsGuideOverlay::RestoreReplayState(const json& state) {
     }
 }
 
-void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath) {
+void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath, const nlohmann::json* preparedLayout) {
     // 再読み込み時は前回の攻略本を持ち越さず、現在のレイアウトから参照を作り直す。
     layoutPath_ = layoutPath;
     bookElements_.clear();
@@ -489,20 +490,25 @@ void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath) {
         return;
     }
 
-    std::ifstream file(layoutPath);
+    json layoutFromFile;
+    // 同期起動や他シーンからの呼び出しでは、先読みの受け渡しがなければ直接読む。
+    if (!preparedLayout) {
+        std::ifstream file(layoutPath);
 
-    // ファイルを開けなければ配置の生成を始めない。
-    if (!file.is_open()) {
-        return;
+        // ファイルを開けなければ配置の生成を始めない。
+        if (!file.is_open()) {
+            return;
+        }
+
+        try {
+            file >> layoutFromFile;
+        } catch (...) {
+            // JSONを解釈できなければ、生成する部品がないまま戻る。
+            return;
+        }
     }
 
-    json root;
-    try {
-        file >> root;
-    } catch (...) {
-        // JSONを解釈できなければ、生成する部品がないまま戻る。
-        return;
-    }
+    const json& root = preparedLayout ? *preparedLayout : layoutFromFile;
 
     // 生成元のspritesが配列でなければ、要素を読み取れないので中止する。
     if (!root.contains("sprites") || !root["sprites"].is_array()) {

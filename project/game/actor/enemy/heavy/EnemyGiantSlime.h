@@ -74,13 +74,20 @@ class EnemyGiantSlime : public BaseEnemy {
     // 着地の発光は残り時間だけ減らし、負の値を後続の演出へ渡さない。
     void UpdateTimers(float deltaTime);
 
+    // 対象への向き直りの前に接地を見て、同じフレームから着地硬直を進める。
+    void CheckJumpLanding();
+
     // 高低差は照準に含めず、交戦前は索敵範囲に入った対象だけへ向きを変える。
     void UpdateTargetFacing(engine::Vector3& direction, float& distance);
 
-    // 滞空中は着地予測地点を表示し、落下時間に合わせて警告を一度だけ強める。
+    // 着地判定後の状態から、今回更新する担当関数を選ぶ。
     void UpdateStateMachine(float deltaTime, const engine::Vector3& direction, float distance);
 
+    // 気付きの演出が終わってから、攻撃準備または小跳びを選ぶ。
     void UpdateIdleState(float deltaTime, const engine::Vector3& direction, float distance);
+
+    // 滞空中の着地予告と姿勢を更新し、落下時間を基準に警告を一度だけ強める。
+    void UpdateAirborneState(float deltaTime);
 
     // 目標方向と距離に応じてジャンプ攻撃を開始します。
     void LaunchJump(const engine::Vector3& direction, float distance);

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "DebrisEffectEditor.h"
 #include "engine/graphics/3d/material/MaterialRenderPolicy.h"
@@ -70,32 +71,36 @@ void DrawModelCombo(const char* label, std::array<char, 128>& buffer, const std:
 }
 
 // 定義済み材質を選択肢に出し、未知の番号も数値編集で保持します。
-void DrawMaterialTypeCombo(std::int32_t& materialType) {
+void DrawMaterialTypeCombo(engine::MaterialType& materialType) {
 #ifdef USE_IMGUI
     // 定義済みタイプは選択式にし、未知値は失わず直接調整できるようにする。
     constexpr std::int32_t kMaterialTypeCount = static_cast<std::int32_t>(materialRenderPolicy::kLegacyMaterials.size());
     std::array<const char*, materialRenderPolicy::kLegacyMaterials.size()> names{};
     for (std::size_t i = 0; i < names.size(); ++i)
         names[i] = materialRenderPolicy::kLegacyMaterials[i].displayName;
-    std::int32_t currentMaterialType = materialType;
+    std::int32_t currentMaterialType = ToMaterialId(materialType);
 
     // 未知の番号を選択欄の添字に使えない場合は、表示用の番号だけを0にする。
     if (currentMaterialType < 0 || currentMaterialType >= kMaterialTypeCount) {
-        currentMaterialType = 0;
+        currentMaterialType = ToMaterialId(engine::MaterialType::kStandard);
     }
 
     // 既知の項目を選んだ場合に、設定値を列挙番号に置き換える。
     if (ImGui::Combo("マテリアルタイプ", &currentMaterialType, names.data(), kMaterialTypeCount)) {
-        materialType = currentMaterialType;
+        materialType = static_cast<engine::MaterialType>(currentMaterialType);
     }
 
     // 未知の番号は現在値を警告付きで表示し、数値入力で調整できるようにする。
-    if (materialType < 0 || materialType >= kMaterialTypeCount) {
-        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "未知のマテリアルタイプ: %d", materialType);
-        ImGui::DragInt("数値を直接調整", &materialType, 1, 0, 32);
+    int materialId = ToMaterialId(materialType);
+    if (materialId < 0 || materialId >= kMaterialTypeCount) {
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "未知のマテリアルタイプ: %d", materialId);
+        // 数値を編集したときだけ、未知の番号も含めて設定に反映する。
+        if (ImGui::DragInt("数値を直接調整", &materialId, 1, 0, 32)) {
+            materialType = static_cast<engine::MaterialType>(materialId);
+        }
     // 範囲内なら登録済みの名称と番号を表示する。
     } else {
-        ImGui::TextDisabled("現在: %d / %s", materialType, names[materialType]);
+        ImGui::TextDisabled("現在: %d / %s", materialId, names[materialId]);
     }
 #else
     (void)materialType;

@@ -10,6 +10,10 @@
 #include "Player.h"
 #include "SceneManager.h"
 #include "VfxSequencer.h"
+#ifdef USE_IMGUI
+#include "game/system/rules/GameRule.h"
+#include "game/system/scene/SceneGameplayAccess.h"
+#endif
 
 #include <algorithm>
 #include <cassert>
@@ -127,6 +131,15 @@ bool GimmickGameplayVolume::OnCollision(engine::Object3D* other) {
 
     collisionObserved_ = true;
     occupant_ = player;
+#ifdef USE_IMGUI
+    // 開始位置で重なった範囲は、入場発動を抑えつつ通常の占有と離脱を追跡する。
+    if (IsCheckpoint()) {
+        auto* manager = SceneManager::GetInstance();
+        if (auto* rules = GetSceneGameRule(manager ? manager->GetCurrentScene() : nullptr)) {
+            rules->ObserveDebugCheckpointContact(*this);
+        }
+    }
+#endif
 
     // 前回の接触から滞在が続いていない場合だけ、進入に切り替えて設定効果を調べる。
     if (!occupied_) {
@@ -248,13 +261,24 @@ void GimmickGameplayVolume::Activate(Player* player) {
     case Mode::kCheckpoint:
         // プレイヤーへの参照を取得できた場合に、領域の中心を再開地点として登録する。
         if (player) {
+#ifdef USE_IMGUI
+            // 開始時の重なりが解消されるまでは、進入・退出のどちらでもチェックポイントを取得しない。
+            if (const auto* rules = GetSceneGameRule(scene); rules && rules->IsDebugCheckpointContactIgnored(*this)) {
+                break;
+            }
+#endif
             const engine::Vector3 checkpointPosition = GetWorldPosition();
             const engine::Vector3 previousRespawnPosition = player->GetRespawnPosition();
             const bool restoringSameCheckpoint =
                 std::abs(previousRespawnPosition.x - checkpointPosition.x) < 0.01f &&
                 std::abs(previousRespawnPosition.y - checkpointPosition.y) < 0.01f &&
                 std::abs(previousRespawnPosition.z - checkpointPosition.z) < 0.01f;
+#ifdef USE_IMGUI
+            // テスト中の復帰先表示に、範囲の配置名を渡す。
+            player->ActivateCheckpoint(checkpointPosition, GetName());
+#else
             player->ActivateCheckpoint(checkpointPosition);
+#endif
 
             // 前の再開地点と各軸0.01未満の差で一致する場合や、編集内部用プレイヤーの場合は報酬を与えない。
             if (!restoringSameCheckpoint && !player->IsEditorInternal()) {
@@ -353,6 +377,12 @@ bool GimmickGameplayVolume::CanActivate() const {
     // 繰り返し可なら発動履歴に関係なく、一回限りならまだ発動していない場合だけ許可する。
     return !GetParameters()->volumeTriggerOnce || !triggered_;
 }
+
+#ifdef USE_IMGUI
+bool GimmickGameplayVolume::IsCheckpoint() const {
+    return GetMode() == Mode::kCheckpoint;
+}
+#endif
 
 GimmickGameplayVolume::Mode GimmickGameplayVolume::GetMode() const {
     // 不正な JSON 値は定義済みの用途範囲に丸める。

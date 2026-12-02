@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "22aa80f135f967036352d4a3fea77293",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_surge.obj",
+  "version": 1
+}

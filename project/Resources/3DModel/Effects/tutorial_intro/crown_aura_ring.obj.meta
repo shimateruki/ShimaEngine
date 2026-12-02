@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "7123a0ad3a80b68b5ffcd7d6ac716dcc",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_aura_ring.obj",
+  "version": 1
+}

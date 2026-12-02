@@ -1,0 +1,17 @@
+{
+    "_comment": "Actual data is in _player, _enemy, _object, and _camera.json",
+    "_sceneAsset": {
+        "controller": "DEFAULT",
+        "displayName": "チュートリアル撮影用",
+        "id": "tutorial_recording",
+        "resources": {
+            "bgm": "",
+            "camera": "",
+            "light": "Resources/json/light/tutorial_recording_light.json",
+            "skybox": ""
+        },
+        "runtimeScene": "SCENE_EDITOR",
+        "spriteLayout": "",
+        "version": 3
+    }
+}

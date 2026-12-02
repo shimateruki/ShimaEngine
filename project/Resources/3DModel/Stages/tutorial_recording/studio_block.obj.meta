@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "f6789bbc9dfa687b6d30ce5b4e1941f3",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_recording/studio_block.obj",
+  "version": 1
+}

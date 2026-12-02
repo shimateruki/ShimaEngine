@@ -33,6 +33,8 @@ struct CinematicTransformTrack {
     bool relative = false;
     // 指定アンカーの位置とY回転を基準にします。対象とアンカーは親を持たないことが前提です。
     bool anchorRelative = false;
+    // ローカルのキーフレーム時刻と、対応する演出上の合図。
+    std::vector<std::pair<float, std::string>> timingSignals;
     // クリップの終端を越えた後も最後の姿勢を使用します。falseなら開始前の姿勢へ戻します。
     bool holdLast = true;
     std::vector<CinematicTransformKey> keys;
@@ -42,9 +44,10 @@ struct CinematicTransformTrack {
 // 関連：CinematicSequence（この型を使う機能の本体）
 struct CinematicVfxTrackData {
     std::string name;
-    std::string startSignal; // 空なら開始秒数を使用。指定時は同名Signalの時刻へ追従する。
+    std::string startSignal; // 指定時は同名の合図を使う。
     CinematicObjectBinding binding;
     std::string sequenceName;
+    std::string alternateSequenceName; // 差替条件成立時に使う素材。空なら通常素材を使う。
     float startTime = 0.0f; // シーケンス先頭からの開始秒数。
     float duration = 0.1f; // トラック・クリップの長さ（秒）。
     // trueなら開始時の対象位置をワールド座標で確定し、対象の拡縮・回転をVFXへ継承しない。
@@ -149,6 +152,16 @@ struct CinematicSequence {
     // VFXの開始時刻を再生・尺の計算・Editor表示で共有する。
     float GetVfxStartTime(const CinematicVfxTrackData& track) const;
 
+    // 合図を使って、トラックのキー時刻とタイムライン上の秒を相互変換する。
+    float GetTransformTimelineTime(const CinematicTransformTrack& track, float keyTime) const;
+    float GetTransformKeyTime(const CinematicTransformTrack& track, float timelineTime) const;
+    // 終了指定を解決する。指定がなければ負数を返す。
+
+    /// <summary>現在のシーケンスを JSON ファイルへ保存します。</summary>
+    /// <param name="filePath">保存先のファイルパス。</param>
+    /// <returns>ファイルを開いて保存できた場合は true。</returns>
+
+
     /// <summary>現在のシーケンスを JSON ファイルへ保存します。</summary>
     /// <param name="filePath">保存先のファイルパス。</param>
     /// <returns>ファイルを開いて保存できた場合は true。</returns>
@@ -171,6 +184,7 @@ struct CinematicSequence {
     float anchorYawOffset = 0.0f;
 
     // 役割名で作った演出を実シーンへ接続する。プレビュー専用Object名は保存しない。
+    bool useContactSubjects = false; // 接触通知中の再生では起点・相手を優先。通常プレビューは保存した割り当て。
     std::array<CinematicObjectBinding, 3> roleBindings;
 
     // 制作空間の仮モデル。ゲーム側の対象モデルは変更しない。

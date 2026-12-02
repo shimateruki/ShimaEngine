@@ -12,7 +12,6 @@
 #include "DebugConsole.h"
 #include "GpuParticleManager.h"
 #include "game/system/combat/GroundEffectLocator.h"
-#include "MeshEffectManager.h"
 #include "game/system/rules/GameplayStatusManager.h"
 #include "engine/utility/math/AnimationInterpolation.h"
 
@@ -124,17 +123,15 @@ void PlayerMover::SampleJumpInput(float deltaTime, bool discard) {
     // 計測時間が有限かつ正の場合だけ、予約の期限や溜めの進行を更新する。
     if (deltaTime <= 0.0f || !std::isfinite(deltaTime))
         return;
-    // 現時点の入力、上昇中でない接地、ピンク形態かどうかを要求管理へ渡す。
+    // コピー形態にかかわらず、押した瞬間に通常ジャンプを予約する。
     const bool hadRequest = jumpRequest_.BufferRemaining() > 0.0f;
-    jumpRequest_.Advance(deltaTime, inputManager_->IsActionPressed("Jump"), inputManager_->IsActionTriggered("Jump"),
-                         player_->IsGrounded() && player_->GetVelocity().y <= 0.0f, player_->IsPinkSlimeMorphed());
-    jumpStatus_ =
-        jumpRequest_.IsCharging()
-            ? "溜め中"
-            : (jumpRequest_.BufferRemaining() > 0.0f ? "入力予約：接地または操作復帰待ち" : "入力待ち／予約期限切れ");
+    const bool jumpPressed = inputManager_->IsActionTriggered("Jump");
+    const bool grounded = player_->IsGrounded() && player_->GetVelocity().y <= 0.0f;
+    jumpRequest_.Advance(deltaTime, /*isJumpHeld=*/false, jumpPressed, grounded, /*canChargeJump=*/false);
+    jumpStatus_ = jumpRequest_.BufferRemaining() > 0.0f ? "入力予約：接地または操作復帰待ち" : "入力待ち／予約期限切れ";
 #ifdef USE_IMGUI
     // ジャンプ入力が押されたフレームだけ、接地と操作許可の状態を記録する。
-    if (inputManager_->IsActionTriggered("Jump")) {
+    if (jumpPressed) {
         DebugConsole::GetInstance()->AddLog(std::string("[Jump] 入力受付 / ") +
                                             (player_->IsGrounded() ? "接地" : "空中") +
                                             (player_->IsControlActive() ? " / 操作有効" : " / 操作制限中"));
@@ -266,28 +263,10 @@ void PlayerMover::Update(float deltaTime) {
         hasAirDashed_ = false;
     }
 
-    // 入力側で判定済みの溜め状態を読み、ピンク形態では溜め量も見た目に反映する。
-    const bool usePinkSlimeJumpAbility = player_->IsPinkSlimeMorphed();
-    isJumpCharging_ = jumpRequest_.IsCharging();
-    jumpChargeTimer_ = jumpRequest_.Charge();
-    player_->SetSlimeJumpCharge(jumpChargeTimer_);
-
-    // 溜め中は空中用の変形をアニメーターに指定する。
-    if (isJumpCharging_) {
-        player_->SetSlimeAnimationMode(PlayerSlimeAnimator::Mode::kJump);
-
-        // ダッシュ中でなければ、溜め中の水平速度を2割に落とす。
-        if (!isDashing_ && !isDashPanelActive) {
-            velocity.x *= 0.2f;
-            velocity.z *= 0.2f;
-        }
-    }
-
-    float chargeRatio = 0.0f;
-
-    // 攻撃の硬直が明けてから予約とジャンプ権を消費し、上向き速度と踏み切り演出をまとめて出す。
-    if (!attackMovement.blocksMovementActions && jumpRequest_.Consume(chargeRatio)) {
-        velocity.y = player_->GetJumpPower() * (usePinkSlimeJumpAbility ? (1.0f + chargeRatio * 0.65f) : 1.0f);
+    // 共通ジャンプでは溜め秒数を使わず、攻撃硬直と接地猶予を満たしたフレームで踏み切る。
+    float unusedChargeSeconds = 0.0f;
+    if (!attackMovement.blocksMovementActions && jumpRequest_.Consume(unusedChargeSeconds)) {
+        velocity.y = player_->GetJumpPower();
         player_->TriggerSlimeJumpTakeoff();
         player_->IncrementJumpCount();
         PlayerJumpEvent jumpEvent;
@@ -297,20 +276,8 @@ void PlayerMover::Update(float deltaTime) {
 #ifdef USE_IMGUI
         DebugConsole::GetInstance()->AddLog("[Jump] ジャンプ実行");
 #endif
-        player_->SetSlimeJumpCharge(0.0f);
-
-        // ピンク形態で専用エフェクトを呼べる場合は、地表に踏み切りのリングを出す。
-        if (usePinkSlimeJumpAbility && MeshEffectManager::GetInstance()) {
-            engine::Vector3 effectPos = GroundEffectLocator::ResolveGroundPosition(player_->GetWorldPosition());
-            effectPos.y += 0.08f;
-            MeshEffectManager::GetInstance()->SpawnEffectAt(
-                "Resources/json/effect/player/copy/pink/effect_pink_slime_launch_kick_ring.json", effectPos, {0.0f, 0.0f, 0.0f},
-                {1.25f, 0.9f, 1.25f});
-        // 専用リングを使わない場合は、共通のジャンプ砂煙を出す。
-        } else {
-            EmitGroundDust("player/base/player_jump_dust", 0.035f);
-        }
-
+        // ジャンプの見た目も形態によらず共通の踏み切りを使う。
+        EmitGroundDust("player/base/player_jump_dust", 0.035f);
 
         // 踏み切り前の水平速度を保ち、足場速度の水平成分だけを0.55倍して空中へ持ち越す。
         platformAirVelocity_ = platformVelocity_ * 0.55f;

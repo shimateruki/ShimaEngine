@@ -728,7 +728,7 @@ void MeshEffectManager::SpawnEffect(const std::string& jsonFilePath, engine::Obj
         }
 
         // 対象の位置に回転済みのオフセットを足して、発生位置を求める。
-        engine::Vector3 finalPos = { basePos.x + rotatedOffset.x, basePos.y + rotatedOffset.y, basePos.z + rotatedOffset.z };
+        engine::Vector3 finalPos = basePos + rotatedOffset;
 
         // プリセットの傾きとひねりを保ち、Y軸回転へ対象の向きを加える。
         engine::Vector3 finalRot = { offsetRot.x, offsetRot.y + targetWorldY, offsetRot.z };

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "CopyAbilitySupport.h"
 
@@ -159,7 +160,7 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
             // 表示倍率2倍を衝突半径へ掛けず、足元の床と重ならない高さから撃つ。
             visual.collisionRadiusIsWorld = true;
             visual.destroyOnSolidCastHit = true;
-            visual.materialType = 18;
+            visual.materialType = engine::MaterialType::kStunBind;
             visual.effectType = 2.0f;
             visual.color = {1.0f, 0.95f, 0.3f, 1.0f};
             visual.emissive = 2.0f;

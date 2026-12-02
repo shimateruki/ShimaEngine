@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "MeshRenderer.h"
 #include "FoliageInteraction.h"
 #include "DirectXCommon.h"
@@ -43,7 +44,7 @@ void MeshRenderer::DrawShadowOnly() {
 
     // Compute実行でルートシグネチャとPSOが変わるため、影描画の状態を復元します。
     common_->SetShadowGraphicsCommand();
-    const bool foliage = materialData_->materialType == 30 || materialData_->materialType == 31;
+    const bool foliage = GetMaterialType() == engine::MaterialType::kAnimatedGrass || GetMaterialType() == engine::MaterialType::kAnimatedFoliage;
     common_->SetShadowPipelineState(foliage);
     // マテリアルと草の通過履歴をGPUへ渡し、材質に応じた影の輪郭を描く。
     auto* commandList = common_->GetDxCommon()->GetCommandList();

@@ -6,7 +6,11 @@
 #include "EditorObjectFactoryRegistry.h"
 #include "BaseScene.h"
 #ifdef USE_IMGUI
+#include "game/editor/CharacterStatusEditor.Csv.h"
 #include "imgui.h"
+#include "SceneManager.h"
+#include <array>
+#include <utility>
 #endif
 #include <algorithm>
 #include <cctype>
@@ -293,6 +297,8 @@ bool Draw(BaseScene* scene, const std::string& type) {
             }
             ImGui::TreePop();
         }
+        changed |= characterStatusEditor::DrawEnemyStatusCsv(scene, *manager);
+
         // 編集中の連続入力が落ち着いた時点で保存する経路を進め、表示側へ結果を返す。
         SavePending();
         ImGui::TextWrapped("%s", statusText.c_str());
@@ -304,7 +310,182 @@ bool Draw(BaseScene* scene, const std::string& type) {
     return false;
 #endif
 }
+std::string GetEnemyLabel(const std::string& type) {
+    // プレビューの表示名を優先し、未登録の場合は配置用の名前を探す。
+    if (const auto* preview = EnemyAttackPreviewRegistry::Find(type)) return preview->displayName;
+    for (const auto& entry : EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kEnemy)) {
+        if (entry.id == type) return entry.displayName;
+    }
+    // 配置レジストリに登録されない敵にも、一覧で使う呼び名を残す。
+    if (type == "Bomb") return "ボム";
+    if (type == "RingBurner") return "リングバーナー";
+    return type;
+}
+
+#ifdef USE_IMGUI
+// 一覧の並べ替えと表示に使う値。編集する実体は選択IDから毎フレーム解決する。
+struct EnemyStatusRow {
+    std::string type;
+    std::string label;
+    float maxHp;
+    float attackPower;
+    float speed;
+};
+
+enum class EnemySortColumn : ImGuiID { kName = 1, kMaxHp, kAttackPower, kSpeed };
+
+std::array<char, 96> enemyStatusSearch{};
+std::string selectedEnemyType;
+// 停止時に編集対象の種類だけを復元後のシーンへ再適用する。
+std::vector<std::string> enemyTypesEditedDuringPlay;
+
+// 表示名かタイプIDの部分一致で絞る。英字の大文字小文字は区別しない。
+std::vector<EnemyStatusRow> BuildEnemyRows(const GameplayStatusManager& manager, const std::string& query) {
+    std::vector<EnemyStatusRow> rows;
+    const auto search = ToLowerAscii(query);
+    for (const auto& type : manager.GetEnemyTypes()) {
+        const auto* status = manager.FindEnemyStatus(type);
+        // 選択した型の設定が取得できる項目だけを一覧に載せる。
+        if (!status) continue;
+        auto label = GetEnemyLabel(type);
+        if (ToLowerAscii(label).find(search) == std::string::npos &&
+            ToLowerAscii(type).find(search) == std::string::npos) continue;
+        rows.push_back({type, std::move(label), status->maxHp, status->attackPower, status->speed});
+    }
+    return rows;
+}
+
+// 同値の場合も順序を安定させ、ソートで選択中の敵が別の行へ切り替わらないようにする。
+void SortEnemyRows(std::vector<EnemyStatusRow>& rows, EnemySortColumn column, bool ascending) {
+    std::sort(rows.begin(), rows.end(), [column, ascending](const auto& a, const auto& b) {
+        int order = 0;
+        switch (column) {
+        case EnemySortColumn::kName:
+            order = a.label.compare(b.label);
+            break;
+        case EnemySortColumn::kMaxHp:
+            order = static_cast<int>(a.maxHp > b.maxHp) - static_cast<int>(a.maxHp < b.maxHp);
+            break;
+        case EnemySortColumn::kAttackPower:
+            order = static_cast<int>(a.attackPower > b.attackPower) - static_cast<int>(a.attackPower < b.attackPower);
+            break;
+        case EnemySortColumn::kSpeed:
+            order = static_cast<int>(a.speed > b.speed) - static_cast<int>(a.speed < b.speed);
+            break;
+        }
+        // 同値はIDの昇順にして、逆順へ切り替えた場合も同値の行は動かさない。
+        return order == 0 ? a.type < b.type : (ascending ? order < 0 : order > 0);
+    });
+}
+
+void DrawEnemyRows(std::vector<EnemyStatusRow>& rows) {
+    const auto flags = ImGuiTableFlags_Sortable | ImGuiTableFlags_RowBg |
+        ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerH;
+    // 詳細欄を下に置くため、一覧の高さを見出しとおよそ7行に収める。
+    if (!ImGui::BeginTable("EnemyStatusList", 4, flags, {0, ImGui::GetTextLineHeightWithSpacing() * 8})) return;
+    ImGui::TableSetupColumn("敵タイプ", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthStretch,
+                            2.0f, static_cast<ImGuiID>(EnemySortColumn::kName));
+    ImGui::TableSetupColumn("最大HP", ImGuiTableColumnFlags_WidthStretch, 1.0f, static_cast<ImGuiID>(EnemySortColumn::kMaxHp));
+    ImGui::TableSetupColumn("攻撃倍率", ImGuiTableColumnFlags_WidthStretch, 1.0f, static_cast<ImGuiID>(EnemySortColumn::kAttackPower));
+    ImGui::TableSetupColumn("速度", ImGuiTableColumnFlags_WidthStretch, 1.0f, static_cast<ImGuiID>(EnemySortColumn::kSpeed));
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableHeadersRow();
+
+    // 調整で数値が動くため、ソート指定に従って毎フレーム表示用の行を並べる。
+    if (auto* sort = ImGui::TableGetSortSpecs(); sort && sort->SpecsCount > 0) {
+        const auto& spec = sort->Specs[0];
+        SortEnemyRows(rows, static_cast<EnemySortColumn>(spec.ColumnUserID), spec.SortDirection == ImGuiSortDirection_Ascending);
+        sort->SpecsDirty = false;
+    }
+
+    for (const auto& row : rows) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::PushID(row.type.c_str());
+        // ソート・絞り込み後にも同じタイプを選べるよう、表示位置ではなくタイプIDを保持する。
+        if (ImGui::Selectable(row.label.c_str(), selectedEnemyType == row.type, ImGuiSelectableFlags_SpanAllColumns))
+            selectedEnemyType = row.type;
+        // 狭いInspectorで名前が切れても、カーソルを合わせれば名前とIDを確認できる。
+        ImGui::SetItemTooltip("%s (%s)", row.label.c_str(), row.type.c_str());
+        ImGui::PopID();
+
+        ImGui::TableSetColumnIndex(1);
+        ImGui::Text("%.4g", row.maxHp);
+        ImGui::TableSetColumnIndex(2);
+        ImGui::Text("%.4g", row.attackPower);
+        ImGui::TableSetColumnIndex(3);
+        ImGui::Text("%.4g", row.speed);
+    }
+    ImGui::EndTable();
+}
+
+// 確定した編集値を現在のステージに当て、停止後は同じ種類の設定だけを再適用する。
+void ApplyEnemyListEdit(BaseScene* scene, GameplayStatusManager& manager, const std::string& type, bool playing) {
+    manager.MarkDirty(type);
+    const auto count = characterStatusEditor::Apply(scene, type);
+    statusText = "配置済みの対象へ反映 " + std::to_string(count) + " 体";
+    // 編集モードの更新は次回のスナップショットに入る。Play中に変更した種類だけを記録する。
+    if (playing && std::find(enemyTypesEditedDuringPlay.begin(), enemyTypesEditedDuringPlay.end(), type) == enemyTypesEditedDuringPlay.end())
+        enemyTypesEditedDuringPlay.push_back(type);
+}
+
+#endif
 } // namespace
+
+#ifdef USE_IMGUI
+void characterStatusEditor::DrawEnemyList(BaseScene* scene) {
+    auto& manager = *GameplayStatusManager::GetInstance();
+    // 欄を閉じた場合でも、離したドラッグで残った保存要求を処理できるようにする。
+    if (!ImGui::CollapsingHeader("敵ステータス調整")) {
+        SavePending();
+        return;
+    }
+    manager.Initialize();
+    ImGui::PushID("EnemyStatusAdjustment");
+    ImGui::InputTextWithHint("検索", "敵名またはタイプID", enemyStatusSearch.data(), enemyStatusSearch.size());
+    auto rows = BuildEnemyRows(manager, enemyStatusSearch.data());
+    // 一致する敵がない間は一覧の高さを取らず、検索結果だけを伝える。
+    if (rows.empty()) {
+        ImGui::TextDisabled("該当する敵タイプがありません。");
+    } else {
+        DrawEnemyRows(rows);
+    }
+
+    // 絞り込みで対象が一覧から消えた場合は編集欄も隠し、見えていない種類への書き込みを防ぐ。
+    const auto selected = std::find_if(rows.begin(), rows.end(), [](const auto& row) { return row.type == selectedEnemyType; });
+    if (selected != rows.end()) {
+        auto* status = manager.FindMutableEnemyStatus(selected->type);
+        // 編集値は管理データに直接書くため、対象の設定を取得できたときだけ詳細を出す。
+        if (status) {
+            ImGui::Separator();
+            ImGui::TextWrapped("%s (%s)", selected->label.c_str(), selected->type.c_str());
+            ImGui::TextDisabled("この種類の敵すべてに反映");
+            // モデル候補は詳細欄を初めて開いたときに取得する。
+            if (!modelListReady) RefreshCharacterModelList();
+            // タイプIDで操作IDを分け、選び直した後に前の入力状態を引き継がない。
+            if (DrawStatusEditor(*status, selected->type.c_str())) {
+                const auto* scenes = SceneManager::GetInstance();
+                ApplyEnemyListEdit(scene, manager, selected->type, scenes && scenes->IsPlaying());
+            }
+        }
+    }
+    // 候補が存在する場合にだけ、選択で詳細が開くことを案内する。
+    else if (!rows.empty()) {
+        ImGui::TextDisabled("一覧から調整する敵を1種類選んでください。");
+    }
+    SavePending();
+    ImGui::TextWrapped("%s", statusText.c_str());
+    ImGui::PopID();
+}
+
+void characterStatusEditor::FinishEnemyListPlayEdits(BaseScene* restoredScene) {
+    // 別Sceneを再ロードするときは現在の管理値を生成時に読む。既存シーンが復元された場合だけ再適用する。
+    if (restoredScene) {
+        for (const auto& type : enemyTypesEditedDuringPlay) Apply(restoredScene, type);
+    }
+    enemyTypesEditedDuringPlay.clear();
+}
+#endif
 
 std::int32_t characterStatusEditor::Apply(BaseScene* scene, const std::string& type) {
     // 配置済みの対象を更新する処理なので、シーンがない場合は反映件数ゼロを返します。
@@ -344,11 +525,7 @@ void characterStatusEditor::Register() {
             for (const auto& type : manager->GetEnemyTypes()) {
                 // 攻撃確認ですでに登録された種類は、基本値だけの枠として重複追加しない。
                 if (std::any_of(targets.begin(), targets.end(), [&](const auto& t) { return t.type == type; })) continue;
-                std::string label = type == "Bomb" ? "ボム" : type == "RingBurner" ? "リングバーナー" : type;
-                for (const auto& entry : EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kEnemy))
-                    // 生成器に同じ種類の ID が登録されていれば、その表示名を優先する。
-                    if (entry.id == type) label = entry.displayName;
-                targets.push_back({type, label + "（基本ステータス）"});
+                targets.push_back({type, GetEnemyLabel(type) + "（基本ステータス）"});
             }
             return targets;
         }, Draw, SavePending

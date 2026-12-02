@@ -1,0 +1,160 @@
+{
+  "asset": {
+    "generator": "CG2 Intro expression mesh",
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1,
+        2
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Slime",
+      "rotation": [
+        -0.70710688829422,
+        0,
+        0,
+        0.7071066498756409
+      ],
+      "scale": [
+        100,
+        99.99999237060547,
+        99.99999237060547
+      ]
+    },
+    {
+      "children": [
+        0
+      ],
+      "name": "RootNode"
+    },
+    {
+      "mesh": 0,
+      "name": "SlimeIntro_surprised"
+    }
+  ],
+  "materials": [
+    {
+      "alphaCutoff": 0.4151618182659149,
+      "alphaMode": "MASK",
+      "doubleSided": true,
+      "name": "Slime",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6000000238418579
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "SlimeIntro_surprised",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "name": "Slime_intro_surprised",
+      "uri": "Slime_intro_surprised.png"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 696,
+      "type": "VEC3",
+      "min": [
+        -0.5154838562011719,
+        -0.005467218346893787,
+        -0.5132371783256531
+      ],
+      "max": [
+        0.5119686722755432,
+        0.7366077899932861,
+        0.5145934820175171
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 696,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 696,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 3510,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 8352,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8352,
+      "byteLength": 8352,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 16704,
+      "byteLength": 5568,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 22272,
+      "byteLength": 7020,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 29292,
+      "uri": "slime_intro_face.bin"
+    }
+  ]
+}

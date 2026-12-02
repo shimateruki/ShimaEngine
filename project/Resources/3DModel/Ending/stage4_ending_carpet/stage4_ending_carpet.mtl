@@ -1,0 +1,53 @@
+newmtl VelvetShade
+Ka 0.49 0.048 0.1
+Kd 0.49 0.048 0.1
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Red
+Ka 0.77 0.105 0.16
+Kd 0.77 0.105 0.16
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Velvet
+Ka 0.68 0.074 0.13
+Kd 0.68 0.074 0.13
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Amber
+Ka 0.69 0.43 0.16
+Kd 0.69 0.43 0.16
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.31
+d 1
+illum 2
+
+newmtl Cord
+Ka 0.98 0.78 0.41
+Kd 0.98 0.78 0.41
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.31
+d 1
+illum 2
+
+newmtl Gold
+Ka 0.94 0.67 0.26
+Kd 0.94 0.67 0.26
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.31
+d 1
+illum 2

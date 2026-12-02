@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EnemyRingBurner.h"
 #include "engine/editor/properties/ObjectPropertyDefinition.h"
@@ -295,7 +296,7 @@ void EnemyRingBurner::Initialize(engine::Object3DCommon* common, const std::stri
     properties.Parameter("発射前の予告時間", "shakeDuration", &Parameter::shakeDuration, 0.45f, 1.4f);
 
     SetStatic(false);
-    SetMaterialType(0);
+    SetMaterialType(engine::MaterialType::kStandard);
     SetMetallic(0.72f);
     SetRoughness(0.24f);
     SetColor({1.0f, 1.0f, 1.0f, 1.0f});

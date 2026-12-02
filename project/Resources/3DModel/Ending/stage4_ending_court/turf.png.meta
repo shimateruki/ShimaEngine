@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "09e8b7de4ecbab6d61f68238c5772561",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_court/turf.png",
+  "version": 1
+}

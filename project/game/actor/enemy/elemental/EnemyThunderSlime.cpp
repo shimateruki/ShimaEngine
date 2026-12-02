@@ -208,12 +208,6 @@ void EnemyThunderSlime::UpdateWildBehavior(float deltaTime, engine::Vector3& vel
 
 void EnemyThunderSlime::UpdateCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction,
                                              float distance) {
-    // 近距離放電・中距離落雷・追跡・巡回を射程と待機時間で振り分ける。
-    const EnemyAttackDefinition& attack = GetAttackDefinition(kShockAttackId);
-    const EnemyAttackDefinition& lineAttack = GetAttackDefinition(kWildLineAttackId);
-    const bool forceShockPreview = debugPreviewAttackId_ == kShockAttackId;
-    const bool forceLinePreview = debugPreviewAttackId_ == kWildLineAttackId;
-
     // 放電を溜めていないときに気付き演出が始まれば、向きだけ合わせて今回の攻撃選択を中止する。
     if (!isCharging_ && UpdateNoticeReaction(deltaTime, distance, GetDetectionRange(), direction)) {
         velocity.x = 0.0f;
@@ -225,9 +219,24 @@ void EnemyThunderSlime::UpdateCombatBehavior(float deltaTime, engine::Vector3& v
     // 放電を溜めている間は、新しい行動を選ばず同じ攻撃を進める。
     if (isCharging_) {
         UpdateCloseRangeShock(deltaTime, direction);
+        return;
+    }
+
+    // 放電を継続していない場合は、現在の距離から次の行動を選ぶ。
+    UpdateIdleCombatBehavior(deltaTime, velocity, direction, distance);
+}
+
+void EnemyThunderSlime::UpdateIdleCombatBehavior(float deltaTime, engine::Vector3& velocity,
+                                                 const engine::Vector3& direction, float distance) {
+    // 近距離放電・中距離落雷・追跡・巡回を射程と待機時間で振り分ける。
+    const EnemyAttackDefinition& attack = GetAttackDefinition(kShockAttackId);
+    const EnemyAttackDefinition& lineAttack = GetAttackDefinition(kWildLineAttackId);
+    const bool forceShockPreview = debugPreviewAttackId_ == kShockAttackId;
+    const bool forceLinePreview = debugPreviewAttackId_ == kWildLineAttackId;
+
     // 落雷専用のプレビューを除き、放電の最小・最大射程内で再使用可能なら近距離放電を選ぶ。
-    } else if (!forceLinePreview && distance >= attack.minRange && distance <= attack.maxRange &&
-               attackCooldown_ <= 0.0f) {
+    if (!forceLinePreview && distance >= attack.minRange && distance <= attack.maxRange &&
+        attackCooldown_ <= 0.0f) {
         lastShockDirection_ = direction;
         StartCloseRangeShock();
     // 放電専用のプレビューを除き、落雷の射程内で再使用可能なら連続落雷を選ぶ。
@@ -322,7 +331,7 @@ void EnemyThunderSlime::StartWildLightning(const engine::Vector3& direction) {
 }
 
 void EnemyThunderSlime::UpdateWildLightning(float deltaTime) {
-    // 溜め中は全着弾点を予告し、放出後は未発生の地点だけを順番に残す。
+    // 進行中の連続落雷だけ時計を進め、現在の段階に処理を渡す。
     // 落雷を開始していない場合は、予定時刻も発生地点も進めない。
     if (wildLightningState_ == WildLightningState::kIdle) {
         return;
@@ -333,34 +342,43 @@ void EnemyThunderSlime::UpdateWildLightning(float deltaTime) {
     wildLightningTimer_ -= deltaTime;
     wildLightningEffectTimer_ -= deltaTime;
 
-    // 溜め中は全着弾点の円を表示し、着弾を開始する条件だけを判定する。
+    // 溜めが完了して状態が変わっても、同じ更新では着弾を出さない。
     if (wildLightningState_ == WildLightningState::kCharging) {
-        const float windupDuration = (std::max)(0.01f, attack.windupDuration);
-        const float progress = 1.0f - std::clamp(wildLightningTimer_ / windupDuration, 0.0f, 1.0f);
-        ShowAttackTelegraphImpactAreas(wildStrikePositions_.data(), wildStrikePositions_.size(), attack.radius,
-                                       progress, {1.0f, 0.94f, 0.16f, 0.84f});
-        // 攻撃設定の溜め素材を優先し、完了が近づくほど発生間隔を詰める。
-        // 粒子の残り時間が切れたら、溜めの進み具合で次回の発生間隔を設定する。
-        if (wildLightningEffectTimer_ <= 0.0f) {
-            EmitLineChargeEffect(attack.windupVfx.empty() ? kLineChargePreset : attack.windupVfx.c_str(), progress);
-            wildLightningEffectTimer_ = 0.072f - progress * 0.030f;
-        }
+        UpdateWildLightningCharge(attack);
+    } else {
+        // 着弾段階では、溜めで確定した地点を予定時刻の順に処理する。
+        UpdateWildLightningStrikes(attack);
+    }
+}
 
-        // 落雷に近い時刻で全地点の予告を一度だけ強調する。
-        if (!chargeWarningTriggered_ && wildLightningTimer_ <= attack.warningLeadTime) {
-            TriggerAttackTelegraphCue({0.92f, 0.98f, 0.20f, 1.0f});
-            chargeWarningTriggered_ = true;
-        }
-
-        // 溜めの最後に状態だけ切り替え、次の更新で最初の着弾を出す。
-        if (wildLightningTimer_ <= 0.0f) {
-            wildLightningState_ = WildLightningState::kStriking;
-            wildLightningTimer_ = 0.0f;
-        }
-
-        return;
+void EnemyThunderSlime::UpdateWildLightningCharge(const EnemyAttackDefinition& attack) {
+    // 全着弾点の予告を更新し、時計が尽きたら次のフレームから着弾できる状態にする。
+    const float windupDuration = (std::max)(0.01f, attack.windupDuration);
+    const float progress = 1.0f - std::clamp(wildLightningTimer_ / windupDuration, 0.0f, 1.0f);
+    ShowAttackTelegraphImpactAreas(wildStrikePositions_.data(), wildStrikePositions_.size(), attack.radius,
+                                   progress, {1.0f, 0.94f, 0.16f, 0.84f});
+    // 攻撃設定の溜め素材を優先し、完了が近づくほど発生間隔を詰める。
+    // 粒子の残り時間が切れたら、溜めの進み具合で次回の発生間隔を設定する。
+    if (wildLightningEffectTimer_ <= 0.0f) {
+        EmitLineChargeEffect(attack.windupVfx.empty() ? kLineChargePreset : attack.windupVfx.c_str(), progress);
+        wildLightningEffectTimer_ = 0.072f - progress * 0.030f;
     }
 
+    // 落雷に近い時刻で全地点の予告を一度だけ強調する。
+    if (!chargeWarningTriggered_ && wildLightningTimer_ <= attack.warningLeadTime) {
+        TriggerAttackTelegraphCue({0.92f, 0.98f, 0.20f, 1.0f});
+        chargeWarningTriggered_ = true;
+    }
+
+    // 溜めの最後に状態だけ切り替え、次の更新で最初の着弾を出す。
+    if (wildLightningTimer_ <= 0.0f) {
+        wildLightningState_ = WildLightningState::kStriking;
+        wildLightningTimer_ = 0.0f;
+    }
+}
+
+void EnemyThunderSlime::UpdateWildLightningStrikes(const EnemyAttackDefinition& attack) {
+    // 予定を過ぎた地点へ順に落雷させ、最後の着弾で予兆と命中履歴を片付ける。
     // 複数の予定時刻を跨いだときも、用意した着弾先を飛ばさず処理する。
     while (wildLightningTimer_ <= 0.0f && wildStrikeIndex_ < static_cast<std::int32_t>(wildStrikePositions_.size())) {
         SpawnWildLightningStrike(wildStrikePositions_[wildStrikeIndex_]);

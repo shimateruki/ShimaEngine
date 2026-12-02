@@ -23,7 +23,7 @@ std::unique_ptr<engine::Object3D> EnemyPrismSlime::CreatePrismSpikeObject(std::i
     spike->SetColliderType(engine::ColliderType::kNone);
     spike->SetCollisionAttribute(0);
     spike->SetCollisionMask(0);
-    spike->SetMaterialType(kPrismCrystalMaterialType);
+    spike->SetMaterialType(engine::MaterialType::kPrismCrystal);
 
     // 連番で色を変える。反射と発光は棘・晶槍で揃える。
     constexpr std::array<engine::Vector4, 3> kCrystalTints = {

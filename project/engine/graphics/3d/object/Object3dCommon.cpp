@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "Object3DCommon.h"
 #include "engine/graphics/3d/material/SpecialMaterialPipelines.h"
@@ -144,12 +145,12 @@ void engine::Object3DCommon::SetPipelineState(BlendMode blendMode) {
     commandList->SetPipelineState(graphicsPipelineStates_[static_cast<size_t>(blendMode)].Get());
 }
 
-void engine::Object3DCommon::SetMaterialPipelineState(BlendMode blendMode, std::int32_t materialType, const std::string& shaderMaterialId) {
+void engine::Object3DCommon::SetMaterialPipelineState(BlendMode blendMode, engine::MaterialType materialType, const std::string& shaderMaterialId) {
     // 合成方式の番号が定義範囲を外れた場合は、配列を引く前に通常合成へ揃える。
     if (blendMode < BlendMode::kNone || blendMode >= BlendMode::kCount)
         blendMode = BlendMode::kNormal;
     // 通常材質でシェーダーのIDが指定されたときは、台帳から個別の描画設定を探す。
-    if (materialType == 0 && !shaderMaterialId.empty()) {
+    if (materialType == MaterialType::kStandard && !shaderMaterialId.empty()) {
         const auto* definition = ShaderMaterialRegistry::Instance().Find(shaderMaterialId);
         // 台帳で定義が見つかった場合は、そのピクセルシェーダーを使うPSOを調べる。
         if (definition) {
@@ -179,12 +180,12 @@ void engine::Object3DCommon::SetMaterialPipelineState(BlendMode blendMode, std::
     const wchar_t* shaderPath = nullptr;
     std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, static_cast<size_t>(BlendMode::kCount)>* states = nullptr;
 
-    // 材質番号24のダッシュパネルは、専用ピクセルシェーダーを使う。
-    if (materialType == 24) {
+    // ダッシュパネルは、専用ピクセルシェーダーを使う。
+    if (materialType == MaterialType::kDashPanel) {
         shaderPath = L"Resources/shader/object3d/Object3d.DashPanel.PS.hlsl";
         states = &dashPanelPipelineStates_;
     // 材質番号28のデカールも、専用ピクセルシェーダーを使う。
-    } else if (materialType == 28) {
+    } else if (materialType == MaterialType::kDecal) {
         shaderPath = L"Resources/shader/object3d/Object3d.Decal.PS.hlsl";
         states = &decalPipelineStates_;
     }

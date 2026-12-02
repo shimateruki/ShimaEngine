@@ -48,11 +48,11 @@ class GoalClearPlayerAnimator {
         baseScale_ = player_->GetScale();
         baseRotation_ = player_->GetRotation();
         // 通常の姿勢安定化後にも空中で取った高さは残るため、足元だけを地面へなじませる。
-        modelBottom_ = player_->GetModel() ? player_->GetModel()->GetLocalAabbMin().y : -0.5f;
+        const float modelBottom = player_->GetModel() ? player_->GetModel()->GetLocalAabbMin().y : -0.5f;
         const auto world = player_->GetWorldPosition();
-        const float footY = world.y + modelBottom_ * baseScale_.y;
+        const float footY = world.y + modelBottom * baseScale_.y;
         auto grounded = world;
-        grounded.y = combatGroundQuery::FindGroundPoint(world, player_, {1.0f, 33.0f}, footY).y - modelBottom_ * baseScale_.y;
+        grounded.y = combatGroundQuery::FindGroundPoint(world, player_, {1.0f, 33.0f}, footY).y - modelBottom * baseScale_.y;
         // 親がある場合は、求めた接地位置を Player の SetTranslate() が使う親ローカル座標に戻す。
         if (player_->GetParent()) grounded = engine::Math::Transform(grounded, engine::Math::Inverse(player_->GetParent()->GetWorldMatrix()));
         basePosition_ = grounded;
@@ -68,7 +68,6 @@ class GoalClearPlayerAnimator {
         const float faceYaw = std::atan2(desiredForward.x, desiredForward.z);
         baseRotation_.y = NormalizeYaw(faceYaw + player_->GetVisualYawOffset());
         moveForward_ = desiredForward;
-        moveRight_ = RightFromForward(moveForward_);
 
         player_->SetRotation(baseRotation_);
         isActive_ = true;
@@ -84,7 +83,6 @@ class GoalClearPlayerAnimator {
         baseScale_ = {1.0f, 1.0f, 1.0f};
         baseRotation_ = {};
         moveForward_ = {0.0f, 0.0f, 1.0f};
-        moveRight_ = {1.0f, 0.0f, 0.0f};
     }
 
     // 中断時に保存済みの開始姿勢をモデルへ戻し、ワールド行列まで更新します。
@@ -111,29 +109,9 @@ class GoalClearPlayerAnimator {
         }
     }
 
-    // 演出開始からの絶対時刻で姿勢を評価します。シークしても前フレームには依存しません。
-    void Update(float time) {
-        // 相対トラックの開始前にだけ、取得高度から接地位置へ滑らかに下ろす。
-        if (!player_ || !isActive_ || time >= tuning_.crownLandTime) {
-            return;
-        }
+    // 空中取得の姿勢から、相対トラックの基準となる床までのローカル高低差。
+    float GetGroundingOffset() const { return restorePosition_.y - basePosition_.y; }
 
-        const float settle = animationInterpolation::ApplyEasing(
-            time / (std::max)(0.05f, tuning_.settleDuration), animationInterpolation::EasingType::kSmootherStep);
-        const float breathe = std::sin(time * 3.8f) * 0.5f + 0.5f;
-        const engine::Vector3 scale = {baseScale_.x * (1.0f + breathe * 0.012f),
-            baseScale_.y * (1.0f - breathe * 0.009f), baseScale_.z * (1.0f + breathe * 0.012f)};
-        auto position = basePosition_;
-        position.y += (restorePosition_.y - basePosition_.y) * (1.0f - settle);
-        position.y += modelBottom_ * (baseScale_.y - scale.y);
-        player_->SetTranslate(position);
-        player_->SetRotation(baseRotation_);
-        player_->SetScale(scale);
-        player_->UpdateLocalMatrix();
-        player_->UpdateWorldMatrix();
-    }
-
-    // 次の姿勢評価に使うタイミングと形状の設定を差し替える。
     void SetTuning(const Tuning& tuning) { tuning_ = tuning; }
 
     const Tuning& GetTuning() const { return tuning_; }
@@ -143,20 +121,11 @@ class GoalClearPlayerAnimator {
 
     bool IsActive() const { return isActive_; }
 
-    bool WasControlActive() const { return savedControlActive_; }
-
     const engine::Vector3& GetBasePosition() const { return basePosition_; }
 
     const engine::Vector3& GetBaseScale() const { return baseScale_; }
 
-    const engine::Vector3& GetBaseRotation() const { return baseRotation_; }
-
-    // 直近に反映した姿勢の位置を親ローカル座標で返す。
-
-
     const engine::Vector3& GetMoveForward() const { return moveForward_; }
-
-    const engine::Vector3& GetMoveRight() const { return moveRight_; }
 
   private:
     static constexpr float kPi = std::numbers::pi_v<float>;
@@ -185,9 +154,6 @@ class GoalClearPlayerAnimator {
         return {result.x / length, 0.0f, result.z / length};
     }
 
-    // 水平な前方を 90 度回し、ジャンプの横弧を作る右方向を求める。
-    static engine::Vector3 RightFromForward(const engine::Vector3& forward) { return {forward.z, 0.0f, -forward.x}; }
-
   private:
     Player* player_ = nullptr;
     Tuning tuning_{};
@@ -196,12 +162,10 @@ class GoalClearPlayerAnimator {
     bool savedControlActive_ = true;
 
     engine::Vector3 restorePosition_{}, restoreRotation_{};
-    float modelBottom_ = -0.5f;
     engine::Vector3 basePosition_{};
     engine::Vector3 baseScale_ = {1.0f, 1.0f, 1.0f};
     engine::Vector3 baseRotation_{};
 
 
     engine::Vector3 moveForward_ = {0.0f, 0.0f, 1.0f};
-    engine::Vector3 moveRight_ = {1.0f, 0.0f, 0.0f};
 };

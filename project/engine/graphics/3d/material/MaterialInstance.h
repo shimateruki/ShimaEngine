@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 
 #include "engine/utility/math/Math.h"
@@ -18,7 +19,7 @@ struct MaterialInstanceData {
 
     engine::Vector4 color = engine::colors::kWhite;
     std::int32_t blendMode = 1;
-    std::int32_t materialType = 0;
+    engine::MaterialType materialType = engine::MaterialType::kStandard;
     // 通常シェーダー用材質の保存ID。使用時は互換用の整数材質番号を0にする。
     std::string shaderMaterialId;
     float metallic = 0.0f;

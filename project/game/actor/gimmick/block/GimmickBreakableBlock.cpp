@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "GimmickBreakableBlock.h"
 #include "ObjectPropertyDefinition.h"
@@ -19,7 +20,7 @@ void GimmickBreakableBlock::Initialize(engine::Object3DCommon* common, const std
         SetEnableNormalMap(true);
         SetNormalMap("Resources/3DModel/Stages/bomb_break_block/bomb_break_block_normal.png");
         SetOrmMap("Resources/3DModel/Stages/bomb_break_block/bomb_break_block_orm.png");
-        SetMaterialType(0);
+        SetMaterialType(engine::MaterialType::kStandard);
         SetColor({1.0f, 1.0f, 1.0f, 1.0f});
         SetMetallic(0.0f);
         SetRoughness(0.72f);
@@ -138,7 +139,7 @@ void GimmickBreakableBlock::Break() {
     engine::Vector3 myPos = GetWorldPosition();
 
     // 屈折マテリアルのガラスは、炎を残さず透明破片と短い閃光で割れた瞬間を見せる。
-    if (GetMaterialType() == 10 || GetModelName() == "Stages/star_garden_glass_panel") {
+    if (GetMaterialType() == engine::MaterialType::kThickIce || GetModelName() == "Stages/star_garden_glass_panel") {
         const bool isGiantGate = GetModelName() == "Stages/star_garden_giant_gate";
 
         // 巨大な門だけは破片の着地高さをモデルの下端に合わせます。

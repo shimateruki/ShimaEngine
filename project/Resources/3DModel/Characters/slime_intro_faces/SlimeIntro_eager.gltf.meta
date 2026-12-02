@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "ac6df7133fbcfa50d0ba338213b3b9c4",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/SlimeIntro_eager.gltf",
+  "version": 1
+}

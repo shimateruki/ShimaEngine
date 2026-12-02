@@ -1,5 +1,6 @@
 ﻿#include "BuiltInCreatePresetRegistry.h"
 
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EditorObjectFactoryRegistry.h"
 #include "Object3D.h"
@@ -453,7 +454,7 @@ std::unique_ptr<engine::Object3D> CreateSpriteCardPreset(engine::Object3DCommon*
     object->SetScale({ 1.8f, 1.8f, 1.0f });
     object->SetTexture("Resources/sprite/common/white.png");
     object->SetBlendMode(BlendMode::kNormal);
-    object->SetMaterialType(0);
+    object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
     object->SetEnableLighting(false);
     object->SetEnableEnvMap(false);

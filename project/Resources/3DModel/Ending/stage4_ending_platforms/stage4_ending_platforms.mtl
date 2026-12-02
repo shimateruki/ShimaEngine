@@ -1,0 +1,44 @@
+newmtl RoughStone
+Ka 0.65 0.55 0.49
+Kd 0.65 0.55 0.49
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Ivory
+Ka 0.97 0.88 0.69
+Kd 0.97 0.88 0.69
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2
+
+newmtl Amber
+Ka 0.69 0.43 0.16
+Kd 0.69 0.43 0.16
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.31
+d 1
+illum 2
+
+newmtl Gold
+Ka 0.94 0.67 0.26
+Kd 0.94 0.67 0.26
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.31
+d 1
+illum 2
+
+newmtl Bronze
+Ka 0.34 0.25 0.19
+Kd 0.34 0.25 0.19
+Ks 0.070 0.064 0.056
+Ns 21
+Pr 0.85
+d 1
+illum 2

@@ -1,0 +1,64 @@
+newmtl Bark
+Ka 0.806 0.6944 0.5642
+Kd 1.3 1.12 0.91
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+map_Kd bark.png
+
+newmtl BarkDark
+Ka 0.6882 0.5456 0.42779999999999996
+Kd 1.11 0.88 0.69
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+map_Kd bark.png
+
+newmtl CanopyDeep
+Ka 0.1736 0.31 0.1364
+Kd 0.28 0.5 0.22
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+
+newmtl CanopyMid
+Ka 0.24180000000000001 0.3968 0.1736
+Kd 0.39 0.64 0.28
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+
+newmtl CanopyLight
+Ka 0.3472 0.46499999999999997 0.21080000000000002
+Kd 0.56 0.75 0.34
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+
+newmtl CanopyWarm
+Ka 0.42160000000000003 0.527 0.2356
+Kd 0.68 0.85 0.38
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2
+
+newmtl CanopyTip
+Ka 0.4526 0.5332 0.2852
+Kd 0.73 0.86 0.46
+Ks .042 .046 .032
+Ns 14
+Pr .91
+d 1
+illum 2

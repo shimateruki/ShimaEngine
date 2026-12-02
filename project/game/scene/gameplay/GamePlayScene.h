@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/ui/PlayerHealthHud.h"
 #pragma once
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include "game/system/scene/ObjectManager.h"
 #include "Player.h"
 #include "game/ui/CopyStyleHud.h"
+#include "game/ui/SkipConfirmationOverlay.h"
 #include <array>
 #include <memory>
 #include <optional>
@@ -84,6 +86,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     /// <summary>経過秒を受け取り、優先度順に演出・ポーズを処理した後、通常プレイを更新する。</summary>
     void Update(float deltaTime) override;
+    bool WantsMouseLook() const override;
+    void FixedUpdate(float fixedDeltaTime) override;
 
     /// <summary>経過秒に合わせて通常HUD、残機喪失、疾走線、セーブ通知の表示を進める。</summary>
     void UpdateUi(float deltaTime);
@@ -249,6 +253,10 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     /// <summary>残機減少演出の画面オーバーレイを隠す。</summary>
     void HideLifeLostPresentationOverlay();
 
+  protected:
+    // エンディングの自由移動で、ポスト効果・移動・粒子・衝突を進める。
+    void UpdateFreeRoamScene(float deltaTime);
+
   private:
 #ifdef USE_IMGUI
     friend struct goalPresentationRuntimeProbe::Access;
@@ -320,7 +328,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
         // 演出中に差し替える前のプレイヤー表示設定。
         std::string playerModel;
         engine::Vector4 playerColor{};
-        std::int32_t playerMaterial = 25;
+        engine::MaterialType playerMaterial = engine::MaterialType::kSlimeSoft;
         bool landed = false;
         float playerYaw = 0.0f;
 
@@ -456,6 +464,9 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
         engine::Vector3 position;
         float yawRadians;
         std::string label;
+        std::optional<std::string> checkpointName; // 通常のデバッグ移動では空。開始時は復活情報にも記録する。
+        bool checkpointIsFlag = false;
+        bool preserveRespawn = false; // 再生中のチェックポイント移動では、現在の復活先を保持する。
     };
 
     // 能力呼び出しに必要な実敵インスタンスを、デバッグ変身中だけ所有します。
@@ -546,6 +557,12 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     // --- ステージ開始時のゲート登場演出 ---
     // pending/active/completedを分け、初期化待ちと再実行防止を管理する。
+    // ステージ3にだけ用意する。確認中は通常更新と固定更新をともに停止する。
+    std::unique_ptr<SkipConfirmationOverlay> movieSkip_;
+    bool exitGateMovieActive_ = false;
+    bool CanSkipMovie() const;
+    bool UpdateMovieSkip();
+    void CompleteSkippedMovie();
     bool stageEntryPresentationActive_ = false;
     bool stageEntryPresentationPending_ = true;
     bool stageEntryPresentationCompleted_ = false;
@@ -618,33 +635,17 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     GoalPresentationState goalPresentationState_ = GoalPresentationState::kInactive;
 
     // 再生中は演出時刻へ同期し、終了後もリザルトの表示を進める秒時計。
-    engine::Timer goalPresentationTimer_;
+    engine::Timer goalPresentationTimer_; // タイムラインの外で結果表示だけを進める秒数。
+    engine::TimerView goalTimelineClock_; // 通常取得では再生器、直接リザルトでは結果用時計を指す共通の秒数参照。
 
     // 星・画面演出の発生間隔と、待機中の王冠演出を管理する。
     float goalStarEmitTimer_ = 0.0f;
     float goalBurstEmitTimer_ = 0.0f;
-    float goalCrownIdleTime_ = 0.0f;
-    float goalCrownSparkleTimer_ = 0.0f;
-    size_t goalCrownSparklePatternIndex_ = 0;
 
-    // 演出開始前のプレイヤー・王冠の姿勢を保持し、終了時に復元する。
-    engine::Vector3 goalCrownPosition_ = engine::Vector3::kZero;
+
+    // プレイヤーの接地位置と、相対トラックの前方向。
     engine::Vector3 goalPlayerBasePosition_ = engine::Vector3::kZero;
-    engine::Vector3 goalPlayerBaseScale_ = {1.0f, 1.0f, 1.0f};
-    engine::Vector3 goalPlayerBaseRotation_ = engine::Vector3::kZero;
-    engine::Vector3 goalPlayerPosePosition_ = engine::Vector3::kZero;
     engine::Vector3 goalMoveForward_ = {0.0f, 0.0f, 1.0f};
-    engine::Vector3 goalMoveRight_ = {1.0f, 0.0f, 0.0f};
-    engine::Vector3 goalCrownBasePosition_ = engine::Vector3::kZero;
-    // 配置時の姿と装着後の寸法を分離し、親付きの王冠もワールド空間で運ぶ。
-    engine::Vector3 goalCrownStartWorldPosition_{};
-    engine::Vector3 goalCrownWearScale_ = {1.0f, 1.0f, 1.0f};
-    std::string goalCrownIdleEffect1_, goalCrownIdleEffect2_;
-    bool goalCrownBaseEnvMap_ = false;
-    float goalCrownBaseEnvIntensity_ = 1.0f, goalCrownBaseRoughness_ = 0.3f;
-    engine::Vector3 goalCrownBaseScale_ = {1.0f, 1.0f, 1.0f};
-    engine::Vector3 goalCrownBaseRotation_ = engine::Vector3::kZero;
-
 
     // 通常・王冠注視・着地・ジャンプ・結果表示の各カメラ構図。
     engine::Vector3 goalCameraGameplayEye_ = engine::Vector3::kZero;
@@ -656,7 +657,6 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     float goalDefeatResultBars_ = 0.0f; // ステージ3で勝利カットから引き継いだ黒帯の高さ。
 
     // 復元に必要なスナップショットの有効性と、一度だけ鳴らす演出の実行状態。
-    bool goalSavedPlayerControlActive_ = true;
     bool goalPlayerSnapshotValid_ = false;
     bool goalCrownSnapshotValid_ = false;
     bool goalCameraSnapshotValid_ = false;
@@ -673,12 +673,9 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     // ゴール専用のプレイヤー姿勢、タイムライン、再生状態。
     GoalClearPlayerAnimator goalClearPlayerAnimator_;
-    CinematicSequence goalCinematicSequence_;
     CinematicPlayer goalCinematicPlayer_;
-    bool goalCinematicTimelineLoaded_ = false;
     GoalPresentationTuning goalPresentationTuning_;
     std::unique_ptr<engine::Camera> goalPresentationCamera_;
-    std::unique_ptr<engine::Sprite> goalOverlayLandingRipple_;
     std::unique_ptr<engine::Sprite> goalOverlayReturnPrompt_; // 帰還先のラベルと帯を焼き込んだ画像。
     std::unique_ptr<engine::Sprite> goalOverlayReturnGlyph_; // 現在の入力デバイスと割当に対応する決定キー。
     std::unique_ptr<engine::Sprite> goalOverlayResultPanel_;
@@ -694,7 +691,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     std::uint32_t goalRewardFilledStarTexture_ = 0;
     std::uint32_t goalRewardEmptyStarTexture_ = 0;
     std::array<std::unique_ptr<engine::Sprite>, 7> goalOverlayStageClearLetters_;
-    std::array<std::unique_ptr<engine::Sprite>, 7> goalOverlaySparkles_;
+    std::array<std::unique_ptr<engine::Sprite>, 4> goalOverlaySparkles_;
 
     // HUD の基準値。演出で拡縮しても戻せるよう保存する。
     struct HudSpriteState {
@@ -874,8 +871,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     /// <summary>保存済みのスターコイン取得状況をステージに反映する。</summary>
     void ApplyStageStarCoinState();
 
-    /// <summary>ゴール王冠の待機中の動きを進める。</summary>
-    void UpdateGoalCrownIdleAnimation(float deltaTime);
+
 
     /// <summary>復帰演出が必要なときだけ開始します。</summary>
     /// <returns>復帰演出を開始した場合は true。</returns>
@@ -989,19 +985,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     /// <summary>ゴール演出のタイムラインと各イベントを準備する。</summary>
     void InitializeGoalCinematicTimeline();
 
-    /// <summary>シーケンスに保存された時刻をゴール演出の設定値へ反映します。</summary>
-    void ApplyGoalCinematicTimingFromSequence();
-
-    /// <summary>現在の設定値をシーケンスの時刻へ反映します。</summary>
-    void SyncGoalCinematicTimelineFromTuning();
-
-    /// <summary>シーケンス内のアニメーションクリップを対象へ適用します。</summary>
-    /// <param name="target">アニメーションの対象。</param>
-    /// <param name="clip">適用するクリップ。</param>
-    /// <param name="localTime">クリップ内の経過秒。</param>
-    /// <param name="isPreview">Editor プレビューからの呼び出しかどうか。</param>
-    void HandleGoalCinematicAnimation(engine::Object3D* target, const CinematicAnimationClipData& clip, float localTime,
-                                      bool isPreview);
+    /// <summary>現在の経路に接続された時計から、リザルト表示に使う経過秒数を読む。</summary>
+    float GetGoalPresentationTime() const;
 
     /// <summary>ゴール演出のシグナルを受け取り、終了待ち状態へ進めます。</summary>
     /// <param name="target">シーケンスが指定した対象。現在のシグナルでは使用しません。</param>
@@ -1012,14 +997,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     /// <summary>ゴール演出の調整値を保存ファイルから読み込む。</summary>
     void LoadGoalPresentationTuning();
 
-    /// <summary>現在のゴール演出調整値を保存する。</summary>
-    void SaveGoalPresentationTuning() const;
-
     /// <summary>ゴール演出調整値を有効な範囲へ補正する。</summary>
     void SanitizeGoalPresentationTuning();
-
-    /// <summary>ゴール演出の調整UIをEditorへ描く。</summary>
-    void DrawGoalPresentationEditor();
 
     /// <summary>現在のステージに置かれたゴール王冠を探す。</summary>
     engine::Object3D* FindGoalCrownObject() const;
@@ -1032,15 +1011,6 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     /// <summary>プレイヤー、王冠、カメラ、UIを含むゴール演出を更新する。</summary>
     void UpdateGoalPresentation(float deltaTime);
-
-    /// <summary>クリア時のプレイヤーの祝福モーションを更新する。</summary>
-    void UpdateGoalPlayerCelebration(float deltaTime);
-
-    /// <summary>クリア演出中の王冠の移動と着地を更新する。</summary>
-    void UpdateGoalCrownMotion(float deltaTime);
-
-    /// <summary>ゴール演出の時刻に合わせてエフェクトを発生させる。</summary>
-    void EmitGoalPresentationEffects(float deltaTime);
 
     /// <summary>ゴール演出で使用するカメラの初期構図を設定する。</summary>
     void SetupGoalPresentationCamera();
@@ -1061,7 +1031,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     void DrawGoalPresentationOverlay();
 
     /// <summary>保存後にステージ選択へ戻る遷移を要求する。</summary>
-    void RequestGoalReturnToSelect();
+    void RequestGoalDeparture();
 
     /// <summary>通常プレイ中のポストエフェクト状態を更新する。</summary>
     void UpdatePostEffectState(float deltaTime);
@@ -1077,9 +1047,6 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     /// <summary>ステージ内のゲームシステムと演出管理器を更新する。</summary>
     void UpdateSceneSystems(float deltaTime);
-
-    /// <summary>Editorで使うエフェクト操作のショートカット入力を処理する。</summary>
-    void UpdateEffectDebugShortcuts();
 
     /// <summary>残機、コインなど通常プレイ中のHUDを更新する。</summary>
     void UpdateGameplayHUD(float deltaTime);

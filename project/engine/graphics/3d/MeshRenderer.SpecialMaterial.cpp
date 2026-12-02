@@ -281,7 +281,7 @@ void MeshRenderer::DrawSpecialMaterial(uint32_t depthSrvHandle, uint32_t colorSr
     }
 }
 
-void MeshRenderer::DrawSpecialMaterialForCamera(std::int32_t materialType, engine::Camera* camera, uint32_t depthSrvHandle, uint32_t colorSrvHandle, std::int32_t previewBufferIndex) {
+void MeshRenderer::DrawSpecialMaterialForCamera(engine::MaterialType materialType, engine::Camera* camera, uint32_t depthSrvHandle, uint32_t colorSrvHandle, std::int32_t previewBufferIndex) {
     ID3D12Resource* previewWvpResource = nullptr;
     ID3D12Resource* previewCameraResource = nullptr;
     // プレビュー用の描画リソースが揃わない場合はコマンドを発行しない。

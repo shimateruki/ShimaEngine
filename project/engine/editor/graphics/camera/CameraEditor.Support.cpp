@@ -78,29 +78,16 @@ namespace cameraEditorImplementation {
         return { x, y, z };
     }
 
-    // カメラ基底の軸を直交させる計算に使う外積。引数の順番で向きが決まる。
-    engine::Vector3 Cross(const engine::Vector3& a, const engine::Vector3& b) {
-        return {
-            a.y * b.z - a.z * b.y,
-            a.z * b.x - a.x * b.z,
-            a.x * b.y - a.y * b.x
-        };
-    }
-
-    float Length(const engine::Vector3& v) {
-        return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    }
-
     // 長さを使って方向を単位化します。
     engine::Vector3 NormalizeSafe(const engine::Vector3& v, const engine::Vector3& fallback) {
-        float length = Length(v);
+        const float length = engine::Math::Length(v);
 
         // 長さが十分でなければ、呼び出し側が指定した代替方向を返す。
         if (length < 0.0001f) {
             return fallback;
         }
 
-        return { v.x / length, v.y / length, v.z / length };
+        return v / length;
     }
 
     engine::Vector3 MakeRotationFromForward(const engine::Vector3& forward) {

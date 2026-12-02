@@ -186,7 +186,7 @@ void DebugEditor::SplitSelectedModelIntoMeshChildren() {
     const std::string saveCategory = rootObject->GetSaveCategory();
     const engine::Vector4 color = rootObject->GetColor();
     const BlendMode blendMode = rootObject->GetBlendMode();
-    const int32_t materialType = rootObject->GetMaterialType();
+    const auto materialType = rootObject->GetMaterialType();
     const float metallic = rootObject->GetMetallic();
     const float roughness = rootObject->GetRoughness();
     const bool enableNormalMap = rootObject->GetEnableNormalMap();

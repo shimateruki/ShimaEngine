@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "GimmickMagmaHazard.h"
 #include "ObjectPropertyDefinition.h"
 
@@ -17,7 +18,7 @@ void GimmickMagmaHazard::Initialize(engine::Object3DCommon* common, const std::s
     SetClassName("Gimmick");
     SetGimmickType("MagmaHazard");
     SetName("Gimmick_MagmaHazard");
-    SetMaterialType(9);
+    SetMaterialType(engine::MaterialType::kMagma);
     SetColor({1.0f, 0.24f, 0.015f, 1.0f});
     SetEmissive(1.8f);
     SetRoughness(0.38f);

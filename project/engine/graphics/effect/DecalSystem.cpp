@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "DecalSystem.h"
 
 #include "BaseScene.h"
@@ -68,7 +69,7 @@ std::unique_ptr<engine::Object3D> DecalSystem::Create(
     decal->SetTexture(desc.texturePath);
     decal->SetColor(desc.color);
     decal->SetBlendMode(static_cast<BlendMode>(std::clamp(desc.blendMode, 0, 5)));
-    decal->SetMaterialType(28);
+    decal->SetMaterialType(engine::MaterialType::kDecal);
     decal->SetEnableLighting(false);
     decal->SetEnableNormalMap(false);
     decal->SetEnableEnvMap(false);

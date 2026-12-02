@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "6a1d066c3a1455049929c81b8d2d96f6",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_solid/Stage1_Fold_RidgeEast_01.obj",
+  "version": 1
+}

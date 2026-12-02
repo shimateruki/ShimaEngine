@@ -364,6 +364,30 @@
       ],
       "emissive": 1.0,
       "parentName": ""
+    },
+    {
+      "name": "tutorial_prompt_video",
+      "texture": "common/white.png",
+      "position": [
+        1860.0,
+        1020.0
+      ],
+      "size": [
+        480.0,
+        270.0
+      ],
+      "anchor": [
+        1.0,
+        1.0
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
     }
   ]
 }

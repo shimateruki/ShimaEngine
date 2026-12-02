@@ -1,0 +1,8 @@
+{
+  "assetType": "JSON",
+  "guid": "37141c8ac6ab03f23eacc539c614514c",
+  "importSettings": {},
+  "importer": "JsonImporter",
+  "source": "Resources/json/scenario/tutorial/tutorial_intro_crown.json",
+  "version": 1
+}

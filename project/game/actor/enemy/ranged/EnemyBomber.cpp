@@ -153,9 +153,8 @@ void EnemyBomber::Update(float deltaTime) {
         return;
     }
 
-    // 通常フレームでは歩法と投擲段階を順に処理し、その結果を姿勢と共通更新へ渡す。
-    UpdateCombatMovement(deltaTime, direction, distance, inRange);
-    UpdateThrowState(deltaTime, inRange);
+    // 現在の投擲段階で移動と投擲を処理し、結果を姿勢と共通更新へ渡す。
+    UpdateThrowState(deltaTime, direction, distance, inRange);
     ApplySlimeAnimation(deltaTime);
     BaseEnemy::Update(deltaTime);
 }
@@ -219,80 +218,74 @@ void EnemyBomber::UpdateThrowTimers(float deltaTime) {
     throwRecoverPoseTimer_ = std::max(0.0f, throwRecoverPoseTimer_ - deltaTime);
 }
 
-void EnemyBomber::UpdateCombatMovement(float deltaTime, const engine::Vector3& direction, float distance, bool inRange) {
-    // 歩法を更新するのは待機中だけです。跳躍と放出は投擲状態側の担当です。
-    if (throwState_ == ThrowState::kIdle) {
-        UpdateFootwork(deltaTime, direction, distance, inRange);
-    } else if (throwState_ == ThrowState::kWindup) {
-        // 投擲の予告中は水平移動を弱め、標的表示と実際の発射位置をずらしにくくする。
-        engine::Vector3 velocity = GetVelocity();
-        velocity.x *= 0.18f;
-        velocity.z *= 0.18f;
-        SetVelocity(velocity);
-    // 着地中は新しい進行方向を選ばず、直前の跳躍の水平速度を弱めます。
-    } else if (throwState_ == ThrowState::kLanding) {
-        engine::Vector3 velocity = GetVelocity();
-        velocity.x *= 0.58f;
-        velocity.z *= 0.58f;
-        SetVelocity(velocity);
+void EnemyBomber::UpdateThrowState(float deltaTime, const engine::Vector3& direction, float distance, bool inRange) {
+    // フレーム開始時の投擲段階で一度だけ分岐し、遷移先の更新は次のフレームから行う。
+    switch (throwState_) {
+    case ThrowState::kIdle:
+        UpdateThrowIdle(deltaTime, direction, distance, inRange);
+        break;
+    case ThrowState::kWindup:
+        UpdateThrowWindup(deltaTime);
+        break;
+    case ThrowState::kLeapThrow:
+        UpdateThrowLeap(deltaTime);
+        break;
+    case ThrowState::kLanding:
+        UpdateThrowLanding(deltaTime);
+        break;
     }
 }
 
-void EnemyBomber::UpdateThrowState(float deltaTime, bool inRange) {
-    // 新しい投球を待っている間だけ、対象が射程を外れたら投擲の準備をリセットする。
-    if (!inRange && throwState_ == ThrowState::kIdle) {
+void EnemyBomber::UpdateThrowIdle(float deltaTime, const engine::Vector3& direction, float distance, bool inRange) {
+    // 距離に応じた歩法を先に反映し、射程外では巡回しながら投擲待ちをリセットする。
+    UpdateFootwork(deltaTime, direction, distance, inRange);
+    if (!inRange) {
         ResetThrowStateAfterTargetLost();
         return;
     }
 
-    switch (throwState_) {
-    case ThrowState::kIdle:
-        // 手持ち爆弾は隠し、再使用待ちが終わったら構えに入る。
-        HideHeldBombVisual();
-        throwTimer_ -= deltaTime;
+    // 手持ち爆弾を隠して再使用待ちを進め、満了すれば構えに入る。
+    HideHeldBombVisual();
+    throwTimer_ -= deltaTime;
+    if (throwTimer_ <= 0.0f) {
+        BeginThrow();
+    }
+}
 
-        // 投擲の再使用待ちが満了してからBeginThrow()で構えに入る。
-        if (throwTimer_ <= 0.0f) {
-            BeginThrow();
-        }
+void EnemyBomber::UpdateThrowWindup(float deltaTime) {
+    // 構え中は水平速度を先に弱め、手元の爆弾を表示する。
+    engine::Vector3 velocity = GetVelocity();
+    velocity.x *= 0.18f;
+    velocity.z *= 0.18f;
+    SetVelocity(velocity);
+    windupTimer_ -= deltaTime;
 
-        break;
+    // 着弾後の転がりはこの段階で予測できないため、床の予兆は表示しない。
+    HideAttackTelegraph();
+    UpdateHeldBombVisual(deltaTime);
 
-    case ThrowState::kWindup:
-        // 手元に爆弾を見せ、溜め時間が尽きた時点で投球用の跳躍を始める。
-        windupTimer_ -= deltaTime;
-        {
-            // この時点では着弾後の転がりを予測できない。誤った爆発予定地を示さない。
-            HideAttackTelegraph();
-            UpdateHeldBombVisual(deltaTime);
-        }
+    // 溜めが終わったら跳躍を開始し、実際の放出は UpdateThrowLeap() に任せる。
+    if (windupTimer_ <= 0.0f) {
+        BeginThrowLeap();
+    }
+}
 
-        // 溜め時間を消化したら跳躍を開始する。実弾の放出はUpdateThrowLeap()が行う。
-        if (windupTimer_ <= 0.0f) {
-            BeginThrowLeap();
-        }
+void EnemyBomber::UpdateThrowLanding(float deltaTime) {
+    // 着地の硬直中は直前の跳躍から残った水平速度を弱める。
+    engine::Vector3 velocity = GetVelocity();
+    velocity.x *= 0.58f;
+    velocity.z *= 0.58f;
+    SetVelocity(velocity);
 
-        break;
-
-    case ThrowState::kLeapThrow:
-        // 跳躍中の移動と、爆弾を手放すタイミングは UpdateThrowLeap() が担当する。
-        UpdateThrowLeap(deltaTime);
-        break;
-
-    case ThrowState::kLanding:
-        // 保持表示と予兆を片付け、着地の硬直が終わってから次の投球待ちへ戻る。
-        HideHeldBombVisual();
-        HideAttackTelegraph();
-        throwLandingTimer_ -= deltaTime;
-
-        // 着地硬直を終えたら次の投擲までの待ち時間を設定し、再び歩法を許可する。
-        if (throwLandingTimer_ <= 0.0f) {
-            throwTimer_ = throwInterval_;
-            throwState_ = ThrowState::kIdle;
-            throwBombReleased_ = false;
-        }
-
-        break;
+    // 手持ち表示と予兆を片付け、次の投擲までの待ち時間を設定する。
+    HideHeldBombVisual();
+    HideAttackTelegraph();
+    throwLandingTimer_ -= deltaTime;
+    // 硬直が終わった次のフレームから、待機中の歩法と投擲待ちを再開する。
+    if (throwLandingTimer_ <= 0.0f) {
+        throwTimer_ = throwInterval_;
+        throwState_ = ThrowState::kIdle;
+        throwBombReleased_ = false;
     }
 }
 

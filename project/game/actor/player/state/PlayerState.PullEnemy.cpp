@@ -390,8 +390,7 @@ void PlayerStatePullEnemy::Update(Player* player, float deltaTime) {
 
         // 捕獲時の大きさを基準に、頭上へ近づくほど82%まで縮める。
         const float scaleRate = engine::Math::Lerp(1.0f, 0.82f, easeT);
-        targetEnemy_->SetScale({enemyBaseScale_.x * scaleRate, enemyBaseScale_.y * scaleRate,
-                                               enemyBaseScale_.z * scaleRate});
+        targetEnemy_->SetScale(enemyBaseScale_ * scaleRate);
 
         // 最終位置は、そのフレームで踏ん張ったプレイヤーの頭上1.55単位。
         engine::Vector3 headPos = {playerPos.x, playerPos.y + 1.55f, playerPos.z};

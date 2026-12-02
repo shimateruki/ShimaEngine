@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "2f063e8160dae28f9b7c14ef76d4c2ab",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/digits_light.dds",
+  "version": 1
+}

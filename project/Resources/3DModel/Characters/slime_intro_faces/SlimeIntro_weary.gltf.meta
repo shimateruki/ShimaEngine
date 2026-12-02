@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "dc3391610ccae3f584f6c4328a5fc127",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/SlimeIntro_weary.gltf",
+  "version": 1
+}

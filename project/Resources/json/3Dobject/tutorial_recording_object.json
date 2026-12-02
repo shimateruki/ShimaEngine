@@ -1,0 +1,584 @@
+{
+    "objects": [
+        {
+            "name": "Studio_FloorLight",
+            "type": "Model",
+            "saveCategory": "Object",
+            "guid": "ffbcb5a9-e84f-54fb-a45c-788192a214de",
+            "modelName": "Stages/tutorial_recording/studio_tile_light.obj",
+            "position": [
+                0,
+                0.12,
+                0
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                0.86,
+                0.86,
+                0.86,
+                1.0
+            ],
+            "collider": {
+                "type": 0,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    1,
+                    1,
+                    1
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 0,
+            "collisionMask": 0,
+            "collisionAttributeIds": [],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [],
+            "collisionMaskUnknownBits": 0
+        },
+        {
+            "name": "Studio_FloorGray",
+            "type": "Model",
+            "saveCategory": "Object",
+            "guid": "1d8b8eaf-14be-5b39-9eda-9f0988499c69",
+            "modelName": "Stages/tutorial_recording/studio_tile_gray.obj",
+            "position": [
+                0,
+                0.12,
+                0
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                0.5,
+                0.5,
+                0.5,
+                1.0
+            ],
+            "collider": {
+                "type": 0,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    1,
+                    1,
+                    1
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 0,
+            "collisionMask": 0,
+            "collisionAttributeIds": [],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [],
+            "collisionMaskUnknownBits": 0
+        },
+        {
+            "name": "Studio_Backdrop",
+            "type": "Model",
+            "saveCategory": "Object",
+            "guid": "abb20154-fe4f-5e39-a1c1-08dc0c0a7376",
+            "modelName": "Stages/tutorial_recording/studio_block.obj",
+            "position": [
+                0,
+                54,
+                109.1
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                180,
+                54,
+                0.3
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": false,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                0.81,
+                0.81,
+                0.81,
+                1.0
+            ],
+            "collider": {
+                "type": 0,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    1,
+                    1,
+                    1
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 0,
+            "collisionMask": 0,
+            "collisionAttributeIds": [],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [],
+            "collisionMaskUnknownBits": 0
+        },
+        {
+            "name": "Studio_ActionFloor",
+            "type": "InvisibleBox",
+            "saveCategory": "Object",
+            "guid": "9c2beb11-43a3-5645-902a-d58eb3211eef",
+            "modelName": "",
+            "position": [
+                1,
+                -0.88,
+                0
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                0.54,
+                0.54,
+                0.54,
+                1
+            ],
+            "collider": {
+                "type": 2,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    19,
+                    1,
+                    12.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 4,
+            "collisionMask": 4294967295,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784
+        },
+        {
+            "name": "Studio_Guard_Start",
+            "type": "InvisibleBox",
+            "saveCategory": "Object",
+            "guid": "9febed35-d21d-5e9c-85c5-675dcbe164b0",
+            "modelName": "",
+            "position": [
+                -18.25,
+                4.12,
+                0
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "collider": {
+                "type": 2,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    0.25,
+                    4,
+                    12.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 4,
+            "collisionMask": 4294967295,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784
+        },
+        {
+            "name": "Studio_Guard_End",
+            "type": "InvisibleBox",
+            "saveCategory": "Object",
+            "guid": "0dd2ae33-4ad6-598a-85c1-2f81ea77cd2e",
+            "modelName": "",
+            "position": [
+                20.25,
+                4.12,
+                0
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "collider": {
+                "type": 2,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    0.25,
+                    4,
+                    12.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 4,
+            "collisionMask": 4294967295,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784
+        },
+        {
+            "name": "Studio_Guard_LeftAction",
+            "type": "InvisibleBox",
+            "saveCategory": "Object",
+            "guid": "f8b82404-546c-5763-86e9-6951239b725d",
+            "modelName": "",
+            "position": [
+                1,
+                4.12,
+                -12.25
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "collider": {
+                "type": 2,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    19,
+                    4,
+                    0.25
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 4,
+            "collisionMask": 4294967295,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784
+        },
+        {
+            "name": "Studio_Guard_RightAction",
+            "type": "InvisibleBox",
+            "saveCategory": "Object",
+            "guid": "111daaaf-684d-5413-9ad5-27ed0913bc57",
+            "modelName": "",
+            "position": [
+                1,
+                4.12,
+                12.25
+            ],
+            "rotation": [
+                0.0,
+                0,
+                0.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "parentName": "",
+            "parentGuid": "",
+            "isStatic": true,
+            "castShadow": false,
+            "enableLighting": true,
+            "materialType": 0,
+            "emissive": 1.0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "collider": {
+                "type": 2,
+                "center": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    19,
+                    4,
+                    0.25
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "collisionAttribute": 4,
+            "collisionMask": 4294967295,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784
+        }
+    ]
+}

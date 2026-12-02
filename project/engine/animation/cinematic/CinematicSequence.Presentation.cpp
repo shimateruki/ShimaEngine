@@ -34,6 +34,13 @@ Vector4 ReadMotionColor(const json& data, const char* field, Vector4 fallback) {
 } // namespace
 
 // 区間の始終点は名前付きオブジェクト、ベクトルと色は既存の数値配列で書き出す。
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicScreenSprite, subject, signal, texture, height, delay, duration, opacity, emissive, pulse, offset, drift, startSize, endSize, rect)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicStandbyMaterial, color, texture, metallic, roughness, emissive, environment)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicStandby, material, alternateMaterial, trigger, subject, observer, particle, accent, bob, angularSpeed, yawSpeed, pulseSpeed, nearDistance, farDistance, nearInterval, farInterval, glow, alternateGlow, offsets, accentStep, nearAccentStep, accentOffset, accentThreshold)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicFrameSettings, subjects, revealSignal, holdSignal, holdOffset, blendSeconds, margin, overlayCenter, subjectOffset, pitchRelease, overlayPadding, minRight, maxRight)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicBoundsMount, subject, horizontalTrack, verticalTrack, startAnchor, aboveAnchor, seatAnchor, beginSignal, widthRatio, maxInset, yawOffset, reflectionMin, roughnessMax)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicGrounding, endSignal, duration)
+
 void to_json(json& data, const CinematicVisualKey& key) {
     data = {
         {"positionReference", key.positionReference},
@@ -184,8 +191,12 @@ void SaveCinematicPresentation(json& root, const CinematicPresentation& p) {
     data = {{"reference", p.reference}, {"lookToward", p.lookToward}, {"hideObjects", p.hideObjects},
             {"objects", json::array()}, {"view", json::array()}, {"particles", json::array()}};
     // ばねを使用する部品が設定されている場合だけ、名前と係数を保存する。
+    if (!p.screenSprites.empty()) data["screenSprites"] = p.screenSprites;
+    if (p.standby) data["standby"] = *p.standby;
+    if (p.framing) data["framing"] = *p.framing;
     if (!p.springs.empty()) data["springs"] = p.springs;
     // カメラのワールド座標を選んだ場合だけ書く。省略時は従来の相対座標で読む。
+    if (!p.cameraBlendEndSignal.empty()) data["cameraBlendEndSignal"] = p.cameraBlendEndSignal;
     if (p.viewWorldSpace) data["viewWorldSpace"] = true;
     // Objectごとに生成と追従の設定を保存し、評価用の区間またはキー列を格納する。
     for (const auto& clip : p.objects) {
@@ -199,6 +210,8 @@ void SaveCinematicPresentation(json& root, const CinematicPresentation& p) {
             {"clipColor", J4(clip.clipColor)}, {"keys", json::array()}};
         // キーの代わりに区間が指定された場合は、その区間データを保存する。
         if (!clip.motions.empty()) item["motions"] = clip.motions;
+        if (clip.boundsMount) item["boundsMount"] = *clip.boundsMount;
+        if (clip.grounding) item["grounding"] = *clip.grounding;
         // 静止部品は既定のアニメーション有効から外れるため、無効指定を残す。
         if (!clip.animate) item["animate"] = false;
         // 基準対象の移動に追従させる場合だけ指定を保存する。
@@ -252,6 +265,14 @@ void LoadCinematicPresentation(const json& root, CinematicPresentation& p) {
     if (!root.contains("presentation"))
         return;
     const auto& data = root.at("presentation");
+    p.screenSprites = data.value("screenSprites", std::vector<CinematicScreenSprite>{});
+    p.cameraBlendEndSignal = data.value("cameraBlendEndSignal", std::string{});
+    if (data.contains("standby")) p.standby = data.at("standby").get<CinematicStandby>();
+    if (data.contains("framing")) p.framing = data.at("framing").get<CinematicFrameSettings>();
+    // 外部JSONの不正な余白でclampの下限と上限が逆転するのを防ぐ。
+    if (p.framing && (p.framing->minRight > p.framing->maxRight || p.framing->margin < 0 ||
+                      p.framing->margin > 0.45f || p.framing->blendSeconds < 0))
+        throw std::runtime_error("Invalid cinematic framing bounds");
     p.springs = data.value("springs", std::unordered_map<std::string, CinematicSpringSettings>{});
     // 数値の有限性と係数の範囲を読込時に検査し、後段のばね積分へ不正な設定を渡さないようにします。
     for (const auto& [name, settings] : p.springs) {
@@ -290,6 +311,21 @@ void LoadCinematicPresentation(const json& root, CinematicPresentation& p) {
         clip.lit = item.value("lit", true);
         clip.enabled = item.value("enabled", true);
         clip.animate = item.value("animate", true);
+        // 専用の適用順を持つ補正は、同じ部品では一種類だけ許す。
+        if (item.contains("boundsMount")) clip.boundsMount = item.at("boundsMount").get<CinematicBoundsMount>();
+        if (item.contains("grounding")) clip.grounding = item.at("grounding").get<CinematicGrounding>();
+        if (clip.boundsMount && clip.grounding) throw std::runtime_error("Conflicting cinematic pose constraints");
+        if (clip.boundsMount) {
+            const auto& mount = *clip.boundsMount;
+            if (!std::isfinite(mount.widthRatio) || mount.widthRatio <= 0 || !std::isfinite(mount.maxInset) || mount.maxInset < 0 ||
+                !std::isfinite(mount.yawOffset) || !std::isfinite(mount.reflectionMin) || !std::isfinite(mount.roughnessMax) ||
+                mount.startAnchor == mount.aboveAnchor || mount.aboveAnchor == mount.seatAnchor || mount.startAnchor == mount.seatAnchor) {
+                throw std::runtime_error("Invalid cinematic attachment settings");
+            }
+        }
+        if (clip.grounding && (!std::isfinite(clip.grounding->duration) || clip.grounding->duration <= 0)) {
+            throw std::runtime_error("Invalid cinematic grounding duration");
+        }
         clip.followPosition = item.value("followPosition", false);
         clip.followRotation = item.value("followRotation", false);
         clip.followScale = item.value("followScale", false);

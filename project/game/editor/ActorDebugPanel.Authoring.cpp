@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #ifdef USE_IMGUI
 #include <cstdint>
 #include "game/editor/ActorDebugPanel.h"
@@ -223,7 +224,7 @@ void ActorDebugPanel::UpdatePlacementPreview() {
             placementObject_->SetTranslate(position);
             placementObject_->SetRotation(rotation);
             placementObject_->SetScale(scale);
-            placementObject_->SetMaterialType(part.style == "fire" ? 11 : 0);
+            placementObject_->SetMaterialType(part.style == "fire" ? engine::MaterialType::kFire : engine::MaterialType::kStandard);
             const auto& a = part.appearance;
             placementObject_->SetColor({a.red,a.green,a.blue,a.alpha});
             placementObject_->SetEmissive(a.emissive);

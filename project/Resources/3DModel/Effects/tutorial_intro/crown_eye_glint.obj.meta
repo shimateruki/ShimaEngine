@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "c40df2a41568e2a18e74b7d3fd1c7ff9",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_eye_glint.obj",
+  "version": 1
+}

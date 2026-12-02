@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "GimmickStageGate.h"
 #include "Easing.h"
@@ -15,7 +16,6 @@ namespace {
 constexpr std::int32_t kGateModeStageSelectNode = 0;
 constexpr std::int32_t kGateModeSceneTransition = 1;
 constexpr std::int32_t kGateModeStageTransition = 2;
-constexpr std::int32_t kGatePortalMaterialType = 22;
 
 // ゲート演出の進行率を0～1へ制限します。
 float Clamp01(float value) {
@@ -57,7 +57,7 @@ void GimmickStageGate::Initialize(engine::Object3DCommon* common, const std::str
     SetColor({0.35f, 0.75f, 1.0f, 1.0f});
     SetScale({1.4f, 1.4f, 1.4f});
     SetEmissive(1.8f);
-    SetMaterialType(kGatePortalMaterialType);
+    SetMaterialType(engine::MaterialType::kGatePortal);
     SetBlendMode(BlendMode::kNormal);
     SetEnableEnvMap(false);
 

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "2e287648919f8d43b8e09de45858e0e9",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_receiver_power.obj",
+  "version": 1
+}

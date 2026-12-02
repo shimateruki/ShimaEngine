@@ -1,6 +1,9 @@
 #define NOMINMAX
 #include <cstdint>
 #include "DebugEditor.h"
+#ifdef USE_IMGUI
+#include "engine/editor/scene/DebugTeleportEditor.h"
+#endif
 #include <numbers>
 #include "EditorToolSettings.h"
 #include "game/ui/SettingsMenuOverlay.h"
@@ -836,11 +839,7 @@ void DebugEditor::UpdateTransformGizmo(engine::InputManager* input, bool editing
                     gizmoWorld.m[3][2]
                 };
 
-                engine::Vector3 pivotDelta = {
-                    editedPivotWorld.x - gizmoPivotWorld.x,
-                    editedPivotWorld.y - gizmoPivotWorld.y,
-                    editedPivotWorld.z - gizmoPivotWorld.z
-                };
+                engine::Vector3 pivotDelta = editedPivotWorld - gizmoPivotWorld;
 
                 editedWorld = world;
                 editedWorld.m[3][0] += pivotDelta.x;
@@ -1004,6 +1003,17 @@ void DebugEditor::DrawDebug(ID3D12GraphicsCommandList* commandList) {
     std::int32_t instanceCount = 0;
     const std::int32_t kMaxDrawLimit = 8192; // 描画上限（PrimitiveDrawerのバッファサイズと合わせる）
     engine::Math math;
+
+#ifdef USE_IMGUI
+    // 停止中、デバッグ移動を開いているときだけ、選択先の復活座標を水色で強調する。
+    auto& teleportEditor = DebugTeleportEditor::GetInstance();
+    if (EditorManager::GetInstance()->GetSelectedObject() == &teleportEditor) {
+        if (const auto position = teleportEditor.GetSelectedCheckpointPosition()) {
+            const auto marker = math.MakeTranslateMatrix(*position);
+            primitiveDrawer_.DrawWireSphere(commandList, marker, {0.2f, 0.86f, 1.0f, 1.0f}, instanceCount++);
+        }
+    }
+#endif
 
     // =========================================================
     // シーンオブジェクトのコライダー、非表示物の境界、選択した経路を描画する。

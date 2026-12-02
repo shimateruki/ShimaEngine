@@ -338,6 +338,16 @@ public:
     // 演出構図を混ぜる割合。通常構図は0、演出構図のみなら1。
     float GetOverrideWeight() const { return overrideWeight_; }
 
+    /// 領域所有中だけ設定する。通常姿勢と設置構図を混ぜる割合。負値で時間補間へ戻る。
+    void SetRegionDistanceWeight(float weight) { regionDistanceWeight_ = weight; }
+    bool UsesRegionDistanceWeight() const { return regionDistanceWeight_ >= 0.0f; }
+
+    struct RegionPoseOffset {
+        engine::Vector3 eye{}, target{}, projection{}; // 設定上の構図に対する、直前の表示姿勢とレンズの差。
+    };
+    /// 領域同士の引継ぎ専用。前の領域の表示ずれを返し、距離帯から戻る場合は追従の始点も保つ。
+    RegionPoseOffset StartRegionOverride(const CameraOverrideParams& params);
+
     /// 開始番号で範囲カメラと外部演出の所有権を区別する。
     uint64_t GetOverrideRevision() const { return overrideRevision_; }
     /// 範囲カメラは参照先を毎回解決し、Cameraには固定値だけを渡す。
@@ -356,7 +366,7 @@ public:
         regionProjectionActive_ = true;
     }
     // 領域による投影設定と安全位置の参照・履歴を解除する。
-    void ClearRegionProjection() { regionProjectionActive_ = false; regionSafetySubject_ = nullptr; hasRegionSafeEye_ = false; }
+    void ClearRegionProjection() { regionDistanceWeight_ = -1.0f; regionProjectionActive_ = false; regionSafetySubject_ = nullptr; hasRegionSafeEye_ = false; }
     /// 手動操作へ戻る初回は、見えている視点を追従補間の始点へ引き継ぐ。
     void ResumeManualView() {
         collisionDistance_ = -1.0f;
@@ -537,6 +547,7 @@ private:
     float overrideTimer_ = 0.0f; // カメラ上書きの経過秒数。
     float overrideDuration_ = 0.0f; // 現在の上書き区間の秒数。
     float overrideWeight_ = 0.0f;
+    float regionDistanceWeight_ = -1.0f; // 負値は時間補間、0〜1は現在位置による通常構図からの割合。
     engine::Vector3 overrideStartEye_ = engine::Vector3::kZero;
     engine::Vector3 overrideStartTarget_ = engine::Vector3::kZero;
     engine::Vector3 overrideFollowEye_ = engine::Vector3::kZero;
@@ -574,6 +585,7 @@ private:
 
     // 通常視点から照準視点へ移る途中の補間率。
     float aimTransition_ = 0.0f;
+    RegionPoseOffset regionFollowLag_{}; // 見回し・壁回避を加える前の、領域が要求した姿勢からの遅れ。
 };
 
 } // namespace engine

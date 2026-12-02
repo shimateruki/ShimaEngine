@@ -47,12 +47,12 @@ void EditorPropertyRegistry::RegisterBuiltInRenderAndComponentProperties() {
     });
     Register({
         "rendering.materialType", "マテリアルType", "Rendering", EditorPropertyType::kInteger, CommonFlags(),
-        [](const engine::Object3D& object) { return json(object.GetMaterialType()); },
+        [](const engine::Object3D& object) { return json(ToMaterialId(object.GetMaterialType())); },
         [](engine::Object3D& object, const json& value) {
             // 材質の切替に使う番号は整数だけを受け付ける。
             if (!value.is_number_integer())
                 return false;
-            object.SetMaterialType(value.get<std::int32_t>());
+            object.SetMaterialType(static_cast<engine::MaterialType>(value.get<std::int32_t>()));
             return true;
         },
         renderableOnly,

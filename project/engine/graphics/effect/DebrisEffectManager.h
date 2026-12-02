@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <filesystem>
 
 #include "Object3DCommon.h"
@@ -58,7 +59,7 @@ struct DebrisEffectConfig {
     float fadeStartRatio = 0.72f;
 
     engine::Vector4 color = { 0.62f, 0.55f, 0.48f, 1.0f };
-    std::int32_t materialType = 0;
+    engine::MaterialType materialType = engine::MaterialType::kStandard;
     float roughness = 0.5f;
     float metallic = 0.0f;
 
@@ -127,6 +128,9 @@ public:
     /// <summary>指定プリセットの破片リソースを事前に準備する。</summary>
     void PrewarmPreset(const std::string& presetName);
 
+    /// <summary>保存ファイルを優先して指定の破片プリセット一件を更新し、描画資源を準備する。</summary>
+    void ReloadAndPrewarmPreset(const std::string& presetName);
+
     /// <summary>複数プリセットの破片リソースを事前に準備する。</summary>
     void PrewarmPresets(const std::vector<std::string>& presetNames);
 
@@ -180,6 +184,9 @@ private:
     };
 
     DebrisEffectManager();
+
+    // 読込方針に従って設定を解決し、モデルとプールの必要量を準備する。
+    void PrewarmPresetImpl(const std::string& presetName, bool reloadFromDisk);
 
     // 描画基盤を解決し、プールから破片を確保・返却する。
     engine::Object3DCommon* ResolveCommon();

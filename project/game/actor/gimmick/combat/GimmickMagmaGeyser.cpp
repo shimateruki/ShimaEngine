@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "GimmickMagmaGeyser.h"
 #include "Easing.h"
@@ -56,7 +57,7 @@ void GimmickMagmaGeyser::Initialize(engine::Object3DCommon* common, const std::s
     SetGimmickType("MagmaGeyser");
     SetName("Gimmick_MagmaGeyser");
     SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-    SetMaterialType(0);
+    SetMaterialType(engine::MaterialType::kStandard);
     SetEmissive(1.0f);
     SetRoughness(0.72f);
     SetMetallic(0.08f);
@@ -105,7 +106,7 @@ void GimmickMagmaGeyser::Initialize(engine::Object3DCommon* common, const std::s
         bubble->SetCollisionAttribute(0);
         bubble->SetCollisionMask(0);
         bubble->SetCastShadow(false);
-        bubble->SetMaterialType(9);
+        bubble->SetMaterialType(engine::MaterialType::kMagma);
         bubble->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
         bubble->SetIsVisible(false);
         auto* material = bubble->GetMeshRenderer()->GetWaterParamData();
@@ -124,7 +125,7 @@ void GimmickMagmaGeyser::Initialize(engine::Object3DCommon* common, const std::s
     eruptionVisual_->SetCollisionAttribute(0);
     eruptionVisual_->SetCollisionMask(0);
     eruptionVisual_->SetBlendMode(BlendMode::kNormal);
-    eruptionVisual_->SetMaterialType(9);
+    eruptionVisual_->SetMaterialType(engine::MaterialType::kMagma);
     eruptionVisual_->SetSelectedLighting(0);
     eruptionVisual_->SetEnableLighting(false);
     eruptionVisual_->SetEnableEnvMap(false);
@@ -788,7 +789,7 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
     if (scene) {
         for (const auto& object : scene->GetObjects()) {
             // 自分を除いだ表示中のマグマ材質オブジェクトを液面の候補にする。
-            if (!object || object.get() == this || object->GetMaterialType() != 9 || !object->GetIsVisible())
+            if (!object || object.get() == this || object->GetMaterialType() != engine::MaterialType::kMagma || !object->GetIsVisible())
                 continue;
             const engine::Aabb bounds = object->GetModelWorldAabb();
             // 口のXZがモデルの範囲外か、上端との高さの差が噴出半径を超えた候補は使わない。
@@ -1071,7 +1072,7 @@ void GimmickMagmaGeyser::FireMagmaProjectiles() {
     const float verticalSpeed = std::clamp(GetParameters()->jumpPower, 8.0f, 45.0f);
     // 発射時に使うマグマ材質、モデルの大きさ、着弾時の飛沫を指定する。
     BulletVisualConfig visual;
-    visual.materialType = 9;
+    visual.materialType = engine::MaterialType::kMagma;
     visual.effectType = 5.0f;
     visual.waveHeight = 0.0f;
     visual.color = {1.0f, 1.0f, 1.0f, 1.0f};

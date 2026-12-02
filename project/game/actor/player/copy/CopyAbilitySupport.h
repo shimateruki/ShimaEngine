@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 // 各ICopyAbilitySessionが使う照準・ダメージ通知・表示生成の補助。能力の入力状態や寿命は各セッションが管理する。
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/combat/CombatMath.h"
 #include <numbers>
 #include "CopyAbilitySession.h"
@@ -184,7 +185,7 @@ inline StatusEffectApplication MakeBurnStatus(const EnemyAttackDefinition& attac
 // 炎スライムのコピー能力が発射する弾の見た目と着弾演出を組み立てます。
 inline BulletVisualConfig MakeFireVisual() {
     BulletVisualConfig visual;
-    visual.materialType = 11;
+    visual.materialType = engine::MaterialType::kFire;
     visual.color = {1.0f, 0.34f, 0.07f, 0.96f};
     visual.emissive = 2.8f;
     visual.visualScale = 1.28f;

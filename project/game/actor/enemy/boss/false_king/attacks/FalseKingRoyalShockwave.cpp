@@ -7,7 +7,7 @@ using namespace enemyFalseKingSlimeImplementation;
 void FalseKingRoyalShockwave::BeginWindup(const EnemyAttackDefinition&) {
     // 白い柔らかな輪は攻撃判定ではなく、外から中心へ力が集まる充填層に限定します。
     shockwaveChargeVisual_ = boss_.CreateRoyalVisual("FalseKing_ShockwaveCharge", "Primitives/cylinder",
-                                               kShockwaveMaterialType, {1.0f, 0.92f, 0.76f, 0.0f}, 1.65f);
+                                               engine::MaterialType::kShockwave, {1.0f, 0.92f, 0.76f, 0.0f}, 1.65f);
     // 充填層を作成できたら最初は隠す。描画データもある場合のみ収束の周期と強さを設定する。
     if (shockwaveChargeVisual_) {
         shockwaveChargeVisual_->SetIsVisible(false);

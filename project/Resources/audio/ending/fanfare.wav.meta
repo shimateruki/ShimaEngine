@@ -1,0 +1,10 @@
+{
+  "assetType": "Audio",
+  "guid": "6e705a384cd2d8ec2500202937631f60",
+  "importSettings": {
+    "streaming": false
+  },
+  "importer": "AudioImporter",
+  "source": "Resources/audio/ending/fanfare.wav",
+  "version": 1
+}

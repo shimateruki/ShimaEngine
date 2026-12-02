@@ -94,7 +94,6 @@ void GamePlayScene::CollectReplaySprites(std::vector<engine::Sprite*>& replaySpr
 
     // シーンが直接持つロックオン表示とゴール演出を追加します。
     add(lockOnSprite_.get());
-    add(goalOverlayLandingRipple_.get());
     add(goalOverlayReturnPrompt_.get());
     add(goalOverlayReturnGlyph_.get());
 
@@ -166,12 +165,12 @@ void GamePlayScene::CaptureReplaySceneState(json& state) const {
          {{"active", isGoal_},
           {"wasStageCleared", goalWasStageCleared_},
           {"state", static_cast<std::int32_t>(goalPresentationState_)},
-          {"timer", goalPresentationTimer_.Elapsed()},
+          {"timer", GetGoalPresentationTime()},
           {"starEmitTimer", goalStarEmitTimer_},
           {"burstEmitTimer", goalBurstEmitTimer_},
-          {"crownIdleTime", goalCrownIdleTime_},
-          {"crownSparkleTimer", goalCrownSparkleTimer_},
-          {"crownSparklePattern", goalCrownSparklePatternIndex_},
+          {"crownIdleTime", goalCinematicPlayer_.GetStandbyState().time},
+          {"crownSparkleTimer", goalCinematicPlayer_.GetStandbyState().remaining},
+          {"crownSparklePattern", goalCinematicPlayer_.GetStandbyState().pattern},
           {"returnFadeStarted", goalReturnFadeStarted_},
           {"landingCuePlayed", goalLandingCuePlayed_},
           {"resultCuePlayed", goalResultCuePlayed_},
@@ -217,22 +216,28 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
         // 記録の数値を有効な列挙値に収めてから、ゴール演出の経過秒を時計に戻す。
         const std::int32_t stateValue = std::clamp(goal.value("state", static_cast<std::int32_t>(goalPresentationState_)), 0, 3);
         goalPresentationState_ = static_cast<GoalPresentationState>(stateValue);
-        goalPresentationTimer_.Seek(goal.value("timer", goalPresentationTimer_.Elapsed()));
+        const float recordedTime = goal.value("timer", GetGoalPresentationTime());
         goalStarEmitTimer_ = goal.value("starEmitTimer", goalStarEmitTimer_);
         goalBurstEmitTimer_ = goal.value("burstEmitTimer", goalBurstEmitTimer_);
-        goalCrownIdleTime_ = goal.value("crownIdleTime", goalCrownIdleTime_);
-        goalCrownSparkleTimer_ = goal.value("crownSparkleTimer", goalCrownSparkleTimer_);
-        goalCrownSparklePatternIndex_ = goal.value("crownSparklePattern", goalCrownSparklePatternIndex_);
+        goalCinematicPlayer_.GetStandbyState().time = goal.value("crownIdleTime", goalCinematicPlayer_.GetStandbyState().time);
+        goalCinematicPlayer_.GetStandbyState().remaining = goal.value("crownSparkleTimer", goalCinematicPlayer_.GetStandbyState().remaining);
+        goalCinematicPlayer_.GetStandbyState().pattern = goal.value("crownSparklePattern", goalCinematicPlayer_.GetStandbyState().pattern);
         goalReturnFadeStarted_ = goal.value("returnFadeStarted", goalReturnFadeStarted_);
         goalLandingCuePlayed_ = goal.value("landingCuePlayed", goalLandingCuePlayed_);
         goalResultCuePlayed_ = goal.value("resultCuePlayed", goalResultCuePlayed_);
 
-        // タイムラインを読み込み済みで、ゴール演出が有効な段階にある場合だけ再生器を動かす。
-        if (goalCinematicTimelineLoaded_ && isGoal_ && goalPresentationState_ != GoalPresentationState::kInactive) {
+        // 通常取得の記録は再生器へ、それ以外の結果表示は独立した時計へ接続し直す。
+        const bool cinematic = isGoal_ && goal.value("cinematicPlaying", false);
+        const bool worldResult = isGoal_ && goalPresentationState_ != GoalPresentationState::kInactive &&
+            goalPresentationState_ != GoalPresentationState::kReturning && goalCrownSnapshotValid_;
+        if ((cinematic || worldResult) && goalCinematicPlayer_.GetSequence()) {
+            // 接触通知の外でシークするため、保持している取得ペアを今回の復元だけ再提示する。
+            const ContactScope contact(this, player_, goalCrownObject_);
+            goalTimelineClock_ = goalCinematicPlayer_.GetClock();
             // 演出の時刻と再生/停止を別々に復元し、停止中のフレームへも戻せるようにする。
             const bool shouldPlay = goal.value("cinematicPlaying", goalCinematicPlayer_.IsPlaying());
             // 復元した秒数へ移動するときのfalseは、通過したイベントをもう一度発火させないために使う。
-            goalCinematicPlayer_.SetTime(goalPresentationTimer_.Elapsed(), false);
+            goalCinematicPlayer_.SetTime(recordedTime, false);
 
             // 記録では再生中だが現状態が停止中の場合は、現在時刻から再開する。
             if (shouldPlay && !goalCinematicPlayer_.IsPlaying()) {
@@ -241,6 +246,9 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
             } else if (!shouldPlay && goalCinematicPlayer_.IsPlaying()) {
                 goalCinematicPlayer_.Pause();
             }
+        } else {
+            goalPresentationTimer_.Seek(recordedTime);
+            goalTimelineClock_ = goalPresentationTimer_.GetView();
         }
     }
 

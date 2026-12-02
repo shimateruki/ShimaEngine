@@ -58,14 +58,23 @@ class EnemyThunderSlime : public BaseEnemy {
     // 連続落雷中は新しい攻撃を選ばず、固定した方向への落雷を完了させる。
     void UpdateWildBehavior(float deltaTime, engine::Vector3& velocity);
 
-    // 近距離放電・中距離落雷・追跡・巡回を射程と待機時間で振り分ける。
+    // 気付き演出と進行中の放電を優先し、放電中でなければ次の行動選択へ渡す。
     void UpdateCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
+
+    // 水平距離と再使用待ちを照合し、放電・落雷を始めるか移動速度を決める。
+    void UpdateIdleCombatBehavior(float deltaTime, engine::Vector3& velocity, const engine::Vector3& direction, float distance);
 
     /// 野生時の落雷攻撃に向けて狙い方向を固定する。
     void StartWildLightning(const engine::Vector3& direction);
 
-    /// 落雷のチャージ、予告、連続着弾を進める。
+    /// 落雷の時計を一度進め、現在の段階の処理を呼ぶ。
     void UpdateWildLightning(float deltaTime);
+
+    // 溜めの予告を更新し、残り時間が尽きたら着弾の段階へ移す。
+    void UpdateWildLightningCharge(const EnemyAttackDefinition& attack);
+
+    // 経過した予定時刻分の着弾を発生させ、最後に待機状態へ戻す。
+    void UpdateWildLightningStrikes(const EnemyAttackDefinition& attack);
 
     /// 指定地点に落雷の表示と判定を発生させる。
     void SpawnWildLightningStrike(const engine::Vector3& groundPosition);

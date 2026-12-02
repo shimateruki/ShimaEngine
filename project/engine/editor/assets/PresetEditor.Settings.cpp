@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "PresetEditor.h"
 
@@ -490,7 +491,7 @@ json PresetEditor::BuildBlankPreset(const std::string& name, Category category) 
     }
 
     data["color"] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    data["materialType"] = 0;
+    data["materialType"] = ToMaterialId(engine::MaterialType::kStandard);
 
     // 描画側の初期値と一致させ、作成直後からPBR設定をJSON上で確認できるようにします。
     data["metallic"] = 0.0f;

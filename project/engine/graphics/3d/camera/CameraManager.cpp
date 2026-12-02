@@ -204,7 +204,8 @@ void CameraManager::ResetCameraRegions() {
     ownsRegionOverride_ = false;
     activeRegionId_.clear(); pendingRegionId_.clear(); activeRegionName_.clear();
     pendingRegionTime_ = manualRegionDelay_ = 0.0f;
-    routeProgressId_.clear(); routeProgress_ = 0;
+    routeProgress_.clear();
+    distanceOriginId_.clear();
     regionBarrierCenter_ = {}; regionBarrierParameters_ = {};
     regionStatus_ = "範囲カメラなし";
 }
@@ -232,9 +233,9 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
         }
         return;
     }
-    auto exitRegion = [&] {
+    auto exitRegion = [&](float duration) {
         // この領域が所有する上書きの再生中だけ、設定された復帰秒数で終了する。
-        if (ownsRegionOverride_ && camera.IsOverridden()) camera.EndOverride(regionExitDuration_);
+        if (ownsRegionOverride_ && camera.IsOverridden()) camera.EndOverride(duration);
         activeRegionId_.clear(); activeRegionName_.clear();
     };
     // 自由視点で手動入力を受けたら、領域へ戻るまでの待機時間を更新する。
@@ -269,7 +270,7 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
     // 誘導モードはロックオン中も配置構図を保ち、自由視点だけ追従へ切り替えます。
     if (manualRegionDelay_ > 0.0f || camera.IsAimCameraRequested() || (camera.GetFollowMode() == engine::Camera::FollowMode::kLockOn && !camera.IsGuidedGameplay()) ||
         camera.GetFollowMode() == engine::Camera::FollowMode::kFirstPerson) {
-        exitRegion(); pendingRegionId_.clear(); pendingRegionTime_ = 0.0f;
+        exitRegion(regionExitDuration_); pendingRegionId_.clear(); pendingRegionTime_ = 0.0f;
         // 手動で視点を変えた直後は、手動優先が理由になる。
         if (manualRegionDelay_ > 0.0f)
             regionStatus_ = "手動操作を優先";
@@ -288,75 +289,131 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
     // 見た目の高さ保持と区画選択を揃える。別の対象を明示した呼び出しは実座標を使う。
     const auto regionPosition = camera.GetFollowTarget() == subject
         ? camera.UpdateFollowReferencePosition() : subject->GetWorldPosition();
-    const engine::Object3D* best = nullptr;
-    engine::Vector3 bestEye{}, bestTarget{};
+    // 従来領域は一つを選び、距離指定の候補だけを別に集めて優先度順に合成する。
+    struct Candidate {
+        const engine::Object3D* object = nullptr;
+        std::string id;
+        engine::Vector3 eye{}, target{}, lens{};
+        float weight = 1.0f;
+    };
+    Candidate base;
+    std::vector<Candidate> approaches;
     for (const auto& object : objects) {
-        // 不可視またはカメラ型でないオブジェクトは候補にしない。
+        // 非表示、カメラ以外、自動適用が無効な領域は対象外。
         if (!object || !object->IsCameraObject() || !object->GetIsVisible()) continue;
         const auto& settings = object->GetSceneCameraSettings();
-        const auto id = RegionIdentity(*object);
-        // 有効な領域で対象を含む場合だけ候補とし、適用中の領域には退出余白を使う。
-        if (!settings.enabled || !settings.region.enabled ||
-            !settings.region.Contains(regionPosition, id == activeRegionId_)) continue;
-        engine::Vector3 eye{}, target{};
-        // 視点と注視点を両方解決できない候補は、優先度の比較から除く。
-        if (!ResolveSceneCameraPose(*object, objects, eye, target, true)) continue;
-        // 同じ優先度の領域が重なるときは適用中の領域を維持し、それ以外はID順で結果を固定します。
-        const bool better = !best || settings.region.priority > best->GetSceneCameraSettings().region.priority ||
-            (settings.region.priority == best->GetSceneCameraSettings().region.priority &&
-             (id == activeRegionId_ || (RegionIdentity(*best) != activeRegionId_ && id < RegionIdentity(*best))));
-        // 比較で優先された候補の構図を、後続の補間と切替で使う。
-        if (better) { best = object.get(); bestEye = eye; bestTarget = target; }
-    }
-    const std::string bestId = best ? RegionIdentity(*best) : "";
-    float bestFov = best ? best->GetSceneCameraSettings().fovY : camera.GetFovY();
-    bool routeApplied = false;
-    // 誘導モードで、選んだ領域に経路が定義されている場合は終点カメラとの補間を試す。
-    if (best && camera.IsGuidedGameplay() && best->GetSceneCameraSettings().region.routeEnabled) {
-        const auto& route = best->GetSceneCameraSettings().region;
-        const engine::Object3D* end = nullptr;
-        for (const auto& candidate : objects)
-            // 開始カメラとは異なるカメラで、終点 GUID と一致する最初の対象を選ぶ。
-            if (candidate && candidate.get() != best && candidate->IsCameraObject() &&
-                candidate->GetPersistentGuid() == route.endCameraGuid) { end = candidate.get(); break; }
-        auto axis = route.pathEnd - route.pathStart; axis.y = 0;
-        const float lengthSquared = axis.x*axis.x + axis.z*axis.z;
-        engine::Vector3 endEye{}, endTarget{};
-        // 終点カメラが有効で構図を解決でき、経路に水平長がある場合だけ経路補間を適用する。
-        if (end && end->GetSceneCameraSettings().enabled && lengthSquared > .01f &&
-            ResolveSceneCameraPose(*end, objects, endEye, endTarget, true)) {
-            const float length = std::sqrt(lengthSquared);
-            const auto delta = subject->GetWorldPosition() - route.pathStart;
-            // 対象位置をXZ平面の経路直線へ射影し、経路の長さに対する割合へ変換します。
-            const float progress = std::clamp((delta.x*axis.x+delta.z*axis.z)/lengthSquared,0.0f,1.0f);
-            // 経路の領域が切り替わった場合は、その場の進行割合を平滑化の初期値にする。
-            if (routeProgressId_ != bestId) { routeProgressId_ = bestId; routeProgress_ = progress; }
-            // 短い往復では道上の基準点を動かさない。余白を越えた分を時間補間する。
-            const float slack = camera.GetGuidedDeadZoneWidth()*engine::Math::Length(bestEye-bestTarget)*std::tan(bestFov*.5f)/length;
-            const float goal = std::clamp(routeProgress_,(std::max)(0.0f,progress-slack),(std::min)(1.0f,progress+slack));
-            routeProgress_ += (goal-routeProgress_)*(1.0f-std::exp(-camera.GetGuidedFramingResponse()*frameDeltaTime));
-            // 先読み距離を経路長で割り、視点位置より先を注視します。終点より先へは進めません。
-            const float lookProgress = std::clamp(routeProgress_+camera.GetGuidedLookAhead()/length,0.0f,1.0f);
-            bestEye = bestEye + (endEye-bestEye)*routeProgress_;
-            bestTarget = bestTarget + (endTarget-bestTarget)*lookProgress;
-            bestFov += (end->GetSceneCameraSettings().fovY-bestFov)*routeProgress_;
-            routeApplied = true;
+        const auto& region = settings.region;
+        if (!settings.enabled || !region.enabled) continue;
+        Candidate shot;
+        shot.object = object.get();
+        shot.id = RegionIdentity(*object);
+        const bool spatial = camera.IsGuidedGameplay() && region.distanceBlendEnabled;
+        if (spatial) {
+            // 手前の帯に入るまで姿勢を解決しない。境界上はすでに100%になる。
+            shot.weight = region.ApproachWeight(regionPosition);
+            if (shot.weight <= 0.0f) continue;
+        } else {
+            // 従来領域は内部と退出余白だけを使い、同順位は現行ショット、次に固定IDを優先する。
+            if (!region.Contains(regionPosition, shot.id == activeRegionId_)) continue;
+            if (base.object) {
+                const int priority = base.object->GetSceneCameraSettings().region.priority;
+                if (region.priority < priority || (region.priority == priority && shot.id != activeRegionId_ &&
+                    (base.id == activeRegionId_ || shot.id >= base.id))) continue;
+            }
         }
+        // 対象を解決できないショットで、既に選んだ有効な構図を隠さない。
+        if (!ResolveSceneCameraPose(*object, objects, shot.eye, shot.target, true)) continue;
+        shot.lens = {settings.fovY, settings.nearClip, settings.farClip};
+        if (spatial) approaches.push_back(std::move(shot));
+        else base = std::move(shot);
     }
-    // 経路を適用できないフレームでは、次回経路へ戻った際に旧進行値を再利用しない。
-    if (!routeApplied) routeProgressId_.clear();
+
+    // 同順位では距離指定を通常領域の上に重ねる。距離指定同士の順序は往路・復路で共通。
+    const auto priority = [](const Candidate& shot) { return shot.object->GetSceneCameraSettings().region.priority; };
+    if (base.object) std::erase_if(approaches, [&](const Candidate& shot) { return priority(shot) < priority(base); });
+    std::sort(approaches.begin(), approaches.end(), [&](const Candidate& a, const Candidate& b) {
+        return priority(a) != priority(b) ? priority(a) < priority(b) : a.id > b.id;
+    });
+    const bool distanceMode = !approaches.empty();
+    const Candidate& primary = distanceMode ? approaches.back() : base;
+    const auto* best = primary.object;
+    const auto& bestId = primary.id;
+
+    // 距離帯の両側で、道の進行に沿うショットもそれぞれ本来の経路上の姿勢を使う。
+    for (auto& [id, state] : routeProgress_) state.sampled = false;
+    auto sampleRoute = [&](Candidate& shot) {
+        // 経路未設定や自由視点では、解決済みの単独ショットをそのまま使う。
+        if (!shot.object || !camera.IsGuidedGameplay()) return;
+        const auto& route = shot.object->GetSceneCameraSettings().region;
+        if (!route.routeEnabled) return;
+        const auto axis = route.pathEnd - route.pathStart;
+        const float lengthSquared = axis.x * axis.x + axis.z * axis.z;
+        // 水平距離がない経路には進行方向がない。
+        if (lengthSquared <= .01f) return;
+        const auto end = std::find_if(objects.begin(), objects.end(), [&](const auto& obj) {
+            return obj && obj.get() != shot.object && obj->IsCameraObject() && obj->GetPersistentGuid() == route.endCameraGuid;
+        });
+        engine::Vector3 endEye{}, endTarget{};
+        // 終点の削除・無効化・参照切れでは単体の構図に戻す。
+        if (end == objects.end() || !(*end)->GetSceneCameraSettings().enabled ||
+            !ResolveSceneCameraPose(**end, objects, endEye, endTarget, true)) return;
+        const float length = std::sqrt(lengthSquared);
+        const auto delta = subject->GetWorldPosition() - route.pathStart;
+        const float progress = std::clamp((delta.x * axis.x + delta.z * axis.z) / lengthSquared, 0.0f, 1.0f);
+        auto& state = routeProgress_[shot.id];
+        // 新しく入った経路だけ現在位置から始め、継続中は従来の余白・先読み・平滑化を使う。
+        if (state.position < 0.0f) state.position = progress;
+        state.sampled = true;
+        const float slack = camera.GetGuidedDeadZoneWidth() * engine::Math::Length(shot.eye - shot.target) * std::tan(shot.lens.x * .5f) / length;
+        const float goal = std::clamp(state.position, (std::max)(0.0f, progress - slack), (std::min)(1.0f, progress + slack));
+        state.position += (goal - state.position) * (1.0f - std::exp(-camera.GetGuidedFramingResponse() * frameDeltaTime));
+        const float look = std::clamp(state.position + camera.GetGuidedLookAhead() / length, 0.0f, 1.0f);
+        shot.eye = shot.eye + (endEye - shot.eye) * state.position;
+        shot.target = shot.target + (endTarget - shot.target) * look;
+        shot.lens.x += ((*end)->GetSceneCameraSettings().fovY - shot.lens.x) * state.position;
+    };
+    sampleRoute(base);
+    auto bestEye = base.eye;
+    auto bestTarget = base.target;
+    auto lens = base.lens;
+    float distanceWeight = base.object ? 1.0f : 0.0f;
+    const SceneCameraRegionSettings* barrier = base.object ? &base.object->GetSceneCameraSettings().region : nullptr;
+    float baseContribution = distanceWeight;
+    float barrierWeight = barrier && barrier->clearForegroundBarriers ? 1.0f : 0.0f;
+    for (auto& shot : approaches) {
+        // 描画側が参照する一つのバリアには最も寄与する領域を使い、距離境界で透過量を飛ばさない。
+        const auto& region = shot.object->GetSceneCameraSettings().region;
+        baseContribution *= 1.0f - shot.weight;
+        barrierWeight *= 1.0f - shot.weight;
+        if (region.clearForegroundBarriers && shot.weight >= barrierWeight) {
+            barrier = &region;
+            barrierWeight = shot.weight;
+        }
+        // 下の構図を残す割合は1-w。通常追従が残る場合はCameraへ渡す最終重みと分けて正規化する。
+        sampleRoute(shot);
+        distanceWeight = shot.weight + (1.0f - shot.weight) * distanceWeight;
+        const float mix = shot.weight / distanceWeight;
+        bestEye = bestEye + (shot.eye - bestEye) * mix;
+        bestTarget = bestTarget + (shot.target - bestTarget) * mix;
+        lens = lens + (shot.lens - lens) * mix;
+    }
+    std::erase_if(routeProgress_, [](const auto& entry) { return !entry.second.sampled; });
+    // 距離帯の出入りは位置だけで確定する。時間待ちを重ねると停止・逆走時に同じ構図へ戻れない。
+    const bool spatialSwitch = distanceMode || (ownsRegionOverride_ && camera.UsesRegionDistanceWeight());
+    // 通常領域へ戻ったら、次の進入でその時の追従遅れを取り直す。
+    if (!distanceMode || !ownsRegionOverride_) distanceOriginId_.clear();
     // 候補が切り替わったら、前候補で蓄積した切替待ちを引き継がない。
     if (bestId != pendingRegionId_) { pendingRegionId_ = bestId; pendingRegionTime_ = 0.0f; }
     // 同じ候補に留まった時間だけで切替を判定し、境界をかすめた瞬間の視点変更を抑えます。
     pendingRegionTime_ += frameDeltaTime;
     const float delay = best ? best->GetSceneCameraSettings().region.activationDelay : 0.2f;
-    // 現在の領域と異なる候補が、必要な秒数だけ続いたときに切り替える。
-    if (bestId != activeRegionId_ && pendingRegionTime_ >= delay) {
+    // 距離帯はそのフレームで、従来領域同士は候補が必要秒数だけ続いてから切り替える。
+    if (bestId != activeRegionId_ && (spatialSwitch || pendingRegionTime_ >= delay)) {
         // 新しい候補がある場合は、その構図、補間時間、追従方式で上書きを開始する。
         if (best) {
             const auto& settings = best->GetSceneCameraSettings();
             engine::Camera::CameraOverrideParams params;
-            params.duration = settings.blendInDuration;
+            params.duration = spatialSwitch ? 0.0f : settings.blendInDuration;
             params.easing = static_cast<engine::Camera::OverrideEasing>(settings.easing);
             params.fixedEyePos = bestEye; params.fixedTargetPos = bestTarget;
             params.trackTargetX = params.trackTargetZ = false;
@@ -369,28 +426,41 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
             params.eyeFollowResponse = settings.eyeFollowResponse;
             params.targetFollowMode = static_cast<engine::Camera::OverrideFollowMode>(settings.targetFollowMode);
             params.targetFollowResponse = settings.targetFollowResponse;
-            camera.StartOverride(params);
+            const bool captureOrigin = distanceMode && ownsRegionOverride_ && base.object && base.id == activeRegionId_;
+            const auto previousOffset = camera.StartRegionOverride(params);
+            // スムーズ追従の遅れを境界で急に消さず、離れていく構図の寄与率と一緒に減らす。
+            if (captureOrigin) {
+                distanceOriginId_ = base.id;
+                distanceOriginOffset_ = previousOffset;
+            }
             regionOverrideRevision_ = camera.GetOverrideRevision(); ownsRegionOverride_ = true;
             activeRegionId_ = bestId; activeRegionName_ = best->GetName();
-            regionExitDuration_ = settings.blendOutDuration;
-        // 候補が途切れた場合は、現在の領域の退出時間を使って通常視点へ戻す。
-        } else exitRegion();
+        // 距離帯の外端は通常視点に到達済み。時間指定の領域だけ退出時間を使う。
+        } else exitRegion(spatialSwitch ? 0.0f : regionExitDuration_);
     }
     // 同じ領域の上書きを保持している間にだけ、移動する視点・投影・バリア設定を更新する。
     if (best && bestId == activeRegionId_ && ownsRegionOverride_) {
-        const auto& settings = best->GetSceneCameraSettings();
-        const auto& region = settings.region;
-        // 手前バリアの透過が有効な領域では、描画に渡す床高や透明度を埋める。
-        if (region.clearForegroundBarriers) {
-            regionBarrierCenter_ = {region.center.x, region.center.y, region.center.z, 1.0f};
+        // 描画時にカメラ全体の重みを掛けるため、ここでは混合した領域内の寄与率を渡す。
+        if (barrierWeight > 0.0f) {
+            const auto& region = *barrier;
+            regionBarrierCenter_ = {region.center.x, region.center.y, region.center.z, barrierWeight / distanceWeight};
             // 正の境界幅は旧シェーダーと共通の値。格子を残す領域だけ、負値でその濃さを渡します。
             const float barrierEdgeParameter = region.barrierLatticeOpacity > 0.0f
                 ? -region.barrierLatticeOpacity : 1.0f;
             regionBarrierParameters_ = {region.barrierFloorHeight, region.barrierEdgeHeight,
                                         region.barrierOpacity, barrierEdgeParameter};
         }
+        // 同じ入口へ逆走したときも同じ割合で元の表示姿勢を復元する。他の出口へは持ち越さない。
+        if (distanceMode && baseContribution > 0.0f && base.id == distanceOriginId_) {
+            const float share = baseContribution / distanceWeight;
+            bestEye = bestEye + distanceOriginOffset_.eye * share;
+            bestTarget = bestTarget + distanceOriginOffset_.target * share;
+            lens = lens + distanceOriginOffset_.projection * share;
+        }
+        regionExitDuration_ = best->GetSceneCameraSettings().blendOutDuration;
+        camera.SetRegionDistanceWeight(distanceMode ? distanceWeight : -1.0f);
         camera.UpdateRegionPose(bestEye, bestTarget);
-        camera.SetRegionProjection(bestFov, settings.nearClip, settings.farClip, subject);
+        camera.SetRegionProjection(lens.x, lens.y, lens.z, subject);
     }
     if (ownsRegionOverride_ && !camera.IsOverridden() && camera.GetOverrideWeight() <= 0.0f) {
         // 復帰ブレンド中は射影設定を保持し、Overrideの影響が消えてから元の射影へ戻します。
@@ -407,6 +477,9 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
     } else if (ownsRegionOverride_ && !camera.IsOverridden()) {
         regionStatus_ = "通常追従へブレンド中";
     // 有効な領域名があれば、上書きの混合率に応じて適用中か切替中かを出す。
+    } else if (distanceMode) {
+        // 表示には通常追従を含む合計でなく、選択した設置カメラ自体の割合を使う。
+        regionStatus_ = std::format("{} | 距離補間 {:.0f}%", activeRegionName_, primary.weight * 100.0f);
     } else if (!activeRegionName_.empty()) {
         regionStatus_ = (camera.GetOverrideWeight() < 1.0f ? "ブレンド中 → " : "適用中: ") + activeRegionName_;
     // 候補と適用領域がどちらも空の通常状態では、範囲外として表示する。
@@ -438,7 +511,11 @@ void CameraManager::UpdateVisibility(float deltaTime) {
         : subject->GetWorldPosition() + engine::Vector3{0, 0.8f, 0};
     const float radius = (std::max)(settings.radius, validBounds ? extent.y * 0.65f : 0.8f);
     visibilityFrame_.centerRadius = {center.x, center.y, center.z, radius};
-    visibilityFrame_.parameters = {1.0f - settings.minimumOpacity, settings.feather,
+    // 誘導視点では壁の形を残し、深度で隠れた自機を別パスのシルエットで示す。
+    // 自由視点で領域構図に出入りするときも、カメラの補間に合わせて間引きを切り替える。
+    const float regionWeight = ownsRegionOverride_ ? camera->GetOverrideWeight() : 0.0f;
+    const float cutawayWeight = camera->IsGuidedGameplay() ? 0.0f : 1.0f - regionWeight;
+    visibilityFrame_.parameters = {cutawayWeight * (1.0f - settings.minimumOpacity), settings.feather,
         validBounds ? bounds.min.y : subject->GetWorldPosition().y,
         validBounds ? (std::max)(0.15f, (std::max)(extent.x, extent.z) * 0.5f) : 0.3f};
     visibilityFrame_.deltaTime = std::isfinite(deltaTime) ? std::clamp(deltaTime, 0.0f, 0.1f) : 0.0f;
@@ -454,6 +531,8 @@ bool CameraManager::CanFadeObject(const engine::Object3D* object, const engine::
     // 今フレーム用の透過情報と描画対象が揃い、一覧が有効なメインビューでのみ判定する。
     if (!visibilityFrame_.enabled || !object || camera != mainCamera_.get() ||
         (activeCamera_ && activeCamera_ != camera)) return false;
+    // 一般地形も専用バリアも透過しない構図では、各モデルの親階層と境界の判定を省く。
+    if (visibilityFrame_.parameters.x <= 0.0f && visibilityFrame_.foregroundBarrierCenter.w <= 0.0f) return false;
     const bool explicitlyFade = object->GetCameraOcclusionMode() == engine::Object3D::CameraOcclusionMode::kFade;
     bool automatic = true;
     for (const auto* current = object; current; current = current->GetParent()) {

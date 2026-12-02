@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "e5dc3f031af1637b8aae1f2bd6885d1b",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/stage1_coastal_terrace/coast_collision_mask.png",
+  "version": 1
+}

@@ -93,23 +93,18 @@ public:
     /// <summary>カーソル表示を切り替える。</summary>
     static void SetCursorVisibility(bool isVisible);
 
-    /// <summary>カーソルをウィンドウ内へ制限するか切り替える。</summary>
-    void SetCursorClipping(bool isClipping);
+#ifndef USE_IMGUI
+    /// <summary>通常操作でマウス視点を使う場面かを受け取り、ポインターの表示と移動範囲を更新する。</summary>
+    void SetGameplayCursorRequested(bool requested);
 
-    /// <summary>カーソル位置をウィンドウ内に固定するか切り替える。</summary>
-    void SetCursorLocked(bool isLocked);
-
-    /// <summary>メニュー操作中など、一時的にカーソルの中央戻しを止める。</summary>
-    void SetCursorRecenteringSuppressed(bool suppressed) { cursorRecenteringSuppressed_ = suppressed; }
+    /// <summary>カーソル捕捉中で、切り替え直後の移動量を読み捨てるフレームでもない場合にtrue。</summary>
+    static bool AllowsMouseLook();
+#endif
 
 private:
     inline static int32_t sWindowWidth = 1280;
     inline static int32_t sWindowHeight = 720;
     HWND hwnd_ = nullptr;
     HINSTANCE hInstance_ = nullptr;
-    bool isCursorClipping_ = false;
-    bool isCursorLocked_ = false;
-    bool cursorRecenteringSuppressed_ = false;
-
     inline static bool sCloseRequested = false;
 };

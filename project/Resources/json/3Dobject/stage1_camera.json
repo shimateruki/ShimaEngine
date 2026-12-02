@@ -24,9 +24,9 @@
                 "eyeSource": 0,
                 "farClip": 1000.0,
                 "fixedTarget": [
+                    660.0,
                     0.0,
-                    0.0,
-                    0.0
+                    -180.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.44999998807907104,
@@ -37,9 +37,9 @@
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -52,14 +52,14 @@
                     "endCameraGuid": "",
                     "exitMargin": 0.5,
                     "pathEnd": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "pathStart": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "priority": 0,
                     "routeEnabled": false,
@@ -90,9 +90,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -226.0,
+                434.0,
                 13.0,
-                -58.0
+                -238.0
             ],
             "quaternion": [
                 -0.10739105939865112,
@@ -143,9 +143,9 @@
                 "eyeSource": 0,
                 "farClip": 1000.0,
                 "fixedTarget": [
+                    660.0,
                     0.0,
-                    0.0,
-                    0.0
+                    -180.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.44999998807907104,
@@ -156,9 +156,9 @@
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -171,14 +171,14 @@
                     "endCameraGuid": "",
                     "exitMargin": 0.5,
                     "pathEnd": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "pathStart": [
+                        660.0,
                         0.0,
-                        0.0,
-                        0.0
+                        -180.0
                     ],
                     "priority": 0,
                     "routeEnabled": false,
@@ -209,9 +209,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -333.6557922363281,
+                326.3442077636719,
                 6.169849395751953,
-                -52.57992935180664
+                -232.57992935180664
             ],
             "quaternion": [
                 0.033575884997844696,
@@ -254,30 +254,32 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -30.0,
-                    22.0,
-                    0.0
+                    -16,
+                    12,
+                    12
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344.0,
+                    316.0,
                     1.7999999523162842,
-                    -50.0
+                    -230.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.699999988079071,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 10,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -327.5,
-                        15.0,
-                        -48.5
+                        333,
+                        4,
+                        -230
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -290,21 +292,21 @@
                     "endCameraGuid": "",
                     "exitMargin": 1.2000000476837158,
                     "pathEnd": [
-                        -289.0,
+                        371.0,
                         0.0,
-                        -48.5
+                        -228.5
                     ],
                     "pathStart": [
-                        -366.0,
+                        294.0,
                         0.0,
-                        -48.5
+                        -228.5
                     ],
-                    "priority": 20,
+                    "priority": 12,
                     "routeEnabled": false,
                     "size": [
-                        77.0,
-                        106.0,
-                        47.0
+                        70,
+                        24,
+                        52
                     ]
                 },
                 "role": 0,
@@ -313,9 +315,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    6.0,
-                    1.7999999523162842,
-                    0.0
+                    8,
+                    1,
+                    -3
                 ],
                 "version": 1
             },
@@ -328,9 +330,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -357.5,
+                302.5,
                 32.0,
-                -48.5
+                -228.5
             ],
             "quaternion": [
                 0.0,
@@ -373,30 +375,32 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -34.0,
-                    27.0,
-                    0.0
+                    -30,
+                    22,
+                    9
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344.0,
+                    316.0,
                     1.7999999523162842,
-                    -50.0
+                    -230.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.7599999904632568,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 13,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -246.5,
-                        15.0,
-                        -49.0
+                        412,
+                        5,
+                        -225
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -409,21 +413,21 @@
                     "endCameraGuid": "",
                     "exitMargin": 1.2000000476837158,
                     "pathEnd": [
-                        -203.0,
+                        457.0,
                         0.0,
-                        -49.0
+                        -229.0
                     ],
                     "pathStart": [
-                        -290.0,
+                        370.0,
                         0.0,
-                        -49.0
+                        -229.0
                     ],
-                    "priority": 20,
+                    "priority": 18,
                     "routeEnabled": false,
                     "size": [
-                        87.0,
-                        106.0,
-                        62.0
+                        104,
+                        25,
+                        52
                     ]
                 },
                 "role": 0,
@@ -432,9 +436,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8.0,
-                    1.7999999523162842,
-                    1.0
+                    11,
+                    2,
+                    0
                 ],
                 "version": 1
             },
@@ -447,9 +451,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -280.5,
+                379.5,
                 37.0,
-                -49.0
+                -229.0
             ],
             "quaternion": [
                 0.0,
@@ -492,30 +496,32 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -31.0,
-                    24.0,
-                    0.0
+                    -19,
+                    23,
+                    15
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344.0,
+                    316.0,
                     1.7999999523162842,
-                    -50.0
+                    -230.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.7200000286102295,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 13,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -140.5,
-                        15.0,
-                        -40.5
+                        520,
+                        8,
+                        -221
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -528,21 +534,21 @@
                     "endCameraGuid": "",
                     "exitMargin": 1.2000000476837158,
                     "pathEnd": [
-                        -77.0,
+                        583.0,
                         0.0,
-                        -40.5
+                        -220.5
                     ],
                     "pathStart": [
-                        -204.0,
+                        456.0,
                         0.0,
-                        -40.5
+                        -220.5
                     ],
-                    "priority": 20,
+                    "priority": 23,
                     "routeEnabled": false,
                     "size": [
-                        127.0,
-                        106.0,
-                        55.0
+                        135,
+                        17,
+                        82
                     ]
                 },
                 "role": 0,
@@ -551,9 +557,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    6.0,
-                    1.7999999523162842,
-                    0.0
+                    15,
+                    1.6,
+                    -6
                 ],
                 "version": 1
             },
@@ -566,9 +572,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -171.5,
+                488.5,
                 34.0,
-                -40.5
+                -220.5
             ],
             "quaternion": [
                 0.0,
@@ -611,30 +617,32 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -3.0,
-                    20.0,
-                    29.0
+                    8,
+                    15,
+                    21
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344.0,
+                    316.0,
                     1.7999999523162842,
-                    -50.0
+                    -230.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.75,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 7,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -123.0,
-                        15.0,
-                        -81.5
+                        536,
+                        8,
+                        -253
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -647,21 +655,21 @@
                     "endCameraGuid": "",
                     "exitMargin": 1.2000000476837158,
                     "pathEnd": [
-                        -103.0,
+                        557.0,
                         0.0,
-                        -81.5
+                        -261.5
                     ],
                     "pathStart": [
-                        -143.0,
+                        517.0,
                         0.0,
-                        -81.5
+                        -261.5
                     ],
-                    "priority": 50,
+                    "priority": 45,
                     "routeEnabled": false,
                     "size": [
-                        40.0,
-                        106.0,
-                        57.0
+                        31,
+                        15,
+                        27
                     ]
                 },
                 "role": 0,
@@ -670,9 +678,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0.0,
-                    2.0,
-                    -6.0
+                    -1,
+                    1.9,
+                    -8
                 ],
                 "version": 1
             },
@@ -685,9 +693,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -126.0,
+                534.0,
                 30.0,
-                -52.5
+                -232.5
             ],
             "quaternion": [
                 0.0,
@@ -730,30 +738,32 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0.0,
-                    5.5,
-                    10.0
+                    0,
+                    6.5,
+                    12
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344.0,
+                    316.0,
                     1.7999999523162842,
-                    -50.0
+                    -230.0
                 ],
                 "forwardDistance": 10.0,
                 "fovY": 0.8500000238418579,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 4,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -122.5,
-                        15.0,
-                        -96.5
+                        537,
+                        8,
+                        -280
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -766,21 +776,21 @@
                     "endCameraGuid": "",
                     "exitMargin": 1.2000000476837158,
                     "pathEnd": [
-                        -107.0,
+                        553.0,
                         0.0,
-                        -96.5
+                        -276.5
                     ],
                     "pathStart": [
-                        -138.0,
+                        522.0,
                         0.0,
-                        -96.5
+                        -276.5
                     ],
                     "priority": 55,
                     "routeEnabled": false,
                     "size": [
-                        31.0,
-                        106.0,
-                        29.0
+                        29,
+                        15,
+                        25
                     ]
                 },
                 "role": 0,
@@ -789,9 +799,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0.0,
-                    1.2000000476837158,
-                    -5.0
+                    0,
+                    1.2,
+                    -3
                 ],
                 "version": 1
             },
@@ -804,9 +814,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -122.5,
+                537.5,
                 15.5,
-                -86.5
+                -266.5
             ],
             "quaternion": [
                 0.0,
@@ -849,9 +859,9 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -34.0,
-                    29.0,
-                    -1.0
+                    -29,
+                    23,
+                    13
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -865,14 +875,16 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 9,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        -35.0,
-                        15.0,
-                        -32.0
+                        619,
+                        22,
+                        -157
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -894,12 +906,12 @@
                         0.0,
                         -32.0
                     ],
-                    "priority": 20,
+                    "priority": 47,
                     "routeEnabled": false,
                     "size": [
-                        86.0,
-                        106.0,
-                        104.0
+                        79,
+                        14,
+                        51
                     ]
                 },
                 "role": 0,
@@ -908,9 +920,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7.0,
-                    1.7999999523162842,
-                    1.0
+                    11,
+                    1.6,
+                    5
                 ],
                 "version": 1
             },
@@ -968,9 +980,9 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -35.0,
+                    35.0,
                     30.0,
-                    -2.0
+                    2.0
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -984,14 +996,16 @@
                 "fovY": 0.7900000214576721,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 12,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        62.0,
-                        15.0,
-                        -13.5
+                        448.0,
+                        23,
+                        -88.5
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -1017,7 +1031,7 @@
                     "routeEnabled": false,
                     "size": [
                         110.0,
-                        106.0,
+                        18,
                         67.0
                     ]
                 },
@@ -1027,9 +1041,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7.0,
+                    -7.0,
                     1.7999999523162842,
-                    1.0
+                    -1.0
                 ],
                 "version": 1
             },
@@ -1087,9 +1101,9 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -4.0,
+                    4.0,
                     27.0,
-                    -34.0
+                    34.0
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1103,14 +1117,16 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 12,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        87.0,
-                        15.0,
-                        36.5
+                        423.0,
+                        23,
+                        -138.5
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -1136,7 +1152,7 @@
                     "routeEnabled": false,
                     "size": [
                         48.0,
-                        106.0,
+                        18,
                         63.0
                     ]
                 },
@@ -1146,9 +1162,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0.0,
+                    -0.0,
                     2.0,
-                    8.0
+                    -8.0
                 ],
                 "version": 1
             },
@@ -1206,9 +1222,9 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -30.0,
+                    30.0,
                     31.0,
-                    0.0
+                    -0.0
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1222,14 +1238,16 @@
                 "fovY": 0.800000011920929,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 12,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        67.5,
-                        15.0,
-                        83.0
+                        442.5,
+                        32,
+                        -185.0
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -1255,7 +1273,7 @@
                     "routeEnabled": false,
                     "size": [
                         85.0,
-                        106.0,
+                        38,
                         42.0
                     ]
                 },
@@ -1265,9 +1283,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    4.0,
+                    -4.0,
                     2.0,
-                    0.0
+                    -0.0
                 ],
                 "version": 1
             },
@@ -1325,9 +1343,9 @@
                 "eyeFollowResponse": 6.0,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -33.0,
-                    26.0,
-                    0.0
+                    18,
+                    29,
+                    -12
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1338,17 +1356,19 @@
                     -50.0
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.75,
+                "fovY": 0.89,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 10,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
                     "barrierOpacity": 0.029999999329447746,
                     "center": [
-                        160.0,
-                        15.0,
-                        1.5
+                        347,
+                        25,
+                        -110
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -1370,12 +1390,12 @@
                         0.0,
                         1.5
                     ],
-                    "priority": 20,
+                    "priority": 48,
                     "routeEnabled": false,
                     "size": [
-                        88.0,
-                        106.0,
-                        69.0
+                        22,
+                        8,
+                        23
                     ]
                 },
                 "role": 0,
@@ -1384,9 +1404,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7.0,
-                    1.7999999523162842,
-                    0.0
+                    -15,
+                    -0.3,
+                    8
                 ],
                 "version": 1
             },
@@ -1460,6 +1480,8 @@
                 "fovY": 0.8399999737739563,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -1579,6 +1601,8 @@
                 "fovY": 0.3199999928474426,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.550000011920929,
                     "barrierFloorHeight": 10.0,
@@ -1698,6 +1722,8 @@
                 "fovY": 0.7699999809265137,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -1817,6 +1843,8 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -1936,6 +1964,8 @@
                 "fovY": 0.75,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -2055,6 +2085,8 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -2174,6 +2206,8 @@
                 "fovY": 0.8199999928474426,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -2293,6 +2327,8 @@
                 "fovY": 0.800000011920929,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -2412,6 +2448,8 @@
                 "fovY": 0.7799999713897705,
                 "nearClip": 0.10000000149011612,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "activationDelay": 0.11999999731779099,
                     "barrierEdgeHeight": 0.6000000238418579,
                     "barrierFloorHeight": 0.0,
@@ -2711,6 +2749,974 @@
                 1361.5,
                 42.0,
                 24.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    -19,
+                    22,
+                    -16
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.7799999713897705,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 9,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        586,
+                        14,
+                        -178
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        8.0,
+                        0.0,
+                        -32.0
+                    ],
+                    "pathStart": [
+                        -78.0,
+                        0.0,
+                        -32.0
+                    ],
+                    "priority": 38,
+                    "routeEnabled": false,
+                    "size": [
+                        42,
+                        28,
+                        70
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    9,
+                    2,
+                    9
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "ecc43b15-b4ac-50df-a515-c43e5c15a73d",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_Rise",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                -69.0,
+                39.0,
+                -33.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    21,
+                    19,
+                    -14
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.7799999713897705,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 10,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        662,
+                        24,
+                        -113
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        8.0,
+                        0.0,
+                        -32.0
+                    ],
+                    "pathStart": [
+                        -78.0,
+                        0.0,
+                        -32.0
+                    ],
+                    "priority": 61,
+                    "routeEnabled": false,
+                    "size": [
+                        67,
+                        16,
+                        48
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -8,
+                    1.6,
+                    -5
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "b610ef32-22a6-549b-b829-d951be72c8a9",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_RidgeTurn",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                -69.0,
+                39.0,
+                -33.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    17,
+                    38,
+                    14
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.7900000214576721,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 14,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        600,
+                        24,
+                        -100
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        117.0,
+                        0.0,
+                        -13.5
+                    ],
+                    "pathStart": [
+                        7.0,
+                        0.0,
+                        -13.5
+                    ],
+                    "priority": 43,
+                    "routeEnabled": false,
+                    "size": [
+                        145,
+                        12,
+                        51
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -5,
+                    -4,
+                    -17
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "f6856145-1f49-52ae-b833-77443671d7ec",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_LookBack",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                27.0,
+                40.0,
+                -15.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    16,
+                    18,
+                    6
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.78,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 10,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        372,
+                        25,
+                        -102
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        204.0,
+                        0.0,
+                        1.5
+                    ],
+                    "pathStart": [
+                        116.0,
+                        0.0,
+                        1.5
+                    ],
+                    "priority": 40,
+                    "routeEnabled": false,
+                    "size": [
+                        35,
+                        10,
+                        28
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -11,
+                    1,
+                    -2
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "04b89894-8777-5844-826b-633671503ca6",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_RidgeEntry",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                127.0,
+                36.0,
+                1.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    17,
+                    20,
+                    -10
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.75,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 12,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        305,
+                        22,
+                        -83
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "3769edaa-69ab-56a7-aa43-a06986c0c620",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        282,
+                        19,
+                        -74
+                    ],
+                    "pathStart": [
+                        329,
+                        24.4,
+                        -104
+                    ],
+                    "priority": 41,
+                    "routeEnabled": true,
+                    "size": [
+                        65,
+                        15,
+                        50
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -11,
+                    1.3,
+                    7
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "e857f5e4-d126-5b0d-b406-d79712ffc6a9",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_CoastDescent",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                127.0,
+                36.0,
+                1.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    16,
+                    14,
+                    -13
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.72,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 8,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        282,
+                        19,
+                        -74
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": false,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        204.0,
+                        0.0,
+                        1.5
+                    ],
+                    "pathStart": [
+                        116.0,
+                        0.0,
+                        1.5
+                    ],
+                    "priority": 41,
+                    "routeEnabled": false,
+                    "size": [
+                        1,
+                        1,
+                        1
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -10,
+                    1.55,
+                    7
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "3769edaa-69ab-56a7-aa43-a06986c0c620",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_CoastDescentEnd",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                127.0,
+                36.0,
+                1.5
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    14,
+                    17,
+                    -17
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.8,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 9,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        255,
+                        13,
+                        -48
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": true,
+                    "endCameraGuid": "15bb5ac2-c0d5-51fe-929f-e0438df3b402",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        234,
+                        10,
+                        -23
+                    ],
+                    "pathStart": [
+                        278,
+                        18,
+                        -68
+                    ],
+                    "priority": 44,
+                    "routeEnabled": true,
+                    "size": [
+                        59,
+                        21,
+                        56
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    -10,
+                    1.3,
+                    13
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "63b531b4-ce12-5de3-94a7-ed92f6c37269",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_PreBossConnect",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                206.5,
+                42.0,
+                -28.0
+            ],
+            "quaternion": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.0,
+                "blendOutDuration": 1.0,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 6.0,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    -13,
+                    16,
+                    -17
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344.0,
+                    1.7999999523162842,
+                    -50.0
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.82,
+                "nearClip": 0.10000000149011612,
+                "region": {
+                    "approachDistance": 8,
+                    "distanceBlendEnabled": true,
+                    "activationDelay": 0.11999999731779099,
+                    "barrierEdgeHeight": 0.6000000238418579,
+                    "barrierFloorHeight": 0.0,
+                    "barrierOpacity": 0.029999999329447746,
+                    "center": [
+                        234,
+                        10,
+                        -23
+                    ],
+                    "clearForegroundBarriers": false,
+                    "color": [
+                        0.30000001192092896,
+                        0.8500000238418579,
+                        1.0,
+                        0.800000011920929
+                    ],
+                    "enabled": false,
+                    "endCameraGuid": "",
+                    "exitMargin": 1.2000000476837158,
+                    "pathEnd": [
+                        282.0,
+                        0.0,
+                        -5.0
+                    ],
+                    "pathStart": [
+                        203.0,
+                        0.0,
+                        -5.0
+                    ],
+                    "priority": 44,
+                    "routeEnabled": false,
+                    "size": [
+                        1,
+                        1,
+                        1
+                    ]
+                },
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 6.0,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    12,
+                    1.65,
+                    12
+                ],
+                "version": 1
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "15bb5ac2-c0d5-51fe-929f-e0438df3b402",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage1_Fold_Shot_PreBossReveal",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                206.5,
+                42.0,
+                -28.0
             ],
             "quaternion": [
                 0.0,

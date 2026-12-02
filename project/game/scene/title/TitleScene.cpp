@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "game/ui/MenuControls.h"
 #include "Easing.h"
+#include "TitlePresentationSettings.h"
 #include <numbers>
 #define NOMINMAX
 #include "game/scene/title/TitleScene.h"
@@ -103,18 +104,8 @@ constexpr const char* kTitleSkyboxPath = "Resources/output_skybox.dds";
 constexpr const char* kTitleLightPath = "Resources/json/light/stageSelect.json";
 // プロセス内で一度だけ案内する。セーブデータへは保存しない。
 bool controllerNoticeCompleted = false;
-constexpr float kControllerNoticeFadeIn = 0.30f;
-constexpr float kControllerNoticeHoldEnd = 1.80f;
-constexpr float kControllerNoticeTextOutEnd = 2.10f;
-constexpr float kControllerNoticeEnd = 2.40f;
 
 constexpr const char* kTitleSpriteLayoutPath = "Resources/json/sprite/titleScene.json";
-constexpr std::int32_t kTitleIntroGlyphIntervalMs = 55;
-constexpr float kTitleIntroLastDelay = 0.385f;
-constexpr float kTitleIntroGlyphDuration = 0.45f;
-constexpr float kTitleIntroMenuDelay = kTitleIntroLastDelay + kTitleIntroGlyphDuration + 0.20f;
-constexpr float kTitleIntroMenuFadeDuration = 0.35f;
-constexpr float kSaveLaunchDuration = 0.70f;
 constexpr float kTitleIntroPi = std::numbers::pi_v<float>;
 const engine::Vector2 kMenuStartFramePosition = {1536.0f, 712.0f};
 const engine::Vector2 kMenuSettingFramePosition = {1536.0f, 818.0f};
@@ -122,20 +113,8 @@ const engine::Vector2 kMenuCursorTextureLeftTop = {115.0f, 218.0f};
 const engine::Vector2 kMenuCursorTextureSize = {1024.0f, 827.0f};
 const engine::Vector3 kTitleHeroDefaultPosition = {0.0f, -0.42f, 5.5f};
 const engine::Vector3 kTitleHeroDefaultScale = {3.0f, 3.0f, 3.0f};
-constexpr float kTitleHeroSequenceDuration = 22.0f;
-constexpr float kTitleHeroPatrolStart = 4.8f;
-constexpr float kTitleHeroPatrolEnd = 17.6f;
-const std::array<engine::Vector3, 7> kTitleHeroPatrolOffsets = {
-    engine::Vector3::kZero, engine::Vector3{-4.8f, 0.0f, -1.2f}, engine::Vector3{-5.6f, 0.0f, 4.1f}, engine::Vector3{-1.4f, 0.0f, 6.4f},
-    engine::Vector3{4.6f, 0.0f, 4.6f}, engine::Vector3{5.2f, 0.0f, -1.8f},  engine::Vector3::kZero};
 
 const std::array<const char*, 3> kFileTextPaths = {kTextFile1, kTextFile2, kTextFile3};
-
-engine::Vector3 LerpTitleVector3(const engine::Vector3& from, const engine::Vector3& to, float t) {
-    // 巡回経路の区間外へ飛び出さないよう補間率を丸める。
-    const float clamped = std::clamp(t, 0.0f, 1.0f);
-    return {from.x + (to.x - from.x) * clamped, from.y + (to.y - from.y) * clamped, from.z + (to.z - from.z) * clamped};
-}
 
 bool IsFadePlayingForSceneIntro() {
     // シーン遷移のフェード中はタイトル演出の開始時刻を進めない。
@@ -179,6 +158,9 @@ SceneLoadManifest TitleScene::BuildAsyncLoadManifest() const {
 
 void TitleScene::Initialize() {
     StartupProfileScope titleProfile("TitleScene::Initialize");
+
+    // 配置と演出設定を分け、タイトルに入り直すたびに最新の調整値を読み込む。
+    presentation_ = std::make_unique<TitlePresentationSettings>(TitlePresentationSettings::Load());
 
     // --- 1. システム基盤の取得 ---
     inputManager_ = engine::InputManager::GetInstance();
@@ -540,6 +522,7 @@ void TitleScene::InitializeControllerNotice() {
 }
 
 bool TitleScene::UpdateControllerNotice(float deltaTime) {
+    const auto& settings = presentation_->notice;
     // 案内中はタイトル側の時間を止めるため true を返す。案内が無ければ通常の時計を進められる。
     if (!controllerNoticeActive_)
         return false;
@@ -556,17 +539,17 @@ bool TitleScene::UpdateControllerNotice(float deltaTime) {
             skip = true;
     }
     // フェードインが終わった後だけスキップを受け、案内を即座に消さずフェードアウトへ進めます。
-    if (deltaTime > 0.0f && controllerNoticeTime_ >= kControllerNoticeFadeIn &&
-        controllerNoticeTime_ < kControllerNoticeHoldEnd && skip) {
-        controllerNoticeTime_ = kControllerNoticeHoldEnd;
+    if (deltaTime > 0.0f && controllerNoticeTime_ >= settings.fadeInSeconds &&
+        controllerNoticeTime_ < settings.holdEndSeconds && skip) {
+        controllerNoticeTime_ = settings.holdEndSeconds;
     }
 
     // 文字とアイコンを先に消し、暗幕はその後で薄くして背景へ切り替えます。
-    const float textAlpha = Easing::SmoothStep01(std::clamp(controllerNoticeTime_ / kControllerNoticeFadeIn, 0.0f, 1.0f)) *
-        (1.0f - Easing::SmoothStep01(std::clamp((controllerNoticeTime_ - kControllerNoticeHoldEnd) /
-                                             (kControllerNoticeTextOutEnd - kControllerNoticeHoldEnd), 0.0f, 1.0f)));
+    const float textAlpha = Easing::SmoothStep01(std::clamp(controllerNoticeTime_ / settings.fadeInSeconds, 0.0f, 1.0f)) *
+        (1.0f - Easing::SmoothStep01(std::clamp((controllerNoticeTime_ - settings.holdEndSeconds) /
+                                             (settings.textOutEndSeconds - settings.holdEndSeconds), 0.0f, 1.0f)));
     const float backdropAlpha = 1.0f - Easing::SmoothStep01(std::clamp(
-        (controllerNoticeTime_ - kControllerNoticeTextOutEnd) / (kControllerNoticeEnd - kControllerNoticeTextOutEnd), 0.0f, 1.0f));
+        (controllerNoticeTime_ - settings.textOutEndSeconds) / (settings.endSeconds - settings.textOutEndSeconds), 0.0f, 1.0f));
     for (size_t i = 0; i < controllerNoticeSprites_.size(); ++i) {
         auto* sprite = controllerNoticeSprites_[i];
         if (!sprite) {
@@ -575,11 +558,11 @@ bool TitleScene::UpdateControllerNotice(float deltaTime) {
         auto color = sprite->GetColor();
         color.w = i == 0 ? backdropAlpha : textAlpha;
         sprite->SetColor(color);
-        sprite->SetVisible(controllerNoticeTime_ < kControllerNoticeEnd);
+        sprite->SetVisible(controllerNoticeTime_ < settings.endSeconds);
         sprite->Update();
     }
     // 暗幕の消失まで進んだら表示を終了し、このプロセスでは案内済みとする。
-    if (controllerNoticeTime_ >= kControllerNoticeEnd) {
+    if (controllerNoticeTime_ >= settings.endSeconds) {
         controllerNoticeActive_ = false;
         controllerNoticeCompleted = true;
     }
@@ -588,6 +571,7 @@ bool TitleScene::UpdateControllerNotice(float deltaTime) {
 }
 
 void TitleScene::InitializeTitleLogoUi() {
+    const auto& settings = presentation_->logo;
     // JSONの配置を登場アニメーションの基準にする。
     // 一枚絵の旧ロゴがある場合は隠し、文字別の登場表示に切り替える。
     if (titleTextSprite_) {
@@ -609,7 +593,7 @@ void TitleScene::InitializeTitleLogoUi() {
         sprite->SetVisible(false);
         glyph.basePosition = sprite->GetPosition();
         glyph.baseSize = sprite->GetSize();
-        glyph.delay = static_cast<float>(i * kTitleIntroGlyphIntervalMs) / 1000.0f;
+        glyph.delay = static_cast<float>(i) * settings.glyphIntervalMs / 1000.0f;
     }
 }
 
@@ -679,6 +663,7 @@ void TitleScene::InitializeMainMenuUi() {
 }
 
 void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
+    const auto& settings = presentation_->logo;
     // 文字ごとの遅延を使い、全体ロゴを一度に表示しない。
     if (titleTextSprite_) {
         titleTextSprite_->SetVisible(false);
@@ -702,7 +687,7 @@ void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
 
     // メニュー入力を解放する時刻は各文字の表示完了と分け、全体の登場時間で判断します。
     if (!titleIntroComplete_) {
-        if (titleIntroTime_ >= kTitleIntroMenuDelay) {
+        if (titleIntroTime_ >= presentation_->MenuStartSeconds(titleLogoGlyphs_.size())) {
             titleIntroComplete_ = true;
         }
     }
@@ -721,15 +706,15 @@ void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
         }
 
         // 文字ごとの表示開始から、配置位置へ戻る動きと跳ね返り・透明度を計算します。
-        const float appearT = std::clamp(localTime / kTitleIntroGlyphDuration, 0.0f, 1.0f);
+        const float appearT = std::clamp(localTime / settings.glyphSeconds, 0.0f, 1.0f);
         const float smooth = Easing::SmoothStep01(appearT);
         // 補間の途中だけ正になる半波で文字を縦に伸ばし、最後は位置と倍率を配置値へ戻す。
-        const float bounce = std::sin(appearT * kTitleIntroPi) * (1.0f - appearT * 0.35f);
-        const float scaleX = 0.68f + 0.32f * smooth + bounce * 0.10f;
-        const float scaleY = 0.55f + 0.45f * smooth + bounce * 0.22f;
-        const float yOffset = (1.0f - smooth) * 22.0f - bounce * 10.0f;
-        // 形の動きとは独立して、各文字の表示開始から0.18秒で不透明にする。
-        const float alpha = std::clamp(localTime / 0.18f, 0.0f, 1.0f);
+        const float bounce = std::sin(appearT * kTitleIntroPi) * (1.0f - appearT * settings.bounceDamping);
+        const float scaleX = settings.initialScaleX + (1.0f - settings.initialScaleX) * smooth + bounce * settings.bounceScaleX;
+        const float scaleY = settings.initialScaleY + (1.0f - settings.initialScaleY) * smooth + bounce * settings.bounceScaleY;
+        const float yOffset = (1.0f - smooth) * settings.entryPixels - bounce * settings.bouncePixels;
+        // 形の動きとは独立して、各文字の表示開始から指定のフェード時間で不透明にする。
+        const float alpha = std::clamp(localTime / settings.fadeSeconds, 0.0f, 1.0f);
 
         sprite->SetVisible(true);
         sprite->SetPosition({glyph.basePosition.x, glyph.basePosition.y + yOffset});
@@ -739,6 +724,7 @@ void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
 }
 
 void TitleScene::UpdateTitleHeroAnimation(float deltaTime) {
+    const auto& settings = presentation_->hero;
     // 配置済み位置を基準に、待機・巡回・復帰を一つの周期で繰り返す。
     // 参照が未登録なら配置名で再検索し、初めて見つかった時点の姿勢を基準にする。
     if (!titleHeroSlime_) {
@@ -758,7 +744,7 @@ void TitleScene::UpdateTitleHeroAnimation(float deltaTime) {
     }
 
     // 経過を一周期の秒数へ折り返し、毎フレーム元の配置姿勢から計算します。
-    titleHeroSequenceTime_ = std::fmod(titleHeroSequenceTime_ + std::max(0.0f, deltaTime), kTitleHeroSequenceDuration);
+    titleHeroSequenceTime_ = std::fmod(titleHeroSequenceTime_ + std::max(0.0f, deltaTime), settings.cycleSeconds);
     const float time = titleHeroSequenceTime_;
 
     engine::Vector3 position = titleHeroBasePosition_;
@@ -768,64 +754,64 @@ void TitleScene::UpdateTitleHeroAnimation(float deltaTime) {
     float airborneStretch = 0.0f;
 
     // 巡回を始めるまでは同じ場所で小さく跳ね、視線と体の揺れだけを加えます。
-    if (time < kTitleHeroPatrolStart) {
-        const float idleCycle = std::fmod(time, 2.85f);
+    if (time < settings.patrolStartSeconds) {
+        const float idleCycle = std::fmod(time, settings.idleCycleSeconds);
 
-        // 待機周期の最初の1.08秒だけ、位置と姿勢に小さな跳ねを加える。
-        if (idleCycle < 1.08f) {
-            const float jumpT = idleCycle / 1.08f;
+        // 待機周期のジャンプ区間だけ、位置と姿勢に小さな跳ねを加える。
+        if (idleCycle < settings.idleJumpSeconds) {
+            const float jumpT = idleCycle / settings.idleJumpSeconds;
             const float jump = std::sin(jumpT * kTitleIntroPi);
-            position.y += jump * 0.48f;
-            airborneStretch = jump * 0.045f;
-            squash = std::sin(std::clamp((jumpT - 0.78f) / 0.22f, 0.0f, 1.0f) * kTitleIntroPi) * 0.16f;
+            position.y += jump * settings.idleHeight;
+            airborneStretch = jump * settings.idleStretch;
+            squash = std::sin(std::clamp((jumpT - settings.idleSquashStart) / settings.idleSquashWindow, 0.0f, 1.0f) * kTitleIntroPi) * settings.idleSquash;
         }
 
-        rotation.y += std::sin(time * 0.85f) * 0.15f;
-        rotation.z += std::sin(time * 2.9f) * 0.035f;
-    } else if (time < kTitleHeroPatrolEnd) {
+        rotation.y += std::sin(time * settings.idleYawRate) * settings.idleYawRadians;
+        rotation.z += std::sin(time * settings.idleRollRate) * settings.idleRollRadians;
+    } else if (time < settings.patrolEndSeconds) {
         // 巡回中は経路全体の進行率から今の区間を選び、区間の向きへ体を回しながら弾みます。
         const float patrolT =
-            std::clamp((time - kTitleHeroPatrolStart) / (kTitleHeroPatrolEnd - kTitleHeroPatrolStart), 0.0f, 1.0f);
-        constexpr size_t kSegmentCount = kTitleHeroPatrolOffsets.size() - 1;
+            std::clamp((time - settings.patrolStartSeconds) / (settings.patrolEndSeconds - settings.patrolStartSeconds), 0.0f, 1.0f);
+        const size_t segmentCount = presentation_->patrolOffsets.size() - 1;
         // 経路全体の割合に区間数を掛け、整数部で区間、端数でその区間内の位置を決める。
-        const float segmentProgress = patrolT * static_cast<float>(kSegmentCount);
-        const size_t segmentIndex = std::min(static_cast<size_t>(segmentProgress), kSegmentCount - 1);
+        const float segmentProgress = patrolT * static_cast<float>(segmentCount);
+        const size_t segmentIndex = std::min(static_cast<size_t>(segmentProgress), segmentCount - 1);
         const float localT = segmentProgress - static_cast<float>(segmentIndex);
-        const engine::Vector3& fromOffset = kTitleHeroPatrolOffsets[segmentIndex];
-        const engine::Vector3& toOffset = kTitleHeroPatrolOffsets[segmentIndex + 1];
-        const engine::Vector3 routeOffset = LerpTitleVector3(fromOffset, toOffset, Easing::SmoothStep01(localT));
+        const engine::Vector3& fromOffset = presentation_->patrolOffsets[segmentIndex];
+        const engine::Vector3& toOffset = presentation_->patrolOffsets[segmentIndex + 1];
+        const engine::Vector3 routeOffset = engine::Math::Lerp(fromOffset, toOffset, Easing::SmoothStep01(localT));
 
         position.x += routeOffset.x;
         position.z += routeOffset.z;
 
-        // 一つの区間で正弦の絶対値を使って二度跳ねる。高さが低いときだけ6乗で押しつぶしを強調する。
+        // 一つの区間で正弦の絶対値を使って二度跳ねる。高さが低いときだけべき乗で押しつぶしを強調する。
         const float hopPhase = localT * kTitleIntroPi * 2.0f;
         const float hop = std::abs(std::sin(hopPhase));
-        position.y += hop * 0.58f;
-        airborneStretch = hop * 0.055f;
-        squash = std::pow(1.0f - hop, 6.0f) * 0.14f;
+        position.y += hop * settings.patrolHeight;
+        airborneStretch = hop * settings.patrolStretch;
+        squash = std::pow(1.0f - hop, settings.patrolSquashPower) * settings.patrolSquash;
 
         const float directionX = toOffset.x - fromOffset.x;
         const float directionZ = toOffset.z - fromOffset.z;
         // XZ平面の進行方向へ向けるため、Zを正面にした角度をラジアンで算出する。
         rotation.y += std::atan2(directionX, directionZ);
-        rotation.z += std::sin(hopPhase) * 0.072f;
+        rotation.z += std::sin(hopPhase) * settings.patrolRollRadians;
     } else {
         // 巡回を終えた後は配置位置で小さな跳ねを入れ、次の周期へつなぎます。
-        const float settleTime = time - kTitleHeroPatrolEnd;
-        const float settleT = std::clamp(settleTime / 1.05f, 0.0f, 1.0f);
-        const float settleJump = std::sin(settleT * kTitleIntroPi) * (1.0f - settleT * 0.32f);
-        position.y += settleJump * 0.38f;
-        airborneStretch = settleJump * 0.035f;
-        squash = std::sin(std::clamp((settleTime - 0.76f) / 0.34f, 0.0f, 1.0f) * kTitleIntroPi) * 0.15f;
-        rotation.y += std::sin(settleTime * 0.72f) * 0.12f;
-        rotation.z += std::sin(settleTime * 2.3f) * 0.026f;
+        const float settleTime = time - settings.patrolEndSeconds;
+        const float settleT = std::clamp(settleTime / settings.settleSeconds, 0.0f, 1.0f);
+        const float settleJump = std::sin(settleT * kTitleIntroPi) * (1.0f - settleT * settings.settleDamping);
+        position.y += settleJump * settings.settleHeight;
+        airborneStretch = settleJump * settings.settleStretch;
+        squash = std::sin(std::clamp((settleTime - settings.settleSquashStartSeconds) / settings.settleSquashWindowSeconds, 0.0f, 1.0f) * kTitleIntroPi) * settings.settleSquash;
+        rotation.y += std::sin(settleTime * settings.settleYawRate) * settings.settleYawRadians;
+        rotation.z += std::sin(settleTime * settings.settleRollRate) * settings.settleRollRadians;
     }
 
     // 接地時は横へつぶし、空中では縦へ伸ばしてから姿勢と位置を一括で反映します。
-    scale.x *= 1.0f + squash - airborneStretch * 0.30f;
-    scale.y *= 1.0f - squash * 0.82f + airborneStretch;
-    scale.z *= 1.0f + squash - airborneStretch * 0.30f;
+    scale.x *= 1.0f + squash - airborneStretch * settings.horizontalStretchLoss;
+    scale.y *= 1.0f - squash * settings.verticalSquashLoss + airborneStretch;
+    scale.z *= 1.0f + squash - airborneStretch * settings.horizontalStretchLoss;
 
     titleHeroSlime_->SetIsVisible(true);
     titleHeroSlime_->SetTranslate(position);
@@ -836,6 +822,7 @@ void TitleScene::UpdateTitleHeroAnimation(float deltaTime) {
 }
 
 void TitleScene::UpdateMainMenu() {
+    const auto& settings = presentation_->menu;
     // 枠の編集位置に文字とカーソルを追従させ、選択時だけ強調する。
     engine::InputManager* input = engine::InputManager::GetInstance();
     const auto menu = menuControls::Read(menuControls::Screen::kTitle, *input);
@@ -853,10 +840,10 @@ void TitleScene::UpdateMainMenu() {
             currentMenuIndex_ = 0;
     }
 
-    const float pulse = 0.5f + 0.5f * std::sin(titleUiTime_ * 6.0f);
-    const float selectedScale = 1.0f + pulse * 0.018f;
+    const float pulse = 0.5f + 0.5f * std::sin(titleUiTime_ * settings.pulseRate);
+    const float selectedScale = 1.0f + pulse * settings.selectedScaleGain;
     const float menuAlpha =
-        std::clamp((titleIntroTime_ - kTitleIntroMenuDelay) / kTitleIntroMenuFadeDuration, 0.0f, 1.0f);
+        std::clamp((titleIntroTime_ - presentation_->MenuStartSeconds(titleLogoGlyphs_.size())) / presentation_->logo.menuFadeSeconds, 0.0f, 1.0f);
     engine::Vector4 normalColor = {0.07f, 0.17f, 0.21f, menuAlpha};
     engine::Vector4 selectColor = normalColor;
     const engine::Vector2 startFramePosition =
@@ -903,20 +890,20 @@ void TitleScene::UpdateMainMenu() {
     const engine::Vector2 selectedFramePosition = startSelected ? startFramePosition : settingFramePosition;
 
     if (mainMenuCursorSprite_) {
-        const float bob = std::sin(titleUiTime_ * 7.5f) * 5.0f;
-        const float squash = 1.0f + pulse * 0.06f;
+        const float bob = std::sin(titleUiTime_ * settings.cursorRate) * settings.cursorTravelPixels;
+        const float squash = 1.0f + pulse * settings.cursorScaleGain;
         mainMenuCursorSprite_->SetPosition({selectedFramePosition.x + mainMenuCursorOffset_.x,
                                             selectedFramePosition.y + mainMenuCursorOffset_.y + bob});
         mainMenuCursorSprite_->SetSize(
-            {mainMenuCursorBaseSize_.x * squash, mainMenuCursorBaseSize_.y * (1.05f - pulse * 0.05f)});
+            {mainMenuCursorBaseSize_.x * squash, mainMenuCursorBaseSize_.y * (1.0f + settings.cursorVerticalGain - pulse * settings.cursorVerticalGain)});
         mainMenuCursorSprite_->SetColor({1.0f, 1.0f, 1.0f, menuAlpha});
         mainMenuCursorSprite_->Update();
     }
 
     if (mainMenuArrowSprite_) {
-        const float arrowPulse = 1.0f + pulse * 0.06f;
+        const float arrowPulse = 1.0f + pulse * settings.arrowScaleGain;
         mainMenuArrowSprite_->SetPosition(
-            {selectedFramePosition.x + mainMenuArrowOffset_.x + std::sin(titleUiTime_ * 8.0f) * 3.0f,
+            {selectedFramePosition.x + mainMenuArrowOffset_.x + std::sin(titleUiTime_ * settings.arrowRate) * settings.arrowTravelPixels,
              selectedFramePosition.y + mainMenuArrowOffset_.y});
         mainMenuArrowSprite_->SetSize({mainMenuArrowBaseSize_.x * arrowPulse, mainMenuArrowBaseSize_.y * arrowPulse});
         mainMenuArrowSprite_->SetColor({1.0f, 1.0f, 1.0f, menuAlpha});
@@ -924,8 +911,8 @@ void TitleScene::UpdateMainMenu() {
     }
 
     if (mainMenuPromptSprite_) {
-        const float promptPulse = 0.5f + 0.5f * std::sin(titleUiTime_ * 1.45f);
-        const float promptAlpha = (0.38f + promptPulse * 0.55f) * menuAlpha;
+        const float promptPulse = 0.5f + 0.5f * std::sin(titleUiTime_ * settings.promptRate);
+        const float promptAlpha = (settings.promptMinAlpha + promptPulse * settings.promptAlphaGain) * menuAlpha;
         // 元画像の字形・縁・発光を保ち、使用中の入力機器に必要な部分だけを並べる。
         const auto crop = menuControls::TitlePrompt(menu.gamepad);
         const float firstPixels = crop.firstWidth;
@@ -984,7 +971,7 @@ void TitleScene::UpdateSaveSelect(float deltaTime) {
         // 決定後の演出中は選択を固定し、既存のシーン遷移を一度だけ要求する。
         saveLaunchTime_ += std::max(deltaTime, 0.0f);
 
-        if (saveLaunchTime_ >= kSaveLaunchDuration && !saveLaunchTransitionRequested_) {
+        if (saveLaunchTime_ >= presentation_->save.launchSeconds && !saveLaunchTransitionRequested_) {
             saveLaunchTransitionRequested_ = true;
             StartSelectedSaveSlot();
         }
@@ -1337,19 +1324,20 @@ engine::Sprite* TitleScene::CreateUiSprite(const std::string& texturePath, const
 }
 
 void TitleScene::UpdateSaveSlotUi(float deltaTime) {
+    const auto& settings = presentation_->save;
     // セーブ記録と選択状態を基準配置へ毎フレーム反映し、画面の再開閉でもずれを残さない。
     // 入場の時間差と起動中の強調を先に数値化し、個々のSpriteへ同じ進捗を配る。
     const bool inSaveSelect = titleMode_ == TitleMode::kSaveSelect;
     const bool deleteConfirm = inSaveSelect && saveSelectMode_ == SaveSelectMode::kDeleteConfirm;
     const bool launching = inSaveSelect && saveSelectMode_ == SaveSelectMode::kLaunching;
-    // 選択カードの持ち上げと周囲の減光は0.32秒で進め、カードの拡大と発光は0.48秒の半波で元へ戻す。
-    const float launchFocus = Easing::SmoothStep01(std::clamp(saveLaunchTime_ / 0.32f, 0.0f, 1.0f));
-    const float launchBounce = launching ? std::sin(kTitleIntroPi * std::clamp(saveLaunchTime_ / 0.48f, 0.0f, 1.0f)) : 0.0f;
+    // 選択カードの持ち上げと周囲の減光を先に進め、カードの拡大と発光は半波で元へ戻す。
+    const float launchFocus = Easing::SmoothStep01(std::clamp(saveLaunchTime_ / settings.launchFocusSeconds, 0.0f, 1.0f));
+    const float launchBounce = launching ? std::sin(kTitleIntroPi * std::clamp(saveLaunchTime_ / settings.launchBounceSeconds, 0.0f, 1.0f)) : 0.0f;
     saveSelectOpenTime_ = inSaveSelect ? saveSelectOpenTime_ + std::max(deltaTime, 0.0f) : 0.0f;
     // 画面が開いてからタイトル、詳細パネル、操作案内の順にフェードを開始する。
-    const float titleReveal = Easing::SmoothStep01(std::clamp(saveSelectOpenTime_ / 0.25f, 0.0f, 1.0f));
-    const float panelReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - 0.12f) / 0.28f, 0.0f, 1.0f));
-    const float hintReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - 0.22f) / 0.25f, 0.0f, 1.0f));
+    const float titleReveal = Easing::SmoothStep01(std::clamp(saveSelectOpenTime_ / settings.titleFadeSeconds, 0.0f, 1.0f));
+    const float panelReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.panelDelaySeconds) / settings.panelFadeSeconds, 0.0f, 1.0f));
+    const float hintReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.hintDelaySeconds) / settings.hintFadeSeconds, 0.0f, 1.0f));
     const bool settingsOpen = settingsOverlay_ && settingsOverlay_->IsActive();
     const bool showMainMenu = !settingsOpen && !inSaveSelect && titleIntroComplete_;
 
@@ -1362,7 +1350,7 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
     SetSaveUiVisible(GetSpriteByName("mainMenuPromptSuffix"), showMainMenu);
     SetSaveUiVisible(saveSelectHeader_, false);
 
-    const float pulse = 0.5f + 0.5f * std::sin(titleUiTime_ * 5.0f);
+    const float pulse = 0.5f + 0.5f * std::sin(titleUiTime_ * settings.pulseRate);
 
     // 暗幕は削除確認で濃くし、起動中は選択カードを目立たせる。
     engine::Vector4 backdropColor{0.04f, 0.08f, 0.13f, 0.58f};
@@ -1377,11 +1365,11 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
     const bool gamepadHints = engine::InputManager::GetInstance()->IsGamepadMode();
 
     SetSaveUiPose(saveDetailPanel_, inSaveSelect && panelReveal > 0.0f,
-                  {saveDetailPanelBasePosition_.x, saveDetailPanelBasePosition_.y + 24.0f * (1.0f - panelReveal)},
+                  {saveDetailPanelBasePosition_.x, saveDetailPanelBasePosition_.y + settings.panelTravelPixels * (1.0f - panelReveal)},
                   {1.0f, 1.0f, 1.0f, panelReveal});
 
     SetSaveUiPose(saveSelectTitle_, inSaveSelect && titleReveal > 0.0f,
-                  {saveSelectTitleBasePosition_.x, saveSelectTitleBasePosition_.y - 18.0f * (1.0f - titleReveal)},
+                  {saveSelectTitleBasePosition_.x, saveSelectTitleBasePosition_.y - settings.titleTravelPixels * (1.0f - titleReveal)},
                   {1.0f, 1.0f, 1.0f, titleReveal});
 
     // 操作が多いファイル選択では、設定画面と共通の配色で一つのガイド帯にまとめる。
@@ -1417,19 +1405,19 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
     // 起動表示が配置されていれば、確定後の遅延を経て透明度を上げる。
     if (saveLaunchLabel_) {
-        const float reveal = Easing::SmoothStep01(std::clamp((saveLaunchTime_ - 0.08f) / 0.24f, 0.0f, 1.0f));
+        const float reveal = Easing::SmoothStep01(std::clamp((saveLaunchTime_ - settings.launchLabelDelaySeconds) / settings.launchLabelFadeSeconds, 0.0f, 1.0f));
         SetSaveUiAppearance(saveLaunchLabel_, launching && reveal > 0.0f, {0.17f, 0.39f, 0.65f, reveal});
     }
 
     // 各行の登場時間、選択強調、起動時の減光を計算してからカードと文字へ反映する。
     for (std::int32_t i = 0; i < GameDataManager::kSaveSlotCount; ++i) {
-        const float rowReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - i * 0.065f) / 0.26f, 0.0f, 1.0f));
+        const float rowReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - i * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
         const bool selected = inSaveSelect && !deleteConfirm && saveSelectFocusIndex_ == i;
         const float selectionTarget = selected ? 1.0f : 0.0f;
         saveSlotSelectionWeights_[i] += (selectionTarget - saveSlotSelectionWeights_[i]) *
-                                        std::clamp(deltaTime * 12.0f, 0.0f, 1.0f);
-        const float launchDim = launching && !selected ? 1.0f - 0.58f * launchFocus : 1.0f;
-        const float launchLift = launching && selected ? -9.0f * launchFocus : 0.0f;
+                                        std::clamp(deltaTime * settings.selectionFollowRate, 0.0f, 1.0f);
+        const float launchDim = launching && !selected ? 1.0f - settings.unselectedDimming * launchFocus : 1.0f;
+        const float launchLift = launching && selected ? -settings.launchLiftPixels * launchFocus : 0.0f;
         const float launchScale = launching && selected ? launchBounce : 0.0f;
         const bool deleteTarget = inSaveSelect && deleteConfirm && i == currentSaveSlotIndex_;
         const GameDataManager::SaveSlotSummary summary = GameDataManager::GetInstance()->GetSlotSummary(i);
@@ -1445,7 +1433,7 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
         const engine::Vector4 textColor = emphasized ? engine::Vector4{0.32f, 0.16f, 0.20f, 1.0f} : engine::Vector4{0.16f, 0.25f, 0.38f, 1.0f};
 
         const engine::Vector2 cardPosition = {saveSlotCardBasePositions_[i].x,
-                                              saveSlotCardBasePositions_[i].y + 25.0f * (1.0f - rowReveal) + launchLift};
+                                              saveSlotCardBasePositions_[i].y + settings.rowTravelPixels * (1.0f - rowReveal) + launchLift};
 
         // カードがある行では、強調中・保存済み・空の順に画像を選び、登場量と起動時の減光を掛ける。
         if (saveSlotCards_[i]) {
@@ -1460,8 +1448,8 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
             // 選択枠だけ左右へ広げる。基準値は配置JSONに残す。
             const engine::Vector2 baseSize = saveSlotCardBaseSizes_[i];
-            saveSlotCards_[i]->SetSize({baseSize.x + 24.0f * saveSlotSelectionWeights_[i] + 18.0f * launchScale,
-                                       baseSize.y + 8.0f * launchScale});
+            saveSlotCards_[i]->SetSize({baseSize.x + settings.selectedWidthPixels * saveSlotSelectionWeights_[i] + settings.launchWidthPixels * launchScale,
+                                       baseSize.y + settings.launchHeightPixels * launchScale});
 
             // JSON の基準位置から毎フレーム再計算し、開閉を繰り返しても座標がずれないようにする。
             saveSlotCards_[i]->SetPosition(cardPosition);
@@ -1478,7 +1466,7 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
             const uint32_t handle = engine::Sprite::LoadTexture("number/big" + std::to_string(i + 1) + ".png");
             saveSlotNumberSprites_[i]->SetTextureHandle(handle);
             SetSaveUiPose(saveSlotNumberSprites_[i], inSaveSelect && rowReveal > 0.0f,
-                          {saveSlotNumberBasePositions_[i].x, saveSlotNumberBasePositions_[i].y + 25.0f * (1.0f - rowReveal) + launchLift},
+                          {saveSlotNumberBasePositions_[i].x, saveSlotNumberBasePositions_[i].y + settings.rowTravelPixels * (1.0f - rowReveal) + launchLift},
                           {numberColor.x, numberColor.y, numberColor.z, numberColor.w * rowReveal * launchDim});
         }
 
@@ -1547,17 +1535,17 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
     // 選択枠はキー入力で行が変わっても瞬間移動させず、現在の行へ滑らかに追従する。
     const std::int32_t focusedRow = std::clamp(saveSelectFocusIndex_, 0, GameDataManager::kSaveSlotCount - 1);
-    const float follow = std::clamp(deltaTime * 12.0f, 0.0f, 1.0f);
+    const float follow = std::clamp(deltaTime * settings.selectionFollowRate, 0.0f, 1.0f);
     saveSelectionGlowY_ += (saveSlotCardBasePositions_[focusedRow].y - saveSelectionGlowY_) * follow;
 
     // 発光枠がある場合は補間済み位置を使い、一覧が閉じているか削除確認中なら隠す。
     if (saveSelectionGlow_) {
-        const float reveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - focusedRow * 0.065f) / 0.26f, 0.0f, 1.0f));
+        const float reveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - focusedRow * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
         saveSelectionGlow_->SetVisible(inSaveSelect && !deleteConfirm && reveal > 0.0f);
         saveSelectionGlow_->SetPosition({saveSlotCardBasePositions_[focusedRow].x,
-                                         saveSelectionGlowY_ - (launching ? 9.0f * launchFocus : 0.0f)});
-        saveSelectionGlow_->SetSize({saveSlotCardBaseSizes_[focusedRow].x + 42.0f + 24.0f * launchBounce,
-                                     saveSlotCardBaseSizes_[focusedRow].y + 20.0f + 12.0f * launchBounce});
+                                         saveSelectionGlowY_ - (launching ? settings.launchLiftPixels * launchFocus : 0.0f)});
+        saveSelectionGlow_->SetSize({saveSlotCardBaseSizes_[focusedRow].x + 42.0f + settings.glowWidthGainPixels * launchBounce,
+                                     saveSlotCardBaseSizes_[focusedRow].y + 20.0f + settings.glowHeightGainPixels * launchBounce});
         saveSelectionGlow_->SetColor({1.0f, 1.0f, 1.0f, (0.38f + 0.36f * launchBounce) * reveal});
     }
 
@@ -1670,6 +1658,14 @@ void TitleScene::DrawUi() {
 
     // 初回案内を表示している間は専用のUIまで描き、タイトルメニューと設定画面は重ねません。
     if (controllerNoticeActive_) {
+#ifdef USE_IMGUI
+        // 編集停止中は案内の時間が進まないため、暗幕と案内を描かず背景を確認できるようにする。
+        // 案内の状態は保持し、Playを押したフレームから通常の演出を表示する。
+        const auto* sceneManager = GetSceneManager();
+        if (sceneManager && !sceneManager->IsPlaying()) {
+            return;
+        }
+#endif
         for (auto* sprite : controllerNoticeSprites_) {
             if (sprite) {
                 sprite->Draw();

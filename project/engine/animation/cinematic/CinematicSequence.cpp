@@ -115,6 +115,47 @@ float CinematicSequence::GetSignalTime(const std::string& name, float fallback) 
     return marker != signals.end() ? marker->time : fallback;
 }
 
+namespace {
+float MapTransformTime(const CinematicSequence& sequence, const CinematicTransformTrack& track, float time, bool toTimeline) {
+    const float fallback = toTimeline ? track.startTime + time : time - track.startTime;
+    float result = fallback;
+    float previousKey = -1.0f, previousSignal = -1.0f;
+    bool mapped = false;
+    for (const auto& [key, name] : track.timingSignals) {
+        const float signal = sequence.GetSignalTime(name, -1.0f);
+        // 旧形式、未設定、順序の逆転では固定開始秒を使い、壊れた時間幅で補間しない。
+        if (!std::isfinite(key) || key <= previousKey || key < 0.0f || signal <= previousSignal || signal < 0.0f) {
+            return fallback;
+        }
+
+        const float input = toTimeline ? key : signal;
+        const float output = toTimeline ? signal : key;
+        const float beforeInput = toTimeline ? previousKey : previousSignal;
+        const float beforeOutput = toTimeline ? previousSignal : previousKey;
+        // 先頭より前と末尾より後は等速。区間内だけ、対応する合図の長さに合わせて伸縮する。
+        if (!mapped && time <= input) {
+            result = beforeInput < 0.0f ? output + time - input
+                : std::lerp(beforeOutput, output, (time - beforeInput) / (input - beforeInput));
+            mapped = true;
+        } else if (!mapped) {
+            result = output + time - input;
+        }
+        previousKey = key;
+        previousSignal = signal;
+    }
+    return result;
+}
+} // namespace
+
+float CinematicSequence::GetTransformTimelineTime(const CinematicTransformTrack& track, float keyTime) const {
+    return MapTransformTime(*this, track, keyTime, true);
+}
+
+float CinematicSequence::GetTransformKeyTime(const CinematicTransformTrack& track, float timelineTime) const {
+    return MapTransformTime(*this, track, timelineTime, false);
+}
+
+
 CinematicTransformKey InterpolateCinematicTransform(const CinematicTransformKey& a,
     const CinematicTransformKey& b, float time, bool continuousRotation) {
     // 連続回転の素材では区間が狭くても独自に時間比を求め、ほかは共通の区間用計算を使う。
@@ -142,7 +183,7 @@ engine::Vector3 CinematicAnchorPosition(const engine::Vector3& local, const engi
 
 engine::Vector3 CinematicAnchorLocalPosition(const engine::Vector3& world, const engine::Vector3& origin, float yaw) {
     // 編集したワールド位置を逆回転し、保存用のアンカー相対座標へ戻す。
-    return CinematicAnchorPosition({world.x - origin.x, world.y - origin.y, world.z - origin.z}, {}, -yaw);
+    return CinematicAnchorPosition(world - origin, {}, -yaw);
 }
 
 // JSONライブラリの型変換を使い、保存と読込の項目一覧を一か所にする。
@@ -160,9 +201,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicObjectBinding, targetNa
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicTransformKey,
     time, position, rotation, scale, easingToNext)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicTransformTrack,
-    name, binding, legacyPathFile, startTime, enabled, muted, locked, relative, anchorRelative, holdLast, keys)
+    name, binding, legacyPathFile, startTime, enabled, muted, locked, relative, anchorRelative, holdLast, timingSignals, keys)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicVfxTrackData,
-    name, binding, sequenceName, startTime, duration, startSignal, snapshotTargetPosition, rootOffset, rootScale, enabled, muted)
+    name, binding, sequenceName, alternateSequenceName, startTime, duration, startSignal, snapshotTargetPosition, rootOffset, rootScale, enabled, muted)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicCameraShot,
     name, binding, startTime, duration, blendInDuration, blendOutDuration, easing, enabled, muted)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicAnimationClipData,
@@ -237,6 +278,7 @@ void CinematicSequence::Clear() {
     // 次の演出を読み込む前に全トラックとプレビュー用の役割を初期状態へ戻す。
     anchor = {};
     anchorYawOffset = 0.0f;
+    useContactSubjects = false;
     roleBindings = {};
     previewModels = {"Characters/slime_pink", "Primitives/cube"};
     version = kCurrentVersion;
@@ -290,6 +332,9 @@ float CinematicSequence::GetAuthoredDuration() const {
         // 有効なクリップでは区間設定の終了も含め、Signalに追従する場合はオフセットを加える。
         if (clip.enabled) for (const auto& motion : clip.motions)
             result = std::max(result, motion.endSignal.empty() ? motion.endTime : GetSignalTime(motion.endSignal,motion.endTime) + motion.endSignalOffset);
+    // 投影画像の遅延と寿命も含め、最後の画像が消えるまで時計を進める。
+    for (const auto& clip : presentation.screenSprites)
+        result = std::max(result, GetSignalTime(clip.signal) + clip.delay + clip.duration);
     // 注視キーがある場合は、最後のカメラ姿勢にも到達する尺を確保する。
     if (!presentation.view.empty()) result = std::max(result, presentation.view.back().time);
 
@@ -297,13 +342,14 @@ float CinematicSequence::GetAuthoredDuration() const {
     for (const auto& track : transformTracks) {
         // キーを持つ変形トラックだけ、開始秒に末尾キーの相対秒を足す。
         if (!track.keys.empty()) {
-            result = std::max(result, track.startTime + std::max(0.0f, track.keys.back().time));
+            result = std::max(result, GetTransformTimelineTime(track, std::max(0.0f, track.keys.back().time)));
         }
     }
 
     // VFXの起点はシグナル参照も解決した秒です。そこから発生枠の長さを含めます。
     for (const auto& track : vfxTracks) {
-        result = std::max(result, GetVfxStartTime(track) + std::max(0.1f, track.duration));
+        const float start = GetVfxStartTime(track);
+        result = std::max(result, start + std::max(0.1f, track.duration));
     }
 
     // カメラ・アニメーション・音声ではそれぞれ開始秒に最小0.05秒の長さを足して比較する。
@@ -340,6 +386,8 @@ std::string CinematicSequence::ToJsonText(std::int32_t indent) const {
         {"cameraShots", WriteTracks(cameraShots)}, {"animationClips", WriteTracks(animationClips)},
         {"audioClips", WriteTracks(audioClips)}, {"signals", WriteTracks(signals)}, {"events", WriteTracks(events)}};
     // トラックに続けて見た目、注視、粒子の設定を同じJSONへ格納してから文字列にする。
+    // 既存素材は従来の形式を保ち、接触を使う素材だけ明示する。
+    if (useContactSubjects) root["useContactSubjects"] = true;
     SaveCinematicPresentation(root, presentation);
     return root.dump(indent);
 }
@@ -375,6 +423,7 @@ bool CinematicSequence::Load(const std::filesystem::path& filePath) {
         anchor = root.value("anchor", json::object()).get<CinematicObjectBinding>();
         anchorYawOffset = root.value("anchorYawOffset", 0.0f);
         // プレビュー用モデルと実シーンへの役割割り当ては、定義済みの枠に入る分だけ読む。
+        useContactSubjects = root.value("useContactSubjects", false);
         const auto roles = root.value("roleBindings", json::array());
         const auto models = root.value("previewModels", json::array());
         previewModels = {"Characters/slime_pink", "Gimmicks/portal_gate"};

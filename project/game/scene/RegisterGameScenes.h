@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SceneFactory.h"
+#include "game/scene/ending/EndingScene.h"
 #include "game/scene/editor/SceneAssetEditorScene.h"
 #include "game/scene/gameover/GameOverScene.h"
 #include "game/scene/gameplay/GamePlayScene.h"
@@ -13,6 +14,7 @@
 inline void RegisterGameScenes(SceneFactory& factory) {
     factory.RegisterScene("TITLE", [] { return std::make_unique<TitleScene>(); });
     factory.RegisterScene("GAMEPLAY", [] { return std::make_unique<GamePlayScene>(); });
+    factory.RegisterScene("ENDING", [] { return std::make_unique<EndingScene>(); });
     factory.RegisterScene("SELECT", [] { return std::make_unique<GameSelectScene>(); });
     factory.RegisterScene("GAMEOVER", [] { return std::make_unique<GameOverScene>(); });
     factory.RegisterScene("TUTORIAL", [] { return std::make_unique<TutorialScene>(); });

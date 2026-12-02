@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/editor/scene/inspector/InspectorWindow.h"
 #include "Object3D.h"
@@ -9,12 +10,12 @@
 #endif
 
 // 特殊材質の共有定数を、材質ごとの設定UIから編集する。先行パネルの変更フラグも保持する。
-void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObject, std::int32_t currentMatType, bool& isGraphicsChanged) {
+void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObject, engine::MaterialType material, bool& isGraphicsChanged) {
 #ifdef USE_IMGUI
     // 特殊材質の各 Shader は WaterParamData を共用し、同じフィールドを材質ごとに別の意味で使います。
     // 各DragFloatとSliderFloatは値が変わった場合だけtrueを返す。成功時だけisGraphicsChangedを立て、呼び出し前の変更も保持する。
     // 特殊材質を選択している場合だけ、共用する材質パラメーターの画面を開く。
-    if ((currentMatType >= 8 && currentMatType <= 22) || currentMatType == 26) {
+    if ((material >= engine::MaterialType::kWater && material <= engine::MaterialType::kGatePortal) || material == engine::MaterialType::kWindOrb) {
         ImGui::Separator();
 
         // 選択オブジェクトから材質用の定数データを取得できる場合に、編集欄を描く。
@@ -23,7 +24,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
 
             // effectType は材質内の見た目の種類を表し、該当するプルダウンだけを表示します。
             // 炎は形状と動く模様を調整します。立体設定を持つ種類でのみ奥行き、乱流、風を表示します。
-            if (currentMatType == 11) {
+            if (material == engine::MaterialType::kFire) {
                 ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.08f, 1.0f), ICON_FA_FIRE " --- Fire Settings ---");
                 const char* fireTypes[] = {
                     "炎の形 (Flame Shape)",
@@ -70,7 +71,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // レーザーは流れる縞と発光を調整します。模様の倍率と外縁の柔らかさは独立です。
-            else if (currentMatType == 12) {
+            else if (material == engine::MaterialType::kLaser) {
                 ImGui::TextColored(ImVec4(0.25f, 0.85f, 1.0f, 1.0f), ICON_FA_BOLT " --- Laser Settings ---");
                 if (ImGui::DragFloat("流れる速度 (Speed)", &waterData->waveSpeed, 0.05f, 0.05f, 20.0f))
                     isGraphicsChanged = true;
@@ -84,7 +85,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // ジェルは揺れの大きさと、内部模様や背景を曲げる見た目の強さを調整します。
-            else if (currentMatType == 13) {
+            else if (material == engine::MaterialType::kSlimeGel) {
                 ImGui::TextColored(ImVec4(0.15f, 1.0f, 0.8f, 1.0f), ICON_FA_WATER " --- Slime Gel Settings ---");
                 if (ImGui::DragFloat("ぷるぷる速度 (Speed)", &waterData->waveSpeed, 0.05f, 0.05f, 10.0f))
                     isGraphicsChanged = true;
@@ -100,7 +101,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 地面の衝撃波では共通の柔らかさ欄をリング幅に使い、広がる速度や半径と分けます。
-            else if (currentMatType == 14) {
+            else if (material == engine::MaterialType::kShockwave) {
                 ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), ICON_FA_BULLSEYE " --- Ground Shockwave Settings ---");
                 if (ImGui::DragFloat("広がる速度 (Speed)", &waterData->waveSpeed, 0.05f, 0.05f, 10.0f))
                     isGraphicsChanged = true;
@@ -114,7 +115,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 液面との接触帯は泡か蒸気を選び、帯そのものと流れる方向を別々に調整します。
-            else if (currentMatType == 15) {
+            else if (material == engine::MaterialType::kLiquidContact) {
                 ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.18f, 1.0f), ICON_FA_BURN " --- Liquid Contact Settings ---");
                 const char* contactTypes[] = { "水の泡 (Foam)", "マグマ蒸気 (Steam)" };
                 std::int32_t contactType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 1);
@@ -145,7 +146,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 亀裂の形を選び、深さや細かさと発光の脈動を別の値で調整します。
-            else if (currentMatType == 16) {
+            else if (material == engine::MaterialType::kDamageCrack) {
                 ImGui::TextColored(ImVec4(1.0f, 0.32f, 0.18f, 1.0f), ICON_FA_EXCLAMATION_TRIANGLE " --- Damage Crack Settings ---");
                 const char* crackTypes[] = { "ブロック亀裂 (Block Crack)", "ガラス亀裂 (Glass Crack)", "弱点コア亀裂 (Core Crack)" };
                 std::int32_t crackType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -170,7 +171,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 上昇気流、渦、横風の形を切り替え、同じ定数欄で風の筋や揺れを調整します。
-            else if (currentMatType == 17) {
+            else if (material == engine::MaterialType::kUpdraft) {
                 ImGui::TextColored(ImVec4(0.45f, 0.95f, 1.0f, 1.0f), ICON_FA_WIND " --- Updraft Settings ---");
                 const char* updraftTypes[] = { "上昇柱 (Column)", "渦リング (Vortex Ring)", "横風スラッシュ (Wind Slash)" };
                 std::int32_t updraftType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -195,7 +196,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 拘束表現の形と、電撃の流れる速さやリングの太さを調整します。
-            else if (currentMatType == 18) {
+            else if (material == engine::MaterialType::kStunBind) {
                 ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.25f, 1.0f), ICON_FA_BOLT " --- Stun Bind Settings ---");
                 const char* stunTypes[] = { "拘束リング (Bind Rings)", "電撃ケージ (Electric Cage)", "スタン球 (Stun Orb)" };
                 std::int32_t stunType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -218,7 +219,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 王冠解放の紋章を切り替え、光線の密度や発光を設定します。
-            else if (currentMatType == 19) {
+            else if (material == engine::MaterialType::kCrownUnlock) {
                 ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.25f, 1.0f), ICON_FA_MAGIC " --- Crown Unlock Settings ---");
                 const char* crownTypes[] = { "魔法陣 (Magic Circle)", "王冠バースト (Crown Burst)", "解放ポータル (Unlock Portal)" };
                 std::int32_t crownType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -241,7 +242,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 毒の見た目を選び、霧の厚みと胞子の模様を独立に調整します。
-            else if (currentMatType == 20) {
+            else if (material == engine::MaterialType::kPoisonSpore) {
                 ImGui::TextColored(ImVec4(0.55f, 1.0f, 0.25f, 1.0f), ICON_FA_SMOG " --- Poison Spore Settings ---");
                 const char* sporeTypes[] = { "毒霧 (Poison Mist)", "胞子雲 (Spore Cloud)", "毒リング (Poison Ring)" };
                 std::int32_t sporeType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -266,7 +267,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 雲は厚みや模様スケールに加え、カメラへ向ける描画板の大きさを持ちます。
-            else if (currentMatType == 21) {
+            else if (material == engine::MaterialType::kCloud) {
                 ImGui::TextColored(ImVec4(0.75f, 0.9f, 1.0f, 1.0f), ICON_FA_CLOUD " --- Cloud Settings ---");
                 const char* cloudTypes[] = { "雲の塊 (Puff)", "流れる雲 (Drift)", "足元の煙 (Ground Mist)" };
                 std::int32_t cloudType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -293,7 +294,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // ゲートの材質を選んだときは、渦の種類と各軸の寸法を調整できる。
-            else if (currentMatType == 22) {
+            else if (material == engine::MaterialType::kGatePortal) {
                 // ゲートは幅・高さ・厚みを別々に調整するため、より細かい Drag 刻みを使います。
                 ImGui::TextColored(ImVec4(1.0f, 0.58f, 0.18f, 1.0f), ICON_FA_MAGIC " --- Gate Portal Settings ---");
                 const char* gateTypes[] = { "渦ポータル (Swirl Portal)", "暖色ゲート (Warm Gate)", "封印ゲート (Sealed Gate)" };
@@ -327,7 +328,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // 風弾は渦の種類を選び、帯の速度・屈折・発光を調整します。
-            else if (currentMatType == 26) {
+            else if (material == engine::MaterialType::kWindOrb) {
                 ImGui::TextColored(ImVec4(0.42f, 1.0f, 0.82f, 1.0f), ICON_FA_WIND " --- Wind Orb Settings ---");
                 const char* windOrbTypes[] = { "安定した風弾 (Stable)", "高速の渦 (Fast)", "圧縮した風 (Compressed)" };
                 std::int32_t windOrbType = std::clamp(static_cast<std::int32_t>(waterData->effectType + 0.5f), 0, 2);
@@ -352,7 +353,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
             }
             // マグマは隆起と黒い殻の境界、水平の流れを分けて調整します。
-            else if (currentMatType == 9) {
+            else if (material == engine::MaterialType::kMagma) {
                 ImGui::TextColored(ImVec4(1.0f, 0.28f, 0.04f, 1.0f), ICON_FA_FIRE " --- Magma Settings ---");
                 if (ImGui::DragFloat("流れる速度 (Flow Speed)", &waterData->waveSpeed, 0.01f, 0.05f, 6.0f))
                     isGraphicsChanged = true;
@@ -376,12 +377,12 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
             // ここまでの専用欄に該当しない水と氷では、波や水平方向の流れを同じ欄で編集する。
             else {
                 // 残る材質は水と氷。水だけはスタイルと元モデル使用の組み合わせを選べます。
-                const char* settingTitle = (currentMatType == 8) ? ICON_FA_TINT " --- Water Settings ---" :
+                const char* settingTitle = (material == engine::MaterialType::kWater) ? ICON_FA_TINT " --- Water Settings ---" :
                     ICON_FA_SNOWFLAKE " --- Ice Settings ---";
                 ImGui::TextColored(ImVec4(0.0f, 0.8f, 1.0f, 1.0f), settingTitle);
 
                 // 水に限って、見た目と水面形状を別々の一覧で選べる。
-                if (currentMatType == 8) {
+                if (material == engine::MaterialType::kWater) {
                     // effectType は「スタイル * 2 + メッシュ種別」の符号化値です。
                     // スタイル0と1がそれぞれ2種類の形状を持つため、下位の1ビットで形状を表す。
                     std::int32_t waterStyle = waterData->effectType >= 1.5f ? 1 : 0;
@@ -517,7 +518,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                     isGraphicsChanged = true;
 
             // 穏やかな海では上下動を使わないため、波高の入力を無効化します。
-                ImGui::BeginDisabled(currentMatType == 8 && waterData->effectType >= 1.5f);
+                ImGui::BeginDisabled(material == engine::MaterialType::kWater && waterData->effectType >= 1.5f);
                 if (ImGui::DragFloat("Wave Height (波の高さ)", &waterData->waveHeight, 0.05f, 0.0f, 10.0f))
                     isGraphicsChanged = true;
                 ImGui::EndDisabled();
@@ -530,7 +531,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
                 if (ImGui::DragFloat("Flow Speed Y", &waterData->flowSpeedY, 0.01f, -50.0f, 50.0f))
                     isGraphicsChanged = true;
                 // 水の場合だけ、波と流れに続いて水面の光学表現を調整できる。
-                if (currentMatType == 8) {
+                if (material == engine::MaterialType::kWater) {
                     ImGui::Separator();
                     ImGui::Text(ICON_FA_TINT " --- Surface Settings ---");
 
@@ -561,7 +562,7 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
     }
 #else
     (void)selectedObject;
-    (void)currentMatType;
+    (void)material;
     (void)isGraphicsChanged;
 #endif
 }

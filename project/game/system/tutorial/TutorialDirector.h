@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -19,14 +20,18 @@ class GimmickStageGate;
 namespace engine { class InputManager; }
 namespace engine { class Object3D; }
 class Player;
+class VideoSpritePlayer;
 namespace engine { class Sprite; }
 
 // チュートリアルの手順、短時間演出、操作表示、チェックポイントをJSONから進行します。
 // 関連：TutorialSceneのActorを借用し、JSONの手順・練習敵・案内表示・チェックポイントを進める。
-// 主な入口：Initialize / Update / Restart / Finalize
+// 主な入口：Initialize / Update / UpdatePromptVideo / DrawPromptVideo / Restart / Finalize
 class TutorialDirector {
   public:
     using CompletionCallback = std::function<void()>;
+
+    TutorialDirector();
+    ~TutorialDirector();
 
     /// <summary>進行 JSON を読み込み、対象シーンとプレイヤーに紐付けます。</summary>
     /// <param name="flowPath">チュートリアルの手順と演出を記述した JSON</param>
@@ -39,6 +44,11 @@ class TutorialDirector {
 
     // 経過秒数で課題・演出・案内を進める。0 秒なら編集停止中の開始演出を起動しない。
     void Update(float deltaTime);
+
+    // 手順確定後に経過秒数で案内動画を進める。メニューや演出で案内を隠す区間は allowed を false にする。
+    void UpdatePromptVideo(float deltaTime, bool allowed = true);
+    // UI描画中に動画を転送し、現在の手順のフレームを準備できた場合だけ描画する。
+    void DrawPromptVideo();
 
     // UI とロックオンの外部イベントを、現在の手順の達成条件へ反映します。
     void NotifyControlsGuideOpened();
@@ -115,6 +125,7 @@ class TutorialDirector {
         std::string promptLabel;
         // 未指定なら共通の説明画像を使い、既存の進行 JSON と互換性を保ちます。
         std::string promptLabelGamepad;
+        std::string promptVideo; // Resources/video を基準とした、案内動画の相対パス。
         std::string objectiveTarget;
 
         std::vector<std::string> promptIcons;
@@ -256,6 +267,8 @@ class TutorialDirector {
     void UpdatePrompt(float deltaTime);
 
     void SetPromptVisible(bool visible);
+    // 旧手順の取得要求を取り消し、新しい手順の映像と混在しないよう再生状態を空にする。
+    void ClosePromptVideo();
 
     // 課題の目標名を入れ替え、シーンに実在する対象だけマーカーを表示する。
     void ApplyStepObjective(const Step* step);
@@ -309,6 +322,9 @@ class TutorialDirector {
 
     PromptVisual promptPanel_;
     PromptVisual promptLabel_;
+    engine::Sprite* promptVideoSprite_ = nullptr; // シーンが所有する動画枠。配置とサイズはSpriteエディターで調整する。
+    std::unique_ptr<VideoSpritePlayer> promptVideoPlayer_;
+    std::int32_t activePromptVideoStep_ = -1; // 読込を試した手順番号。未再生は-1。
     std::array<PromptVisual, 4> promptIcons_{};
     float promptAlpha_ = 0.0f;
     bool promptRequestedVisible_ = false;

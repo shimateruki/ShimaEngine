@@ -49,12 +49,12 @@ std::string BuildTrackName(engine::Object3D* object) {
 
 engine::Vector3 SubtractVector3(const engine::Vector3& a, const engine::Vector3& b) {
     // 相対キーへ変換するため各軸の差分を取る。
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
+    return a - b;
 }
 
 engine::Vector3 AddVector3(const engine::Vector3& a, const engine::Vector3& b) {
     // 基準姿勢へ相対キーの移動量を戻す。
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
+    return a + b;
 }
 
 engine::Vector3 DivideScale(const engine::Vector3& value, const engine::Vector3& base) {
@@ -82,6 +82,7 @@ void GhostDirector::Initialize(SceneManager* sceneManager, DebugEditor* editor) 
     sequence_.name = "boss_attack_1";
     CaptureSavedDocument();
     player_.Initialize(sceneManager_);
+    player_.SetAlternateVfxCondition([this] { return standbyAlternate_; });
     player_.SetBindingResolver([this](const CinematicObjectBinding& binding) { return ResolveTrackTarget(binding); });
     player_.SetSequence(&sequence_);
     currentScrubTime_ = 0.0f;
@@ -90,12 +91,59 @@ void GhostDirector::Initialize(SceneManager* sceneManager, DebugEditor* editor) 
     selectedKeyIndex_ = -1;
 }
 
+void GhostDirector::BeginStandbyPreview() {
+    if (!studioEnabled_ || !sequence_.presentation.standby) return;
+    player_.Stop(true);
+    auto* subject = ResolveTrackTarget({sequence_.presentation.standby->subject,-1});
+    // 名前を直接入力した場合も、実ステージのObjectの姿勢は変更しない。
+    if (!subject || (subject != FindStudioObject(0) && subject != FindStudioObject(1))) return;
+    standbyPreview_ = subject;
+    standbyPosition_ = subject->GetTranslate();
+    standbyRotation_ = subject->GetRotation();
+    standbyEmissive_ = subject->GetEmissive();
+    standbyColor_ = subject->GetColor();
+    standbyMetallic_ = subject->GetMetallic();
+    standbyRoughness_ = subject->GetRoughness();
+    standbyTexture_ = subject->GetTexturePath();
+    standbyEnvMap_ = subject->GetEnableEnvMap();
+    player_.ApplyStandbyMaterial(*subject, standbyAlternate_);
+    standbyState_ = {};
+}
+
+void GhostDirector::StopStandbyPreview() {
+    if (!standbyPreview_) return;
+    // 本編が確保した姿勢を先に外し、その後に待機開始前のモデルへ戻す。
+    if (standbyTriggered_) player_.Stop(sceneManager_ && sceneManager_->GetCurrentScene() == studioScene_);
+    standbyTriggered_ = false;
+    // 制作シーンと仮モデルが生存している間のみ、開始前の配置と発光を復元する。
+    if (sceneManager_ && sceneManager_->GetCurrentScene() == studioScene_ &&
+        (FindStudioObject(0) == standbyPreview_ || FindStudioObject(1) == standbyPreview_)) {
+        standbyPreview_->SetTranslate(standbyPosition_);
+        standbyPreview_->SetRotation(standbyRotation_);
+        standbyPreview_->SetColor(standbyColor_);
+        standbyPreview_->SetMetallic(standbyMetallic_);
+        standbyPreview_->SetRoughness(standbyRoughness_);
+        standbyPreview_->SetTexture(standbyTexture_);
+        standbyPreview_->SetEnableEnvMap(standbyEnvMap_);
+        standbyPreview_->SetEmissive(standbyEmissive_);
+        standbyPreview_->UpdateWorldMatrix(true);
+    }
+    standbyPreview_ = nullptr;
+}
+
 void GhostDirector::Update(float deltaTime) {
     // 制作空間を離れたら仮配置を終了し、再生中だけタイムラインの表示時刻を追従させる。
     // 仮空間を開いていて管理の消失・ゲームの開始・シーン変更が起きた場合は、仮配置を閉じる。
     if (studioEnabled_ &&
         (!sceneManager_ || sceneManager_->IsPlaying() || sceneManager_->GetCurrentScene() != studioScene_))
         EndStudio();
+    if (standbyPreview_) {
+        // 素材の切替や仮モデルの破棄を検出したら待機プレビューを終了する。
+        if (EditorManager::GetInstance()->GetSelectedObject() != this || !sequence_.presentation.standby || !studioEnabled_ ||
+            (standbyPreview_ != FindStudioObject(0) && standbyPreview_ != FindStudioObject(1))) StopStandbyPreview();
+        else if (!standbyTriggered_) player_.UpdateStandby(deltaTime, std::span(&standbyPreview_,1),
+            ResolveTrackTarget({sequence_.presentation.standby->observer,-1}), standbyAlternate_, standbyState_);
+    }
     const bool wasPlaying = player_.IsPlaying();
     player_.Update(deltaTime);
 
@@ -375,6 +423,7 @@ void GhostDirector::DrawAnchorTemplateEditor() {
 }
 
 void GhostDirector::PlayScenario(bool isLoop) {
+    StopStandbyPreview();
     // キーを時刻順に整列してから再生器へ反映し、ループ設定を一回の再生に固定する。
     sequence_.Sort();
     player_.SetSequence(&sequence_);
@@ -385,6 +434,7 @@ void GhostDirector::PlayScenario(bool isLoop) {
 }
 
 void GhostDirector::StopScenario() {
+    StopStandbyPreview();
     // 停止時は再生器に元の姿勢を復元させ、スクラブ位置も先頭へ戻す。
     player_.Stop(true);
     currentScrubTime_ = 0.0f;
@@ -571,7 +621,7 @@ void GhostDirector::DrawPreview(const engine::Matrix4x4& viewProjection, const e
         }
 
         // 親やオブジェクトの倍率による長さの差を除き、+Zの向きだけを一定寸法の矢印にする。
-        forward = {forward.x / length, forward.y / length, forward.z / length};
+        forward = forward / length;
         const engine::Vector3 tip = {
             origin.x + forward.x * 1.8f,
             origin.y + forward.y * 1.8f,
@@ -686,11 +736,11 @@ void GhostDirector::DrawPreview(const engine::Matrix4x4& viewProjection, const e
         char label[96]{};
 
         if (isFirst) {
-            sprintf_s(label, "START  %.2fs", track.startTime + track.keys[index].time);
+            sprintf_s(label, "START  %.2fs", sequence_.GetTransformTimelineTime(track, track.keys[index].time));
         } else if (isLast) {
-            sprintf_s(label, "END  %.2fs", track.startTime + track.keys[index].time);
+            sprintf_s(label, "END  %.2fs", sequence_.GetTransformTimelineTime(track, track.keys[index].time));
         } else {
-            sprintf_s(label, "K%d  %.2fs", index + 1, track.startTime + track.keys[index].time);
+            sprintf_s(label, "K%d  %.2fs", index + 1, sequence_.GetTransformTimelineTime(track, track.keys[index].time));
         }
 
         const ImVec2 labelPosition(screen.x + 9.0f, screen.y - 18.0f);
@@ -699,7 +749,7 @@ void GhostDirector::DrawPreview(const engine::Matrix4x4& viewProjection, const e
     }
 
     // マスター時間が選択トラック内にある時だけ、現在姿勢を黄色で表示します。
-    const float localCurrentTime = currentScrubTime_ - track.startTime;
+    const float localCurrentTime = sequence_.GetTransformKeyTime(track, currentScrubTime_);
 
     if (localCurrentTime >= firstTime && localCurrentTime <= lastTime) {
         const CinematicTransformKey currentPose = resolveLocalPose(engine::SampleCinematicTransform(track.keys, localCurrentTime));
@@ -778,6 +828,7 @@ void GhostDirector::ResetScenarioDocument() {
 
 // Inspectorに保存されたパスを保持し、旧形式なら移動先を解決してから開く。
 void GhostDirector::LoadScenario(const std::string& fileName) {
+    StopStandbyPreview();
     const fs::path root = fs::path(kScenarioDirectory).parent_path();
     auto path = fs::path(std::u8string(fileName.begin(), fileName.end()));
     // 拡張子が無ければJSONを補う。絶対パスはこの読込入口で受け付けない。
@@ -874,7 +925,7 @@ void GhostDirector::RecordTransformKey(engine::Object3D* object, bool force) {
 
     CinematicTransformKey key;
     // 時刻はシナリオ全体ではなく、トラック開始を0秒とした経過秒数で保存する。
-    key.time = std::max(0.0f, currentScrubTime_ - track.startTime);
+    key.time = std::max(0.0f, sequence_.GetTransformKeyTime(track, currentScrubTime_));
     key.position = object->GetTranslate();
     key.rotation = object->GetRotation();
     key.scale = object->GetScale();
@@ -1057,6 +1108,7 @@ void GhostDirector::RemoveSelectedTrack() {
 }
 
 void GhostDirector::RefreshPlayer(bool preservePreview) {
+    StopStandbyPreview();
     // 編集後のシーケンスを再生器へ渡し直し、必要なら現在時刻のプレビューを復元する。
     // 編集でトラックの参照が変わるため、一度姿勢を戻してから同じ時刻を評価し直します。
     // シークはイベントを再発火しないプレビューとして扱います。
@@ -1071,6 +1123,7 @@ void GhostDirector::RefreshPlayer(bool preservePreview) {
 }
 
 void GhostDirector::EvaluatePreviewAtCurrentTime() {
+    StopStandbyPreview();
     // タイムラインの表示時刻を実オブジェクトに評価し、停止中も編集結果を確認できるようにする。
     // 再生中の時刻はプレイヤーが所有します。編集時だけ現在のスクラブ位置を反映します。
     if (player_.IsPlaying()) {
@@ -1121,17 +1174,21 @@ bool GhostDirector::DrawObjectBindingEditor(const char* label, CinematicObjectBi
     const char* currentLabel =
         binding.targetName.empty() ? (allowWorld ? "World" : "(未設定)") : binding.targetName.c_str();
     const char* roleLabels[] = {"演出対象（役割）", "基準オブジェクト（役割）", "演出カメラ（役割）"};
+    // 接触連携を選んだ素材だけ、ゲーム中に役割を引き受ける相手を欄に示す。
+    if (sequence_.useContactSubjects) {
+        roleLabels[0] = "イベントを起こした側";
+        roleLabels[1] = "イベントの相手";
+    }
     if (const std::int32_t role = GetRoleIndex(binding.targetName); role >= 0)
         currentLabel = roleLabels[role];
     // コンボ内の役割候補はカメラ限定かどうかで絞る。Worldは許可された欄でだけ選べる。
     if (ImGui::BeginCombo(label, currentLabel)) {
         const char* roles[] = {"$Actor", "$Gate", "$Camera"};
-        const char* labels[] = {"演出対象（役割）", "基準オブジェクト（役割）", "演出カメラ（役割）"};
 
         for (std::int32_t index = 0; index < 3; ++index) {
             if (cameraOnly && index != 2)
                 continue;
-            if (ImGui::Selectable(labels[index], binding.targetName == roles[index])) {
+            if (ImGui::Selectable(roleLabels[index], binding.targetName == roles[index])) {
                 binding = {roles[index], -1};
                 changed = true;
             }
@@ -1356,9 +1413,17 @@ void GhostDirector::DrawTransformTrackEditor() {
     ImGui::SameLine();
     ImGui::Checkbox("終了姿勢を保持", &track.holdLast);
 
-    if (ImGui::DragFloat("開始時刻", &track.startTime, 0.01f, 0.0f, 600.0f, "%.3f sec")) {
-        currentScrubTime_ = std::max(currentScrubTime_, track.startTime);
-        EvaluatePreviewAtCurrentTime();
+    if (track.timingSignals.empty()) {
+        if (ImGui::DragFloat("開始時刻", &track.startTime, 0.01f, 0.0f, 600.0f, "%.3f sec")) {
+            currentScrubTime_ = std::max(currentScrubTime_, track.startTime);
+            EvaluatePreviewAtCurrentTime();
+        }
+    } else {
+        // このトラックの時刻は合図から決まる。合図を変更すると間にあるキーも連動する。
+        ImGui::Text("開始 %.3f 秒（合図連動）", sequence_.GetTransformTimelineTime(track, 0.0f));
+        for (const auto& [time, signal] : track.timingSignals) {
+            ImGui::TextDisabled("%.2f 秒のキー → %s", time, signal.c_str());
+        }
     }
 
     // Legacy Path を残しますが、Inline Key がある場合はそちらを優先することを表示します。
@@ -1406,7 +1471,7 @@ void GhostDirector::DrawTransformTrackEditor() {
 
                 if (ImGui::Selectable(label, selectedKeyIndex_ == keyIndex)) {
                     selectedKeyIndex_ = keyIndex;
-                    currentScrubTime_ = track.startTime + track.keys[keyIndex].time;
+                    currentScrubTime_ = sequence_.GetTransformTimelineTime(track, track.keys[keyIndex].time);
                     EvaluatePreviewAtCurrentTime();
                 }
             }
@@ -1439,7 +1504,7 @@ void GhostDirector::DrawTransformTrackEditor() {
                 }
             }
 
-            currentScrubTime_ = track.startTime + track.keys[selectedKeyIndex_].time;
+            currentScrubTime_ = sequence_.GetTransformTimelineTime(track, track.keys[selectedKeyIndex_].time);
             EvaluatePreviewAtCurrentTime();
         }
 
@@ -1551,6 +1616,21 @@ void GhostDirector::DrawVfxTrackEditor() {
             }
         }
 
+        ImGui::EndCombo();
+    }
+
+    // 差替素材を解除すると、両方の状態で通常素材を共有する。
+    if (ImGui::BeginCombo("差替時のVFX", track.alternateSequenceName.empty() ? "(通常素材)" : track.alternateSequenceName.c_str())) {
+        if (ImGui::Selectable("(通常素材)", track.alternateSequenceName.empty())) {
+            track.alternateSequenceName.clear();
+            changed = true;
+        }
+        for (const auto& fileName : vfxFiles) {
+            if (ImGui::Selectable(fileName.c_str(), track.alternateSequenceName == fileName)) {
+                track.alternateSequenceName = fileName;
+                changed = true;
+            }
+        }
         ImGui::EndCombo();
     }
 
@@ -2048,7 +2128,7 @@ void GhostDirector::CommitTimelineKeyDrag() {
         target.keys[drag.key].time = seconds;
         nextDirtyCheck_ = 0.0;
         // 保存するキーはトラック内の秒数。プレビューの時計にはトラックの開始を足した全体時刻を渡す。
-        currentScrubTime_ = target.startTime + seconds;
+        currentScrubTime_ = sequence_.GetTransformTimelineTime(target, seconds);
         EvaluatePreviewAtCurrentTime();
     };
 
@@ -2196,9 +2276,9 @@ void GhostDirector::DrawTimelineCanvas() {
             const bool selected = selectedTrackKind_ == 0 && selectedTrackIndex_ == trackIndex;
             const ImU32 textColor = selected ? IM_COL32(255, 230, 110, 255) : IM_COL32(215, 220, 230, 255);
             drawList->AddText(ImVec2(origin.x + 9.0f, y0 + 9.0f), textColor, track.name.c_str());
-            const float startX = origin.x + kLabelWidth + track.startTime * timelinePixelsPerSecond_;
+            const float startX = origin.x + kLabelWidth + sequence_.GetTransformTimelineTime(track, 0.0f) * timelinePixelsPerSecond_;
             const float trackDuration = std::max(0.05f, GetTransformTrackDuration(trackIndex));
-            const float finishX = startX + trackDuration * timelinePixelsPerSecond_;
+            const float finishX = origin.x + kLabelWidth + sequence_.GetTransformTimelineTime(track, trackDuration) * timelinePixelsPerSecond_;
             const ImU32 clipColor = track.muted ? IM_COL32(75, 80, 92, 220) : IM_COL32(62, 145, 220, 220);
             drawList->AddRectFilled(ImVec2(startX, y0 + 6.0f), ImVec2(finishX, y1 - 6.0f), clipColor, 4.0f);
 
@@ -2207,7 +2287,7 @@ void GhostDirector::DrawTimelineCanvas() {
                     timelineKeyDrag_.key == keyIndex;
                 const float time = dragging ? timelineKeyDrag_.proposedTime : track.keys[keyIndex].time;
                 // 移動キーの時刻はトラック内の秒数なので、帯の開始位置を基準に描く。
-                const float keyX = startX + time * timelinePixelsPerSecond_;
+                const float keyX = origin.x + kLabelWidth + sequence_.GetTransformTimelineTime(track, time) * timelinePixelsPerSecond_;
                 const bool keySelected = selected && selectedKeyIndex_ == keyIndex;
                 drawList->AddCircleFilled(ImVec2(keyX, (y0 + y1) * 0.5f), keySelected ? 6.0f : 4.5f,
                                           keySelected ? IM_COL32(255, 230, 90, 255) : IM_COL32(235, 245, 255, 255));
@@ -2311,7 +2391,7 @@ void GhostDirector::DrawTimelineCanvas() {
                 float bestDistance = 8.0f / timelinePixelsPerSecond_;
 
                 for (std::int32_t keyIndex = 0; keyIndex < static_cast<std::int32_t>(track.keys.size()); ++keyIndex) {
-                    const float distance = std::abs(track.keys[keyIndex].time - localTime);
+                    const float distance = std::abs(sequence_.GetTransformTimelineTime(track, track.keys[keyIndex].time) - currentScrubTime_);
                     if (distance <= bestDistance) {
                         bestDistance = distance;
                         selectedKeyIndex_ = keyIndex;
@@ -2321,7 +2401,7 @@ void GhostDirector::DrawTimelineCanvas() {
                 // 許容幅内のキーへ時刻を合わせる。移動を始められるのはロックされていない場合だけ。
                 if (selectedKeyIndex_ >= 0) {
                     const float seconds = track.keys[selectedKeyIndex_].time;
-                    currentScrubTime_ = track.startTime + seconds;
+                    currentScrubTime_ = sequence_.GetTransformTimelineTime(track, seconds);
                     if (!track.locked) {
                         timelineKeyDrag_ = {row, selectedKeyIndex_, timelinePixelsPerSecond_, seconds, seconds, false};
                     }
@@ -2373,8 +2453,10 @@ void GhostDirector::DrawTimelineCanvas() {
                 const float minTime = drag.key > 0 ? std::min(drag.originalTime, keys[drag.key - 1].time + kFrame) : 0.0f;
                 const float maxTime = drag.key + 1 < static_cast<std::int32_t>(keys.size())
                     ? std::max(drag.originalTime, keys[drag.key + 1].time - kFrame) : std::max(120.0f, drag.originalTime);
-                const float seconds = drag.originalTime + ImGui::GetMouseDragDelta().x / drag.pixelsPerSecond;
-                drag.proposedTime = std::clamp(std::round(seconds / kFrame) * kFrame, minTime, maxTime);
+                const float seconds = sequence_.GetTransformTimelineTime(track, drag.originalTime) +
+                    ImGui::GetMouseDragDelta().x / drag.pixelsPerSecond;
+                const float snapped = std::round(seconds / kFrame) * kFrame;
+                drag.proposedTime = std::clamp(sequence_.GetTransformKeyTime(track, snapped), minTime, maxTime);
                 drag.moved = true;
             }
         }

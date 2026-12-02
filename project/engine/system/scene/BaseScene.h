@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "engine/graphics/core/RenderCommonResources.h"
 #include <cstdint>
 #include <memory>
@@ -30,6 +31,23 @@ struct SceneLoadManifest;
 // 主な入口：Initialize / Update / Draw / Finalize
 class BaseScene : public IEditable {
 public:
+    // 接触通知の実行中だけ両者を公開する。入れ子の通知が終了すれば一つ前の組へ戻る。
+    class ContactScope {
+    public:
+        ContactScope(BaseScene* scene, engine::Object3D* actor, engine::Object3D* target);
+        ~ContactScope();
+        ContactScope(const ContactScope&) = delete;
+        ContactScope& operator=(const ContactScope&) = delete;
+        engine::Object3D* Actor() const { return actor_; }
+        engine::Object3D* Target() const { return target_; }
+    private:
+        BaseScene* scene_;
+        const ContactScope* previous_;
+        engine::Object3D* actor_;
+        engine::Object3D* target_;
+    };
+    const ContactScope* GetActiveContact() const { return activeContact_; }
+
     /// <summary>派生シーンを基底ポインタから安全に破棄する。</summary>
     virtual ~BaseScene() = default;
 
@@ -63,6 +81,9 @@ public:
 
     /// <summary>シーンのゲームロジックを、前回からの経過秒で進めます。</summary>
     virtual void Update(float deltaTime) = 0;
+
+    /// <summary>現在の画面がプレイヤーのマウス視点操作を受け付ける場合にtrue。</summary>
+    virtual bool WantsMouseLook() const { return false; }
 
     /// <summary>固定刻みの物理・ゲーム処理を更新します。</summary>
     virtual void FixedUpdate(float fixedDeltaTime);
@@ -286,7 +307,7 @@ protected:
     virtual std::vector<std::unique_ptr<engine::Sprite>>* GetMutableSprites() { return nullptr; }
 
     /// <summary>通常の不透明パスから分けて描く材質か判定する。</summary>
-    bool IsSpecialMaterialType(std::int32_t materialType) const;
+    bool IsSpecialMaterialType(engine::MaterialType materialType) const;
 
     /// <summary>一人称視点で視点Actorまたはその子として隠す対象か判定する。</summary>
     bool IsHiddenByFirstPerson(engine::Object3D* object, engine::Object3D* viewActor, bool isFirstPerson) const;
@@ -315,6 +336,7 @@ protected:
     DebugEditor* GetDebugEditor() const { return debugEditor_; }
     const std::shared_ptr<ScenePreloadData>& GetPreparedLoadData() const { return preparedLoadData_; }
 private:
+    const ContactScope* activeContact_ = nullptr; // 同期通知中の借用参照。通常更新では空。
 
     // シーン切替を要求する先。BaseSceneは寿命を管理しない。
     SceneManager* sceneManager_ = nullptr;

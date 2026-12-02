@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/system/cinematic/GateEntryPresentation.h"
 #include "Easing.h"
@@ -100,7 +101,7 @@ struct GateEntryPresentation::State {
         engine::Object3D::MaterialState material{};
         engine::Vector4 color{};
         BlendMode blend = BlendMode::kNormal;
-        std::int32_t materialType = 0;
+        engine::MaterialType materialType = engine::MaterialType::kStandard;
         float emissive = 0.0f;
         bool visible = true;
     };
@@ -226,7 +227,7 @@ void GateEntryPresentation::Update(float deltaTime) {
     // 保存された全パーツへ適用し、元が可視で切り抜きと演出時刻がしきい値に達していないものだけ表示する。
     for (const auto& saved : s.materials) {
         auto* object = saved.object;
-        object->SetMaterialType(4);
+        object->SetMaterialType(engine::MaterialType::kDissolve);
         object->SetBlendMode(BlendMode::kNormal);
         object->SetEmissive((std::max)(saved.emissive,1.25f+clip*0.95f+edgePeak*1.45f));
         object->SetColor({saved.color.x*(1.0f-heat)+heat, saved.color.y*(1.0f-heat)+0.76f*heat,

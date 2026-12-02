@@ -111,11 +111,7 @@ engine::Vector3 VfxSequencerEditor::ResolvePreviewPosition() const {
         if (camera) {
             engine::Vector3 camEye = camera->GetEye();
             engine::Vector3 camTarget = camera->GetTargetPoint();
-            engine::Vector3 dir = {
-                camTarget.x - camEye.x,
-                camTarget.y - camEye.y,
-                camTarget.z - camEye.z
-            };
+            engine::Vector3 dir = camTarget - camEye;
 
             // 視線の長さを除いて向きだけを使う。指定距離は注視点までの倍率ではなく、視点からのワールド距離。
             float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
@@ -123,7 +119,7 @@ engine::Vector3 VfxSequencerEditor::ResolvePreviewPosition() const {
 
             // 視線方向が求められる長さであれば正規化する。短すぎる場合はワールドの+Zを使う。
             if (length > 0.0001f) {
-                forward = { dir.x / length, dir.y / length, dir.z / length };
+                forward = dir / length;
             }
 
             return {

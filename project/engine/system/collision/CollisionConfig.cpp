@@ -596,7 +596,7 @@ CollisionInfo CheckObbCollision(const Obb& a, const Obb& b) {
             engine::Vector3 axis = math.Cross(a.orientations[i], b.orientations[j]);
             float axisLen = math.Length(axis);
             // ほぼ平行な軸同士の外積は長さが小さく、法線にできないため飛ばす。
-            if (axisLen < 1e-6f)
+            if (axisLen < 0.000001f)
                 continue;
             axis = axis / axisLen;
 

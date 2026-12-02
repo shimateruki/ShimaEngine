@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/enemy/combat/EnemyAttackSelection.h"
 
 #include "BaseEnemy.h"
@@ -13,9 +14,17 @@
 #include <vector>
 
 class BossChantVisual;
-class EffectObject3D;
+class MagmaAttack;
+struct MagmaAttackSet;
+class MagmaMortarAttack;
+class MagmaLavaRushAttack;
+class MagmaVolcanicSlamAttack;
+class MagmaEruptionFieldAttack;
+class MagmaLavaSpiralAttack;
+class MagmaFireColumnAttack;
+class MagmaFloodAttack;
 
-/// <summary>ステージ2中ボス。攻撃AI、溶岩系攻撃、登場演出を統括します。</summary>
+/// <summary>溶岩系中ボスの技選択、攻撃段階、登場演出を統括します。</summary>
 // 関連：BaseEnemyの戦闘基盤とBossChantVisualの詠唱表示を使い、地形型の攻撃を進める。
 // 主な入口：Initialize / Update
 class EnemyMagmaSlime final : public BaseEnemy {
@@ -87,6 +96,14 @@ class EnemyMagmaSlime final : public BaseEnemy {
     float GetEncounterAppearanceProgress() const;
 
   private:
+    friend class MagmaMortarAttack;
+    friend class MagmaLavaRushAttack;
+    friend class MagmaVolcanicSlamAttack;
+    friend class MagmaEruptionFieldAttack;
+    friend class MagmaLavaSpiralAttack;
+    friend class MagmaFireColumnAttack;
+    friend class MagmaFloodAttack;
+
     enum class EncounterState {
         kNormal,
         kDormant,
@@ -250,10 +267,19 @@ class EnemyMagmaSlime final : public BaseEnemy {
     void StartAttack(AttackKind kind, const engine::Vector3& targetDirection);
 
     /// <summary>予備動作、攻撃、硬直の更新先を切り替えます。</summary>
-    void UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float targetDistance, engine::Vector3& velocity);
+    void UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
 
-    /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
-    void UpdateAttackPattern(AttackState phase, float deltaTime, float targetDistance, engine::Vector3& velocity);
+    // 残り時間を減らす前の値で照準の固定を判断し、予兆の更新へ渡す。
+    void UpdateAttackWindup(float deltaTime, const engine::Vector3& targetDirection);
+
+    // 硬直中は水平移動を止め、残り秒数が尽きたら技を終了する。
+    void UpdateAttackRecovery(float deltaTime, engine::Vector3& velocity);
+
+    // 今フレームの技と速度を更新し、残り秒数が尽きたら硬直へ移る。
+    void UpdateAttackActive(float deltaTime, engine::Vector3& velocity);
+
+    // 予兆の進行率（0〜1）で溜め演出と警告を更新し、完了時に技を発動する。
+    void UpdateWindupEffectsAndTransition(const EnemyAttackDefinition& attack, float progress);
 
     /// <summary>予備動作完了時に各技の攻撃本体を開始します。</summary>
     void BeginActive();
@@ -263,6 +289,9 @@ class EnemyMagmaSlime final : public BaseEnemy {
 
     /// 現在の技を終了して次の行動を選べる状態へ戻す。
     void FinishAttack();
+
+    // 選択中の技の実装を返す。待機など技が未選択なら nullptr。
+    MagmaAttack* GetAttackLogic();
 
     // 全技を一巡するまで重複させず、射程内の技を優先して選びます。
     AttackKind ResolveAutomaticAttack(float targetDistance);
@@ -282,12 +311,6 @@ class EnemyMagmaSlime final : public BaseEnemy {
     /// 現在の技に対応する攻撃定義を返す。
     const EnemyAttackDefinition& GetCurrentAttackDefinition() const;
 
-    // マグマ弾と着弾床。ターゲット位置を確定してから弾を逐次発射します。
-    void PrepareMortarTargets();
-
-    /// 確定済みの目標へ次のマグマ弾を発射する。
-    void LaunchNextMagmaBlob();
-
     /// 飛翔中のマグマ弾を進めて着弾を処理する。
     void UpdateMagmaBlobs(float deltaTime);
 
@@ -300,44 +323,11 @@ class EnemyMagmaSlime final : public BaseEnemy {
     /// 溶岩床の寿命と継続ダメージを更新する。
     void UpdateMagmaPools(float deltaTime);
 
-    // 突進とその炎の残像は同じ進行率から更新します。
-    void BeginRush();
-
-    /// 突進中の移動速度と攻撃判定を更新する。
-    void UpdateRush(float deltaTime, float targetDistance, engine::Vector3& velocity);
-
-    /// 突進を終え、残像表示を片付ける。
-    void FinishRush();
-
-    /// 突進時の炎表示を必要数用意する。
-    void EnsureRushFlameVisuals();
-
-    /// 突進の進行率から炎表示の位置と大きさを更新する。
-    void UpdateRushFlameVisuals(const engine::Vector3& position, float progress, float deltaTime);
-
-    /// 突進用の炎表示を取り除く。
-    void ClearRushFlameVisuals();
-
-    // 火山プレスは着地を一度だけ判定し、波を別オブジェクトとして広げます。
-    void BeginVolcanicSlam();
-
-    /// 火山プレスの落下と着地時刻を進める。
-    void UpdateVolcanicSlam(float deltaTime, engine::Vector3& velocity);
-
-    /// 着地地点の衝撃と波を一度だけ発生させる。
-    void ImpactVolcanicSlam();
-
     /// 着地点から広がる溶岩の輪を作る。
     void SpawnSlamRings(const engine::Vector3& position);
 
     /// 輪の拡大と接触判定を更新する。
     void UpdateMagmaRings(float deltaTime);
-
-    // 間欠泉の候補位置を地面へ投影してから、時間差で柱を生成します。
-    void PrepareEruptionTargets();
-
-    /// 確定した候補地点へ次の間欠泉を配置する。
-    void SpawnNextMagmaPillar();
 
     // 噴出遅延と攻撃 ID を柱ごとに保持し、着地衝撃と通常噴火で威力を分ける。
     void SpawnMagmaPillar(const engine::Vector3& position, float radius, float height, float lifetime, float delay,
@@ -346,29 +336,8 @@ class EnemyMagmaSlime final : public BaseEnemy {
     /// 間欠泉の予告、噴出、終了を進める。
     void UpdateMagmaPillars(float deltaTime);
 
-    // 螺旋溶岩波は複数の進行体を使い、通過した位置に溶岩床を残します。
-    void BeginLavaSpiral();
-
     /// 螺旋溶岩波の移動と通過後の床生成を進める。
     void UpdateMagmaSurges(float deltaTime);
-
-    // 三柱の炎魔法。各魔法陣と柱の順序を同じターゲット配列で管理します。
-    void PrepareFireColumnTargets();
-
-    /// 炎柱の候補位置に予告用魔法陣を作る。
-    void CreateFireColumnSigils();
-
-    /// 魔法陣の表示を攻撃段階へ同期する。
-    void UpdateFireColumnSigils(float deltaTime);
-
-    /// 炎柱の連続発生を開始する。
-    void BeginFireColumn();
-
-    /// 外周3本を時差で立て、紋章が完成する時刻から中央の主柱を表示する。
-    void UpdateFireColumn(float deltaTime);
-
-    // マグマ流は複数セルを時間差で立ち上げ、命中の間隔は全セルで共有する。
-    void BeginMagmaFlood();
 
     /// セルを順に発生させてマグマ流を進める。
     void UpdateMagmaFlood(float deltaTime);
@@ -377,7 +346,7 @@ class EnemyMagmaSlime final : public BaseEnemy {
     void UpdateChantVisual(float deltaTime);
 
     /// <summary>攻撃用モデルを作り、描画材質・色・発光を設定します。</summary>
-    std::unique_ptr<engine::Object3D> CreateMagmaVisual(const std::string& name, const std::string& model, std::int32_t materialType,
+    std::unique_ptr<engine::Object3D> CreateMagmaVisual(const std::string& name, const std::string& model, engine::MaterialType materialType,
                                                 const engine::Vector4& color, float emissive) const;
 
     /// 指定位置の下にある地面上の座標を探す。
@@ -443,7 +412,9 @@ class EnemyMagmaSlime final : public BaseEnemy {
     /// 現在の登場演出の継続時間を返す。
     float GetEncounterAppearanceDuration() const;
 
-    // 攻撃中の位置・弾・演出オブジェクトです。
+    // 個別の技の進行・表示物は、このボス専用の攻撃クラス群が所有する。
+    std::unique_ptr<MagmaAttackSet> attacks_;
+
     // 攻撃の種類。技ごとの設定や更新処理を選ぶ。
     AttackKind currentAttack_ = AttackKind::kNone;
     // 現在の技が予備動作・実行・硬直のどの段階にいるか。
@@ -454,15 +425,6 @@ class EnemyMagmaSlime final : public BaseEnemy {
     engine::Vector3 lockedDirection_{0.0f, 0.0f, 1.0f}; // 攻撃の狙いを確定した水平単位方向。
     // 技が狙いを固定したときの標的のワールド座標。
     engine::Vector3 lockedTargetPosition_{};
-
-    // 突進やプレスの軌道を計算する起点のワールド座標。
-    engine::Vector3 attackStartPosition_{};
-    // 突進の到達点やプレスの着地点に使うワールド座標。
-    engine::Vector3 attackEndPosition_{};
-
-    // 各弾の着弾点と各噴火柱の位置。攻撃開始時にワールド座標で決める。
-    std::array<engine::Vector3, 15> mortarTargets_{};
-    std::array<engine::Vector3, 9> eruptionTargets_{};
 
     // 飛行中の溶岩弾。着弾後は更新ループで取り除く。
     std::vector<MagmaBlob> magmaBlobs_;
@@ -476,21 +438,6 @@ class EnemyMagmaSlime final : public BaseEnemy {
     std::vector<MagmaSurge> magmaSurges_;
     // 洪水を構成するセル。区画ごとに発生と消滅を進める。
     std::vector<MagmaFloodCell> magmaFloodCells_;
-
-    // 突進中に本体周辺へ配置する炎の表示。
-    std::array<std::unique_ptr<engine::Object3D>, 5> rushFlameVisuals_{};
-
-    // 炎柱本体の表示。外周3本と中央1本を技の進行に合わせて更新する。
-    std::array<std::unique_ptr<engine::Object3D>, 4> fireColumnVisuals_{};
-    // 外周3箇所と中央の魔法陣。炎柱本体とは別に更新する。
-    std::array<std::unique_ptr<EffectObject3D>, 4> fireColumnSigils_{};
-    // 外周から中央へ伸びる3本の連結演出。
-    std::array<std::unique_ptr<EffectObject3D>, 3> fireColumnLinks_{};
-
-    // 中央の主柱を置くワールド座標。
-    engine::Vector3 fireColumnCenter_{};
-    // 順に発生する外周3本のワールド座標。
-    std::array<engine::Vector3, 3> fireColumnOuterPositions_{};
 
     // 術式の詠唱中に本体を中心として再生する魔法陣や粒子。
     std::unique_ptr<BossChantVisual> chantVisual_;
@@ -513,20 +460,14 @@ class EnemyMagmaSlime final : public BaseEnemy {
     float attackStateDuration_ = 0.0f; // 現在の攻撃段階の全長（秒）。残り時間の正規化に使う。
     float attackCooldown_ = 1.0f; // 攻撃の再使用までの残り秒数。
 
-    float actionTimer_ = 0.0f; // 技内の次の発生処理までの残り秒数。
     float effectTimer_ = 0.0f; // 次の粒子・表示更新までの残り秒数。
 
     float ambientEmberTimer_ = 0.0f; // 周囲の火の粉の発生までの残り秒数。
     float landingPulseTimer_ = 0.0f; // 着地の変形までの残り秒数。
 
-    // 溶岩弾の着弾パターンを回転させる基準角（ラジアン）。
-    float mortarPatternPhase_ = 0.0f;
-    // 主柱の次のダメージ判定までの残り秒数。
-    float fireColumnDamageTimer_ = 0.0f;
     // 洪水セル全体で共有するダメージ間隔の残り秒数。
     float floodDamageTimer_ = 0.0f;
 
-    std::int32_t actionIndex_ = 0; // 技内で次に発生させる弾・着弾点の番号。
     std::int32_t automaticAttackSerial_ = 0; // 自動選択した技の通算番号。攻撃周期をまたいで進む。
     // 一巡でAIが選ぶ技の並び。候補を使い切ると組み直す。
     std::array<AttackKind, 7> attackCycle_{};
@@ -538,12 +479,6 @@ class EnemyMagmaSlime final : public BaseEnemy {
     std::mt19937 attackRandom_{std::random_device{}()};
     bool hasBaseScale_ = false; // モデルの基準倍率を一度取得したか。
     bool warningTriggered_ = false; // 現在の技で予告の強調を一度だけ発生させるための印。
-    // 現在の技で一度だけ適用するダメージを処理済みか。
-    bool attackDamageApplied_ = false;
-    // 突進終端の衝撃を発生済みか。
-    bool rushImpactSpawned_ = false;
-    // プレス着地時の衝撃を発生済みか。着地後の接地状態にも使う。
-    bool slamImpactSpawned_ = false;
     // デバッグプレビューから指定された技のID。
     std::string debugPreviewAttackId_;
 
@@ -564,7 +499,7 @@ class EnemyMagmaSlime final : public BaseEnemy {
     uint32_t encounterCollisionMask_ = 0; // 登場待機中に無効化する前の衝突マスク。
 
     // 登場演出で材質を切り替える前に退避した材質番号。
-    std::int32_t encounterMaterialType_ = 0;
+    engine::MaterialType encounterMaterialType_ = engine::MaterialType::kStandard;
 
     // 登場を開始してからの経過秒数。演出時間で割って進捗を求める。
     float encounterTimer_ = 0.0f;

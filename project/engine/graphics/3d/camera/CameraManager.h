@@ -1,6 +1,7 @@
 #pragma once
 #include "Camera.h"
 #include <memory>
+#include <unordered_map>
 
 namespace engine { class InputManager; }
 
@@ -84,9 +85,12 @@ public:
     void UpdateVisibility(float deltaTime);
 
 private:
-    // 経路カメラの開始点を0、終点を1とした位置。進行を保持する経路は routeProgressId_ で識別します。
-    float routeProgress_ = 0.0f;
-    std::string routeProgressId_;
+    // 経路が重なる区間でも各ショットの追従余白を独立して保持し、対象外になった履歴は破棄する。
+    struct RouteProgress {
+        float position = -1.0f; // 負値は経路に入った最初の評価を示す。
+        bool sampled = false;
+    };
+    std::unordered_map<std::string, RouteProgress> routeProgress_;
     VisibilityFrame visibilityFrame_;
     engine::Vector4 regionBarrierCenter_{};
     engine::Vector4 regionBarrierParameters_{};
@@ -112,4 +116,6 @@ private:
     engine::Camera* presentationPreviousActiveCamera_ = nullptr; // メインカメラ演出の開始前に有効だった視点。
     bool presentationPreviousInputEnabled_ = true;
     bool mainCameraPresentationActive_ = false;
+    std::string distanceOriginId_; // 距離帯に入った時点で下地になっていた通常領域。
+    engine::Camera::RegionPoseOffset distanceOriginOffset_{}; // 下地の寄与にだけ掛ける、進入時の実画面のずれ。
 };

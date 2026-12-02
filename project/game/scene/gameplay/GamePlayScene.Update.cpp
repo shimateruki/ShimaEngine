@@ -1,7 +1,6 @@
 #define NOMINMAX
 #include <cstdint>
 #include "game/scene/gameplay/GamePlayScene.h"
-#include "game/scene/gameplay/GoalCinematicVfx.h"
 #include "Easing.h"
 #include <numbers>
 #include "game/ui/ControlsGuideOverlay.h"
@@ -25,7 +24,6 @@
 #include "KeyConfig.h"
 #include "LightEditor.h"
 #include "game/system/combat/LockOnSystem.h"
-#include "MeshEffectManager.h"
 #include "game/system/scene/ObjectManager.h"
 #include "ParticleSystem.h"
 #include "PostEffect.h"
@@ -50,37 +48,6 @@ using namespace gamePlayPresentationMath;
 
 namespace {
 constexpr float kStageEntrySetupRetryTimeout = 2.0f;
-constexpr auto kGoalJumpTrackName = "GoalClearJump";
-
-constexpr float kPi = std::numbers::pi_v<float>;
-constexpr float kTwoPi = kPi * 2.0f;
-constexpr const char* kGoalCrownSparklePreset = "player/copy/crown/crown_goal_idle_sparkle";
-constexpr const char* kGoalCrownTwinklePreset = "shared/crown_idle_twinkle";
-
-
-engine::Vector3 GoalWorldScale(engine::Object3D* object) {
-    // 対象を取得できなければ、スケールの補正係数として等倍を返す。
-    if (!object) return {1,1,1};
-    const auto& m=object->GetWorldMatrix();
-    return {engine::Math::Length({m.m[0][0],m.m[0][1],m.m[0][2]}),
-        engine::Math::Length({m.m[1][0],m.m[1][1],m.m[1][2]}),
-        engine::Math::Length({m.m[2][0],m.m[2][1],m.m[2][2]})};
-}
-engine::Vector3 GoalLocalPosition(engine::Object3D* object, const engine::Vector3& world) {
-    // ワールド座標で求めた装着位置を、SetTranslateが受け取る親基準の座標へ変換する。
-    return object && object->GetParent()
-        ? engine::Math::Transform(world,engine::Math::Inverse(object->GetParent()->GetWorldMatrix())) : world;
-}
-std::array<engine::Vector3,8> GoalWorldCorners(engine::Object3D* object) {
-    // モデルの境界箱の8頂点をワールドへ変換し、カメラの収まり判定で輪郭を考慮できるようにする。
-    std::array<engine::Vector3,8> result{};
-    const auto lo=object->GetModel() ? object->GetModel()->GetLocalAabbMin() : engine::Vector3{-0.5f,-0.5f,-0.5f};
-    const auto hi=object->GetModel() ? object->GetModel()->GetLocalAabbMax() : engine::Vector3{0.5f,0.5f,0.5f};
-    for (size_t i=0;i<8;++i) result[i]=engine::Math::Transform(
-        {(i&1)?hi.x:lo.x,(i&2)?hi.y:lo.y,(i&4)?hi.z:lo.z},object->GetWorldMatrix());
-    return result;
-}
-
 } // namespace
 
 // 生存中のプレイヤーのゴール接触を受理し、クリア状態に入る前だけ演出開始を要求する。
@@ -88,7 +55,7 @@ bool GamePlayScene::TryStartGoalFromContact(engine::Object3D* actor, engine::Obj
     Player* player = dynamic_cast<Player*>(actor);
 
     // プレイヤー以外の接触、死亡済み、またはHPが尽きた時点の接触は受理しない。
-    if (!player || player->IsDead() || player->GetHp() <= 0.0f) {
+    if (!goal || !player || player->IsDead() || player->GetHp() <= 0.0f) {
         return false;
     }
 
@@ -124,24 +91,10 @@ void GamePlayScene::SetIsGoal(bool isGoal) {
 
     // クリアを解除した場合は演出を停止し、開始前の姿勢・操作・カメラを復元する。
     if (!isGoal_) {
-        goalCinematicPlayer_.Stop(false);
-        goalCinematicPlayer_.RestorePresentationCamera();
+        goalCinematicPlayer_.Stop(true);
+        goalCinematicPlayer_.PlayStandby(false);
+        goalTimelineClock_ = {};
         goalClearPlayerAnimator_.RestoreInitialPose();
-
-        // 動かした王冠が残っていて開始前の値も保存済みなら、配置・材質・待機演出を復元する。
-        if (goalCrownObject_ && goalCrownSnapshotValid_) {
-            goalCrownObject_->SetTranslate(goalCrownBasePosition_);
-            goalCrownObject_->SetScale(goalCrownBaseScale_);
-            goalCrownObject_->SetRotation(goalCrownBaseRotation_);
-            goalCrownObject_->SetEnableEnvMap(goalCrownBaseEnvMap_);
-            goalCrownObject_->SetEnvIntensity(goalCrownBaseEnvIntensity_);
-            goalCrownObject_->SetRoughness(goalCrownBaseRoughness_);
-            goalCrownObject_->SetMeshEffect1Name(goalCrownIdleEffect1_);
-            goalCrownObject_->SetMeshEffect2Name(goalCrownIdleEffect2_);
-            goalCrownObject_->UpdateLocalMatrix();
-            goalCrownObject_->UpdateWorldMatrix();
-            goalCrownObject_->UpdateAttachedEffects(0.0f);
-        }
 
         // 演出でプレイヤーの操作を固定していた場合は、ここで固定を解除する。
         if (player_ && player_->IsCinematicLocked()) {
@@ -155,19 +108,17 @@ void GamePlayScene::SetIsGoal(bool isGoal) {
         goalResultStars_.fill(GoalResultStar::kEmpty);
         goalWasStageCleared_ = false;
         goalPresentationState_ = GoalPresentationState::kInactive;
-        goalPresentationTimer_.Start();
+        goalPresentationTimer_.Stop();
         goalStarEmitTimer_ = 0.0f;
         goalBurstEmitTimer_ = 0.0f;
         goalPlayerSnapshotValid_ = false;
         goalCrownSnapshotValid_ = false;
         goalCameraSnapshotValid_ = false;
         goalReturnFadeStarted_ = false;
-        goalLandingCuePlayed_ = false;
-        goalResultCuePlayed_ = false;
         goalCrownObject_ = nullptr;
         goalClearPlayerAnimator_.Reset();
         RestoreGoalPresentationCameraInput();
-        // 代替の結果カメラを使った場合は、元の視点へ戻してから破棄する。
+        // 撃破直後の結果カメラは、勝利カットのカメラへ戻してから破棄する。
         auto* cameraManager = CameraManager::GetInstance();
         if (goalPresentationCamera_ && cameraManager->GetActiveCameraOverride() == goalPresentationCamera_.get()) {
             cameraManager->SetActiveCamera(goalCameraRestoreOverride_);
@@ -200,34 +151,19 @@ void GamePlayScene::StartGoalPresentation(engine::Object3D* crownObject) {
     player_->BeginCinematicLock();
     SetIsGoal(true);
     goalPresentationState_ = GoalPresentationState::kCelebrating;
-    goalPresentationTimer_.Start();
     goalStarEmitTimer_ = 0.0f;
     goalBurstEmitTimer_ = 0.0f;
     goalReturnFadeStarted_ = false;
-    goalLandingCuePlayed_ = false;
-    goalResultCuePlayed_ = false;
     goalCrownObject_ = crownObject;
-    goalCrownPosition_ = crownObject ? crownObject->GetWorldPosition()
-                                     : (player_ ? player_->GetWorldPosition() : engine::Vector3::kZero);
-    goalCrownSnapshotValid_ = false;
-
-    // 演出に使う王冠が配置されている場合は、動かす前の姿勢と材質を保存する。
-    if (crownObject) {
-        goalCrownStartWorldPosition_ = crownObject->GetWorldPosition();
-        goalCrownBaseEnvMap_=crownObject->GetEnableEnvMap();
-        goalCrownBaseEnvIntensity_=crownObject->GetEnvIntensity();
-        goalCrownBaseRoughness_=crownObject->GetRoughness();
-        // 待機オーラを外しても金属の面が読めるよう、演出中は環境反射を有効にする。
-        crownObject->SetEnableEnvMap(true);
-        crownObject->SetEnvIntensity((std::max)(0.85f,goalCrownBaseEnvIntensity_));
-        crownObject->SetRoughness((std::min)(0.45f,goalCrownBaseRoughness_));
-        goalCrownIdleEffect1_ = crownObject->GetMeshEffect1Name();
-        goalCrownIdleEffect2_ = crownObject->GetMeshEffect2Name();
-        goalCrownBasePosition_ = crownObject->GetTranslate();
-        goalCrownBaseScale_ = crownObject->GetScale();
-        goalCrownBaseRotation_ = crownObject->GetRotation();
-        goalCrownSnapshotValid_ = true;
+    if (goalOverlayReturnPrompt_) {
+        // 偽王のリザルトだけ、新しい行き先を案内する。
+        const char* prompt = HasFalseKingGoalReward()
+            ? "ui/ending/continue.png"
+            : "ui/result/clear/japanese/return_prompt.png";
+        goalOverlayReturnPrompt_->SetTextureHandle(engine::Sprite::LoadTexture(prompt));
     }
+    goalCrownSnapshotValid_ = crownObject != nullptr;
+    const auto contactPosition = crownObject ? crownObject->GetWorldPosition() : player_->GetWorldPosition();
 
     // 開始時に映っていたカメラ側を向くよう、プレイヤーから視点への水平成分を初期向きの候補にする。
     engine::Vector3 preferredForward = engine::Vector3::kZero;
@@ -246,161 +182,35 @@ void GamePlayScene::StartGoalPresentation(engine::Object3D* crownObject) {
     }
 
     // 喜びモーションの開始に成功したら、王冠とカメラで共用するプレイヤーの姿勢と前後左右を取り込む。
-    if (goalClearPlayerAnimator_.Start(player_, goalCrownPosition_, preferredForward)) {
-        goalSavedPlayerControlActive_ = goalClearPlayerAnimator_.WasControlActive();
+    if (goalClearPlayerAnimator_.Start(player_, contactPosition, preferredForward)) {
         goalPlayerBasePosition_ = goalClearPlayerAnimator_.GetBasePosition();
-        goalPlayerBaseScale_ = goalClearPlayerAnimator_.GetBaseScale();
-        goalPlayerBaseRotation_ = goalClearPlayerAnimator_.GetBaseRotation();
-        goalPlayerPosePosition_ = player_->GetTranslate();
         goalMoveForward_ = goalClearPlayerAnimator_.GetMoveForward();
-        goalMoveRight_ = goalClearPlayerAnimator_.GetMoveRight();
         goalPlayerSnapshotValid_ = true;
     // プレイヤーの演出開始に失敗した場合は、以前の姿勢の記録を無効にする。
     } else {
         goalPlayerSnapshotValid_ = false;
     }
 
-    // 王冠とプレイヤーの両方にモデルがあれば、頭の幅と親の拡縮から王冠の装着倍率を求める。
-    if (crownObject && crownObject->GetModel() && player_->GetModel()) {
-        const auto bodySize=player_->GetModel()->GetLocalAabbMax()-player_->GetModel()->GetLocalAabbMin();
-        const auto bodyScale=GoalWorldScale(player_);
-        const auto crownSize=crownObject->GetModel()->GetLocalAabbMax()-crownObject->GetModel()->GetLocalAabbMin();
-        const float width=(std::max)(bodySize.x*bodyScale.x,bodySize.z*bodyScale.z)*goalPresentationTuning_.crownWearWidthRatio;
-        const float uniform=width/(std::max)({0.001f,crownSize.x,crownSize.z});
-        const auto parentScale=GoalWorldScale(crownObject->GetParent());
-        goalCrownWearScale_={uniform/(std::max)(parentScale.x,0.001f),uniform/(std::max)(parentScale.y,0.001f),uniform/(std::max)(parentScale.z,0.001f)};
-    // モデルの寸法が取れない場合は、保存した王冠のスケールを装着時にも使う。
-    } else {
-        goalCrownWearScale_=goalCrownBaseScale_;
-    }
-    // 演出でカメラを差し替える前に、終了時に戻す上書き先を控える。
     LockGoalPresentationCameraInput();
 
-    // タイムラインが読み込まれているときは、現在のシーンに合わせて役と演出の参照を結び直す。
-    if (goalCinematicTimelineLoaded_) {
-        // 保存済みの視点キーに現在のプレイヤーと王冠を割り当てる。
-        if (player_ && crownObject) {
-            goalCinematicSequence_.roleBindings[0] = {player_->GetName(), player_->GetEventId()};
-            goalCinematicSequence_.roleBindings[1] = {crownObject->GetName(), crownObject->GetEventId()};
-        }
-
-        auto& presentation = goalCinematicSequence_.presentation;
-        // シーン内での再試行ではワールドへ変換済みのキーを再利用せず、作者の相対キーを取り直す。
-        if (presentation.viewWorldSpace && !presentation.view.empty()) {
-            CinematicSequence authored;
-            if (authored.Load("Resources/json/scenario/shared/goal_clear_timeline.json")) {
-                presentation.view = std::move(authored.presentation.view);
-                presentation.viewWorldSpace = authored.presentation.viewWorldSpace;
-            }
-        }
-        // 王冠への向きとプレイヤーの正面が異なる地点でも、設計した視点がプレイヤーの背面に回らないようにする。
-        if (!presentation.viewWorldSpace && !presentation.view.empty()) {
-            const auto toWorldOffset = [this](const engine::Vector3& offset) {
-                return goalMoveRight_ * offset.x + goalMoveForward_ * offset.z + engine::Vector3{0, offset.y, 0};
-            };
-            for (auto& key : presentation.view) {
-                key.focusOffset = toWorldOffset(key.focusOffset);
-                key.eyeOffset = toWorldOffset(key.eyeOffset);
-                key.jitter = toWorldOffset(key.jitter);
-            }
-            presentation.viewWorldSpace = true;
-        }
-
-        // 保存済み演出の役名を今のPlayerと王冠へ結び直す。再取得した王冠ではIDが変わり得る。
-        for (auto& clip : goalCinematicSequence_.animationClips) {
-            // GoalClearPlayer用のクリップは、プレイヤーが存在するときに今の名前とイベントIDを設定する。
-            if (clip.driver == "GoalClearPlayer" && player_) {
-                clip.binding.targetName = player_->GetName();
-                clip.binding.targetEventId = player_->GetEventId();
-            }
-        }
-
-        // 色違いの演出素材を選び、王冠を追うものとプレイヤーを追うものをそれぞれ結び直す。
-        for (auto& track : goalCinematicSequence_.vfxTracks) {
-            const auto* cue = goalCinematicVfx::FindCue(track.sequenceName);
-            // 金・銀の切り替えに対応する演出が見つかった場合だけ、クリア履歴に合う名前へ差し替える。
-            if (cue) {
-                track.sequenceName = goalWasStageCleared_ ? cue->silver : cue->gold;
-            }
-
-            engine::Object3D* target = cue && cue->followsCrown ? crownObject : player_;
-
-            // 追従対象の参照が取れたトラックだけ、今の名前とイベントIDに結び直す。
-            if (target) {
-                track.binding.targetName = target->GetName();
-                track.binding.targetEventId = target->GetEventId();
-            }
-        }
-
-        // 前回の再生用コピーを差し替え、作成時の前・横方向を今の取得方向へ合わせる。
-        auto& tracks = goalCinematicSequence_.transformTracks;
-        std::erase_if(tracks, [](const auto& track) { return track.name == kGoalJumpTrackName; });
-        CinematicSequence jump;
-        if (player_ && jump.Load("Resources/json/scenario/shared/goal_clear_jump_prototype.json") &&
-            !jump.transformTracks.empty() && !jump.transformTracks.front().keys.empty()) {
-            auto track = std::move(jump.transformTracks.front());
-            track.name = kGoalJumpTrackName;
-            track.binding = {player_->GetName(), player_->GetEventId()};
-            const auto& timing = goalClearPlayerAnimator_.GetTuning();
-            track.startTime = timing.crownLandTime;
-            // 元のキー区間を、今のタイムラインの溜め・離陸・頂点・着地へ合わせる。
-            const float source[] = {0.0f, 0.20f, 0.44f, 0.80f, 1.18f};
-            const float destination[] = {0.0f, timing.anticipationStartTime - track.startTime,
-                timing.jumpStartTime - track.startTime, timing.apexTime - track.startTime,
-                timing.victoryLandTime - track.startTime};
-            for (auto& key : track.keys) {
-                auto segment = std::upper_bound(std::begin(source), std::end(source), key.time);
-                // 軌道の着地後は、キーで作った着地の収まり時間を保持する。
-                if (segment == std::end(source)) {
-                    key.time += destination[4] - source[4];
-                } else {
-                    const auto index = (std::max)(segment - std::begin(source) - 1, std::ptrdiff_t{0});
-                    const float rate = animationInterpolation::SegmentRate(key.time, source[index], source[index + 1]);
-                    key.time = std::lerp(destination[index], destination[index + 1], rate);
-                }
-                const float lean = key.rotation.x;
-                key.position = goalMoveRight_ * key.position.x + goalMoveForward_ * key.position.z +
-                    engine::Vector3{0.0f, key.position.y, 0.0f};
-                key.rotation.x = goalMoveForward_.z * lean;
-                key.rotation.z = -goalMoveForward_.x * lean;
-            }
-            tracks.push_back(std::move(track));
-        } else {
-            DebugConsole::GetInstance()->AddLog("Goal jump track could not be loaded.");
-        }
-
-    }
-    if (goalCinematicTimelineLoaded_) {
-        // 編集用Sequenceは借用したまま、変更した対象とVFXを共通処理で準備する。
-        goalCinematicTimelineLoaded_ = goalCinematicPlayer_.Prepare();
-        // 再準備に成功した場合に再生を始め、ゴール演出の時計をタイムラインに合わせる。
-        if (goalCinematicTimelineLoaded_) {
-            // 相対キーの基準姿勢を床面で取得する。初回評価の接地処理が実際の取得高度を戻す。
-            if (player_ && !goalCinematicSequence_.transformTracks.empty() &&
-                goalCinematicSequence_.transformTracks.back().name == kGoalJumpTrackName) {
-                player_->SetTranslate(goalClearPlayerAnimator_.GetBasePosition());
-                player_->SetScale(goalClearPlayerAnimator_.GetBaseScale());
-                player_->UpdateWorldMatrix(true);
-            }
-            goalCinematicPlayer_.SetPresentationCameraBlend(goalPresentationTuning_.crownFocusEndTime);
-            goalCinematicPlayer_.Play(false);
-            goalPresentationTimer_.Seek(goalCinematicPlayer_.GetCurrentTime());
-        }
+    // タイムラインのキーとVFXは、編集結果を読み込んだ再生器が評価する。
+    goalTimelineClock_ = goalCinematicPlayer_.Play();
+    // 再生時に確定したカメラを同じフレームの描画へ渡す。
+    if (goalCinematicPlayer_.IsPlaying()) {
+        RefreshRenderCameraData();
     }
 
-    // 視点キーを使えないときだけ、従来の代替カメラで演出を始める。
-    if (!goalCinematicPlayer_.GetPresentationCamera()) {
-        SetupGoalPresentationCamera();
-    } else {
-        UpdateGoalPresentationCamera();
-    }
     UpdateGoalPresentationOverlay();
 }
 
 // 演出モードは互いに排他的です。早期終了で通常入力と敵更新の二重実行を防ぎます。
 void GamePlayScene::Update(float deltaTime) {
+    // 確認操作のフレームは演出時計、戦闘、ポーズに同じ入力を渡さない。
+    if (UpdateMovieSkip()) return;
+    exitGateMovieActive_ = false;
     // ゲートの入場処理がフレームを使う間は、HUDだけ進めて通常更新を待つ。
     if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime)) {
+        exitGateMovieActive_ = true;
         UpdateUi(deltaTime);
         return;
     }
@@ -517,7 +327,7 @@ void GamePlayScene::Update(float deltaTime) {
 
     // このフレームのロックオン対象とカメラを更新してから、シーン内の物体を進める。
     UpdateLockOnAndCamera(deltaTime);
-    UpdateGoalCrownIdleAnimation(deltaTime);
+    goalCinematicPlayer_.Update(deltaTime);
     UpdateSceneSystems(deltaTime);
 
     // 敵の更新で確定した槍の位置を使ってカットを進め、同じフレームでUIとマーカーに反映する。
@@ -536,8 +346,6 @@ void GamePlayScene::Update(float deltaTime) {
             lockOnSprite_->SetVisible(false);
         }
     }
-
-    UpdateEffectDebugShortcuts();
 
     // 確認用のアニメーションキューブを作成済みの場合は、通常更新の末尾で進める。
     if (animatedCube_) {
@@ -642,104 +450,6 @@ bool GamePlayScene::UpdateStageEntryIfActive(float deltaTime, bool runtimePlayin
     return false;
 }
 
-void GamePlayScene::UpdateGoalCrownIdleAnimation(float deltaTime) {
-    // 物体管理がない場合やクリア演出に入った場合は、王冠の待機モーションを更新しない。
-    if (!objectManager_ || isGoal_) {
-        return;
-    }
-
-    constexpr float kRotationSpeed = 0.62f;
-    constexpr float kBobAngularSpeed = 1.75f;
-    constexpr float kBobAmplitude = 0.14f;
-    constexpr float kFarSparkleInterval = 0.34f;
-    constexpr float kNearSparkleInterval = 0.18f;
-    constexpr float kNearDistance = 6.0f;
-    constexpr float kFarDistance = 18.0f;
-    constexpr std::array<engine::Vector3, 8> kSparkleOffsets = {engine::Vector3{0.00f, 0.52f, -0.05f}, engine::Vector3{-0.58f, 0.39f, -0.08f},
-                                                        engine::Vector3{0.58f, 0.39f, -0.08f}, engine::Vector3{-0.92f, 0.05f, -0.10f},
-                                                        engine::Vector3{0.92f, 0.05f, -0.10f}, engine::Vector3{-0.70f, -0.20f, 0.16f},
-                                                        engine::Vector3{0.70f, -0.20f, 0.16f}, engine::Vector3{0.00f, 0.28f, 0.58f}};
-
-    // 上下動は前フレームとの差分だけ加え、配置の高さに揺れを積み重ねない。
-    const float previousTime = goalCrownIdleTime_;
-    goalCrownIdleTime_ += deltaTime;
-    goalCrownSparkleTimer_ -= deltaTime;
-
-    const float previousBob = std::sin(previousTime * kBobAngularSpeed) * kBobAmplitude;
-    const float currentBob = std::sin(goalCrownIdleTime_ * kBobAngularSpeed) * kBobAmplitude;
-    const float bobDelta = currentBob - previousBob;
-    const bool emitSparkle = goalCrownSparkleTimer_ <= 0.0f;
-    const float emissivePulse = (std::sin(goalCrownIdleTime_ * 2.4f) + 1.0f) * 0.5f;
-    const bool isCleared =
-        GameDataManager::GetInstance()->IsStageCleared(StageManager::GetInstance()->GetCurrentStageIndex());
-    bool foundGoalCrown = false;
-    float strongestNearRate = 0.0f;
-
-    for (auto& object : objectManager_->GetObjects()) {
-        // 偽王の報酬はイベント受信側で動くため、通常の浮遊・発光を重ねない。
-        if (!object || object->GetEventType() != EventType::kGoal ||
-            object->GetName() == kFalseKingRewardName) {
-            continue;
-        }
-
-        foundGoalCrown = true;
-
-        // 接近時は発光を強め、場面内で最も近い王冠を粒子の発生頻度の基準にする。
-        float nearRate = 0.0f;
-
-        // プレイヤーがいる場合は、距離から発光の強さと粒子の発生間隔に使う接近率を求める。
-        if (player_) {
-            const engine::Vector3 toCrown = object->GetWorldPosition() - player_->GetWorldPosition();
-            const float distance = std::sqrt(toCrown.x * toCrown.x + toCrown.y * toCrown.y + toCrown.z * toCrown.z);
-            nearRate = 1.0f - std::clamp((distance - kNearDistance) / (kFarDistance - kNearDistance), 0.0f, 1.0f);
-            strongestNearRate = std::max(strongestNearRate, nearRate);
-        }
-
-        // 配置の姿勢へ上下動と回転を足し、今フレームのワールド位置を先に確定する。
-        engine::Vector3 position = object->GetTranslate();
-        position.y += bobDelta;
-        object->SetTranslate(position);
-
-        engine::Vector3 rotation = object->GetRotation();
-        rotation.y += kRotationSpeed * deltaTime;
-        object->SetRotation(rotation);
-        object->SetEmissive(isCleared ? 1.20f + emissivePulse * 0.38f + nearRate * 0.14f
-                                      : 1.62f + emissivePulse * 0.62f + nearRate * 0.48f);
-        object->UpdateLocalMatrix();
-        object->UpdateWorldMatrix();
-
-        const engine::Matrix4x4& crownWorld = object->GetWorldMatrix();
-
-        // 粒子の発生時刻に達したときは、王冠の回転後のワールド位置に輝きを出す。
-        if (emitSparkle) {
-            const engine::Vector3& localOffset = kSparkleOffsets[goalCrownSparklePatternIndex_ % kSparkleOffsets.size()];
-            GpuParticleManager::GetInstance()->Emit(kGoalCrownSparklePreset, engine::Math::Transform(localOffset, crownWorld));
-
-            const bool emitHeroTwinkle =
-                goalCrownSparklePatternIndex_ % 4 == 0 || (nearRate >= 0.55f && goalCrownSparklePatternIndex_ % 2 == 0);
-            // 4回ごとの発生、または十分に近づいたときの偶数回では、別の位置に強い輝きも出す。
-            if (emitHeroTwinkle) {
-                const engine::Vector3& twinkleOffset =
-                    kSparkleOffsets[(goalCrownSparklePatternIndex_ + 3) % kSparkleOffsets.size()];
-                GpuParticleManager::GetInstance()->Emit(kGoalCrownTwinklePreset,
-                                                        engine::Math::Transform(twinkleOffset, crownWorld));
-            }
-        }
-    }
-
-    // 王冠が見つからなければ、粒子の次回時刻やオフセットの巡回を進めない。
-    if (!foundGoalCrown) {
-        return;
-    }
-
-    // 粒子を出したフレームだけ、最も近い王冠に合わせて次回時刻を決め、発生位置を次へ進める。
-    if (emitSparkle) {
-        goalCrownSparkleTimer_ +=
-            kFarSparkleInterval + (kNearSparkleInterval - kFarSparkleInterval) * strongestNearRate;
-        ++goalCrownSparklePatternIndex_;
-    }
-}
-
 bool GamePlayScene::HandleControlsGuideOverlay(float deltaTime) {
     // スライド中は両画面の位置を更新し、場面が落ち着くまで他の操作に入力を渡さない。
     if (pausePageSliding_) {
@@ -820,6 +530,13 @@ void GamePlayScene::UpdatePausePageSlide(float deltaTime) {
         // メニューからガイドへ着いた場合は、移動元のメニューを閉じる。
         else pauseMenuOverlay_->SetActive(false);
     }
+}
+
+bool GamePlayScene::WantsMouseLook() const {
+    // 操作ガイド、ポーズ、ムービースキップの画面は選択操作へマウスを渡す。
+    return player_ && !player_->IsCinematicLocked() && !isGoal_ && !CanSkipMovie() &&
+        !(pauseMenuOverlay_ && pauseMenuOverlay_->IsActive()) &&
+        !(controlsGuideOverlay_ && controlsGuideOverlay_->IsActive());
 }
 
 bool GamePlayScene::HandlePauseOverlay(float deltaTime) {
@@ -931,10 +648,10 @@ bool GamePlayScene::UpdateGoalClearIfActive(float deltaTime) {
     UpdateGoalClearPresentation(deltaTime);
     HandleGoalResultConfirmInput();
 
-    // 暗転完了後にステージ選択へ切り替える。暗転なしの経路はすぐに予約する。
+    // 暗転完了後に行き先を切り替える。暗転なしの経路はすぐに予約する。
     if (goalPresentationState_ == GoalPresentationState::kReturning &&
         (!goalReturnFadeStarted_ || Fade::GetInstance()->IsFinished())) {
-        SceneManager::GetInstance()->ChangeSceneAfterFade("SELECT");
+        SceneManager::GetInstance()->ChangeSceneAfterFade(HasFalseKingGoalReward() ? "ENDING" : "SELECT");
     }
 
     // 保存結果にかかわらず、ゴール中は通常更新へ進めない。
@@ -978,7 +695,7 @@ void GamePlayScene::SaveGoalResultIfNeeded() {
             L"セーブエラー", MB_RETRYCANCEL | MB_ICONERROR);
         // 再試行を選んだ場合は次のフレームで再保存する。ほかの結果なら保存せず帰還する。
         if (choice != IDRETRY) {
-            RequestGoalReturnToSelect();
+            RequestGoalDeparture();
         }
     // 保存できた場合は、更新後の王冠数から帰還先で見せる演出を決める。
     } else {
@@ -1022,10 +739,10 @@ void GamePlayScene::HandleGoalResultConfirmInput() {
     // 実プレイで保存済み、帰還前、かつ決定入力を取得した場合だけ、結果の早送りや帰還を受け付ける。
     if (goalSavePerformed_ && !goalEditorPreviewMode_ && goalPresentationState_ != GoalPresentationState::kReturning &&
         inputManager_ && inputManager_->IsActionTriggered("Jump")) {
-        const float elapsed = goalPresentationTimer_.Elapsed();
+        const float elapsed = GetGoalPresentationTime();
         // 結果を公開済みか帰還可能な時刻に達していれば、暗転とステージ選択への帰還を要求する。
         if (goalResultRevealed_ || elapsed >= GetGoalRewardReadyTime()) {
-            RequestGoalReturnToSelect();
+            RequestGoalDeparture();
         // タイトル表示の時刻以降なら、まだ帰還できなくても結果だけ先に表示する。
         } else if (elapsed >= GetGoalResultTitleStartTime()) {
             goalResultRevealed_ = true;
@@ -1043,7 +760,7 @@ void GamePlayScene::UpdateGoalPresentation(float deltaTime) {
         goalPresentationTimer_.Update(deltaTime);
         UpdateGoalPresentationCamera();
         // 撃破後のリザルト時刻が帰還可能な時刻に達した場合は、帰還待ち状態にする。
-        if (goalPresentationTimer_.Elapsed() >= goalClearPlayerAnimator_.GetTuning().readyTime)
+        if (GetGoalPresentationTime() >= goalClearPlayerAnimator_.GetTuning().readyTime)
             goalPresentationState_ = GoalPresentationState::kReadyToReturn;
         UpdateGoalPresentationOverlay();
         return;
@@ -1055,179 +772,34 @@ void GamePlayScene::UpdateGoalPresentation(float deltaTime) {
         return;
     }
 
-    // 再生終了フレームを含めて時刻を同期できるよう、更新前に再生中だったかを控える。
-    const bool wasTimelinePlaying = goalCinematicTimelineLoaded_ && goalCinematicPlayer_.IsPlaying();
-    // タイムラインを読み込めている場合は、再生中かどうかを控えてから一フレーム進める。
-    if (goalCinematicTimelineLoaded_) {
+    // 再生中の時計と王冠の姿勢は、VFXが発生する直前に再生器から反映する。
+    if (goalCinematicPlayer_.IsPlaying()) {
         goalCinematicPlayer_.Update(deltaTime);
     }
 
-    // このフレームの冒頭で再生中だった場合は、再生が終わったフレームもタイムラインの時刻を採る。
-    if (wasTimelinePlaying) {
-        goalPresentationTimer_.Seek(goalCinematicPlayer_.GetCurrentTime());
-    // 再生を終えた後やタイムラインを使えない場合は、リザルトの時計を経過秒数で進める。
-    } else {
-        goalPresentationTimer_.Update(deltaTime);
+    // 読み込み・準備・途中の再生で失敗した場合も、結果と帰還操作を使える状態にする。
+    if (!goalCinematicPlayer_.IsPlaying() && !goalCinematicPlayer_.IsFinished()) {
+        if (!goalResultRevealed_ || goalPresentationState_ != GoalPresentationState::kReadyToReturn) {
+            DebugConsole::GetInstance()->AddLog("Goal timeline unavailable. Showing results.");
+            goalResultRevealed_ = true;
+            goalPresentationState_ = GoalPresentationState::kReadyToReturn;
+        }
+        UpdateGoalPresentationOverlay();
+        return;
     }
 
-    UpdateGoalPlayerCelebration(deltaTime);
-    UpdateGoalCrownMotion(deltaTime);
     // AIや物理を再開せず、動かした表示物の付属エフェクトだけを同フレームで追従させる。
     // 王冠が配置されていれば、装着位置へその付属エフェクトを追従させる。
     if (goalCrownObject_) goalCrownObject_->UpdateAttachedEffects(deltaTime);
     // プレイヤーが存在する場合は、喜びモーションで移動した姿勢に付属エフェクトを合わせる。
     if (player_) player_->UpdateAttachedEffects(deltaTime);
-    // 再生器の視点キーを使う間は、動かした直後の王冠とプレイヤーで構図を補正する。
-    if (goalCinematicPlayer_.GetPresentationCamera()) {
-        // 終端を過ぎてUIだけ進む間は、再生器が保持した最後の構図を維持する。
-        if (wasTimelinePlaying) {
-            UpdateGoalPresentationCamera();
-        } else {
-            RefreshRenderCameraData();
-        }
-    // 途中で視点キーの対象を失った場合は、代替カメラに引き継ぐ。
-    } else if (!goalPresentationCamera_) {
-        SetupGoalPresentationCamera();
-    } else {
-        UpdateGoalPresentationCamera();
-    }
-
-    // タイムラインを準備できなかった時だけC++側から粒子の節目を発火する。
-    if (!goalCinematicTimelineLoaded_) {
-        EmitGoalPresentationEffects(deltaTime);
-    }
+    RefreshRenderCameraData();
 
     UpdateGoalPresentationOverlay();
 
-    // 喜びモーション中に規定時刻へ到達したら、どちらの再生方式でも帰還待ち状態へ進める。
-    if (goalPresentationState_ == GoalPresentationState::kCelebrating &&
-        goalPresentationTimer_.Elapsed() >= goalClearPlayerAnimator_.GetTuning().readyTime) {
+    // 有効な帰還合図はコールバックで処理する。編集で合図がなくなっても、終端では帰還を許可する。
+    if (goalCinematicPlayer_.IsFinished() && goalPresentationState_ == GoalPresentationState::kCelebrating) {
         goalPresentationState_ = GoalPresentationState::kReadyToReturn;
-    }
-}
-
-void GamePlayScene::UpdateGoalPlayerCelebration(float deltaTime) {
-    // プレイヤーと開始姿勢があり、共通タイムラインが使えない場合にだけ代替の喜びモーションを適用する。
-    (void)deltaTime;
-
-    // プレイヤーがいることと開始姿勢が記録済みであることを、動かす前に確認する。
-    if (!player_ || !goalPlayerSnapshotValid_) {
-        return;
-    }
-
-    // タイムラインが使えない場合は、C++の代替モーションを同じ演出時刻で更新する。
-    if (!goalCinematicTimelineLoaded_) {
-        goalClearPlayerAnimator_.Update(goalPresentationTimer_.Elapsed());
-        goalPlayerPosePosition_ = player_->GetTranslate();
-    }
-}
-
-void GamePlayScene::UpdateGoalCrownMotion(float /*deltaTime*/) {
-    if (!goalCrownObject_ || !goalCrownObject_->GetModel() || !player_ || !player_->GetModel() ||
-        !goalCrownSnapshotValid_ || !goalPlayerSnapshotValid_) {
-        return;
-    }
-
-    // そのフレームの体の形から、王冠の内周が載る頭の高さを求める。
-    const auto& animation = goalClearPlayerAnimator_.GetTuning();
-    const auto& tuning = goalPresentationTuning_;
-    const float time = goalPresentationTimer_.Elapsed();
-    auto& crown = *goalCrownObject_;
-    const auto& bodyWorld = player_->GetWorldMatrix();
-    const auto bodyMin = player_->GetModel()->GetLocalAabbMin();
-    const auto bodyMax = player_->GetModel()->GetLocalAabbMax();
-    const auto bodyScale = GoalWorldScale(player_);
-    const auto up = engine::Math::Normalize(engine::Math::TransformNormal({0, 1, 0}, bodyWorld));
-    const auto top = engine::Math::Transform(
-        {(bodyMin.x + bodyMax.x) * 0.5f, bodyMax.y, (bodyMin.z + bodyMax.z) * 0.5f}, bodyWorld);
-    const auto crownMin = crown.GetModel()->GetLocalAabbMin();
-    const auto crownMax = crown.GetModel()->GetLocalAabbMax();
-    const engine::Vector3 bottom{(crownMin.x + crownMax.x) * 0.5f, crownMin.y, (crownMin.z + crownMax.z) * 0.5f};
-    const auto parentScale = GoalWorldScale(crown.GetParent());
-    const float bodyWidth = (std::max)({0.001f, (bodyMax.x - bodyMin.x) * bodyScale.x,
-                                               (bodyMax.z - bodyMin.z) * bodyScale.z});
-    const float crownWidth = (std::min)((crownMax.x - crownMin.x) * goalCrownWearScale_.x * parentScale.x,
-                                       (crownMax.z - crownMin.z) * goalCrownWearScale_.z * parentScale.z);
-    // 宝石を含む外幅から内周を控えめに見積もり、伸びた頭でも底面を深く沈めない。
-    const float ratio = std::clamp(crownWidth * 0.72f / bodyWidth, 0.0f, 0.68f);
-    const float headDrop = (bodyMax.y - bodyMin.y) * bodyScale.y * 0.5f * (1.0f - std::sqrt(1.0f - ratio * ratio));
-    const auto seat = top - up * (std::min)(tuning.crownSeatDepth, headDrop);
-    const auto playerRotation = player_->GetRotation();
-    const engine::Vector3 wearRotation{playerRotation.x,
-        goalCrownBaseRotation_.y + 0.52f + playerRotation.y - goalPlayerBaseRotation_.y, playerRotation.z};
-
-    const float move = animationInterpolation::SegmentRate(time, tuning.crownMoveStartTime, animation.crownLandTime);
-    const float fit = Easing::SmoothStep01(move);
-    const auto scale = animationInterpolation::Lerp(goalCrownBaseScale_, goalCrownWearScale_, fit);
-    auto idleRotation = goalCrownBaseRotation_;
-    idleRotation.y += (std::min)(time, tuning.crownMoveStartTime) * 0.34f;
-    const auto rotation = animationInterpolation::SlerpEuler(idleRotation, wearRotation, fit);
-    auto bottomOffset = [&crown, bottom](const engine::Vector3& size, const engine::Vector3& angle) {
-        auto offset = engine::Math::TransformNormal(bottom, engine::Math::MakeAffineMatrix(size, angle, {}));
-        if (const auto* parent = crown.GetParent()) {
-            offset = engine::Math::TransformNormal(offset, parent->GetWorldMatrix());
-        }
-        return offset;
-    };
-
-    auto position = goalCrownStartWorldPosition_;
-    if (time >= tuning.crownMoveStartTime) {
-        // 底面を先に引き上げ、体の高さを越えてから横に運ぶ。最後は頭の真上から降ろす。
-        crown.SetMeshEffect1Name("");
-        crown.SetMeshEffect2Name("");
-        constexpr float kOverheadTime = 0.68f;
-        const auto overhead = seat + engine::Vector3{0.0f, tuning.crownDropHeight, 0.0f};
-        auto bottomTarget = seat;
-        if (move < kOverheadTime) {
-            const auto start = goalCrownStartWorldPosition_ + bottomOffset(goalCrownBaseScale_, idleRotation);
-            const float upRate = Easing::SmoothStep01(move / 0.36f);
-            const float across = Easing::SmoothStep01((move - 0.27f) / (kOverheadTime - 0.27f));
-            bottomTarget = engine::Math::Lerp(start, overhead, across);
-            bottomTarget.y = std::lerp(start.y, overhead.y, upRate);
-        } else if (move < 1.0f) {
-            const float down = Easing::SmoothStep01((move - kOverheadTime) / (1.0f - kOverheadTime));
-            bottomTarget = engine::Math::Lerp(overhead, seat, down);
-        }
-        // 装着後は同じフレームの接触面を使う。体が急に伸びても冠の位置だけ取り残されない。
-        position = bottomTarget - bottomOffset(scale, rotation);
-    }
-
-    crown.SetTranslate(GoalLocalPosition(&crown, position));
-    crown.SetScale(scale);
-    crown.SetRotation(rotation);
-    crown.UpdateWorldMatrix(true);
-    goalCrownPosition_ = crown.GetWorldPosition();
-}
-
-void GamePlayScene::EmitGoalPresentationEffects(float deltaTime) {
-    // 王冠とプレイヤーの位置に合わせて、演出段階ごとの粒子を発生させる。
-    const float t = goalPresentationTimer_.Elapsed();
-    const GoalClearPlayerAnimator::Tuning& animation = goalClearPlayerAnimator_.GetTuning();
-
-    // 装着時に王冠の位置と大きさを使って、取得の一度きりの光を出す。
-    if (!goalLandingCuePlayed_ && t >= animation.crownLandTime) {
-        const float crownScale = std::clamp(std::max({std::abs(goalCrownBaseScale_.x), std::abs(goalCrownBaseScale_.y),
-                                                      std::abs(goalCrownBaseScale_.z)}) *
-                                                0.72f,
-                                            0.80f, 1.80f);
-        VfxSequencer::PlayOneShot(goalWasStageCleared_ ? goalCinematicVfx::kLanding.silver : goalCinematicVfx::kLanding.gold, goalCrownPosition_,
-                                  {crownScale, crownScale, crownScale});
-        goalLandingCuePlayed_ = true;
-    }
-
-    // ジャンプ頂点では王冠の輝きだけを一度出し、その後の着地の波紋と分ける。
-    if (!goalResultCuePlayed_ && t >= animation.apexTime) {
-        VfxSequencer::PlayOneShot(goalCinematicVfx::kResult.gold, goalPlayerPosePosition_);
-        goalResultCuePlayed_ = true;
-    }
-
-    // 代替再生でも着地時刻をまたいだ一回だけ、モデルの接地面からしぶきを出す。
-    if (player_ && t - deltaTime < animation.victoryLandTime && t >= animation.victoryLandTime) {
-        auto contact = player_->GetWorldPosition();
-        const auto corners = GoalWorldCorners(player_);
-        contact.y = std::min_element(corners.begin(), corners.end(),
-                                     [](const auto& a, const auto& b) { return a.y < b.y; })->y;
-        VfxSequencer::PlayOneShot(goalCinematicVfx::kVictory.gold, contact);
     }
 }
 
@@ -1277,72 +849,46 @@ void GamePlayScene::SetupGoalPresentationCamera() {
 }
 
 void GamePlayScene::UpdateGoalPresentationCamera() {
-    // 王冠とプレイヤーの位置を見ながら、節目ごとの視点と画角を決める。
-    auto* authoredCamera = goalCinematicPlayer_.GetPresentationCamera();
-    auto* presentationCamera = authoredCamera ? authoredCamera : goalPresentationCamera_.get();
+    // 勝利カットからプレイヤーだけを映す結果構図へつなぐ。
+    engine::Camera* presentationCamera = goalPresentationCamera_.get();
 
-    // 視点キーも有効な代替視点も取れなければ、描画先を変更しない。
-    if (!presentationCamera || (!authoredCamera && !goalCameraSnapshotValid_)) {
+    // 演出カメラが未作成か初期視点が無効なら、描画先や視点を更新しない。
+    if (!presentationCamera || !goalCameraSnapshotValid_) {
         return;
     }
 
-    const float t = goalPresentationTimer_.Elapsed();
+    const float t = GetGoalPresentationTime();
     const GoalPresentationTuning& camera = goalPresentationTuning_;
-    engine::Vector3 eye = authoredCamera ? authoredCamera->GetEye() : goalCameraGameplayEye_;
-    engine::Vector3 target = authoredCamera ? authoredCamera->GetTargetPoint() : goalCameraGameplayTarget_;
-    float fov = authoredCamera ? authoredCamera->GetFovY() : goalCameraGameplayFov_;
+    engine::Vector3 eye = goalCameraGameplayEye_;
+    engine::Vector3 target = goalCameraGameplayTarget_;
+    float fov = goalCameraGameplayFov_;
 
     const auto& projection = presentationCamera->GetProjectionMatrix();
     const float aspect = std::abs(projection.m[0][0]) > 0.0001f
         ? std::abs(projection.m[1][1] / projection.m[0][0]) : 16.0f / 9.0f;
 
-    // 報酬がない場合の直行リザルトは、勝利カットから結果用の構図へつなぐ。
-    if (crownDefeat_.completed && !goalCrownSnapshotValid_ && player_) {
-        const float rate = animationInterpolation::SegmentRate(t, GetGoalResultTitleStartTime() - 0.50f,
-                                                               GetGoalResultTitleStartTime());
-        const float blend = Easing::SmoothStep01(rate);
-        const auto points = GoalWorldCorners(player_);
-        auto resultTarget = player_->GetWorldPosition();
-        const auto direction = goalCameraGameplayTarget_ - goalCameraGameplayEye_;
-        engine::Vector3 horizontal{direction.x, 0.0f, direction.z};
-        // 勝利カットから水平の向きを取れないときは、正のZ軸をリザルトの向きの基準にする。
-        if (engine::Math::Length(horizontal) < 0.001f) horizontal = {0.0f, 0.0f, 1.0f};
-        auto resultEye = resultTarget - engine::Math::Normalize(horizontal) * camera.resultCameraDistance +
-                         engine::Vector3{0.0f, camera.resultCameraHeight, 0.0f};
-        engine::CinematicPlayer::FrameCameraForOverlay(points, camera.resultFov, aspect, camera.cameraSafeMargin, 1.0f,
-                        camera.resultUiCenterX, camera.resultTargetSide, resultEye, resultTarget);
-        eye = animationInterpolation::Lerp(eye, resultEye, blend);
-        target = animationInterpolation::Lerp(target, resultTarget, blend);
-        fov = animationInterpolation::Lerp(fov, camera.resultFov, blend);
-        PostEffect::GetInstance()->GetParams()->cinemaBarHeight = goalDefeatResultBars_ * (1.0f - blend);
-        const auto rotation = MakeLookAtEuler(eye, target);
-        presentationCamera->ConfigFixedPoint(eye, rotation);
-        presentationCamera->ApplyReplayView(eye, target, rotation, fov,
-                                             presentationCamera->GetNearClip(), presentationCamera->GetFarClip());
-        // 結果画面では通常更新を止めているため、描画定数だけを新しいカメラへ揃える。
-        CameraManager::GetInstance()->SetActiveCamera(presentationCamera);
-        RefreshRenderCameraData();
-        return;
-    }
-
-    // プレイヤーと王冠の両方があるときは、外接箱を一緒に収めてリザルト文字の余白を取る。
-    if (player_ && goalCrownObject_) {
-        const auto body = GoalWorldCorners(player_);
-        const auto crown = GoalWorldCorners(goalCrownObject_);
-        std::array<engine::Vector3, 16> points;
-        std::copy(body.begin(), body.end(), points.begin());
-        std::copy(crown.begin(), crown.end(), points.begin() + body.size());
-        const float titleStart = GetGoalResultTitleStartTime();
-        const float reveal = Easing::SmoothStep01(animationInterpolation::SegmentRate(t, titleStart - 0.55f, titleStart));
-        engine::CinematicPlayer::FrameCameraForOverlay(points, fov, aspect, camera.cameraSafeMargin, reveal,
-                        camera.resultUiCenterX, camera.resultTargetSide, eye, target);
-    }
-    // 視点キーか代替視点を評価したカメラへ、収まり補正を直接反映する。
+    const float rate = animationInterpolation::SegmentRate(t, GetGoalResultTitleStartTime() - 0.50f,
+                                                           GetGoalResultTitleStartTime());
+    const float blend = Easing::SmoothStep01(rate);
+    const auto points = GoalWorldCorners(player_);
+    auto resultTarget = player_->GetWorldPosition();
+    const auto direction = goalCameraGameplayTarget_ - goalCameraGameplayEye_;
+    engine::Vector3 horizontal{direction.x, 0.0f, direction.z};
+    // 勝利カットから水平の向きを取れないときは、正のZ軸をリザルトの向きの基準にする。
+    if (engine::Math::Length(horizontal) < 0.001f) horizontal = {0.0f, 0.0f, 1.0f};
+    auto resultEye = resultTarget - engine::Math::Normalize(horizontal) * camera.resultCameraDistance +
+                     engine::Vector3{0.0f, camera.resultCameraHeight, 0.0f};
+    goalCinematicPlayer_.FrameCameraForOverlay(points, camera.resultFov, aspect, camera.cameraSafeMargin, 1.0f,
+                    camera.resultUiCenterX, camera.resultTargetSide, resultEye, resultTarget);
+    eye = animationInterpolation::Lerp(eye, resultEye, blend);
+    target = animationInterpolation::Lerp(target, resultTarget, blend);
+    fov = animationInterpolation::Lerp(fov, camera.resultFov, blend);
+    PostEffect::GetInstance()->GetParams()->cinemaBarHeight = goalDefeatResultBars_ * (1.0f - blend);
     const auto rotation = MakeLookAtEuler(eye, target);
     presentationCamera->ConfigFixedPoint(eye, rotation);
     presentationCamera->ApplyReplayView(eye, target, rotation, fov,
-                                        presentationCamera->GetNearClip(), presentationCamera->GetFarClip());
-    // キャラと背景を同じカメラで描き、切替前の地形や水面が残らないようにする。
+                                         presentationCamera->GetNearClip(), presentationCamera->GetFarClip());
+    // 結果画面では通常更新を止めているため、描画定数だけを新しいカメラへ揃える。
     CameraManager::GetInstance()->SetActiveCamera(presentationCamera);
     RefreshRenderCameraData();
 }
@@ -1398,17 +944,25 @@ void GamePlayScene::RestoreGoalPresentationCameraInput() {
     goalLockedSecondaryCamera_ = nullptr;
 }
 
-void GamePlayScene::RequestGoalReturnToSelect() {
-    // 演出の終了を受けてフェードとステージ選択への遷移を一度だけ要求する。
+void GamePlayScene::RequestGoalDeparture() {
+    // 決定入力を受けて暗転を一度だけ開始する。行き先は暗転完了後に判定する。
     if (goalPresentationState_ == GoalPresentationState::kReturning) {
         return;
     }
 
     goalPresentationState_ = GoalPresentationState::kReturning;
+    goalPresentationTimer_.Seek(GetGoalPresentationTime());
+    goalPresentationTimer_.Pause();
+    goalTimelineClock_ = goalPresentationTimer_.GetView();
     goalCinematicPlayer_.Stop(false);
     goalReturnFadeStarted_ = true;
     Fade::GetInstance()->StartFadeOut(0.55f);
     goalClearPlayerAnimator_.RestoreControl();
+}
+
+void GamePlayScene::UpdateFreeRoamScene(float deltaTime) {
+    UpdatePostEffectState(deltaTime);
+    UpdateSceneSystems(deltaTime);
 }
 
 void GamePlayScene::UpdatePostEffectState(float deltaTime) {
@@ -1572,72 +1126,5 @@ void GamePlayScene::UpdateSceneSystems(float deltaTime) {
     {
         PROFILE_SCOPE("衝突判定");
         engine::CollisionManager::GetInstance()->Update();
-    }
-}
-
-void GamePlayScene::UpdateEffectDebugShortcuts() {
-    // デバッグ用のエフェクト操作は通常のゲーム入力と分離して処理する。
-#ifdef USE_IMGUI
-    ImGuiIO& io = ImGui::GetIO();
-
-    // ImGuiが文字やキーボード入力を使用中なら、デバッグ用のエフェクト入力を無視する。
-    if (io.WantCaptureKeyboard || io.WantTextInput) {
-        return;
-    }
-
-    // 左右いずれのCtrlも押していない場合は、デバッグ操作を起動しない。
-    if (!inputManager_->IsKeyPressed(DIK_LCONTROL) && !inputManager_->IsKeyPressed(DIK_RCONTROL)) {
-        return;
-    }
-#else
-    return;
-#endif
-
-    // CtrlとSpaceで、同じ位置に星と斬撃の粒子を重ねる。
-    if (inputManager_->IsKeyTriggered(DIK_SPACE)) {
-        engine::Vector3 effectPos = {0.0f, 2.0f, 0.0f};
-        particleSystem_->SpawnStarHitEffect(effectPos);
-        particleSystem_->SpawnSlashEffect(effectPos);
-    }
-
-    // CtrlとEnterで、確認用の位置に星の粒子だけを出す。
-    if (inputManager_->IsKeyTriggered(DIK_RETURN)) {
-        engine::Vector3 effectPos = {0.0f, 2.0f, 0.0f};
-        particleSystem_->SpawnStarHitEffect(effectPos);
-    }
-
-    // CtrlとEで、確認用の位置に斬撃の粒子だけを出す。
-    if (inputManager_->IsKeyTriggered(DIK_E)) {
-        engine::Vector3 effectPos = {0.0f, 2.0f, 0.0f};
-        particleSystem_->SpawnSlashEffect(effectPos);
-    }
-
-    // CtrlとRで、確認用の位置にリング状の波を出す。
-    if (inputManager_->IsKeyTriggered(DIK_R)) {
-        engine::Vector3 effectPos = {0.0f, 2.0f, 0.0f};
-        MeshEffectManager::GetInstance()->SpawnRingWaveEffect(effectPos);
-    }
-
-    // CtrlとTで、確認用の位置にポータルを出す。
-    if (inputManager_->IsKeyTriggered(DIK_T)) {
-        engine::Vector3 effectPos = {0.0f, 1.5f, 0.0f};
-        MeshEffectManager::GetInstance()->SpawnPortalEffect(effectPos, 5.0f);
-    }
-
-    // CtrlとYで、床と柱を組み合わせたワープゲートのエフェクトを出す。
-    if (inputManager_->IsKeyTriggered(DIK_Y)) {
-        engine::Vector3 spawnPos = {0.0f, 0.01f, 10.0f};
-
-        // プレイヤーがいれば前方を発生位置にし、いなければ固定の確認位置を使う。
-        if (player_) {
-            engine::Vector3 playerPos = player_->GetWorldPosition();
-            engine::Vector3 forward = player_->GetForwardDirection();
-            spawnPos = {playerPos.x + forward.x * 3.0f, playerPos.y, playerPos.z + forward.z * 3.0f};
-        }
-
-        MeshEffectManager::GetInstance()->SpawnEffectAt("Resources/json/effect/shared/effect_warp_gate_floor.json", spawnPos,
-                                                        {0.0f, 0.0f, 0.0f});
-        MeshEffectManager::GetInstance()->SpawnEffectAt("Resources/json/effect/shared/effect_warp_gate_pillar.json", spawnPos,
-                                                        {0.0f, 0.0f, 0.0f});
     }
 }

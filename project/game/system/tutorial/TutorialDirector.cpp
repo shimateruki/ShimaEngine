@@ -10,12 +10,15 @@
 #include "Camera.h"
 #include "CameraManager.h"
 #include "DebugConsole.h"
+#include "DirectXCommon.h"
 #include "GimmickStageGate.h"
 #include "InputManager.h"
 #include "game/ui/InputGlyphResolver.h"
 #include "Player.h"
 #include "SceneManager.h"
 #include "Sprite.h"
+#include "SpriteCommon.h"
+#include "engine/graphics/2d/SpriteLayoutVideo.h"
 #include "TextureManager.h"
 #include "WinApp.h"
 
@@ -69,6 +72,9 @@ void SetFullTextureRect(engine::Sprite* sprite, const std::string& texturePath, 
 } // namespace
 
 // チュートリアルのJSON手順を実行します。表示、課題判定、敵の有効化をステップ遷移に合わせて同期します。
+
+TutorialDirector::TutorialDirector() = default;
+TutorialDirector::~TutorialDirector() = default;
 
 // シーン・Player・入力を借用し、手順と表示を準備できた場合にtrueを返す。過去の実行状態は先に終了する。
 bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager,
@@ -134,6 +140,12 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
     // 敵を隠した状態で演出の再生器を接続し、最初のPlay更新を待ちます。
     cinematicPlayer_.Initialize(SceneManager::GetInstance());
     cinematicPlayer_.SetSequence(&cinematicSequence_);
+    cinematicPlayer_.SetBeforePlay([this]() {
+        // 独自視点の演出では、操作ロックでPlayerを表示し直してから演出側に表示状態を退避させる。
+        if (player_ && !cinematicSequence_.presentation.view.empty()) {
+            player_->BeginCinematicLock(true);
+        }
+    });
     loaded_ = true;
     return true;
 }
@@ -151,6 +163,8 @@ void TutorialDirector::Finalize() {
 
     // 表示要求を消した後、シーン内Objectへの参照と課題の経過状態をすべて破棄します。
     SetPromptVisible(false);
+    promptVideoPlayer_.reset();
+    promptVideoSprite_ = nullptr;
     SetObjectiveMarkerVisible(false);
     steps_.clear();
     currentStepIndex_ = -1;
@@ -331,8 +345,8 @@ void TutorialDirector::RestoreReplayState(const json& state) {
         return;
     }
 
-    // シネマティックのカメラトラックを残さず、保存状態から組み直します。
-    cinematicPlayer_.Stop(false);
+    // 独自視点の演出では、借用した表示とカメラを戻してから記録の秒位置を組み直す。
+    cinematicPlayer_.Stop(!cinematicSequence_.presentation.view.empty());
     cinematicActive_ = false;
 
     // Playerがまだ演出で拘束されている場合は、以前の再生の操作ロックも解除する。
@@ -566,6 +580,10 @@ bool TutorialDirector::LoadFlow(const std::string& flowPath) {
             step.cinematicPath = item.value("cinematic", "");
             step.promptLabel = item.value("promptLabel", "");
             step.promptLabelGamepad = item.value("promptLabelGamepad", "");
+            // 動画は任意のため、未指定や文字列以外でもほかの操作案内は読込を続ける。
+            if (const auto video = item.find("promptVideo"); video != item.end() && video->is_string()) {
+                step.promptVideo = video->get<std::string>();
+            }
             step.objectiveTarget = item.value("objectiveTarget", "");
             // 達成条件のしきい値と、目標マーカーの半径・表示高さを取得する。
             step.threshold = item.value("threshold", 0.0f);
@@ -1026,8 +1044,8 @@ void TutorialDirector::BeginStepCinematic(const Step& step) {
     cinematicPlayer_.Play(false);
     cinematicActive_ = cinematicPlayer_.IsPlaying();
 
-    // 再生が開始しPlayerが存在するときは、獲得済みのコピーを保持して演出専用の操作ロックを掛ける。
-    if (cinematicActive_ && player_) {
+    // 再生前にロックを掛けていない従来の演出は、開始成功後にコピーを保持したまま操作を止める。
+    if (cinematicActive_ && player_ && !player_->IsCinematicLocked()) {
         player_->BeginCinematicLock(true);
     }
 
@@ -1035,9 +1053,9 @@ void TutorialDirector::BeginStepCinematic(const Step& step) {
 }
 
 void TutorialDirector::EndStepCinematic(bool skipped) {
-    // 自然終了時は IsPlaying() が先に false になりますが、カメラトラックは
-    // Stop() を呼ぶまで残るため、必ず停止して通常カメラへブレンド復帰させます。
-    cinematicPlayer_.Stop(false);
+    // 独自視点を使う演出は、完走・スキップの両方で借用した表示と通常カメラを戻す。
+    // 従来のカメラトラックだけの演出では終端姿勢を引き継ぐ。
+    cinematicPlayer_.Stop(!cinematicSequence_.presentation.view.empty());
     cinematicActive_ = false;
 
     // 演出で操作を拘束したPlayerが残っていれば解除する。
@@ -1283,6 +1301,7 @@ void TutorialDirector::BindPromptSprites() {
     promptPanel_ = bind("tutorial_prompt_panel");
     promptPanel_.requestedVisible = true;
     promptLabel_ = bind("tutorial_prompt_label");
+    promptVideoSprite_ = bind("tutorial_prompt_video").sprite;
 
     for (size_t index = 0; index < promptIcons_.size(); ++index) {
         promptIcons_[index] = bind("tutorial_prompt_icon_" + std::to_string(index));
@@ -1431,9 +1450,108 @@ void TutorialDirector::UpdatePrompt(float deltaTime) {
     }
 }
 
+void TutorialDirector::UpdatePromptVideo(float deltaTime, bool allowed) {
+    // 案内を抑制する区間や操作対象のない手順では、旧映像のデコードと表示を停止する。
+    if (!allowed || !started_ || completed_ || cinematicActive_ || !promptRequestedVisible_ ||
+        !promptVideoSprite_ || currentStepIndex_ < 0 ||
+        currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
+        ClosePromptVideo();
+        return;
+    }
+
+    const std::string& relativePath = steps_[static_cast<std::size_t>(currentStepIndex_)].promptVideo;
+    // この手順に映像指定がなければ、従来の操作案内だけを表示する。
+    if (relativePath.empty()) {
+        ClosePromptVideo();
+        return;
+    }
+
+    // 手順切替時だけパスを解決し、読込失敗でも同じ手順を表示する間は毎フレーム再試行しない。
+    if (activePromptVideoStep_ != currentStepIndex_) {
+        const auto path = spriteLayoutVideo::Resolve(relativePath);
+        // 開けるMP4がなければ、以前の動画だけを閉じる。
+        if (path.empty()) {
+            ClosePromptVideo();
+        } else {
+            // 有効な次の動画を開く際、再生器が旧要求も同時に取り消す。
+            if (!promptVideoPlayer_) {
+                // 動画に初めて到達するまでは、デコード用の状態やスレッドを作成しない。
+                promptVideoPlayer_ = std::make_unique<VideoSpritePlayer>();
+            }
+            promptVideoPlayer_->RequestOpen(path);
+        }
+        activePromptVideoStep_ = currentStepIndex_;
+    }
+
+    // 読み込めなかった動画も同じ再生器を使い回す。停止状態や失敗時は再生側で何も選ばない。
+    if (promptVideoPlayer_) {
+        promptVideoPlayer_->Update(deltaTime);
+    }
+}
+
+void TutorialDirector::DrawPromptVideo() {
+    // 手順切替直後や編集中の復元直後も、旧映像を次の課題に重ねない。
+    if (!promptVideoSprite_ || !promptVideoPlayer_ || !promptRequestedVisible_ ||
+        activePromptVideoStep_ < 0 || activePromptVideoStep_ != currentStepIndex_) {
+        return;
+    }
+
+    auto* spriteCommon = scene_ ? scene_->GetSpriteCommon() : nullptr;
+    auto* directX = spriteCommon ? spriteCommon->GetDxCommon() : nullptr;
+    auto* commands = directX ? directX->GetCommandList() : nullptr;
+    // UI用のコマンドリストがない間は動画のGPU転送を行わない。
+    if (!commands) {
+        return;
+    }
+
+    const auto handle = promptVideoPlayer_->PrepareTextureForDraw(*commands);
+    // 先頭フレームの準備中やデコード失敗時は、空の枠を描かず操作案内だけを表示する。
+    if (!handle) {
+        return;
+    }
+
+    auto& sprite = *promptVideoSprite_;
+    const engine::Vector2 frameSize = sprite.GetSize();
+    constexpr float videoWidth = static_cast<float>(VideoSpritePlayer::kWidth);
+    constexpr float videoHeight = static_cast<float>(VideoSpritePlayer::kHeight);
+    const float scale = (std::min)(frameSize.x / videoWidth, frameSize.y / videoHeight);
+    // 配置による非表示も尊重し、正の寸法を持つ枠にだけ動画を描く。
+    if (!std::isfinite(scale) || scale <= 0.0f) {
+        return;
+    }
+
+    // 配置したアンカーと位置を使い、画面サイズや枠編集によって映像が縦横に伸びないよう収める。
+    const auto authoredTexture = sprite.GetTextureHandle();
+    const bool authoredVisibility = sprite.IsVisible();
+    spriteLayoutVideo::SetTexture(sprite, *handle);
+    sprite.SetSize({videoWidth * scale, videoHeight * scale});
+    sprite.SetVisible(true);
+    sprite.Update();
+    sprite.Draw();
+
+    // 描画コマンドへ記録した後、通常のSprite描画とエディターで使う配置値へ戻す。
+    sprite.SetVisible(authoredVisibility);
+    sprite.SetTextureHandle(authoredTexture);
+    spriteLayoutVideo::SetTexture(sprite, authoredTexture);
+    sprite.SetSize(frameSize);
+}
+
+void TutorialDirector::ClosePromptVideo() {
+    // 動画を開かなかった手順でも手順番号は持つ。Closeは再生器がある場合だけ発行する。
+    if (activePromptVideoStep_ >= 0 && promptVideoPlayer_) {
+        promptVideoPlayer_->Close();
+    }
+    activePromptVideoStep_ = -1;
+}
+
 void TutorialDirector::SetPromptVisible(bool visible) {
     // フェードアウト中は即座に非表示にせず、透明になってからSpriteを隠す。
     promptRequestedVisible_ = visible;
+
+    // 次の手順や演出へ切り替わったときは、説明がフェードで残る間も旧動画を描かない。
+    if (!visible) {
+        ClosePromptVideo();
+    }
 
     // 案内の表示を要求され背景があれば、次のフェード更新を待たず表示可能にする。
     if (visible && promptPanel_.sprite) {

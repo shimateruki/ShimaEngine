@@ -1,0 +1,300 @@
+{
+  "version": 2,
+  "events": [
+    {
+      "type": 0,
+      "triggerTime": 0.035,
+      "presetName": "ending/stage4_paper_gold",
+      "offset": [
+        -4.65,
+        -0.58,
+        7.4
+      ]
+    },
+    {
+      "type": 3,
+      "triggerTime": 0.08,
+      "duration": 0.62,
+      "presetName": "ending/stage4_firework_rise",
+      "offset": [
+        -19,
+        1,
+        -15.5
+      ],
+      "controlPoint": [
+        -21.7,
+        7.936,
+        -19.35
+      ],
+      "endOffset": [
+        -24.4,
+        13.75,
+        -23.2
+      ],
+      "easingType": 0
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.09,
+      "presetName": "ending/stage4_paper_cream",
+      "offset": [
+        -4.79,
+        -0.58,
+        6.92
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.13,
+      "presetName": "ending/stage4_paper_gold",
+      "offset": [
+        4.65,
+        -0.58,
+        7.4
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.145,
+      "presetName": "ending/stage4_paper_coral",
+      "offset": [
+        -4.930000000000001,
+        -0.58,
+        6.44
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.185,
+      "presetName": "ending/stage4_paper_cream",
+      "offset": [
+        4.79,
+        -0.58,
+        6.92
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.2,
+      "presetName": "ending/stage4_paper_blue",
+      "offset": [
+        -5.07,
+        -0.58,
+        5.960000000000001
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.24,
+      "presetName": "ending/stage4_paper_coral",
+      "offset": [
+        4.930000000000001,
+        -0.58,
+        6.44
+      ]
+    },
+    {
+      "type": 3,
+      "triggerTime": 0.28,
+      "duration": 0.63,
+      "presetName": "ending/stage4_firework_rise",
+      "offset": [
+        19,
+        0.8,
+        -17
+      ],
+      "controlPoint": [
+        21.75,
+        8.217999999999998,
+        -21.1
+      ],
+      "endOffset": [
+        24.5,
+        14.549999999999999,
+        -25.2
+      ],
+      "easingType": 0
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.295,
+      "presetName": "ending/stage4_paper_blue",
+      "offset": [
+        5.07,
+        -0.58,
+        5.960000000000001
+      ]
+    },
+    {
+      "type": 5,
+      "triggerTime": 0.68,
+      "duration": 2.55,
+      "easingType": 0,
+      "bloomIntensity": 0.54
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.7,
+      "presetName": "ending/stage4_firework_amber",
+      "offset": [
+        -24.4,
+        13.75,
+        -23.2
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.755,
+      "presetName": "ending/stage4_firework_embers",
+      "offset": [
+        -24.4,
+        13.75,
+        -23.2
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.91,
+      "presetName": "ending/stage4_firework_mint",
+      "offset": [
+        24.5,
+        14.549999999999999,
+        -25.2
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.965,
+      "presetName": "ending/stage4_firework_embers",
+      "offset": [
+        24.5,
+        14.549999999999999,
+        -25.2
+      ]
+    },
+    {
+      "type": 3,
+      "triggerTime": 1.03,
+      "duration": 0.6,
+      "presetName": "ending/stage4_firework_rise",
+      "offset": [
+        -21.1,
+        0.8,
+        -17.6
+      ],
+      "controlPoint": [
+        -24.05,
+        9.205,
+        -24.3
+      ],
+      "endOffset": [
+        -27,
+        16.65,
+        -31
+      ],
+      "easingType": 0
+    },
+    {
+      "type": 3,
+      "triggerTime": 1.16,
+      "duration": 0.61,
+      "presetName": "ending/stage4_firework_rise",
+      "offset": [
+        20,
+        1.1,
+        -17.4
+      ],
+      "controlPoint": [
+        23.5,
+        9.158,
+        -24.6
+      ],
+      "endOffset": [
+        27,
+        16.25,
+        -31.8
+      ],
+      "easingType": 0
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.25,
+      "presetName": "ending/stage4_paper_gold",
+      "offset": [
+        -5.3,
+        -0.47,
+        6.1
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.31,
+      "presetName": "ending/stage4_paper_gold",
+      "offset": [
+        5.3,
+        -0.47,
+        6.1
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.386,
+      "presetName": "ending/stage4_paper_coral",
+      "offset": [
+        -5.88,
+        -0.47,
+        5.4799999999999995
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.446,
+      "presetName": "ending/stage4_paper_coral",
+      "offset": [
+        5.88,
+        -0.47,
+        5.4799999999999995
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.63,
+      "presetName": "ending/stage4_firework_rose",
+      "offset": [
+        -27,
+        16.65,
+        -31
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.685,
+      "presetName": "ending/stage4_firework_embers",
+      "offset": [
+        -27,
+        16.65,
+        -31
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.77,
+      "presetName": "ending/stage4_firework_amber",
+      "offset": [
+        27,
+        16.25,
+        -31.8
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 1.825,
+      "presetName": "ending/stage4_firework_embers",
+      "offset": [
+        27,
+        16.25,
+        -31.8
+      ]
+    }
+  ]
+}

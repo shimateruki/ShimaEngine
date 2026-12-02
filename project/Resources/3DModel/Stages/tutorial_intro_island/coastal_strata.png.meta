@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "7b18c6cc9560b0f854117af2dee3e32b",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/coastal_strata.png",
+  "version": 1
+}

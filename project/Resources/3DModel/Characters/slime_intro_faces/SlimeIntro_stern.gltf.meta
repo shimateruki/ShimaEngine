@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "cdba24cbef74ff00dd1a2bf7d0262e0e",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/SlimeIntro_stern.gltf",
+  "version": 1
+}

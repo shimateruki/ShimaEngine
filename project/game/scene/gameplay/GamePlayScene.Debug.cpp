@@ -20,9 +20,12 @@
 #include <numbers>
 #ifdef USE_IMGUI
 #include "imgui.h"
+#include "game/editor/CharacterStatusEditor.h"
 #include "engine/editor/core/commands/EditorCommandRegistry.h"
 #include "engine/editor/core/EditorManager.h"
 #include "engine/editor/scene/DebugTeleportEditor.h"
+#include "game/actor/gimmick/trigger/GimmickGameplayVolume.h"
+#include "game/system/rules/GameRule.h"
 #include "IconsFontAwesome5.h"
 #endif
 
@@ -70,6 +73,7 @@ void GamePlayScene::DrawImGui() {
 #ifdef USE_IMGUI
     // ステージ切替、プレイヤー状態、各ボスの演出確認をこのSceneのデバッグ面へ集める。
     ImGui::Text(ICON_FA_INFO_CIRCLE " Scene: GamePlay");
+    characterStatusEditor::DrawEnemyList(this);
     // 疾走線の調整欄が開いている場合に、描画の濃さと画面比の倍率を編集できる。
     if (ImGui::CollapsingHeader("ダッシュパネルの疾走線")) {
         ImGui::SliderFloat("最大不透明度", &dashSpeedLineMaxAlpha_, 0.0f, 1.0f);
@@ -388,9 +392,6 @@ void GamePlayScene::DrawImGui() {
         saveIndicatorOverlay_->DrawImGui();
     }
 
-    // SceneイベントとHUDの編集面は、上の進行状態デバッグとは分けて表示する。
-    DrawGoalPresentationEditor();
-
     ImGui::Separator();
     ImGui::TextDisabled("※この項目は GamePlayScene::DrawImGui() で編集可能です");
 #endif
@@ -453,6 +454,32 @@ void GamePlayScene::ClearDebugPlayerMorph() {
     debugPlayerMorphSource_.reset();
 }
 
+namespace {
+// デバッグ用の登録とは別に、配置された旗・範囲から現在の復活座標を取り出す。
+std::vector<DebugTeleportEditor::Checkpoint> CollectDebugCheckpoints(GamePlayScene& scene, float yaw) {
+    using Checkpoint = DebugTeleportEditor::Checkpoint;
+    std::vector<Checkpoint> checkpoints;
+    for (const auto& object : scene.GetObjects()) {
+        if (!object || object->IsEditorInternal()) continue;
+
+        const auto* volume = dynamic_cast<const GimmickGameplayVolume*>(object.get());
+        const bool isVolume = volume && volume->IsCheckpoint();
+        if (!isVolume && object->GetEventType() != EventType::kCheckpoint) continue;
+
+        // 階層内の同名地点も区別できるよう、配置の GUID を優先する。
+        const auto& guid = object->GetPersistentGuid();
+        const std::string id = guid.empty() ? "name:" + object->GetName() : "guid:" + guid;
+        const auto position = isVolume ? object->GetWorldPosition() : GetCheckpointFlagRespawnPosition(*object);
+        checkpoints.push_back({id, {object->GetName(), position, yaw}, isVolume});
+    }
+    std::ranges::sort(checkpoints, [](const Checkpoint& left, const Checkpoint& right) {
+        if (left.start.name != right.start.name) return left.start.name < right.start.name;
+        return left.id < right.id;
+    });
+    return checkpoints;
+}
+}
+
 void GamePlayScene::RegisterDebugTeleportEditor() {
     // 選択されたSceneをその都度受け取るため、切り替え前のSceneのポインターを保持しません。
     using Point = DebugTeleportEditor::Point;
@@ -490,6 +517,40 @@ void GamePlayScene::RegisterDebugTeleportEditor() {
         },
         [](BaseScene& scene, const Point& point) {
             return static_cast<GamePlayScene&>(scene).QueueDebugTeleport({point.position, point.yawRadians, point.name});
+        },
+        [](BaseScene& scene) {
+            auto& gameplay = static_cast<GamePlayScene&>(scene);
+            return CollectDebugCheckpoints(gameplay, gameplay.player_ ? gameplay.player_->GetMoveYaw() : 0.0f);
+        },
+        [](BaseScene& scene, const std::string& id) {
+            auto& gameplay = static_cast<GamePlayScene&>(scene);
+            const auto* manager = gameplay.GetSceneManager();
+            if (!gameplay.player_ || !manager) return false;
+
+            // 選択後に移動・削除された場合を考慮し、押した時点の配置を解決し直す。
+            const auto checkpoints = CollectDebugCheckpoints(gameplay, gameplay.player_->GetMoveYaw());
+            const auto chosen = std::ranges::find(checkpoints, id, &DebugTeleportEditor::Checkpoint::id);
+            if (chosen == checkpoints.end()) return false;
+            DebugTeleportRequest request{chosen->start.position, chosen->start.yawRadians, chosen->start.name};
+            request.preserveRespawn = manager->IsPlaying();
+            // 停止中からの開始だけ、選択したチェックポイントを復活先にも使う。
+            if (!request.preserveRespawn) {
+                request.checkpointName = chosen->start.name;
+                request.checkpointIsFlag = !chosen->isVolume;
+            }
+            return gameplay.QueueDebugTeleport(std::move(request));
+        },
+        [](BaseScene& scene) -> std::optional<Point> {
+            const auto* player = static_cast<GamePlayScene&>(scene).player_;
+            if (!player) return std::nullopt;
+
+            const auto position = player->GetRespawnPosition();
+            const auto& saved = GameDataManager::GetInstance()->GetPendingStageCheckpointRespawn();
+            // 名前はゲームが記録したものだけ使う。別のデバッグ移動などで座標が変わった場合は名前なしで表示する。
+            const bool tracked = saved.active && saved.stageIndex == StageManager::GetInstance()->GetCurrentStageIndex() &&
+                saved.positionX == position.x && saved.positionY == position.y && saved.positionZ == position.z;
+            return Point{tracked && !saved.checkpointObjectName.empty() ? saved.checkpointObjectName : "座標指定・通常開始地点",
+                         position, player->GetMoveYaw()};
         }
     });
 }
@@ -604,7 +665,20 @@ void GamePlayScene::ApplyDebugTeleport(const DebugTeleportRequest& request) {
     player_->SetVelocity({0.0f, 0.0f, 0.0f});
     player_->SetGrounded(false);
     player_->SetTranslate(request.position);
-    player_->SetRespawnPosition(request.position);
+    // チェックポイントへ移動した直後は、到着地点と重なる旗や範囲を自動取得しない。
+    if (gameRule_ && (request.checkpointName || request.preserveRespawn)) {
+        gameRule_->BeginDebugCheckpointStart();
+    }
+    if (request.checkpointName) {
+        // 通常の死亡がシーンを再生成しても同じ地点に戻れるよう、一時的な復活情報を記録する。
+        player_->ActivateCheckpoint(request.position, *request.checkpointName);
+        if (request.checkpointIsFlag && gameRule_) {
+            // 接触時の報酬・旗上げを経由せず、取得済みの表示と判定を復元する。
+            gameRule_->RestoreCheckpointPresentation(*request.checkpointName);
+        }
+    } else if (!request.preserveRespawn) {
+        player_->SetRespawnPosition(request.position);
+    }
     player_->SetMoveYaw(request.yawRadians);
     player_->SetIsVisible(true);
     player_->SetIsControlActive(true);

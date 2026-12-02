@@ -1,0 +1,158 @@
+newmtl CoastSurface
+Ka 1 1 1
+Kd 1.0 1.0 1.0
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd tutorial_coast_surface.png
+
+newmtl EarthCliff
+Ka 1 1 1
+Kd 0.65 0.48 0.29
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl TurfApron
+Ka 1 1 1
+Kd 0.78 1 0.72
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd ../tutorial_intro_island/coastal_turf.png
+
+newmtl PearlSand
+Ka 1 1 1
+Kd 1 0.97 0.85
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd ../tutorial_intro_island/coastal_shore.png
+
+newmtl SandCliff
+Ka 1 1 1
+Kd 0.77 0.63 0.44
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl WetFoot
+Ka 1 1 1
+Kd 0.32 0.45 0.4
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl StoneWarm
+Ka 1 1 1
+Kd 0.52 0.52 0.46
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl StonePale
+Ka 1 1 1
+Kd 0.65 0.66 0.57
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl StoneBlue
+Ka 1 1 1
+Kd 0.41 0.51 0.54
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl LeafSun
+Ka 1 1 1
+Kd 0.52 0.78 0.21
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl LeafDeep
+Ka 1 1 1
+Kd 0.18 0.5 0.24
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl PetalCoral
+Ka 1 1 1
+Kd 0.98 0.41 0.34
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl Pollen
+Ka 1 1 1
+Kd 1 0.77 0.16
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl PetalCream
+Ka 1 1 1
+Kd 1 0.93 0.72
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl ShoreGrass
+Ka 1 1 1
+Kd 0.37 0.62 0.23
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl TrunkBand
+Ka 1 1 1
+Kd 0.68 0.48 0.28
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl Trunk
+Ka 1 1 1
+Kd 0.56 0.38 0.22
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl ShellPink
+Ka 1 1 1
+Kd 0.97 0.75 0.57
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+
+newmtl Pebble
+Ka 1 1 1
+Kd 0.81 0.75 0.57
+Ks 0.03 0.03 0.03
+Ns 3
+d 1
+illum 2
+

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "CopyAbilitySupport.h"
 #include "CameraManager.h"
@@ -239,7 +240,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
             headVisual_->SetColliderType(engine::ColliderType::kNone);
             headVisual_->SetCollisionAttribute(0);
             headVisual_->SetCollisionMask(0);
-            headVisual_->SetMaterialType(11);
+            headVisual_->SetMaterialType(engine::MaterialType::kFire);
             headVisual_->SetBlendMode(BlendMode::kNormal);
             headVisual_->SetEnableLighting(false);
             headVisual_->SetEmissive(1.7f);
@@ -297,7 +298,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
                 flame->SetColliderType(engine::ColliderType::kNone);
                 flame->SetCollisionAttribute(0);
                 flame->SetCollisionMask(0);
-                flame->SetMaterialType(11);
+                flame->SetMaterialType(engine::MaterialType::kFire);
                 flame->SetBlendMode(BlendMode::kNormal);
                 flame->SetEnableLighting(false);
                 flame->SetEmissive(1.8f);

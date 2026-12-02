@@ -1,0 +1,126 @@
+{
+  "notice": {
+    "fadeInSeconds": 0.3,
+    "holdEndSeconds": 1.8,
+    "textOutEndSeconds": 2.1,
+    "endSeconds": 2.4
+  },
+  "logo": {
+    "glyphSeconds": 0.45,
+    "menuFadeSeconds": 0.35,
+    "glyphIntervalMs": 55,
+    "menuPauseSeconds": 0.2,
+    "bounceDamping": 0.35,
+    "initialScaleX": 0.68,
+    "initialScaleY": 0.55,
+    "bounceScaleX": 0.1,
+    "bounceScaleY": 0.22,
+    "entryPixels": 22.0,
+    "bouncePixels": 10.0,
+    "fadeSeconds": 0.18
+  },
+  "save": {
+    "launchSeconds": 0.7,
+    "launchFocusSeconds": 0.32,
+    "launchBounceSeconds": 0.48,
+    "titleFadeSeconds": 0.25,
+    "panelDelaySeconds": 0.12,
+    "panelFadeSeconds": 0.28,
+    "hintDelaySeconds": 0.22,
+    "hintFadeSeconds": 0.25,
+    "pulseRate": 5.0,
+    "panelTravelPixels": 24.0,
+    "titleTravelPixels": 18.0,
+    "launchLabelDelaySeconds": 0.08,
+    "launchLabelFadeSeconds": 0.24,
+    "rowDelaySeconds": 0.065,
+    "rowFadeSeconds": 0.26,
+    "selectionFollowRate": 12.0,
+    "unselectedDimming": 0.58,
+    "launchLiftPixels": 9.0,
+    "rowTravelPixels": 25.0,
+    "selectedWidthPixels": 24.0,
+    "launchWidthPixels": 18.0,
+    "launchHeightPixels": 8.0,
+    "glowWidthGainPixels": 24.0,
+    "glowHeightGainPixels": 12.0
+  },
+  "hero": {
+    "cycleSeconds": 22,
+    "patrolStartSeconds": 4.8,
+    "patrolEndSeconds": 17.6,
+    "idleCycleSeconds": 2.85,
+    "idleJumpSeconds": 1.08,
+    "idleHeight": 0.48,
+    "idleStretch": 0.045,
+    "idleSquashStart": 0.78,
+    "idleSquashWindow": 0.22,
+    "idleSquash": 0.16,
+    "idleYawRate": 0.85,
+    "idleYawRadians": 0.15,
+    "idleRollRate": 2.9,
+    "idleRollRadians": 0.035,
+    "patrolHeight": 0.58,
+    "patrolStretch": 0.055,
+    "patrolSquashPower": 6.0,
+    "patrolSquash": 0.14,
+    "patrolRollRadians": 0.072,
+    "settleSeconds": 1.05,
+    "settleDamping": 0.32,
+    "settleHeight": 0.38,
+    "settleSquashStartSeconds": 0.76,
+    "settleSquashWindowSeconds": 0.34,
+    "settleYawRate": 0.72,
+    "settleYawRadians": 0.12,
+    "settleRollRate": 2.3,
+    "settleRollRadians": 0.026,
+    "horizontalStretchLoss": 0.3,
+    "verticalSquashLoss": 0.82,
+    "settleStretch": 0.035,
+    "settleSquash": 0.15
+  },
+  "menu": {
+    "pulseRate": 6.0,
+    "selectedScaleGain": 0.018,
+    "cursorRate": 7.5,
+    "cursorTravelPixels": 5.0,
+    "cursorScaleGain": 0.06,
+    "cursorVerticalGain": 0.05,
+    "arrowRate": 8.0,
+    "arrowTravelPixels": 3.0,
+    "promptRate": 1.45,
+    "promptMinAlpha": 0.38,
+    "promptAlphaGain": 0.55,
+    "arrowScaleGain": 0.06
+  },
+  "patrolOffsetsXZ": [
+    [
+      0,
+      0
+    ],
+    [
+      -4.8,
+      -1.2
+    ],
+    [
+      -5.6,
+      4.1
+    ],
+    [
+      -1.4,
+      6.4
+    ],
+    [
+      4.6,
+      4.6
+    ],
+    [
+      5.2,
+      -1.8
+    ],
+    [
+      0,
+      0
+    ]
+  ]
+}

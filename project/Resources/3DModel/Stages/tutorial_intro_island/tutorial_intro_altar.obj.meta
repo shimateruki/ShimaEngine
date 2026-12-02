@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "bdb049059445b8284c7789465d851535",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/tutorial_intro_altar.obj",
+  "version": 1
+}

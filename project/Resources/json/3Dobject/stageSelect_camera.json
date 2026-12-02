@@ -40,6 +40,8 @@
             "eyeFollowMode": 0,
             "targetFollowMode": 0,
             "region": {
+              "approachDistance": 8.0,
+              "distanceBlendEnabled": true,
               "enabled": true,
               "center": [
                 47.691019999999995,
@@ -157,6 +159,8 @@
             "eyeFollowMode": 0,
             "targetFollowMode": 0,
             "region": {
+              "approachDistance": 8.0,
+              "distanceBlendEnabled": true,
               "enabled": true,
               "center": [
                 5.730169999999999,
@@ -326,6 +330,8 @@
                 "eyeFollowMode": 0,
                 "targetFollowMode": 0,
                 "region": {
+                    "approachDistance": 8.0,
+                    "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
                         -50,

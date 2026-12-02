@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "BaseEnemy.h"
 #include "Easing.h"
@@ -836,7 +837,7 @@ void BaseEnemy::EnsureNoticeMarkObject() {
     noticeMarkObject_->SetClassName("Effect");
     noticeMarkObject_->SetModel(kEnemyDetectedMarkModel);
     noticeMarkObject_->SetTexture("Resources/sprite/common/white.png");
-    noticeMarkObject_->SetMaterialType(0);
+    noticeMarkObject_->SetMaterialType(engine::MaterialType::kStandard);
     noticeMarkObject_->SetBlendMode(BlendMode::kNormal);
     noticeMarkObject_->SetColor({1.0f, 0.88f, 0.16f, 1.0f});
     noticeMarkObject_->SetEmissive(4.0f);
@@ -1167,7 +1168,7 @@ void BaseEnemy::BeginDefeatEffect() {
     SetCollisionAttribute(0);
     SetCollisionMask(0);
     SetSelectedLighting(2);
-    SetMaterialType(4);
+    SetMaterialType(engine::MaterialType::kDissolve);
     SetBlendMode(BlendMode::kNormal);
     SetEmissive(2.4f);
     SetColor({1.0f, 0.96f, 0.72f, 1.0f});

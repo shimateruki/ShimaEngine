@@ -1,0 +1,98 @@
+newmtl CoastTurf
+Ka 1 1 1
+Kd 1.62 1.49 1.29
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_turf.png
+
+newmtl CoastVerge
+Ka 1 1 1
+Kd 1.66 1.49 1.0
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_turf.png
+
+newmtl CoastTrail
+Ka 1 1 1
+Kd 1.11 1.17 1.25
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_shore.png
+
+newmtl CoastSteps
+Ka 1 1 1
+Kd 1.16 1.19 1.24
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl CoastEarth
+Ka 1 1 1
+Kd 1.02 0.88 0.73
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/coastal_strata.png
+
+newmtl CoastRock
+Ka 1 1 1
+Kd 0.89 1.0 1.16
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl CoastBoulder
+Ka 1 1 1
+Kd 0.69 0.85 1.0
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl CoastBoulderLight
+Ka 1 1 1
+Kd 0.88 1.0 1.12
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+map_Kd ../tutorial_intro_island/sanctuary_limestone.png
+
+newmtl CoastFern
+Ka 1 1 1
+Kd 0.25 0.44 0.09
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+
+newmtl CoastFernLight
+Ka 1 1 1
+Kd 0.46 0.68 0.17
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+
+newmtl CoastCoral
+Ka 1 1 1
+Kd 0.98 0.43 0.34
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+
+newmtl CoastCream
+Ka 1 1 1
+Kd 1.0 0.93 0.72
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2
+
+newmtl CoastHoney
+Ka 1 1 1
+Kd 1.0 0.73 0.17
+Ks 0.025 0.025 0.025
+Ns 4
+illum 2

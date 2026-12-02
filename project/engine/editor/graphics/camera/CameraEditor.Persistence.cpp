@@ -230,7 +230,12 @@ void CameraEditor::LoadSettings() {
     // 追従高さは、設定に含まれている場合だけ独立に更新する。
     if (j.contains("height"))
       settings_.height = j["height"];
-    settings_.visibility.FromJson(j.value("visibility", json::object()));
+    const auto visibility = j.value("visibility", json::object());
+    settings_.visibility.FromJson(visibility);
+    // 色を未指定の誘導カメラには暗い影色を使う。編集済みの色と不透明度は保存値を優先する。
+    if (settings_.gameplayStyle == engine::Camera::GameplayStyle::kGuided && !visibility.contains("silhouetteColor")) {
+      settings_.visibility.silhouetteColor = {0.35f, 0.32f, 0.46f, 0.95f};
+    }
     settings_.stabilizeJumpHeight = j.value("stabilizeJumpHeight", true);
     settings_.jumpHeightAllowance = std::clamp(j.value("jumpHeightAllowance", 8.0f), 1.0f, 30.0f);
     // 角度が設定されている場合、保存形式に応じて現在の回転へ展開する。

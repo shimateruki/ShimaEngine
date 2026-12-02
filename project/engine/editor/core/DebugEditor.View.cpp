@@ -170,8 +170,8 @@ bool DebugEditor::IntersectRayPlane(const engine::Ray& ray, engine::Vector3& int
 
     // 交点座標 = 原点 + 方向 * 距離
     // intersectOut = ray.origin + (rayDir * t)
-    engine::Vector3 travel = { rayDir.x * t, rayDir.y * t, rayDir.z * t };
-    intersectOut = { ray.origin.x + travel.x, ray.origin.y + travel.y, ray.origin.z + travel.z };
+    engine::Vector3 travel = rayDir * t;
+    intersectOut = ray.origin + travel;
 
     return true;
 }
@@ -230,7 +230,7 @@ void DebugEditor::TriggerSaveNotification(const std::string& filename) {
 
 void DebugEditor::PollDdsCacheNotifications() {
 #ifdef USE_IMGUI
-    // 変換ツールの追記ログを前回の読み取り位置から読み、完了通知だけを表示する。
+    // 変換ツールの追記ログを前回の読み取り位置から読み、完了件数をデバッグコンソールへ記録する。
     const fs::path notificationLog = "Resources/.cache/dds_cache_notifications.jsonl";
 
     // ログが存在しない場合は読み取り位置を初期化し、後で作成されたときに先頭から読む。
@@ -267,35 +267,26 @@ void DebugEditor::PollDdsCacheNotifications() {
     ifs.seekg(static_cast<std::streamoff>(ddsCacheNotificationReadOffset_), std::ios::beg);
 
     std::string line;
-    bool hasCompletedConversion = false;
+    std::size_t completedCount = 0;
 
     while (std::getline(ifs, line)) {
-        // 空の行からは通知を取り出せないため飛ばす。
-        if (line.empty()) {
-            continue;
+        // 改行前の末尾は変換ツールが追記中の可能性があるため、次回も同じ位置から読む。
+        if (ifs.eof()) {
+            break;
         }
+        ddsCacheNotificationReadOffset_ += line.size() + 1;
 
-        try {
-            // 途中書き込みなどで壊れた行があっても、次の通知の読み取りを続ける。
-            nlohmann::json j = nlohmann::json::parse(line);
-
-            // 変換完了を示す built だけを画面通知へ渡す。
-            if (j.value("status", "") != "built") {
-                continue;
-            }
-
-            hasCompletedConversion = true;
-        }
-        catch (...) {
+        // 壊れた行や完了以外の記録は件数に含めず、後続の行を読み続ける。
+        const auto entry = nlohmann::json::parse(line, nullptr, false);
+        if (entry.is_object() && entry.contains("status") && entry["status"] == "built") {
+            ++completedCount;
         }
     }
 
-    ddsCacheNotificationReadOffset_ = fileSize;
-
-    // 今回に完了が一件以上あれば、複数行を一つの完了表示にまとめる。
-    if (hasCompletedConversion) {
-        saveNotificationTimer_ = 1.5f;
-        saveNotificationMsg_ = "DDS変換が完了しました";
+    // 同時に読み取った完了分はコンソールの1行にまとめ、編集中のセーブ通知を保持する。
+    if (completedCount > 0) {
+        DebugConsole::GetInstance()->AddLog(LogLevel::kInfo,
+            "DDS変換が完了しました（" + std::to_string(completedCount) + "件）");
     }
 #endif
 }

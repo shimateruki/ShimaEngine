@@ -1,4 +1,5 @@
-﻿#include "game/actor/player/Player.Internal.h"
+#include "game/actor/player/Player.Internal.h"
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "Easing.h"
 
@@ -19,7 +20,7 @@ float Player::GetEnemyMorphReleaseRate() const {
 }
 
 bool Player::IsPinkSlimeMorphed() const {
-    // 通常のピンクコピーだけに専用ジャンプを許可する。
+    // コピー中かつ通常のピンク種のとき、ピンク用の被弾演出に使う。
     return isEnemyMorphed_ && enemyMorphType_ == EnemyMorphType::kSlime;
 }
 
@@ -100,7 +101,7 @@ bool Player::ApplyStoredCopy(const std::string& enemyType, bool unlimitedDuratio
     SetTexture("");
 
     // 覇王モデルは顔・金属・布を別材質で持つため、全身ジェル化しない。
-    SetMaterialType(resolvedType == EnemyMorphType::kCrown ? 0 : 25);
+    SetMaterialType(resolvedType == EnemyMorphType::kCrown ? engine::MaterialType::kStandard : engine::MaterialType::kSlimeSoft);
     SetEmissive(1.0f);
     SetAnimationName("");
     ResetAnimationTime();

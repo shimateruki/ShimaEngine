@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "4ed46188da6874a5a7fab220bdf2a31d",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/result_star_gold.dds",
+  "version": 1
+}

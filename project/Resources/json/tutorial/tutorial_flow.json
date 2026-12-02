@@ -26,19 +26,20 @@
   "steps": [
     {
       "id": "spawn_checkpoint",
-      "condition": "timer",
-      "threshold": 0.0,
+      "condition": "cinematic_finished",
+      "cinematic": "Resources/json/scenario/tutorial/tutorial_intro_crown.json",
       "showPrompt": false,
       "checkpoint": [
-        -42,
+        -80,
         -0.54,
-        -16
+        -23
       ],
       "minimumDisplayTime": 0.0,
       "completionDelay": 0.0
     },
     {
       "id": "move",
+      "promptVideo": "tutorial/01-move.mp4",
       "condition": "move_distance",
       "threshold": 8,
       "promptIcons": [
@@ -69,6 +70,7 @@
     },
     {
       "id": "jump",
+      "promptVideo": "tutorial/02-jump.mp4",
       "condition": "action_triggered",
       "action": "Jump",
       "promptIcons": [
@@ -116,6 +118,7 @@
     },
     {
       "id": "pull_throw_slime",
+      "promptVideo": "tutorial/03-pull-for-throw.mp4",
       "condition": "carry_enemy",
       "objectiveTarget": "Tutorial_PinkSlime_Throw",
       "objectiveOffsetY": 0.85,
@@ -134,6 +137,7 @@
     },
     {
       "id": "throw_slime",
+      "promptVideo": "tutorial/04-throw.mp4",
       "condition": "enemy_thrown",
       "objectiveTarget": "Tutorial_PinkSlime_Throw",
       "objectiveOffsetY": 0.85,
@@ -177,6 +181,7 @@
     },
     {
       "id": "pull_absorb_slime",
+      "promptVideo": "tutorial/05-pull-for-absorb.mp4",
       "condition": "carry_enemy",
       "objectiveTarget": "Tutorial_PinkSlime_Absorb",
       "objectiveOffsetY": 0.85,
@@ -195,6 +200,7 @@
     },
     {
       "id": "absorb_slime",
+      "promptVideo": "tutorial/06-absorb.mp4",
       "condition": "morph_active",
       "objectiveTarget": "Tutorial_PinkSlime_Absorb",
       "objectiveOffsetY": 0.85,

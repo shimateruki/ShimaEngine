@@ -136,11 +136,7 @@ void LightManager::Update() {
         // 追従対象があれば GetTranslate() の座標に登録時のオフセットを足します。
         if (instance.target) {
             engine::Vector3 targetPos = instance.target->GetTranslate();
-            instance.data.position = {
-                targetPos.x + instance.offset.x,
-                targetPos.y + instance.offset.y,
-                targetPos.z + instance.offset.z
-            };
+            instance.data.position = targetPos + instance.offset;
         }
 
         // ランダム点滅では、更新ごとに基準強度の50〜99.5%を選びます。
@@ -228,11 +224,7 @@ void LightManager::Update() {
         // 追従対象があれば、GetTranslate() の座標にオフセットを足し、向きの候補も取得します。
         if (instance.target) {
             engine::Vector3 targetPos = instance.target->GetTranslate();
-            instance.data.position = {
-                targetPos.x + instance.offset.x,
-                targetPos.y + instance.offset.y,
-                targetPos.z + instance.offset.z
-            };
+            instance.data.position = targetPos + instance.offset;
 
             // 対象のワールド行列の第3列を、ライト方向の候補として使います。
             engine::Matrix4x4 worldMat = instance.target->GetWorldMatrix();
@@ -243,7 +235,7 @@ void LightManager::Update() {
 
             // 方向候補がほぼゼロの場合は、これまでの向きを保持します。
             if (length > 0.0001f) {
-                instance.data.direction = { forward.x / length, forward.y / length, forward.z / length };
+                instance.data.direction = forward / length;
             }
         }
 

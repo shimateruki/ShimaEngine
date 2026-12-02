@@ -27,7 +27,7 @@ animationInterpolation::EasingType ToEasingType(std::int32_t value) {
 
 engine::Vector3 AddVector3(const engine::Vector3& a, const engine::Vector3& b) {
     // 相対トラックの位置・回転を基準姿勢へ加える。
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
+    return a + b;
 }
 
 engine::Vector3 MultiplyVector3(const engine::Vector3& a, const engine::Vector3& b) {
@@ -65,6 +65,7 @@ void CinematicPlayer::Initialize(SceneManager* sceneManager) {
     audioRuntime_.clear();
     animationRuntime_.clear();
     ownedSequence_.reset();
+    screenSprites_.clear();
     playbackTimer_.Seek(0.0f);
     playbackTimer_.Pause();
     isPreviewing_ = false;
@@ -73,10 +74,28 @@ void CinematicPlayer::Initialize(SceneManager* sceneManager) {
     activeCameraShotIndex_ = -1;
     bindingResolver_ = {};
     positionResolver_ = {};
+    playbackYaw_.reset();
+    alternateVfx_ = {};
+    beforePlay_ = {};
+    standbySubjects_ = {};
+    standbyObserver_ = {};
+    standbyAlternate_ = {};
+    standbyState_ = {};
+    groundingOffsets_.clear();
 }
 
 bool CinematicPlayer::Load(const std::string& path, SceneManager* sceneManager) {
     Initialize(sceneManager);
+    TimerView clock;
+    return Load(path, clock);
+}
+
+bool CinematicPlayer::Load(const std::string& path, TimerView& timeView) {
+    // 失敗時に前回のSequenceや時計が使われないよう、再生と参照を解除する。
+    Stop(true);
+    sequence_ = nullptr;
+    ownedSequence_.reset();
+    timeView = {};
     // 前回の再生・所有状態を初期化した後で読み込みます。成功した場合だけ新しいSequenceを所有し、参照先を更新します。
     auto loaded = std::make_unique<CinematicSequence>();
     // JSONの読込が失敗した場合は、設定を所有せずパスを診断へ残す。
@@ -86,6 +105,7 @@ bool CinematicPlayer::Load(const std::string& path, SceneManager* sceneManager) 
     }
     ownedSequence_ = std::move(loaded);
     sequence_ = ownedSequence_.get();
+    timeView = playbackTimer_.GetView();
     return true;
 }
 
@@ -111,7 +131,7 @@ void CinematicPlayer::SetSequence(CinematicSequence* sequence) {
 }
 
 void CinematicPlayer::RefreshBindings() {
-    Stop(true);
+    ResetPlayback(true);
     // 現シーンのObjectを解決し、VFX・音声・アニメーションの実行状態を作り直す。
     anchorCaptured_ = false;
     boundScene_ = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
@@ -125,6 +145,7 @@ void CinematicPlayer::RefreshBindings() {
     // 演出の生成オブジェクトもトラックから参照するため、対象解決より先に準備します。
     bindingsReady_ = true;
     PreparePresentation();
+    PrepareScreenSprites();
 
     // 各移動トラックに対象を対応付け、旧軌跡があれば対象のRecorderへ接続する。
     transformRuntime_.resize(sequence_->transformTracks.size());
@@ -158,7 +179,8 @@ void CinematicPlayer::RefreshBindings() {
 
         // 名前で素材を指定したVFXでは再生器へ読み込み、実素材の長さをトラックへ反映する。
         if (!track.sequenceName.empty()) {
-            runtime.sequencer.Load(track.sequenceName);
+            const bool useAlternate = !track.alternateSequenceName.empty() && alternateVfx_ && alternateVfx_();
+            runtime.sequencer.Load(useAlternate ? track.alternateSequenceName : track.sequenceName);
             sequence_->vfxTracks[index].duration = std::max(0.1f, runtime.sequencer.GetDuration());
         }
     }
@@ -272,15 +294,61 @@ std::vector<std::string> CinematicPlayer::ValidateBindings() const {
     return issues;
 }
 
+Object3D* CinematicPlayer::ContactSubject::Resolve(const BaseScene& scene) const {
+    // 永続IDのない対象を空IDの別Objectへ誤接続しない。
+    if (guid.empty()) return nullptr;
+    const auto& objects = scene.GetObjects();
+    // 配置順が変わらないフレームは一覧を走査しない。解放済みのポインターも保持しない。
+    if (slot < objects.size() && objects[slot] && objects[slot]->GetPersistentGuid() == guid)
+        return objects[slot]->IsReplayRemoved() ? nullptr : objects[slot].get();
+
+    for (size_t i = 0; i < objects.size(); ++i) {
+        // 同じ位置に別Objectが入った場合は、元の接触対象だけを再取得する。
+        if (objects[i] && objects[i]->GetPersistentGuid() == guid) {
+            slot = i;
+            return objects[i]->IsReplayRemoved() ? nullptr : objects[i].get();
+        }
+    }
+    return nullptr;
+}
+
+void CinematicPlayer::CaptureActiveContact() {
+    auto* scene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    const auto* contact = scene ? scene->GetActiveContact() : nullptr;
+    // 接触を使用しない素材や編集だけのシークは、保存した対象をそのまま使う。
+    if (!sequence_ || !sequence_->useContactSubjects || !contact || !contact->Actor() || !contact->Target()) return;
+    const auto& actor = contact->Actor()->GetPersistentGuid();
+    const auto& target = contact->Target()->GetPersistentGuid();
+    // 同じ接触を再現するリプレイでは、シークごとに退避姿勢を取り直さない。
+    if (scene == contactScene_ && contactSubjects_[0].guid == actor && contactSubjects_[1].guid == target) return;
+    contactScene_ = scene;
+    contactSubjects_[0] = {actor};
+    contactSubjects_[1] = {target};
+    bindingsReady_ = false;
+}
+
+TimerView CinematicPlayer::Play() {
+    TimerView clock;
+    Play(false, &clock);
+    return clock;
+}
+
 void CinematicPlayer::Play(bool loop, TimerView* timeView) {
+    // 待機中に取得対象が決まる演出は、開始時に対象と差替素材を取り直す。
+    if (sequence_ && sequence_->presentation.standby) bindingsReady_ = false;
+    waiting_ = false;
     // 任意の時計参照は、再生が失敗した場合に古い時計を残さないよう先に無効化する。
     if (timeView) *timeView = {};
     finished_ = false;
     // 基準姿勢と発火状態を取り直し、時刻0の演出も評価する。
     // 実行中または退避中の姿勢があれば、一度停止して復元してから開始姿勢を取り直す。
-    if (playbackTimer_.IsRunning() || isPreviewing_ || presentationCaptured_) Stop(true);
+    if (playbackTimer_.IsRunning() || isPreviewing_ || presentationCaptured_) ResetPlayback(true);
+    // 前回の接触だけで解決した参照を通常再生へ流用しない。
+    if (contactScene_) bindingsReady_ = false;
+    contactScene_ = nullptr;
     // 演出とシーン管理の両方が揃っていなければ再生できない。
     if (!sequence_ || !sceneManager_) return;
+    CaptureActiveContact();
     // 対象がまだ準備できていないかシーンが切り替わった場合は、現在のシーンに結び付け直す。
     if (!bindingsReady_ || sceneManager_->GetCurrentScene() != boundScene_) RefreshBindings();
     // 対象の結び付けができなかった場合は、開始姿勢や時計を変更せず終了する。
@@ -288,6 +356,10 @@ void CinematicPlayer::Play(bool loop, TimerView* timeView) {
     // 見た目部品・視点キーを持つ演出では、準備条件に違反がある場合は起動しない。
     if ((!sequence_->presentation.objects.empty() || !sequence_->presentation.view.empty()) && !ValidateBindings().empty())
         return;
+    // 対象を検証してから、接地など今回の再生で使う開始条件を確定する。
+    if (beforePlay_) {
+        beforePlay_();
+    }
     // 元の表示と姿勢を記録し、各トラックを時刻0から再生する。
     CapturePresentation();
     CaptureBasePoses();
@@ -352,6 +424,14 @@ void CinematicPlayer::Pause() {
 }
 
 void CinematicPlayer::Stop(bool restorePose) {
+    ResetPlayback(restorePose);
+    // 復元中は接触相手が必要。復元を終えてから次回の通常再生へ持ち越さないよう外す。
+    if (contactScene_) bindingsReady_ = false;
+    contactScene_ = nullptr;
+}
+
+void CinematicPlayer::ResetPlayback(bool restorePose) {
+    waiting_ = false;
     springStates_.clear();
     // 停止時はVFX・音・カメラを解除し、必要なら開始前の姿勢へ戻す。
     for (auto& runtime : vfxRuntime_) {
@@ -378,6 +458,15 @@ void CinematicPlayer::Stop(bool restorePose) {
 }
 
 void CinematicPlayer::Update(float deltaTime) {
+    // 待機区間では本編の時計・カメラ・Signalを進めない。取得時のPlayで時計は0秒から始まる。
+    if (waiting_ && sequence_ && sequence_->presentation.standby) {
+        if (deltaTime <= 0 || !std::isfinite(deltaTime) || !sceneManager_ || !sceneManager_->GetCurrentScene()) return;
+        const auto& clip = *sequence_->presentation.standby;
+        CollectStandbyTargets(clip.subject);
+        UpdateStandby(deltaTime, standbyTargets_, ResolveStandbyTarget(clip.observer),
+                      standbyAlternate_ && standbyAlternate_(), standbyState_);
+        return;
+    }
     BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // 現在のシーンと対象を解決したシーンが異なれば、古い対象の評価をやめる。
@@ -482,6 +571,7 @@ void CinematicPlayer::BeginPreview() {
         return;
     }
 
+    CaptureActiveContact();
     // 対象が未準備か別シーンなら、退避前に現在のシーンから対象を探し直す。
     if (!bindingsReady_ || sceneManager_->GetCurrentScene() != boundScene_) RefreshBindings();
     // 結び付けができなかった場合は、保存とプレビュー開始を行わない。
@@ -510,12 +600,15 @@ float CinematicPlayer::GetDuration() const {
 
     // 変形トラックの尺へ旧Recorderの長さも含め、各トラックの開始秒から換算する。
     for (size_t index = 0; index < sequence_->transformTracks.size(); ++index) {
-        result = std::max(result, sequence_->transformTracks[index].startTime + GetTransformTrackDuration(index));
+        result = std::max(result, sequence_->GetTransformTimelineTime(sequence_->transformTracks[index],
+            GetTransformTrackDuration(index)));
     }
 
     // 読込済みVFXの実際の再生尺が長ければ、Signalも解決した発生秒から終端を延ばす。
     for (size_t index = 0; index < sequence_->vfxTracks.size() && index < vfxRuntime_.size(); ++index) {
-        result = std::max(result, sequence_->GetVfxStartTime(sequence_->vfxTracks[index]) + vfxRuntime_[index].sequencer.GetDuration());
+        const auto& track = sequence_->vfxTracks[index];
+        const float start = sequence_->GetVfxStartTime(track);
+        result = std::max(result, start + std::max(0.1f, track.duration));
     }
 
     return std::max(result, 0.1f);
@@ -561,6 +654,10 @@ engine::Object3D* CinematicPlayer::ResolveTarget(const CinematicObjectBinding& b
             while (i<3 && actual.targetName!=roles[i]) ++i;
             // 予約済みの役割名に一致しなくなれば、実Objectの名前またはIDとして検索へ渡す。
             if (i==3) break;
+            // 接触再生の起点・相手はイベントが特定済み。固定Objectやカメラは保存した割り当てを使う。
+            if (i < contactSubjects_.size() && contactScene_ && sceneManager_ &&
+                sceneManager_->GetCurrentScene() == contactScene_)
+                return contactSubjects_[i].Resolve(*contactScene_);
             if (depth==3) return nullptr; // 3回たどっても役割名が続く場合は、循環する割り当てとして拒否する。
             actual=sequence_->roleBindings[i];
         }
@@ -736,6 +833,12 @@ void CinematicPlayer::Evaluate(float timeSeconds, float previousTimeSeconds, boo
 
     // トラックで対象の基本姿勢を置いた後、同じ再生時刻のアニメーションを評価します。
     EvaluateAnimationClips(timeSeconds);
+    EvaluatePoseConstraints(timeSeconds);
+
+    // 動いた対象を構図に収める演出だけ、最終姿勢を視点の評価に使う。
+    if (sequence_->presentation.framing && presentationCamera_) {
+        EvaluatePresentationView(timeSeconds, GetLiveTargets());
+    }
 
     // 通知を許可された評価だけ、時刻を通過したイベントやSignalを発火する。
     if (dispatchEvents) {
@@ -782,8 +885,8 @@ void CinematicPlayer::EvaluateTransformTrack(size_t index, float timeSeconds, fl
     }
 
     // シーケンス全体の秒数から開始秒を引き、トラック先頭を0秒にします。
-    const float localTime = timeSeconds - track.startTime;
-    const float previousLocalTime = previousTimeSeconds - track.startTime;
+    const float localTime = sequence_->GetTransformKeyTime(track, timeSeconds);
+    const float previousLocalTime = sequence_->GetTransformKeyTime(track, previousTimeSeconds);
     const float trackDuration = GetTransformTrackDuration(index);
     const float evaluateTime = std::clamp(localTime, 0.0f, trackDuration);
 
@@ -821,6 +924,12 @@ void CinematicPlayer::EvaluateTransformTrack(size_t index, float timeSeconds, fl
         value.rotation.y += yaw;
         ApplyPose(runtime.target, value.position, value.rotation, value.scale);
         return;
+    }
+
+    // 呼び出し側が水平角を指定した場合だけ、相対キーの側方・前方と傾きを同じ基準に合わせる。
+    if (track.relative && playbackYaw_) {
+        value.position = CinematicAnchorPosition(value.position, {}, *playbackYaw_);
+        value.rotation = CinematicAnchorPosition(value.rotation, {}, *playbackYaw_);
     }
 
     // 開始姿勢に対する相対指定なら位置と回転を足し、拡縮を掛ける。未指定ではキーを直接適用する。
@@ -1141,12 +1250,13 @@ void CinematicPlayer::UpdateCameraTrack(float timeSeconds) {
                 continue;
             }
 
-            const float endTime = track.startTime + GetTransformTrackDuration(index);
+            const float startTime = sequence_->GetTransformTimelineTime(track, 0.0f);
+            const float endTime = sequence_->GetTransformTimelineTime(track, GetTransformTrackDuration(index));
             // 開始に達し、終端内か終端保持で、今の候補より開始が遅い旧カメラを選ぶ。
-            if (timeSeconds >= track.startTime && (track.holdLast || timeSeconds <= endTime) &&
-                track.startTime >= requestedStartTime) {
+            if (timeSeconds >= startTime && (track.holdLast || timeSeconds <= endTime) &&
+                startTime >= requestedStartTime) {
                 requestedCamera = target;
-                requestedStartTime = track.startTime;
+                requestedStartTime = startTime;
             }
         }
     }

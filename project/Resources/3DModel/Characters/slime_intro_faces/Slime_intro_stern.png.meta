@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "4c7eb16e6a3e97d2f05929351abf1886",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/Slime_intro_stern.png",
+  "version": 1
+}

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "GimmickDashPanel.h"
 #include "ObjectPropertyDefinition.h"
 #include "CollisionConfig.h"
@@ -15,7 +16,7 @@ void GimmickDashPanel::Initialize(engine::Object3DCommon* common, const std::str
     SetName("Gimmick_DashPanel");
     SetCollisionAttribute(engine::collisionCategories::Get("ground"));
     SetCollisionMask(engine::collisionCategories::GetDefaultGameplayMask());
-    SetMaterialType(24);
+    SetMaterialType(engine::MaterialType::kDashPanel);
     SetBlendMode(BlendMode::kNone);
     SetColor({1.0f, 0.38f, 0.04f, 1.0f});
     SetRoughness(0.42f);

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.Internal.h"
 
@@ -35,7 +36,7 @@ void EnemyFalseKingSlime::Initialize(engine::Object3DCommon* common, const std::
     SetEnemyType("FalseKingSlime");
     ReloadAttackProfile();
 
-    SetMaterialType(25);
+    SetMaterialType(engine::MaterialType::kSlimeSoft);
 
     // 金属値はOBJの各マテリアルへ持たせ、身体と王冠を同じ反射にしません。
     SetMetallic(0.0f);
@@ -973,26 +974,36 @@ void EnemyFalseKingSlime::StartAttack(AttackKind kind, const engine::Vector3& ta
 }
 
 void EnemyFalseKingSlime::UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float, engine::Vector3& velocity) {
-    // 予兆と実行は段階別の技更新へ渡す。硬直は横移動を止め、タイマーが尽きたら待機へ戻す。
-    if (attackState_ == AttackState::kWindup) {
+    // 現在の段階だけを進める。予兆と実行で残り時間の扱いが異なるため、段階を明示して渡す。
+    switch (attackState_) {
+    case AttackState::kWindup:
         UpdateAttackPattern(AttackState::kWindup, deltaTime, targetDirection, velocity);
-        return;
-    }
-
-    if (attackState_ == AttackState::kActive) {
+        break;
+    case AttackState::kActive:
         UpdateAttackPattern(AttackState::kActive, deltaTime, targetDirection, velocity);
-        return;
+        break;
+    case AttackState::kRecovery:
+        UpdateAttackRecovery(deltaTime, velocity);
+        break;
+    case AttackState::kIdle:
+        // 待機中の行動選択は UpdateBehavior() が扱うため、ここでは攻撃時計を進めない。
+        break;
+    case AttackState::kPhaseShift:
+        // 形態の切り替えは UpdateBehavior() から UpdatePhaseShift() へ渡す。
+        break;
     }
+}
 
-    if (attackState_ == AttackState::kRecovery) {
-        velocity.x = 0.0f;
-        velocity.z = 0.0f;
-        attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-        HideAttackTelegraph();
+void EnemyFalseKingSlime::UpdateAttackRecovery(float deltaTime, engine::Vector3& velocity) {
+    // 硬直が終わるまでは足を止め、前の技の予兆を消す。
+    velocity.x = 0.0f;
+    velocity.z = 0.0f;
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    HideAttackTelegraph();
 
-        if (attackTimer_ <= 0.0f) {
-            FinishAttack();
-        }
+    // 残り時間を使い切ったら、技の状態を片付けて待機へ戻す。
+    if (attackTimer_ <= 0.0f) {
+        FinishAttack();
     }
 }
 

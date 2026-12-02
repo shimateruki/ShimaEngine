@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "7bb8ecea4232143d268ec7e45cd36c73",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/coastal_shore.png",
+  "version": 1
+}

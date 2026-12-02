@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "beef82358f13d86bccee4eaa7b9c8677",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_aura_wisps.obj",
+  "version": 1
+}

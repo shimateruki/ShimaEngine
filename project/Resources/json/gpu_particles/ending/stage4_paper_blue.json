@@ -1,0 +1,72 @@
+{
+  "baseColor": [
+    0.24,
+    0.76,
+    1.0,
+    0.95
+  ],
+  "baseSize": 0.1309,
+  "blendModeIndex": 1,
+  "colorEaseType": 3,
+  "colorIntensity": 1.0,
+  "colorMidTime": 0.59,
+  "emitArea": [
+    0,
+    0,
+    0
+  ],
+  "emitCount": 26,
+  "emitInterval": 1.0,
+  "emitLife": 2.95,
+  "emitPos": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emitVelocity": [
+    0,
+    8.7,
+    0
+  ],
+  "enableCollision": 0,
+  "endColor": [
+    0.24,
+    0.76,
+    1.0,
+    0
+  ],
+  "endSize": 0.0924,
+  "envDrag": 0.95,
+  "envGravity": [
+    0,
+    -3.25,
+    0
+  ],
+  "envTurbulence": 0.68,
+  "envWind": [
+    0.16,
+    0,
+    -0.25
+  ],
+  "isLooping": false,
+  "midColor": [
+    0.24,
+    0.76,
+    1.0,
+    0.96
+  ],
+  "midSize": 0.154,
+  "restitution": 0.0,
+  "rotSpeed": 5.2,
+  "shapeAngle": 32,
+  "shapeRadius": 0.43,
+  "shapeType": 2,
+  "sizeEaseType": 3,
+  "sizeMidTime": 0.31,
+  "softParticleFade": 0,
+  "texturePath": "Resources/sprite/particle/hisigata.png",
+  "velocityVariance": 3.2,
+  "alignToVelocity": 0,
+  "velocityStretch": 0,
+  "maxParticles": 320
+}

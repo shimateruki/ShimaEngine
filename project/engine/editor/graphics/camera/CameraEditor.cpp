@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/editor/graphics/camera/CameraEditor.Internal.h"
 #include <numbers>
@@ -58,7 +59,7 @@ void CameraEditor::EnsureCameraModelGizmo(std::unique_ptr<engine::Object3D>& giz
     gizmo->SetModel(kCameraModelGizmoName);
     gizmo->SetName(name);
     gizmo->SetClassName("Model");
-    gizmo->SetMaterialType(0);
+    gizmo->SetMaterialType(engine::MaterialType::kStandard);
     gizmo->SetBlendMode(BlendMode::kNormal);
     gizmo->SetIsVisible(true);
 }
@@ -1108,10 +1109,10 @@ bool CameraEditor::ResolveCinematicPreviewPose(engine::Vector3& eye, engine::Vec
 engine::Vector3 CameraEditor::GetConfiguredCameraRight(const engine::Vector3& forward) const {
     // 真上を向いて外積がゼロに近い場合はワールド X を代替軸とする。
     const engine::Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
-    engine::Vector3 right = Cross(worldUp, forward);
+    engine::Vector3 right = engine::Math::Cross(worldUp, forward);
 
     // 前方がワールドの上方向とほぼ平行で右の外積がゼロに近い場合、X軸を右方向の代替にします。
-    if (Length(right) < 0.0001f) {
+    if (engine::Math::Length(right) < 0.0001f) {
         right = { 1.0f, 0.0f, 0.0f };
     }
 
@@ -1120,14 +1121,14 @@ engine::Vector3 CameraEditor::GetConfiguredCameraRight(const engine::Vector3& fo
 
 engine::Vector3 CameraEditor::GetConfiguredCameraUp(const engine::Vector3& forward, const engine::Vector3& right) const {
     // 前方と右方向から直交する上方向を求める。
-    return NormalizeSafe(Cross(forward, right), { 0.0f, 1.0f, 0.0f });
+    return NormalizeSafe(engine::Math::Cross(forward, right), { 0.0f, 1.0f, 0.0f });
 }
 
 engine::Matrix4x4 CameraEditor::MakeLineBoxMatrix(const engine::Vector3& start, const engine::Vector3& end, float thickness) const {
     // 線分を細い箱で描くため、中点・長さ・向きからワールド行列を組む。
     engine::Math math;
     engine::Vector3 diff = end - start;
-    float length = Length(diff);
+    float length = engine::Math::Length(diff);
 
     // 始点と終点がほぼ同じでも描画箱がつぶれないよう、長さを最小値にします。
     if (length < 0.001f) {

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "f1265953414a542a9288534197758aea",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_solid/Stage1_Fold_Shore.obj",
+  "version": 1
+}

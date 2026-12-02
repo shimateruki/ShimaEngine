@@ -56,6 +56,18 @@ struct SceneCameraRegionSettings {
     std::int32_t priority = 0;
     float activationDelay = 0.2f;
     float exitMargin = 0.5f;
+    bool distanceBlendEnabled = false;
+    float approachDistance = 8.0f; // 領域の外縁から補間を開始する水平距離（m）。
+
+    /// 高さが領域内にある追従者について、XZ平面上の箱の最近点から構図の割合を求める。
+    float ApproachWeight(const engine::Vector3& position) const {
+        // 別の階や無効な幅では、この範囲に近づいていると判定しない。
+        if (std::abs(position.y - center.y) > size.y * 0.5f || approachDistance <= 0.0f) return 0.0f;
+        const float dx = (std::max)(0.0f, std::abs(position.x - center.x) - size.x * 0.5f);
+        const float dz = (std::max)(0.0f, std::abs(position.z - center.z) - size.z * 0.5f);
+        const float t = std::clamp(1.0f - std::hypot(dx, dz) / approachDistance, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
 
     // 戦闘用の範囲だけで手前のバリア上部を抑え、足元の境界は残します。
     bool clearForegroundBarriers = false;
@@ -150,6 +162,7 @@ inline nlohmann::json SerializeSceneCameraSettings(const SceneCameraSettings& se
         {"enabled", region.enabled}, {"center", {region.center.x, region.center.y, region.center.z}},
         {"size", {region.size.x, region.size.y, region.size.z}},
         {"color", {region.color.x, region.color.y, region.color.z, region.color.w}},
+        {"distanceBlendEnabled", region.distanceBlendEnabled}, {"approachDistance", region.approachDistance},
         {"priority", region.priority}, {"activationDelay", region.activationDelay}, {"exitMargin", region.exitMargin},
         {"clearForegroundBarriers", region.clearForegroundBarriers},
         {"barrierFloorHeight", region.barrierFloorHeight}, {"barrierEdgeHeight", region.barrierEdgeHeight},
@@ -267,6 +280,9 @@ inline void DeserializeSceneCameraSettings(const nlohmann::json& camera, SceneCa
         region.barrierEdgeHeight = number("barrierEdgeHeight", 0.6f, 0.0f, 5.0f);
         region.barrierOpacity = number("barrierOpacity", 0.03f, 0.0f, 1.0f);
         region.barrierLatticeOpacity = number("barrierLatticeOpacity", 0.0f, 0.0f, 1.0f);
+        // 旧データは従来の時間切替を維持し、有効な距離だけを保存値から受け取る。
+        region.distanceBlendEnabled = data.contains("distanceBlendEnabled") && data["distanceBlendEnabled"].is_boolean() && data["distanceBlendEnabled"].get<bool>();
+        region.approachDistance = number("approachDistance", 8.0f, 0.1f, 1000.0f);
         region.activationDelay = number("activationDelay", 0.2f, 0.0f, 10.0f);
         region.exitMargin = number("exitMargin", 0.5f, 0.0f, 20.0f);
         auto vector = [&](const char* key, float* destination, std::int32_t count, float minimum, float maximum) {

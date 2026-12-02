@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "events": [
+    {
+      "type": 0,
+      "triggerTime": 0.0,
+      "duration": 0.13,
+      "presetName": "ending/confetti_gold",
+      "emissionRate": 0,
+      "emissionDirection": [
+        0,
+        1,
+        0
+      ],
+      "directionFollowsYaw": false,
+      "emissionScale": 1,
+      "offset": [
+        0,
+        0.45,
+        0
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.055,
+      "duration": 0.13,
+      "presetName": "ending/confetti_sky",
+      "emissionRate": 0,
+      "emissionDirection": [
+        0,
+        1,
+        0
+      ],
+      "directionFollowsYaw": false,
+      "emissionScale": 1,
+      "offset": [
+        0,
+        0.45,
+        0
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.11,
+      "duration": 0.13,
+      "presetName": "ending/confetti_pink",
+      "emissionRate": 0,
+      "emissionDirection": [
+        0,
+        1,
+        0
+      ],
+      "directionFollowsYaw": false,
+      "emissionScale": 1,
+      "offset": [
+        0,
+        0.45,
+        0
+      ]
+    },
+    {
+      "type": 0,
+      "triggerTime": 0.165,
+      "duration": 0.13,
+      "presetName": "ending/confetti_ivory",
+      "emissionRate": 0,
+      "emissionDirection": [
+        0,
+        1,
+        0
+      ],
+      "directionFollowsYaw": false,
+      "emissionScale": 1,
+      "offset": [
+        0,
+        0.45,
+        0
+      ]
+    }
+  ]
+}

@@ -54,9 +54,17 @@ class EnemyBomber : public BaseEnemy {
     // 反動と姿勢の余韻は投擲状態とは独立して減らし、待機へ戻っても残す。
     void UpdateThrowTimers(float deltaTime);
 
-    void UpdateCombatMovement(float deltaTime, const engine::Vector3& direction, float distance, bool inRange);
+    // 経過秒と標的への水平向き・距離を使い、現在の投擲段階を一度だけ更新する。
+    void UpdateThrowState(float deltaTime, const engine::Vector3& direction, float distance, bool inRange);
 
-    void UpdateThrowState(float deltaTime, bool inRange);
+    // 待機中の歩法を更新し、射程内で再使用待ちが終われば構えへ移る。
+    void UpdateThrowIdle(float deltaTime, const engine::Vector3& direction, float distance, bool inRange);
+
+    // 手持ち爆弾を表示し、溜めが終われば投球用の跳躍を始める。
+    void UpdateThrowWindup(float deltaTime);
+
+    // 着地時に速度と表示を整え、硬直が終われば待機へ戻る。
+    void UpdateThrowLanding(float deltaTime);
 
     // 標的喪失で予告と手持ち弾を消し、次の投擲待機は初期待機以下に抑える。
     void ResetThrowStateAfterTargetLost();

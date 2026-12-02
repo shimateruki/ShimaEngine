@@ -1,9 +1,17 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/combat/CombatGroundQuery.h"
 #include "game/actor/combat/CombatMath.h"
 #include "game/actor/enemy/boss/magma/EnemyMagmaSlime.Internal.h"
 #include "game/actor/enemy/boss/core/BossChantVisual.h"
+#include "attacks/MagmaMortarAttack.h"
+#include "attacks/MagmaLavaRushAttack.h"
+#include "attacks/MagmaVolcanicSlamAttack.h"
+#include "attacks/MagmaEruptionFieldAttack.h"
+#include "attacks/MagmaLavaSpiralAttack.h"
+#include "attacks/MagmaFireColumnAttack.h"
+#include "attacks/MagmaFloodAttack.h"
 
 #include "CollisionConfig.h"
 #include "CollisionManager.h"
@@ -23,7 +31,22 @@ using namespace enemyMagmaSlimeImplementation;
 
 // マグマボスの攻撃状態を管理します。詠唱、攻撃、回復の段階で速度と当たり判定を切り替えます。
 
-EnemyMagmaSlime::EnemyMagmaSlime() = default;
+// ボスごとに7技を保持する。休眠・再戦でも、各技の表示を既存の終了経路で片付けられる。
+struct MagmaAttackSet {
+    explicit MagmaAttackSet(EnemyMagmaSlime& boss)
+        : mortar(boss), rush(boss), slam(boss), eruption(boss), spiral(boss), fireColumn(boss), flood(boss) {}
+
+    MagmaMortarAttack mortar;
+    MagmaLavaRushAttack rush;
+    MagmaVolcanicSlamAttack slam;
+    MagmaEruptionFieldAttack eruption;
+    MagmaLavaSpiralAttack spiral;
+    MagmaFireColumnAttack fireColumn;
+    MagmaFloodAttack flood;
+};
+
+EnemyMagmaSlime::EnemyMagmaSlime()
+    : attacks_(std::make_unique<MagmaAttackSet>(*this)) {}
 EnemyMagmaSlime::~EnemyMagmaSlime() = default;
 
 void EnemyMagmaSlime::Initialize(engine::Object3DCommon* common, const std::string& modelName) {
@@ -34,7 +57,7 @@ void EnemyMagmaSlime::Initialize(engine::Object3DCommon* common, const std::stri
     ReloadAttackProfile();
 
     // 本体はOBJ内の溶岩・黒曜石・発光亀裂PBR材質をそのまま使います。
-    SetMaterialType(0);
+    SetMaterialType(engine::MaterialType::kStandard);
     SetColor({1.0f, 0.94f, 0.86f, 1.0f});
     SetEmissive(1.18f);
     SetMetallic(0.12f);
@@ -147,20 +170,7 @@ void EnemyMagmaSlime::DrawOwnedTransparentVisuals(ID3D12Resource* pointLightReso
         chantVisual_->Draw(pointLightResource, spotLightResource);
     }
 
-    // 各地点の魔法陣と接続線は、実体があり表示状態の場合だけ現在のカメラへ揃えて描きます。
-    for (const auto& sigil : fireColumnSigils_) {
-        if (sigil && sigil->GetIsVisible()) {
-            sigil->RefreshRenderCameraData();
-            sigil->Draw(pointLightResource, spotLightResource);
-        }
-    }
-
-    for (const auto& link : fireColumnLinks_) {
-        if (link && link->GetIsVisible()) {
-            link->RefreshRenderCameraData();
-            link->Draw(pointLightResource, spotLightResource);
-        }
-    }
+    attacks_->fireColumn.DrawTransparent(pointLightResource, spotLightResource);
 }
 
 void EnemyMagmaSlime::DrawForCamera(engine::Camera* camera, ID3D12Resource* pointLightResource,
@@ -176,16 +186,7 @@ void EnemyMagmaSlime::DrawOwnedTransparentVisualsForCamera(engine::Camera* camer
     if (!camera || !GetIsRenderVisible()) return;
     // 詠唱陣があれば描き、地点の陣と接続線も生成済みかつ表示中のものだけ描きます。
     if (chantVisual_) chantVisual_->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-    for (const auto& sigil : fireColumnSigils_) {
-        if (sigil && sigil->GetIsVisible()) {
-            sigil->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-        }
-    }
-    for (const auto& link : fireColumnLinks_) {
-        if (link && link->GetIsVisible()) {
-            link->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-        }
-    }
+    attacks_->fireColumn.DrawTransparentForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
 }
 
 void EnemyMagmaSlime::OnSwitchEvent(bool active) {
@@ -239,8 +240,8 @@ bool EnemyMagmaSlime::HasOwnedSpecialMaterialVisuals() const {
     }
 
     return !magmaBlobs_.empty() || !magmaPools_.empty() || !magmaRings_.empty() || !magmaPillars_.empty() ||
-           !magmaSurges_.empty() || !magmaFloodCells_.empty() || rushFlameVisuals_[0] != nullptr ||
-           fireColumnVisuals_[0] != nullptr;
+           !magmaSurges_.empty() || !magmaFloodCells_.empty() || attacks_->rush.HasSpecialVisuals() ||
+           attacks_->fireColumn.HasSpecialVisuals();
 }
 
 void EnemyMagmaSlime::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandle, uint32_t grabSrvHandle) {
@@ -285,19 +286,9 @@ void EnemyMagmaSlime::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandle, u
         }
     }
 
-    for (const std::unique_ptr<engine::Object3D>& flame : rushFlameVisuals_) {
-        if (flame && flame->GetIsVisible()) {
-            flame->RefreshRenderCameraData();
-            flame->DrawFire(depthSrvHandle, grabSrvHandle);
-        }
-    }
-
-    for (const std::unique_ptr<engine::Object3D>& flame : fireColumnVisuals_) {
-        if (flame && flame->GetIsVisible()) {
-            flame->RefreshRenderCameraData();
-            flame->DrawFire(depthSrvHandle, grabSrvHandle);
-        }
-    }
+    // 突進炎と火柱は、それぞれの技から特殊材質パスの同じ位置へ出す。
+    attacks_->rush.DrawSpecialVisuals(depthSrvHandle, grabSrvHandle);
+    attacks_->fireColumn.DrawSpecialVisuals(depthSrvHandle, grabSrvHandle);
 
     for (const MagmaFloodCell& cell : magmaFloodCells_) {
         if (cell.surface && cell.surface->GetIsVisible()) {
@@ -356,7 +347,7 @@ void EnemyMagmaSlime::UpdateBehavior(float deltaTime, const engine::Vector3& tar
                                      engine::Vector3& velocity) {
     // 発動中の技を先に進め、次の技や移動はその技が終わるまで選び直さない。
     if (attackState_ != AttackState::kIdle) {
-        UpdateAttack(deltaTime, targetDirection, targetDistance, velocity);
+        UpdateAttack(deltaTime, targetDirection, velocity);
         return;
     }
 
@@ -467,35 +458,17 @@ void EnemyMagmaSlime::StartAttack(AttackKind kind, const engine::Vector3& target
     lockedDirection_ = NormalizePlanar(targetDirection);
     lockedTargetPosition_ = GetTarget() ? FindGroundPoint(GetTarget()->GetWorldPosition())
                                     : FindGroundPoint(GetTranslate() + lockedDirection_ * 7.0f);
-    attackStartPosition_ = GetTranslate();
-    attackEndPosition_ = attackStartPosition_;
 
-    // 詠唱の残り秒数と連射番号を初期化し、前回の命中済み状態を持ち越さない。
+    // 照準を確定してから、予兆の時計と共通の警告を初期化する。
     const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
     attackStateDuration_ = (std::max)(0.12f, attack.windupDuration);
     attackTimer_ = attackStateDuration_;
-    actionTimer_ = 0.0f;
     effectTimer_ = 0.0f;
-    actionIndex_ = 0;
     warningTriggered_ = false;
-    attackDamageApplied_ = false;
-    rushImpactSpawned_ = false;
-    slamImpactSpawned_ = false;
 
-    // 砲撃と噴火は予定地点を先に作り、予兆と実行で同じ候補を使う。
-    if (kind == AttackKind::kMagmaMortar) {
-        mortarPatternPhase_ =
-            std::fmod(idleTimer_ * 1.731f + static_cast<float>(automaticAttackSerial_) * 0.917f, kPi * 2.0f);
-        PrepareMortarTargets();
-    // 噴火技の場合は、砲撃の弾道とは別に火柱候補の地点を準備します。
-    } else if (kind == AttackKind::kEruptionField) {
-        PrepareEruptionTargets();
-    }
-
-    // 火柱は地上の位置に専用魔法陣を配置する。
-    if (kind == AttackKind::kFireColumn) {
-        PrepareFireColumnTargets();
-        CreateFireColumnSigils();
+    // 技が確定していれば、着弾候補や地面の魔法陣を準備してから術者側の詠唱を開始する。
+    if (auto* attackLogic = GetAttackLogic()) {
+        attackLogic->BeginWindup();
     }
 
     // 突進とプレス以外の術式には、共通の術者中心の詠唱演出を使います。
@@ -525,46 +498,65 @@ void EnemyMagmaSlime::StartAttack(AttackKind kind, const engine::Vector3& target
     }
 }
 
-void EnemyMagmaSlime::UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float targetDistance,
+void EnemyMagmaSlime::UpdateAttack(float deltaTime, const engine::Vector3& targetDirection,
                                    engine::Vector3& velocity) {
-    // 警告の終盤で照準を固定し、実行・硬直中は各段階の処理だけを進める。
-    if (attackState_ == AttackState::kWindup) {
-        // 警告までの残り時間より前で対象がいる場合に、方向と着弾地点を追い直します。
-        if (attackTimer_ > GetCurrentAttackDefinition().warningLeadTime && GetTarget()) {
-            lockedDirection_ = NormalizePlanar(targetDirection);
-            lockedTargetPosition_ = FindGroundPoint(GetTarget()->GetWorldPosition());
+    // 更新開始時の段階だけを処理し、切り替え先は次のフレームに進める。
+    switch (attackState_) {
+    case AttackState::kWindup:
+        // 警告前は照準を追い直し、確定した向きで予兆を更新する。
+        UpdateAttackWindup(deltaTime, targetDirection);
+        break;
+    case AttackState::kActive:
+        // 実行時は確定済みの照準で技本体を進める。
+        UpdateAttackActive(deltaTime, velocity);
+        break;
+    case AttackState::kRecovery:
+        // 硬直中は足を止め、残り時間が尽きるまで次の技を選ばない。
+        UpdateAttackRecovery(deltaTime, velocity);
+        break;
+    case AttackState::kIdle:
+        // 待機中の技選択と移動は UpdateBehavior() が担当する。
+        break;
+    }
+}
 
-            // 砲撃の照準を追っている間は、その照準から落下地点も組み直します。
-            if (currentAttack_ == AttackKind::kMagmaMortar) {
-                PrepareMortarTargets();
-            // 噴火技の照準更新では、発生候補の地点を置き直します。
-            } else if (currentAttack_ == AttackKind::kEruptionField) {
-                PrepareEruptionTargets();
-            }
+void EnemyMagmaSlime::UpdateAttackWindup(float deltaTime, const engine::Vector3& targetDirection) {
+    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
+    MagmaAttack* attackLogic = GetAttackLogic();
+
+    // 残り時間を減らす前の値で、照準を追い続けられるか判定する。
+    if (attackTimer_ > attack.warningLeadTime && GetTarget()) {
+        lockedDirection_ = NormalizePlanar(targetDirection);
+        lockedTargetPosition_ = FindGroundPoint(GetTarget()->GetWorldPosition());
+
+        // 技が確定していれば、向きを更新する前に移動した照準から予告地点を求め直す。
+        if (attackLogic) {
+            attackLogic->OnAimUpdated();
         }
-
-        UpdateFacing(lockedDirection_);
-        UpdateAttackPattern(AttackState::kWindup, deltaTime, targetDistance, velocity);
-        return;
     }
 
-    // 攻撃の実行中は、すでに確定した照準を使って技の本体を進めます。
-    if (attackState_ == AttackState::kActive) {
-        UpdateAttackPattern(AttackState::kActive, deltaTime, targetDistance, velocity);
-        return;
+    // 向きを確定し、予兆の時計を進めた後に技固有の表示を更新する。
+    UpdateFacing(lockedDirection_);
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    effectTimer_ -= deltaTime;
+    const float progress = 1.0f - std::clamp(attackTimer_ / (std::max)(attackStateDuration_, 0.01f), 0.0f, 1.0f);
+    // 技が確定している場合だけ、進行率を技固有の予兆へ渡す。
+    if (attackLogic) {
+        attackLogic->UpdateWindup(deltaTime, attack, progress);
     }
+    UpdateWindupEffectsAndTransition(attack, progress);
+}
 
-    // 硬直中は水平移動と予告を止め、タイマーだけを進めます。
-    if (attackState_ == AttackState::kRecovery) {
-        attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-        velocity.x = 0.0f;
-        velocity.z = 0.0f;
-        HideAttackTelegraph();
+void EnemyMagmaSlime::UpdateAttackRecovery(float deltaTime, engine::Vector3& velocity) {
+    // 鉛直速度を保って水平移動を止め、硬直の終了時だけ攻撃状態を片付ける。
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    velocity.x = 0.0f;
+    velocity.z = 0.0f;
+    HideAttackTelegraph();
 
-        // 硬直が終了した時点で、攻撃専用のフラグと詠唱表示を片付けます。
-        if (attackTimer_ <= 0.0f) {
-            FinishAttack();
-        }
+    // 硬直が終了した時点で、攻撃専用のフラグと詠唱表示を片付けます。
+    if (attackTimer_ <= 0.0f) {
+        FinishAttack();
     }
 }
 
@@ -598,146 +590,46 @@ void EnemyMagmaSlime::UpdateSlamBodyPose() {
         shear, engine::Math::MakeAffineMatrix(pose.scale, pose.rotate, pose.translate));
 }
 
-void EnemyMagmaSlime::UpdateAttackPattern(AttackState phase, float deltaTime, float targetDistance, engine::Vector3& velocity) {
-    // このフレームの段階を引数で受け取り、技の処理が終わってから次の段階へ移る。
-    const bool windup = phase == AttackState::kWindup;
-    const EnemyAttackDefinition* attack = windup ? &GetCurrentAttackDefinition() : nullptr;
-
-    // 現在の段階の残り時間を減らす。発射間隔は実行中だけ進め、演出の間隔は両方の段階で進める。
+void EnemyMagmaSlime::UpdateAttackActive(float deltaTime, engine::Vector3& velocity) {
+    // 攻撃と粒子の時計を進め、最後の時刻までこのフレーム分の判定を処理する。
     attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-    // 発射や設置の間隔は、予兆が終わって実行に入った後にだけ減らします。
-    if (!windup) {
-        actionTimer_ -= deltaTime;
-    }
     effectTimer_ -= deltaTime;
-
-    // 予兆の表示に、開始を0・終了を1とした進行率を渡す。
-    const float progress = windup
-        ? 1.0f - std::clamp(attackTimer_ / (std::max)(attackStateDuration_, 0.01f), 0.0f, 1.0f)
-        : 0.0f;
-    const engine::Vector4 warningColor = {1.0f, 0.19f, 0.015f, 0.84f};
-
-    // 同じ技の予兆と実行を並べ、表示した範囲と実際に発生する攻撃を照合できるようにする。
-    switch (currentAttack_) {
-    case AttackKind::kMagmaMortar:
-        // 予兆と砲撃で同じ着弾候補を使う。発射側は固定済みの地点を順に参照する。
-        if (windup) {
-            ShowAttackTelegraphImpactAreas(mortarTargets_.data(), mortarTargets_.size(), attack->radius, progress,
-                                           warningColor);
-        } else {
-            // 低フレームレートでも発射を取りこぼさないよう、時刻を過ぎた弾を着弾地点の順に撃つ。
-            while (actionIndex_ < static_cast<std::int32_t>(mortarTargets_.size()) && actionTimer_ <= 0.0f) {
-                LaunchNextMagmaBlob();
-                ++actionIndex_;
-                actionTimer_ += kMortarInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kLavaRush:
-        // 予兆は進行方向を線で示す。実行中は UpdateRush() が開始時に決めた終点まで動かす。
-        if (windup) {
-            ShowAttackTelegraphLine(GetTranslate(), lockedDirection_, attack->maxRange, attack->radius * 2.0f, progress,
-                                    warningColor);
-        // 予告を終えた実行中に、突進の位置と攻撃処理を進めます。
-        } else {
-            UpdateRush(deltaTime, targetDistance, velocity);
-        }
-        break;
-
-    case AttackKind::kVolcanicSlam:
-        // 固定した地点を円で予告し、実行中は UpdateVolcanicSlam() が跳躍の着地に衝撃を合わせる。
-        if (windup) {
-            ShowAttackTelegraphCircle(lockedTargetPosition_, attack->radius, progress, warningColor);
-        // 予告を終えたら、跳んで接地するまでの位置と衝撃を更新します。
-        } else {
-            UpdateVolcanicSlam(deltaTime, velocity);
-        }
-        break;
-
-    case AttackKind::kEruptionField:
-        // 予告した地点へ順番に火柱を立てる。遅いフレームでは予定時刻を過ぎた分まで生成する。
-        if (windup) {
-            ShowAttackTelegraphImpactAreas(eruptionTargets_.data(), eruptionTargets_.size(), attack->radius, progress,
-                                           warningColor);
-        // 噴火の実行中は、火柱ごとの発生間隔を過ぎた数を順に処理します。
-        } else {
-            while (actionIndex_ < static_cast<std::int32_t>(eruptionTargets_.size()) && actionTimer_ <= 0.0f) {
-                SpawnNextMagmaPillar();
-                ++actionIndex_;
-                actionTimer_ += kEruptionInterval;
-            }
-        }
-        break;
-
-    case AttackKind::kLavaSpiral:
-        // 渦は BeginActive() から起動する。発動中はボスの水平移動を止める。
-        if (windup) {
-            ShowAttackTelegraphCircle(GetTranslate(), attack->maxRange, progress, warningColor);
-        // 渦の実行中は着弾判定をここで生成せず、術者の水平速度を止めます。
-        } else {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-        }
-        break;
-
-    case AttackKind::kFireColumn:
-        // 予兆の魔法陣は switch の後で UpdateFireColumnSigils() が更新する。
-        if (!windup) {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-            UpdateFireColumn(deltaTime);
-        }
-        break;
-
-    case AttackKind::kMagmaFlood:
-        // 溶岩流は BeginActive() から起動する。ここでは発動中のボスをその場に留める。
-        if (windup) {
-            ShowAttackTelegraphLine(GetTranslate(), lockedDirection_, attack->maxRange, attack->radius * 2.0f, progress,
-                                    warningColor);
-        // 溶岩流の実行中は、前進する溶岩とは別にボスの水平速度を止めます。
-        } else {
-            velocity.x = 0.0f;
-            velocity.z = 0.0f;
-        }
-        break;
-
-    default:
-        break;
+    // 発動中の技があれば、確定した照準で攻撃と速度を更新する。
+    if (auto* attackLogic = GetAttackLogic()) {
+        attackLogic->UpdateActive(deltaTime, velocity);
     }
 
-    if (windup) {
-        // 火柱は専用の魔法陣で発生地点を示すため、後続の共通の溜め粒子と警告通知は使わない。
-        if (currentAttack_ == AttackKind::kFireColumn) {
-            PrepareFireColumnTargets();
-            UpdateFireColumnSigils(deltaTime);
-        }
-
-        // 技の指定素材を優先し、未指定なら共通素材を使う。発動が近づくほど粒子の間隔を詰める。
-        if (effectTimer_ <= 0.0f && currentAttack_ != AttackKind::kFireColumn) {
-            const char* preset = attack->windupVfx.empty() ? kChargePreset : attack->windupVfx.c_str();
-            EmitDirectedPreset(preset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.55f, 0.0f},
-                               {-lockedDirection_.x * 0.18f, 1.0f, -lockedDirection_.z * 0.18f}, 0.82f + progress * 0.72f);
-            effectTimer_ += (std::max)(0.055f, 0.14f - progress * 0.075f);
-        }
-
-        // 残り時間が警告のしきい値に達したら、その攻撃の警告を一度だけ処理する。
-        if (!warningTriggered_ && attackTimer_ <= attack->warningLeadTime) {
-            // 火柱以外の技だけ、共通の警告を発生させます。
-            if (currentAttack_ != AttackKind::kFireColumn) {
-                TriggerAttackTelegraphCue({1.0f, 0.18f, 0.015f, 1.0f});
-            }
-
-            warningTriggered_ = true;
-        }
-
-        // このフレームの予兆と警告を更新し終えてから、攻撃を起動する。
-        if (attackTimer_ <= 0.0f) {
-            BeginActive();
-        }
-    } else if (attackTimer_ <= 0.0f) {
-        // 今フレーム分の発射や判定を処理した後で、硬直へ移る。
+    // 発動時間が尽きたら、今フレームの判定を終えてから硬直へ移る。
+    if (attackTimer_ <= 0.0f) {
         BeginRecovery();
+    }
+}
+
+void EnemyMagmaSlime::UpdateWindupEffectsAndTransition(const EnemyAttackDefinition& attack, float progress) {
+    // 技固有の予兆が済んでから、共通の溜め演出・警告・発動の順に処理する。
+    // 火柱は自身の魔法陣で警告するため、共通の溜め粒子と警告通知を省く。
+
+    // 技の指定素材を優先し、未指定なら共通素材を使う。発動が近づくほど粒子の間隔を詰める。
+    if (effectTimer_ <= 0.0f && currentAttack_ != AttackKind::kFireColumn) {
+        const char* preset = attack.windupVfx.empty() ? kChargePreset : attack.windupVfx.c_str();
+        EmitDirectedPreset(preset, GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 0.55f, 0.0f},
+                           {-lockedDirection_.x * 0.18f, 1.0f, -lockedDirection_.z * 0.18f}, 0.82f + progress * 0.72f);
+        effectTimer_ += (std::max)(0.055f, 0.14f - progress * 0.075f);
+    }
+
+    // 残り時間が警告のしきい値に達したら、その攻撃の警告を一度だけ処理する。
+    if (!warningTriggered_ && attackTimer_ <= attack.warningLeadTime) {
+        // 火柱以外の技だけ、共通の警告を発生させます。
+        if (currentAttack_ != AttackKind::kFireColumn) {
+            TriggerAttackTelegraphCue({1.0f, 0.18f, 0.015f, 1.0f});
+        }
+
+        warningTriggered_ = true;
+    }
+
+    // このフレームの予兆と警告を更新し終えてから、攻撃を起動する。
+    if (attackTimer_ <= 0.0f) {
+        BeginActive();
     }
 }
 
@@ -747,31 +639,17 @@ void EnemyMagmaSlime::BeginActive() {
     attackState_ = AttackState::kActive;
     attackStateDuration_ = (std::max)(0.16f, attack.activeDuration);
     attackTimer_ = attackStateDuration_;
-    actionTimer_ = 0.0f;
     effectTimer_ = 0.0f;
-    actionIndex_ = 0;
     HideAttackTelegraph();
 
-    // 溶岩突進では発動時に進路と突進終点を確定します。
-    if (currentAttack_ == AttackKind::kLavaRush) {
-        BeginRush();
-    // 火山プレスでは、指定地点へ向かう跳躍を始めます。
-    } else if (currentAttack_ == AttackKind::kVolcanicSlam) {
-        BeginVolcanicSlam();
-    // 渦は発動の境目に溶岩を起動し、以降は溶岩側の更新で進めます。
-    } else if (currentAttack_ == AttackKind::kLavaSpiral) {
-        BeginLavaSpiral();
-    // 火柱は予告で用意した位置の演出を実行状態にします。
-    } else if (currentAttack_ == AttackKind::kFireColumn) {
-        BeginFireColumn();
-    // 溶岩流は発動時の向きと位置を基準に展開します。
-    } else if (currentAttack_ == AttackKind::kMagmaFlood) {
-        BeginMagmaFlood();
+    // 技が確定している場合は、発動の最初にだけ生成・移動・連続発射の準備を行う。
+    if (auto* attackLogic = GetAttackLogic()) {
+        attackLogic->BeginActive();
     }
 }
 
 void EnemyMagmaSlime::BeginRecovery() {
-    // 技定義の硬直と再使用待ちを設定し、火柱の一時描画物を片付ける。
+    // 技定義の硬直と再使用待ちを設定し、技の発動終了を通知する。
     const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
     attackState_ = AttackState::kRecovery;
     attackStateDuration_ = (std::max)(0.10f, attack.recoveryDuration);
@@ -781,27 +659,43 @@ void EnemyMagmaSlime::BeginRecovery() {
     SetGrounded(true);
     HideAttackTelegraph();
 
-    for (auto& flame : fireColumnVisuals_)
-        flame.reset();
-    for (auto& sigil : fireColumnSigils_)
-        sigil.reset();
-    for (auto& link : fireColumnLinks_)
-        link.reset();
+    // 終了する技だけに、実行中に使った専用表示を解放する機会を渡す。
+    if (auto* attackLogic = GetAttackLogic()) {
+        attackLogic->BeginRecovery();
+    }
 }
 
 void EnemyMagmaSlime::FinishAttack() {
-    // 次の技へ前回の警告・着弾フラグを持ち越さないよう、攻撃状態を初期化する。
+    // 共通の時計と詠唱表示を解除し、次の技を選べる待機段階へ戻す。
     currentAttack_ = AttackKind::kNone;
     attackState_ = AttackState::kIdle;
     attackTimer_ = 0.0f;
-    actionTimer_ = 0.0f;
     effectTimer_ = 0.0f;
-    actionIndex_ = 0;
     warningTriggered_ = false;
-    attackDamageApplied_ = false;
-    rushImpactSpawned_ = false;
-    slamImpactSpawned_ = false;
     chantVisual_.reset();
+}
+
+MagmaAttack* EnemyMagmaSlime::GetAttackLogic() {
+    // 技のIDや選択順は本体で管理し、実行時に使う処理だけを対応づける。
+    switch (currentAttack_) {
+    case AttackKind::kNone:
+        return nullptr;
+    case AttackKind::kMagmaMortar:
+        return &attacks_->mortar;
+    case AttackKind::kLavaRush:
+        return &attacks_->rush;
+    case AttackKind::kVolcanicSlam:
+        return &attacks_->slam;
+    case AttackKind::kEruptionField:
+        return &attacks_->eruption;
+    case AttackKind::kLavaSpiral:
+        return &attacks_->spiral;
+    case AttackKind::kFireColumn:
+        return &attacks_->fireColumn;
+    case AttackKind::kMagmaFlood:
+        return &attacks_->flood;
+    }
+    return nullptr;
 }
 
 void EnemyMagmaSlime::PrepareAttackCycle() {
@@ -861,7 +755,7 @@ const EnemyAttackDefinition& EnemyMagmaSlime::GetCurrentAttackDefinition() const
 }
 
 std::unique_ptr<engine::Object3D> EnemyMagmaSlime::CreateMagmaVisual(const std::string& name, const std::string& model,
-                                                             std::int32_t materialType, const engine::Vector4& color,
+                                                             engine::MaterialType materialType, const engine::Vector4& color,
                                                              float emissive) const {
     // 一時演出は敵本体の衝突対象にせず、種類に応じてマグマ・炎・衝撃波の材質を設定する。
     // 3Dの共通資源が使えない場合は、表示専用の実体を生成しません。
@@ -891,8 +785,8 @@ std::unique_ptr<engine::Object3D> EnemyMagmaSlime::CreateMagmaVisual(const std::
     if (engine::MeshRenderer* renderer = visual->GetMeshRenderer()) {
         // 材質パラメーターを取得できた場合に、衝撃波・炎・溶岩ごとの波と強度を設定します。
         if (engine::MeshRenderer::WaterParamForGpu* parameter = renderer->GetWaterParamData()) {
-            const bool isShockwave = materialType == kShockwaveMaterialType;
-            const bool isFire = materialType == kFireMaterialType;
+            const bool isShockwave = materialType == engine::MaterialType::kShockwave;
+            const bool isFire = materialType == engine::MaterialType::kFire;
             // 通常の溶岩材質を基準にし、衝撃波と炎では波・模様・強度をまとめて選ぶ。
             float waveSpeed = 3.2f;
             float waveHeight = 0.42f;
@@ -1218,14 +1112,8 @@ void EnemyMagmaSlime::SyncCollisionRadius() {
 void EnemyMagmaSlime::ClearTransientVisuals() {
     // 敗北や技切替の後に設置物・火柱・詠唱陣が残らないよう、一時演出を消す。
     if (slamVisualPose_) *slamVisualPose_ = engine::Math::MakeIdentity4x4();
-    ClearRushFlameVisuals();
-
-    for (auto& flame : fireColumnVisuals_)
-        flame.reset();
-    for (auto& sigil : fireColumnSigils_)
-        sigil.reset();
-    for (auto& link : fireColumnLinks_)
-        link.reset();
+    attacks_->rush.ClearVisuals();
+    attacks_->fireColumn.ClearVisuals();
     chantVisual_.reset();
     magmaBlobs_.clear();
     magmaPools_.clear();

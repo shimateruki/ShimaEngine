@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/scene/gameplay/GamePlayScene.h"
 #include <numbers>
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.h"
@@ -110,7 +111,7 @@ bool GamePlayScene::BeginCrownMoviePreview(bool defeat) {
     player->SetColliderConfig(player_->GetColliderConfig());
     player->SetCollisionAttribute(0);
     player->SetCollisionMask(0);
-    player->SetMaterialType(25);
+    player->SetMaterialType(engine::MaterialType::kSlimeSoft);
     player->SetEnableLighting(true);
     player->SetIsControlActive(false);
     player->SetScale(player_->GetScale());

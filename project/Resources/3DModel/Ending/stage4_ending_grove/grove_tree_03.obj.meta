@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "656ad4f09b42ac3e89cb098e0053115c",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_grove/grove_tree_03.obj",
+  "version": 1
+}

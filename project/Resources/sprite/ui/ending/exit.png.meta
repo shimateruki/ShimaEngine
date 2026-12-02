@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "8e4ec1ef847fbbcc159e4494f5296fad",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/ending/exit.png",
+  "version": 1
+}

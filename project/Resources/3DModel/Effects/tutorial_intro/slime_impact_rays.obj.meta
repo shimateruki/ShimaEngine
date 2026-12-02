@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "7d5c460fcbe08d8ed2d10d812b595890",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/slime_impact_rays.obj",
+  "version": 1
+}

@@ -33,8 +33,10 @@ class ControlsGuideOverlay : public IEditable {
     /// <param name="spriteCommon">スプライト生成に使う描画基盤。</param>
     /// <param name="player">表示するコピー能力の参照元。</param>
     /// <param name="layoutPath">UI レイアウトの JSON パス。</param>
+    /// <param name="preparedLayout">先読み済みの配置。初期化の呼び出し中だけ参照し、nullptrの場合はファイルから読む。</param>
     void Initialize(engine::SpriteCommon* spriteCommon, Player* player,
-                    const std::string& layoutPath = "Resources/json/sprite/controlsGuide.json");
+                    const std::string& layoutPath = "Resources/json/sprite/controlsGuide.json",
+                    const nlohmann::json* preparedLayout = nullptr);
 
     /// ガイドが所有する Sprite と表示状態を片付ける。
     void Finalize();
@@ -120,8 +122,8 @@ class ControlsGuideOverlay : public IEditable {
     void DrawMovePreviewEditor();
     void CloseMovePreview();
 
-    // JSON 配置の Sprite を生成し、ページ・矢印・図鑑要素へ紐付けます。
-    void LoadLayout(const std::string& layoutPath);
+    // 先読み済み配置を優先し、ページ・矢印・図鑑要素の Sprite を生成する。
+    void LoadLayout(const std::string& layoutPath, const nlohmann::json* preparedLayout);
 
     /// JSON で生成した Sprite をページの表示要素へ紐付ける。
     void BindLayoutSprites();

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "1635a81b90edfc73b2a023c14249f151",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ending/firework_spark.png",
+  "version": 1
+}

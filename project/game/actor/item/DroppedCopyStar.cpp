@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/actor/item/DroppedCopyStar.h"
 #include <numbers>
 #include "Player.h"
@@ -26,7 +27,7 @@ void DroppedCopyStar::InitializeDrop(engine::Object3DCommon* common, const std::
     SetItemType("DroppedCopyStar");
     SetTranslate(start);
     SetScale({0.92f, 0.92f, 0.92f});
-    SetMaterialType(0);
+    SetMaterialType(engine::MaterialType::kStandard);
     SetTexture("");
     SetColor({1, 1, 1, 1});
     SetSelectedLighting(2);

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/player/Player.Internal.h"
 #include "game/actor/gimmick/movement/GimmickTrampoline.h"
@@ -88,7 +89,7 @@ void Player::Initialize(engine::Object3DCommon* common, engine::InputManager* in
         enemyMorphReleaseVisual_->SetClassName("Effect");
         enemyMorphReleaseVisual_->SetModel("Characters/slimeBody");
         enemyMorphReleaseVisual_->SetTexture("Resources/sprite/common/white.png");
-        enemyMorphReleaseVisual_->SetMaterialType(0);
+        enemyMorphReleaseVisual_->SetMaterialType(engine::MaterialType::kStandard);
         enemyMorphReleaseVisual_->SetEmissive(1.35f);
         enemyMorphReleaseVisual_->SetCollisionAttribute(0);
         enemyMorphReleaseVisual_->SetCollisionMask(0);
@@ -828,7 +829,7 @@ void Player::UpdateCopyAdornment() {
         copyAdornment_->SetColliderType(engine::ColliderType::kNone);
         copyAdornment_->SetCollisionAttribute(0);
         copyAdornment_->SetCollisionMask(0);
-        copyAdornment_->SetMaterialType(0);
+        copyAdornment_->SetMaterialType(engine::MaterialType::kStandard);
         copyAdornment_->SetEnableLighting(true);
     }
 

@@ -20,6 +20,11 @@ class GimmickGameplayVolume : public BaseGimmick {
     /// 進入・退出と再起動待ちを更新する。
     void Update(float deltaTime) override;
 
+#ifdef USE_IMGUI
+    // 現在の設定が復活地点を記録する範囲かを編集側へ返す。
+    bool IsCheckpoint() const;
+#endif
+
     /// 編集中の範囲表示を描画する。
     void Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource) override;
 

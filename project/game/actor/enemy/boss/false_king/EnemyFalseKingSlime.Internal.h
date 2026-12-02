@@ -118,12 +118,6 @@ inline constexpr const char* kDominionSigilModel = "Effects/false_king_dominion_
 inline constexpr std::int32_t kEncounterControlledActionMode = 1;
 
 
-inline constexpr std::int32_t kLaserMaterialType = 12;
-inline constexpr std::int32_t kShockwaveMaterialType = 14;
-inline constexpr std::int32_t kCrownMaterialType = 19;
-inline constexpr std::int32_t kGatePortalMaterialType = 22;
-inline constexpr std::int32_t kFireMaterialType = 11;
-
 inline constexpr float kDefaultAppearanceDuration = 1.45f;
 
 inline constexpr float kPi = std::numbers::pi_v<float>;

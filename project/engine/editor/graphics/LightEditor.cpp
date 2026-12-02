@@ -1,4 +1,5 @@
 ﻿#include "LightEditor.h"
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include <numbers>
 #include "imgui.h"
@@ -231,7 +232,7 @@ void LightEditor::Update() {
                 pointLightGizmos_[i] = std::make_unique<engine::Object3D>();
                 pointLightGizmos_[i]->Initialize(common_);
                 pointLightGizmos_[i]->SetModel("Primitives/sphere");
-                pointLightGizmos_[i]->SetMaterialType(0);
+                pointLightGizmos_[i]->SetMaterialType(engine::MaterialType::kStandard);
             }
         }
     }
@@ -272,7 +273,7 @@ void LightEditor::Update() {
                 spotLightGizmos_[i] = std::make_unique<engine::Object3D>();
                 spotLightGizmos_[i]->Initialize(common_);
                 spotLightGizmos_[i]->SetModel("Primitives/sphere");
-                spotLightGizmos_[i]->SetMaterialType(0);
+                spotLightGizmos_[i]->SetMaterialType(engine::MaterialType::kStandard);
             }
         }
     }

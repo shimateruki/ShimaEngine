@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "MaterialInstance.h"
 
@@ -63,7 +64,10 @@ void OverlayMaterial(const json& source, MaterialInstanceData& material) {
     if (source.contains("color"))
         ReadVector4(source["color"], material.color);
     ReadValue(source, "blendMode", material.blendMode);
-    ReadValue(source, "materialType", material.materialType);
+    // 子のJSONに材質番号があるときだけ、親から継承した材質を置き換える。
+    if (source.contains("materialType") && !source["materialType"].is_null()) {
+        material.materialType = static_cast<engine::MaterialType>(source["materialType"].get<std::int32_t>());
+    }
     ReadValue(source, "shaderMaterialId", material.shaderMaterialId);
     ReadValue(source, "metallic", material.metallic);
     ReadValue(source, "roughness", material.roughness);
@@ -286,7 +290,7 @@ bool MaterialInstanceAsset::LoadResolved(
         return false;
     // 予約済み番号との併用と未登録IDを拒否し、書かれた材質を描画側で解決できることを確認します。
     if (!material.shaderMaterialId.empty() &&
-        (material.materialType != 0 || !ShaderMaterialRegistry::Instance().Find(material.shaderMaterialId))) {
+        (material.materialType != engine::MaterialType::kStandard || !ShaderMaterialRegistry::Instance().Find(material.shaderMaterialId))) {
         SetError(errorMessage, "Shader Material IDが未登録か、材質番号と併用されています: " + material.shaderMaterialId);
         return false;
     }
@@ -322,7 +326,7 @@ bool MaterialInstanceAsset::Save(
     properties["displayName"] = material.displayName;
     properties["color"] = { material.color.x, material.color.y, material.color.z, material.color.w };
     properties["blendMode"] = material.blendMode;
-    properties["materialType"] = material.materialType;
+    properties["materialType"] = ToMaterialId(material.materialType);
     // 派生したShader Materialを使わない場合も空文字を保存して上書きする。
     properties["shaderMaterialId"] = material.shaderMaterialId;
     properties["metallic"] = material.metallic;

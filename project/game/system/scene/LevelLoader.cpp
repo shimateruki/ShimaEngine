@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "EditorPropertyRegistry.h"
 #include "game/system/scene/LevelLoader.h"
@@ -41,8 +42,6 @@
 using json = nlohmann::json;
 
 namespace {
-constexpr std::int32_t kSlimeSoftMaterialType = 25;
-constexpr std::int32_t kPrismCrystalMaterialType = 27;
 
 // 全配置物を生成した後で敵へシーン参照を結び、読み込み順に依存する参照を解決します。
 void ConfigureEnemyRuntimeReferencesInternal(BaseScene* scene) {
@@ -80,8 +79,8 @@ bool IsSlimeModelName(std::string modelName) {
 
 void ApplySlimeSoftMaterialIfStandard(engine::Object3D* object) {
     // エディターで明示した材質は尊重し、標準材質の時だけ柔らかい見た目へ変える。
-    if (object && object->GetMaterialType() == 0) {
-        object->SetMaterialType(kSlimeSoftMaterialType);
+    if (object && object->GetMaterialType() == engine::MaterialType::kStandard) {
+        object->SetMaterialType(engine::MaterialType::kSlimeSoft);
     }
 }
 
@@ -111,8 +110,8 @@ void ApplySlimeMaterialDefault(engine::Object3D* object) {
 
     // プリズム種で標準材質か軟質材質のときは、専用の結晶材質を使います。
     if (enemyType == "PrismSlime" &&
-        (object->GetMaterialType() == 0 || object->GetMaterialType() == kSlimeSoftMaterialType)) {
-        object->SetMaterialType(kPrismCrystalMaterialType);
+        (object->GetMaterialType() == engine::MaterialType::kStandard || object->GetMaterialType() == engine::MaterialType::kSlimeSoft)) {
+        object->SetMaterialType(engine::MaterialType::kPrismCrystal);
         return;
     }
 
@@ -963,7 +962,7 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
     if (objData.contains("blendMode"))
         targetObject->SetBlendMode(static_cast<BlendMode>(objData["blendMode"].get<std::int32_t>()));
     if (objData.contains("materialType"))
-        targetObject->SetMaterialType(objData["materialType"].get<std::int32_t>());
+        targetObject->SetMaterialType(static_cast<engine::MaterialType>(objData["materialType"].get<std::int32_t>()));
     if (objData.contains("meshDrawIndex"))
         targetObject->SetMeshDrawIndex(objData["meshDrawIndex"].get<std::int32_t>());
 
@@ -986,9 +985,9 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
     if (objData.contains("texturePath"))
         targetObject->SetTexture(objData["texturePath"].get<std::string>());
     // 標準材質のスライム種かスライム用のモデルに軟質材質を割り当てます。
-    if (targetObject->GetMaterialType() == 0 &&
+    if (targetObject->GetMaterialType() == engine::MaterialType::kStandard &&
         (IsSlimeEnemyType(targetObject->GetEnemyType()) || IsSlimeModelName(loadedModelName))) {
-        targetObject->SetMaterialType(kSlimeSoftMaterialType);
+        targetObject->SetMaterialType(engine::MaterialType::kSlimeSoft);
     }
 
     // タイリングに2成分以上ある場合はUVの横方向と縦方向の倍率を読みます。

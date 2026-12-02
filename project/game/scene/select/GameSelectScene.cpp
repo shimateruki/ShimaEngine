@@ -347,6 +347,13 @@ void GameSelectScene::Finalize() {
     lockOnSystem_.reset();
 }
 
+bool GameSelectScene::WantsMouseLook() const {
+    // ステージ選択は移動できる3Dシーン。ポーズとゲートでカメラを預ける間は視点入力を受け付けない。
+    return player_ && !player_->IsCinematicLocked() && !gateEntryCinematicActive_ &&
+        !gateReturnPresentationActive_ && unlockingStageIndex_ < 0 &&
+        !(pauseMenuOverlay_ && pauseMenuOverlay_->IsActive());
+}
+
 void GameSelectScene::Update(float deltaTime) {
     // 編集モードへ戻ったらゲート演出の対象と遷移予約を破棄し、帯表示を片付ける。
     if (gateEntryCinematicActive_ && !SceneManager::GetInstance()->IsPlaying()) {

@@ -5,8 +5,11 @@
 
 #include "game/ui/SettingsMenuOverlay.h"
 #include "game/system/scene/SceneGameplayAccess.h"
+#include "game/system/progress/GameDataManager.h"
+#include "game/system/rules/GameRule.h"
 #ifdef USE_IMGUI
 #include "engine/editor/help/ClassDiagramCommand.h"
+#include "game/editor/CharacterStatusEditor.h"
 
 using namespace gameEditorControllerImplementation;
 
@@ -111,8 +114,21 @@ void GameEditorController::StopPlay() {
 		playModeChangeTracker_->CaptureRuntimeChanges();
 	}
 
+    auto* inspectedScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    const bool keepSceneInspector = inspectedScene && EditorManager::GetInstance()->GetSelectedObject() == inspectedScene;
+
 	// 同じシーンなら開始前のメモリ状態へ戻す。別シーンへ遷移して元の状態を適用できないときは後続の再読込へ進む。
 	const bool restored = playModeSnapshot_ && playModeSnapshot_->Restore();
+
+    // 復元で旧値へ戻った敵に、Play中にゲーム設定で確定した種類共通の編集を戻す。
+    // 再ロード時は生成処理が最新値を読むため、予約だけ解除する。
+    characterStatusEditor::FinishEnemyListPlayEdits(restored && sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr);
+
+    // Stop 後の通常 Play にチェックポイントの復活予約や旗の取得判定を残さない。
+    GameDataManager::GetInstance()->ConsumeStageCheckpointRespawn();
+    if (auto* rules = GetSceneGameRule(sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr)) {
+        rules->ResetCheckpointState();
+    }
 	simulationPaused_ = false;
 	*activePlayState_ = false;
 
@@ -125,6 +141,9 @@ void GameEditorController::StopPlay() {
 	// 消去後のメッシュエフェクトを再生成し、編集画面へ張り付いたように残ります。
 	ClearPlayTransitionEffects();
 	ClearSceneBoundEditorState();
+
+    // 同じシーンへ戻れた場合だけ、開いていたゲーム設定をそのまま使えるようにする。
+    if (restored && keepSceneInspector) EditorManager::GetInstance()->SetSelectedObject(inspectedScene);
 
 	// 差分追跡が有効なら、編集状態を復元できたかを通知します。
 	if (playModeChangeTracker_) {
@@ -715,7 +734,11 @@ void GameEditorController::StartPlay(SceneManager* sceneManager, bool& isPlaying
 		playModeChangeTracker_->CaptureBaseline();
 	}
 
+    auto* inspectedScene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    const bool keepSceneInspector = inspectedScene && EditorManager::GetInstance()->GetSelectedObject() == inspectedScene;
 	ClearSceneBoundEditorState();
+    // Play開始でも同じシーンのゲーム設定を保持し、画面を見ながら調整を続けられるようにする。
+    if (keepSceneInspector) EditorManager::GetInstance()->SetSelectedObject(inspectedScene);
 	playOriginSceneName_ = sceneManager ? sceneManager->GetCurrentSceneName() : currentSceneName;
 	playOriginSceneGeneration_ = sceneManager ? sceneManager->GetSceneGeneration() : 0;
 	playOriginSceneLoadContext_ = sceneManager ? sceneManager->GetActiveSceneLoadContext() : SceneLoadContext{};
@@ -1273,6 +1296,11 @@ void GameEditorController::ExportCapturedHudPortraits() {
 	if (debugEditor_ && debugEditor_->GetProjectWindow()) {
 		debugEditor_->GetProjectWindow()->ExportCapturedHudPortraits();
 	}
+}
+
+void GameEditorController::DrawScreenPreview() {
+    if (ghostDirector_ && EditorManager::GetInstance()->GetSelectedObject() == ghostDirector_.get())
+        ghostDirector_->DrawScreenPreview();
 }
 
 void GameEditorController::DrawScenePreview(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource) {

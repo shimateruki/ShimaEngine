@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "b21b95723ef4e88629f216197bbafcaf",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/tutorial_recording/studio_tile_gray.obj",
+  "version": 1
+}

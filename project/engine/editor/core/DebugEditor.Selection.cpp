@@ -308,7 +308,7 @@ bool DebugEditor::RaycastSceneSurface(const engine::Ray& ray, engine::RayResult&
             if (origins[axis] < mins[axis] || origins[axis] > maxs[axis])
                 startsInside = false;
             // 面とほぼ平行な軸では、始点がその軸の範囲内かだけ確認する。
-            if (std::abs(directions[axis]) < 1e-6f) {
+            if (std::abs(directions[axis]) < 0.000001f) {
                 // 平行に近く、始点がその軸の範囲外なら、この線分は箱の内側へ入れない。
                 if (origins[axis] < mins[axis] || origins[axis] > maxs[axis])
                     intersects = false;

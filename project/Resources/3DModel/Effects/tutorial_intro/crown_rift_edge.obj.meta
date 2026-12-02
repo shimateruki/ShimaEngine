@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "0e207f36b689cc0470a8ad09c1fa7350",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Effects/tutorial_intro/crown_rift_edge.obj",
+  "version": 1
+}

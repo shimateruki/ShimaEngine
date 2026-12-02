@@ -69,11 +69,36 @@ class CheckpointRule {
         checkpointPresentationTimer_ = 0.0f;
         checkpointParticleTimer_ = 0.0f;
         checkpointAmbientRingTimer_ = 0.0f;
+#ifdef USE_IMGUI
+        captureNextDebugFrame_ = false;
+        capturingDebugContacts_ = false;
+        ignoredDebugContacts_.clear();
+        observedDebugContacts_.clear();
+#endif
     }
 
     void Activate(Player* player, engine::Object3D* checkpoint);
     void Restore(const std::string& checkpointObjectName);
     void Update(float deltaTime);
+
+#ifdef USE_IMGUI
+    // 次の衝突走査だけを開始時点として採取する。
+    void BeginDebugStart() {
+        ignoredDebugContacts_.clear();
+        observedDebugContacts_.clear();
+        captureNextDebugFrame_ = true;
+    }
+
+    // いったん離れるまでは、初期位置で触れた旗・範囲の両方を保留する。
+    void ObserveDebugContact(const engine::Object3D& checkpoint) {
+        if (capturingDebugContacts_) ignoredDebugContacts_.insert(&checkpoint);
+        if (IsDebugContactIgnored(checkpoint)) observedDebugContacts_.insert(&checkpoint);
+    }
+
+    bool IsDebugContactIgnored(const engine::Object3D& checkpoint) const {
+        return ignoredDebugContacts_.contains(&checkpoint);
+    }
+#endif
 
   private:
     BaseScene* scene_ = nullptr;
@@ -97,6 +122,13 @@ class CheckpointRule {
     float checkpointPresentationTimer_ = 0.0f;
     float checkpointParticleTimer_ = 0.0f;
     float checkpointAmbientRingTimer_ = 0.0f;
+#ifdef USE_IMGUI
+    bool captureNextDebugFrame_ = false;
+    bool capturingDebugContacts_ = false;
+    // アドレスは接触元の照合にだけ使い、参照先を読み取らない。
+    std::unordered_set<const engine::Object3D*> ignoredDebugContacts_;
+    std::unordered_set<const engine::Object3D*> observedDebugContacts_;
+#endif
 };
 
 
@@ -145,6 +177,8 @@ void GameRule::OnPlayerContact(const PlayerHitEvent& event) {
     if (editorOnly_ || !whoHit || !objectHit || whoHit->IsEditorInternal() || objectHit->IsEditorInternal())
         return;
 
+    // この通知から起動する演出だけが接触の両者を引き継ぐ。次のフレームには残さない。
+    const BaseScene::ContactScope contact(scene_, whoHit, objectHit);
     EventType type = objectHit->GetEventType();
 
     switch (type) {
@@ -409,6 +443,10 @@ void GameRule::Update(float deltaTime) {
     }
 }
 
+engine::Vector3 GetCheckpointFlagRespawnPosition(const engine::Object3D& flag) {
+    return flag.GetWorldPosition() + engine::Vector3{0.0f, 0.35f, 0.0f};
+}
+
 // 触れた旗を復帰地点にし、実プレイの初回取得で残機とHPを補充する。
 // 取得後のモデル切替と発光演出もここで開始します。
 void CheckpointRule::Activate(Player* player, engine::Object3D* checkpoint) {
@@ -416,6 +454,12 @@ void CheckpointRule::Activate(Player* player, engine::Object3D* checkpoint) {
     if (!player || !checkpoint) {
         return;
     }
+
+#ifdef USE_IMGUI
+    // デバッグ開始位置に重なる旗で、選択した復帰地点や残機を上書きしない。
+    ObserveDebugContact(*checkpoint);
+    if (IsDebugContactIgnored(*checkpoint)) return;
+#endif
 
     // 同じ旗を続けて踏んだ場合は、復帰の設定や取得演出を繰り返さない。
     if (activeCheckpoint_ == checkpoint) {
@@ -425,7 +469,7 @@ void CheckpointRule::Activate(Player* player, engine::Object3D* checkpoint) {
     // 別の旗へ切り替えると復帰地点を更新します。報酬は、未取得の旗を初めて有効化した実プレイヤーだけに与えます。
     const bool firstActivation = checkpoint->GetModelName() == kCheckpointLoweredModel &&
         rewardedCheckpoints_.insert(CheckpointKey(*checkpoint)).second;
-    player->ActivateCheckpoint(checkpoint->GetWorldPosition() + engine::Vector3{0.0f, 0.35f, 0.0f}, checkpoint->GetName());
+    player->ActivateCheckpoint(GetCheckpointFlagRespawnPosition(*checkpoint), checkpoint->GetName());
 
     // 実プレイでその旗を初めて取得した場合だけ、残機を加算してHPを全回復する。
     if (firstActivation && !player->IsEditorInternal()) {
@@ -459,6 +503,24 @@ void GameRule::RestoreCheckpointPresentation(const std::string& checkpointObject
     if (checkpointRule_)
         checkpointRule_->Restore(checkpointObjectName);
 }
+
+#ifdef USE_IMGUI
+void GameRule::ResetCheckpointState() {
+    if (checkpointRule_) checkpointRule_->Initialize(scene_);
+}
+
+void GameRule::BeginDebugCheckpointStart() {
+    if (checkpointRule_) checkpointRule_->BeginDebugStart();
+}
+
+void GameRule::ObserveDebugCheckpointContact(const engine::Object3D& checkpoint) {
+    if (checkpointRule_) checkpointRule_->ObserveDebugContact(checkpoint);
+}
+
+bool GameRule::IsDebugCheckpointContactIgnored(const engine::Object3D& checkpoint) const {
+    return checkpointRule_ && checkpointRule_->IsDebugContactIgnored(checkpoint);
+}
+#endif
 
 // セーブ済みの旗をSceneから探し、取得済みモデルと待機アニメーションへ復元します。
 void CheckpointRule::Restore(const std::string& checkpointObjectName) {
@@ -499,6 +561,16 @@ void CheckpointRule::Restore(const std::string& checkpointObjectName) {
 }
 
 void CheckpointRule::Update(float deltaTime) {
+#ifdef USE_IMGUI
+    // GamePlayScene の衝突走査はこの更新の後。前の走査から消えた接触だけ保留を解除する。
+    std::erase_if(ignoredDebugContacts_, [this](const engine::Object3D* checkpoint) {
+        return !observedDebugContacts_.contains(checkpoint);
+    });
+    observedDebugContacts_.clear();
+    capturingDebugContacts_ = captureNextDebugFrame_;
+    captureNextDebugFrame_ = false;
+#endif
+
     // 未到達の旗も案内として光らせます。有限寿命の演出を間隔を空けて再生します。
     checkpointParticleTimer_ -= deltaTime;
     checkpointAmbientRingTimer_ -= deltaTime;

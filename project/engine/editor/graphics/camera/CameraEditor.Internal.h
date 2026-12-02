@@ -48,12 +48,6 @@ namespace cameraEditorImplementation {
     // 編集カメラの回転から前方向を求める。
     engine::Vector3 CalculateEditorForward(const engine::Vector3& rotation);
 
-    // 二つのベクトルに垂直な外積ベクトルを返す。
-    engine::Vector3 Cross(const engine::Vector3& a, const engine::Vector3& b);
-
-    // ベクトルの長さを返す。
-    float Length(const engine::Vector3& v);
-
     // 長さがほぼゼロなら fallback を返す。ゼロ除算でカメラの向きを壊さないための補助。
     engine::Vector3 NormalizeSafe(const engine::Vector3& v, const engine::Vector3& fallback);
 

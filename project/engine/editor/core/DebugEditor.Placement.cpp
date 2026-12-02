@@ -1,4 +1,5 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "DebugEditor.h"
 #include <numbers>
@@ -234,7 +235,7 @@ void DebugEditor::SetPreviewObject(std::unique_ptr<engine::Object3D> obj, const 
     if (!previewObject_) {
         previewObjectOriginalColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
         previewObjectOriginalBlendMode_ = BlendMode::kNormal;
-        previewObjectOriginalMaterialType_ = 0;
+        previewObjectOriginalMaterialType_ = engine::MaterialType::kStandard;
         previewObjectOriginalSelectedLighting_ = 2;
         previewObjectOriginalEnableLighting_ = 1;
         previewObjectOriginalEmissive_ = 1.0f;
@@ -875,7 +876,7 @@ void DebugEditor::ApplyBrushPreviewVisual(engine::Object3D* object) {
         return;
 
     // クラスとモデルは元のまま保つ。面合わせに必要なDecal判定も維持する。
-    object->SetMaterialType(0);
+    object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetBlendMode(BlendMode::kNormal);
     engine::Vector4 color = object->GetColor();
     object->SetColor({ color.x, color.y, color.z, 0.45f });
@@ -920,7 +921,7 @@ void DebugEditor::ApplyPreviewVisual(engine::Object3D* object) {
         previewVisualStates_[object] = state;
     }
 
-    object->SetMaterialType(0);
+    object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetBlendMode(BlendMode::kNormal);
     object->SetEmissive(1.25f);
     object->SetColor({ 0.45f, 1.0f, 0.68f, 0.46f });

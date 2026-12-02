@@ -129,10 +129,10 @@ void MeshRenderer::SetColor(const engine::Vector4& color) {
         materialData_->color = engine::colorSpace::AuthoringToWorking(materialColor_);
 }
 
-void MeshRenderer::SetMaterialType(int32_t type) {
+void MeshRenderer::SetMaterialType(engine::MaterialType type) {
     // 材質定数が準備できている場合だけ、描画方式の選択を反映する。
     if (materialData_)
-        materialData_->materialType = type;
+        materialData_->materialType = ToMaterialId(type);
 }
 
 void MeshRenderer::SetIntensity(float intensity) {
@@ -145,8 +145,8 @@ engine::Vector4 MeshRenderer::GetColor() const {
     return materialColor_;
 }
 
-int32_t MeshRenderer::GetMaterialType() const {
-    return materialData_ ? materialData_->materialType : 0;
+engine::MaterialType MeshRenderer::GetMaterialType() const {
+    return materialData_ ? static_cast<engine::MaterialType>(materialData_->materialType) : engine::MaterialType::kStandard;
 }
 
 void MeshRenderer::SetMetallic(float metallic) {

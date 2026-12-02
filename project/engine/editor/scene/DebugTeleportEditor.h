@@ -21,11 +21,20 @@ public:
         float yawRadians = 0.0f; // 移動後の水平向き。
     };
 
+    struct Checkpoint {
+        std::string id; // 再描画後も選択を引き継ぐ配置の識別子。
+        Point start;
+        bool isVolume = false;
+    };
+
     struct Binding {
         std::string (*sceneKey)(const BaseScene&) = nullptr;
         std::vector<Point> (*defaults)(BaseScene&) = nullptr;
         std::optional<Point> (*playerPoint)(BaseScene&) = nullptr;
         bool (*request)(BaseScene&, const Point&) = nullptr;
+        std::vector<Checkpoint> (*checkpoints)(BaseScene&) = nullptr;
+        bool (*moveToCheckpoint)(BaseScene&, const std::string& id) = nullptr;
+        std::optional<Point> (*currentRespawn)(BaseScene&) = nullptr;
     };
 
     static DebugTeleportEditor& GetInstance();
@@ -33,6 +42,8 @@ public:
     void Initialize(SceneManager* scenes, DebugEditor* editor);
     void Finalize();
     void DrawImGui() override;
+    // 停止中の Game View に表示する、現在選択中の復活位置（ワールド座標）。
+    std::optional<engine::Vector3> GetSelectedCheckpointPosition() const;
     std::string GetName() override { return "デバッグ移動エディター"; }
 
 private:
@@ -45,6 +56,12 @@ private:
     std::unordered_map<std::string, std::vector<Point>> pointsByScene_;
     std::string activeKey_;
     std::string status_;
+    std::vector<Checkpoint> checkpoints_;
+    std::string selectedCheckpointId_;
+    BaseScene* checkpointScene_ = nullptr; // 一覧を取得したシーン。参照の一致確認にだけ使う。
+    int lastDrawFrame_ = -2; // 閉じた Inspector を開き直したときの一覧更新に使う。
+
+    void DrawCheckpoints(BaseScene& scene, bool refresh);
 };
 
 #endif

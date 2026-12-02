@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "e1db06c1deaee039d5825632d4f657f2",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/landing_ripple.dds",
+  "version": 1
+}

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "MeshRenderer.h"
 #include "DirectXCommon.h"
@@ -118,7 +119,7 @@ void MeshRenderer::Initialize(engine::Object3DCommon* common) {
     materialData_->uvTransform = engine::Math::MakeIdentity4x4();
     materialData_->selectedLighting = 2;
     materialData_->shininess = 20.0f;
-    materialData_->materialType = 0;
+    materialData_->materialType = ToMaterialId(engine::MaterialType::kStandard);
     materialData_->roughness = 0.5f; // 程よくザラザラ（光沢が広がる）
     materialData_->metallic = 0.0f;  // 非金属（景色を反射しない）
     materialData_->enableNormalMap = 0;
@@ -336,7 +337,7 @@ void MeshRenderer::Update() {
     // 材質データがある場合は、作業色空間へ変換した色を定数に渡す。
     if (materialData_) {
         // 草木の材質番号30・31は別の経路で実時間を進めるため、ここでは固定刻みの値で上書きしない。
-        if (materialData_->materialType != 30 && materialData_->materialType != 31) {
+        if (GetMaterialType() != engine::MaterialType::kAnimatedGrass && GetMaterialType() != engine::MaterialType::kAnimatedFoliage) {
             materialData_->time = time_;
         }
 
@@ -348,7 +349,7 @@ void MeshRenderer::Update() {
     // 液面・特殊材質用の定数がある場合は、アニメーションと太陽光の値を更新する。
     if (waterParamData_) {
         // 材質番号8の水以外は、共用する定数の時刻と UV を従来どおり1/60秒刻みで進める。
-        if (!materialData_ || materialData_->materialType != 8) {
+        if (!materialData_ || GetMaterialType() != engine::MaterialType::kWater) {
             waterParamData_->time = time_;
             waterParamData_->uvOffsetX += waterParamData_->flowSpeedX * (1.0f / 60.0f);
             waterParamData_->uvOffsetY += waterParamData_->flowSpeedY * (1.0f / 60.0f);
@@ -421,7 +422,7 @@ void MeshRenderer::UpdateCameraVisibility(engine::Camera* camera) {
                 engine::Math::Length(boxCenter - (eye + direction * t)) <= boxRadius + radius;
         }
         // 専用バリアは代理メッシュで描画するため、元モデルの境界では候補を棄却しない。
-        if (GetMaterialType() == 22) intersects = true;
+        if (GetMaterialType() == engine::MaterialType::kGatePortal) intersects = true;
         visibilitySerial_ = frame.serial;
         const auto& settings = camera->GetVisibilitySettings();
         const float duration = intersects ? settings.fadeIn : settings.fadeOut;

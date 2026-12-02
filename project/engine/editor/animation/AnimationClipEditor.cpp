@@ -702,11 +702,7 @@ void AnimationClipEditor::ApplyTimelinePose() {
         : TryGetInterpolatedBodyKey(currentTime_, bodyPose);
     // 本体姿勢が得られたときは基準姿勢へ変形を重ね、得られなければ基準姿勢へ戻す。
     if (hasBodyPose) {
-        previewObject_->SetTranslate({
-            previewOrigin_.x + bodyPose.translate.x,
-            previewOrigin_.y + bodyPose.translate.y,
-            previewOrigin_.z + bodyPose.translate.z
-        });
+        previewObject_->SetTranslate(previewOrigin_ + bodyPose.translate);
         previewObject_->SetRotation(sourceRotation_ + bodyPose.rotate);
         previewObject_->SetScale({
             previewScale_.x * bodyPose.scale.x,
@@ -1435,11 +1431,7 @@ void AnimationClipEditor::DrawBodyGizmo() {
         &worldScale.x);
 
     // ワールド位置からプレビュー原点を引き、大きさも基準Scaleに対する倍率へ戻す。
-    bodyTranslateUi_ = {
-        worldTranslate.x - previewOrigin_.x,
-        worldTranslate.y - previewOrigin_.y,
-        worldTranslate.z - previewOrigin_.z
-    };
+    bodyTranslateUi_ = worldTranslate - previewOrigin_;
 
     bodyRotateDegUi_ = worldRotateDeg;
     bodyScaleUi_ = {

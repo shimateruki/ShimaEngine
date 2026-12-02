@@ -1,4 +1,6 @@
 #define NOMINMAX
+#include "engine/graphics/3d/material/MaterialType.h"
+#include "engine/graphics/3d/material/MaterialRenderPolicy.h"
 #include <cstdint>
 #include "AssetThumbnailRenderer.h"
 #include "engine/editor/assets/PortraitExportRegistry.h"
@@ -951,7 +953,7 @@ void AssetThumbnailRenderer::CapturePendingThumbnails() {
             // 表示物の境界を一つ以上取得できた場合に、全体の中心と寸法を記録します。
             if (hasBounds) {
                 data.previewCenter = {(low.x+high.x)*.5f,(low.y+high.y)*.5f,(low.z+high.z)*.5f};
-                data.previewExtent = {high.x-low.x,high.y-low.y,high.z-low.z};
+                data.previewExtent = high - low;
             }
 
             data.contentDirty = false;
@@ -997,9 +999,9 @@ void AssetThumbnailRenderer::CapturePendingThumbnails() {
             data.previewObject->UpdateWorldMatrix();
 
             for (const auto& node : data.previewObjects) {
-                const std::int32_t material = node->GetMaterialType();
+                const bool specialMaterial = materialRenderPolicy::IsSpecial(node->GetMaterialType());
                 // 通常の材質番号だけ標準の描画へ渡し、特殊材質は次の深度参照パスへ回します。
-                if (material < 8 || (material > 22 && material != 26))
+                if (!specialMaterial)
                     node->Draw(pbrPreviewPointLightsResource_.Get(), pbrPreviewSpotLightsResource_.Get());
             }
 
@@ -1017,9 +1019,9 @@ void AssetThumbnailRenderer::CapturePendingThumbnails() {
             const uint32_t neutralColor = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.dds");
 
             for (const auto& node : data.previewObjects) {
-                const std::int32_t material = node->GetMaterialType();
+                const bool specialMaterial = materialRenderPolicy::IsSpecial(node->GetMaterialType());
                 // 深度を必要とする材質番号だけを、撮影カメラと読み取り専用深度で描画します。
-                if ((material >= 8 && material <= 22) || material == 26)
+                if (specialMaterial)
                     node->DrawSpecialMaterialForCamera(&studioCamera_,studioDepthSrv_,neutralColor);
             }
 
@@ -1086,7 +1088,7 @@ void AssetThumbnailRenderer::CapturePendingThumbnails() {
             }
 
             data.previewObject->SetEulerX(-0.2f);
-            data.previewObject->SetMaterialType(0);
+            data.previewObject->SetMaterialType(engine::MaterialType::kStandard);
             data.previewObject->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
             data.previewObject->SetEmissive(1.0f);
             data.previewObject->SetRoughness(1.0f);

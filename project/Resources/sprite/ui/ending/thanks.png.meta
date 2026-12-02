@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "b9d5ff17915f21e004895c2b262513d2",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/ending/thanks.png",
+  "version": 1
+}

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "e5e43c9f0b8be20dafb1ddd7cd1cfbf5",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/result_false_king_crown.dds",
+  "version": 1
+}

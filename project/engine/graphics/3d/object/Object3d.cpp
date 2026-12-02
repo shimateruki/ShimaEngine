@@ -124,13 +124,13 @@ void Object3D::Initialize(engine::Object3DCommon* common) {
 // 草木の風と水面の流れは描画回数に依存させず、実際に進んだ秒数を個別の材質時計へ渡す。
 void Object3D::Update(float deltaTime) {
     // 風揺れ用材質30・31の場合に、正で有限な実経過秒を専用の時計へ渡す。
-    if (meshRenderer_ && (GetMaterialType() == 30 || GetMaterialType() == 31)
+    if (meshRenderer_ && (GetMaterialType() == engine::MaterialType::kAnimatedGrass || GetMaterialType() == engine::MaterialType::kAnimatedFoliage)
         && std::isfinite(deltaTime) && deltaTime > 0.0f) {
         meshRenderer_->AdvanceMaterialTime(deltaTime);
     }
 
     // 水材質8の場合は、時計と UV の流れを進める専用関数へ経過秒を渡す。
-    if (meshRenderer_ && GetMaterialType() == 8) {
+    if (meshRenderer_ && GetMaterialType() == engine::MaterialType::kWater) {
         meshRenderer_->AdvanceWaterAnimation(deltaTime);
     }
 
@@ -515,7 +515,7 @@ void Object3D::SetModel(engine::Model* model) {
         if (model && collider_) {
             engine::ColliderConfig config = collider_->GetConfig();
             engine::Vector3 fullSize = model->GetSize();
-            config.size = { fullSize.x / 2.0f, fullSize.y / 2.0f, fullSize.z / 2.0f };
+            config.size = fullSize / 2.0f;
 
             config.center = model->GetCenter();
             collider_->SetConfig(config);
@@ -544,7 +544,7 @@ void Object3D::SetModel(const std::string& modelName) {
         if (model && collider_) {
             engine::ColliderConfig config = collider_->GetConfig();
             engine::Vector3 fullSize = model->GetSize();
-            config.size = { fullSize.x / 2.0f, fullSize.y / 2.0f, fullSize.z / 2.0f };
+            config.size = fullSize / 2.0f;
 
             config.center = model->GetCenter();
             collider_->SetConfig(config);
@@ -755,13 +755,13 @@ void Object3D::SetMaterialTime(float time) {
     if (meshRenderer_) meshRenderer_->SetMaterialTime(time);
 }
 
-void Object3D::SetMaterialType(int32_t type) {
+void Object3D::SetMaterialType(engine::MaterialType type) {
     // 特殊材質の種類を描画側の設定へ渡す。
     // レンダラーがある場合だけ、新しい材質タイプを適用する。
     if (meshRenderer_) {
         meshRenderer_->SetMaterialType(type);
         // 従来の材質番号を有効にする場合は、同じObjectに追加シェーダー材質が残らないようIDを解除します。
-        if (type != 0)
+        if (type != engine::MaterialType::kStandard)
             meshRenderer_->SetShaderMaterialId({});
     }
 }
@@ -769,7 +769,7 @@ void Object3D::SetMaterialType(int32_t type) {
 // 通常パスへ追加するシェーダーIDなので、旧番号の特殊材質を使っている間は受け付けない。
 void Object3D::SetShaderMaterialId(const std::string& id) {
     // 描画先があり、通常材質の番号0を使う場合だけ、追加シェーダーの参照を変更できる。
-    if (meshRenderer_ && GetMaterialType() == 0)
+    if (meshRenderer_ && GetMaterialType() == engine::MaterialType::kStandard)
         meshRenderer_->SetShaderMaterialId(id);
 }
 
@@ -782,9 +782,9 @@ void Object3D::SetShininess(float shininess) {
     if (meshRenderer_) meshRenderer_->SetShininess(shininess);
 }
 
-int32_t Object3D::GetMaterialType() const {
+engine::MaterialType Object3D::GetMaterialType() const {
     // 材質未設定なら標準材質の番号0を返す。
-    return meshRenderer_ ? meshRenderer_->GetMaterialType() : 0;
+    return meshRenderer_ ? meshRenderer_->GetMaterialType() : engine::MaterialType::kStandard;
 }
 
 void Object3D::SetSelectedLighting(int32_t type) {

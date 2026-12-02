@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "8640485946b1bb8db372533451daca12",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/rewards_champagne_frame.dds",
+  "version": 1
+}

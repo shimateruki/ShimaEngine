@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "05a2cf8cd98c5684afad5efefa0fd8ea",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_coastal_terrace/CoastalTerrace_Outcrop_03.obj",
+  "version": 1
+}

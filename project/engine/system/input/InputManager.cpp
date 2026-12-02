@@ -1,5 +1,8 @@
 #include <cstdint>
 #include "InputManager.h"
+#ifndef USE_IMGUI
+#include "WinApp.h"
+#endif
 #include <cassert>
 #include "math.h"
 #include <algorithm>
@@ -537,7 +540,12 @@ bool engine::InputManager::IsMouseButtonTriggered(std::int32_t button) const {
 
 // マウスの移動量を取得
 engine::Vector2 engine::InputManager::GetMouseMoveDelta() const {
-    // DIMOUSESTATE構造体から相対移動量を取得する
+#ifndef USE_IMGUI
+    // ポインター操作中や捕捉直後は、マウスの相対移動だけをカメラや操作練習に渡さない。
+    if (!WinApp::AllowsMouseLook()) {
+        return {};
+    }
+#endif
     return { (float)mouseState_.lX, (float)mouseState_.lY };
 }
 

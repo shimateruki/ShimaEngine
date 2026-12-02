@@ -66,12 +66,14 @@ void CameraEditor::DrawImGui() {
         // 遮蔽物設定を開いたときだけ、円の寸法・透過・カメラの衝突と復帰の値を表示する。
         if (ImGui::TreeNode("遮蔽物とカメラの視界確保")) {
             auto& v = settings_.visibility;
-            ImGui::Checkbox("プレイヤー周辺の遮蔽物を透過", &v.enabled);
-            ImGui::TextUnformatted("隠れた自機の補助色 / 不透明度");
+            ImGui::Checkbox("遮蔽時の視界補助", &v.enabled);
+            ImGui::TextUnformatted("隠れた自機のシルエット色 / 不透明度");
             ImGui::SetNextItemWidth(-1.0f);
-            ImGui::ColorEdit4("##隠れた自機の補助色 / 不透明度", v.silhouetteColor.data());
+            ImGui::ColorEdit4("##隠れた自機のシルエット色 / 不透明度", v.silhouetteColor.data());
             ImGui::TextWrapped("補助表示を消す場合は色のAを0にします。");
-            ImGui::TextUnformatted("透過円の半径");
+            // 誘導視点の一般地形は間引かないため、自由視点用の透過円設定だけ無効表示にする。
+            ImGui::BeginDisabled(settings_.gameplayStyle == engine::Camera::GameplayStyle::kGuided);
+            ImGui::TextUnformatted("自由視点の透過円の半径");
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::DragFloat("##透過円の半径", &v.radius, 0.05f, 0.3f, 8.0f, "%.2f m");
             ImGui::TextUnformatted("残す不透明度");
@@ -80,6 +82,7 @@ void CameraEditor::DrawImGui() {
             ImGui::TextUnformatted("円の境界の柔らかさ");
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::SliderFloat("##円の境界の柔らかさ", &v.feather, 0.05f, 0.9f, "%.2f");
+            ImGui::EndDisabled();
             ImGui::TextUnformatted("透過までの時間");
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::DragFloat("##透過までの時間", &v.fadeIn, 0.01f, 0.02f, 2.0f, "%.2f s");
@@ -95,7 +98,7 @@ void CameraEditor::DrawImGui() {
             ImGui::TextUnformatted("手動操作後の自動復帰待ち");
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::DragFloat("##手動操作後の自動復帰待ち", &v.manualReturnDelay, 0.1f, 0.0f, 10.0f, "%.1f s");
-            ImGui::TextWrapped("足元の上面・プレイヤー・敵・アイテムは保持します。通常地形はディザ透過、バリアは半透明になります。設定は上のファイル管理から保存できます。");
+            ImGui::TextWrapped("誘導視点では手前の地形を残し、隠れた自機にシルエットを表示します。自由視点では透過円も使います。専用バリアの表示は各領域の設定に従います。");
             v.Validate();
             ImGui::TreePop();
         }
@@ -141,7 +144,7 @@ void CameraEditor::DrawImGui() {
             framingSlider("先読み・道追従の応答", "##GuidedResponse", &settings_.guidedFramingResponse, .5f, 15, "%.1f");
             ImGui::TextWrapped("通常視点は停止時に半分、移動時に最大距離を先読みします。道に沿うCameraでは、指定距離だけ先の構図を使います。");
             std::int32_t obstacles = static_cast<std::int32_t>(settings_.obstacleResponse);
-            const char* responses[] = {"障害物の手前まで距離を詰める", "構図を維持（遮蔽物を透過）"};
+            const char* responses[] = {"障害物の手前まで距離を詰める", "構図を維持（自機をシルエット表示）"};
             // 障害物対応を選び直した場合は、視点を手前へ寄せるか構図を保つかの設定を変更する。
             if (ImGui::Combo("障害物への対応", &obstacles, responses, IM_ARRAYSIZE(responses)))
                 settings_.obstacleResponse = static_cast<engine::Camera::ObstacleResponse>(obstacles);

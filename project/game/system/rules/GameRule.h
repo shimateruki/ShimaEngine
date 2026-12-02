@@ -11,6 +11,9 @@ class BaseScene;
 class Player;
 class CheckpointRule;
 
+// 旗のワールド位置から、プレイヤーが復活するワールド位置を返す。
+engine::Vector3 GetCheckpointFlagRespawnPosition(const engine::Object3D& flag);
+
 // 衝突イベントからダメージ、ゴール、クリア演出などのゲームルールを処理するクラス
 // 関連：EventManagerを購読し、ダメージ・状態異常・チェックポイント・クリアを進行先へ接続する。
 // 主な入口：Initialize / Update
@@ -37,6 +40,15 @@ class GameRule {
 
     /// <summary>死亡後のシーン再生成で、旗を取得済みの姿へ戻す。</summary>
     void RestoreCheckpointPresentation(const std::string& checkpointObjectName);
+
+#ifdef USE_IMGUI
+    // Play を終了したとき、旗の取得履歴を次の試行へ引き継がない。
+    void ResetCheckpointState();
+    // デバッグ開始直後の接触を記録し、初期位置で重なるチェックポイントの自動取得を保留する。
+    void BeginDebugCheckpointStart();
+    void ObserveDebugCheckpointContact(const engine::Object3D& checkpoint);
+    bool IsDebugCheckpointContactIgnored(const engine::Object3D& checkpoint) const;
+#endif
 
   private:
     std::array<EventManager::SubscriptionId, 3> eventSubscriptions_{};

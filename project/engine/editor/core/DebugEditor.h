@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstddef>
 #include <cstdint>
 #include <d3d12.h>
@@ -789,7 +790,7 @@ private:
     // プレビューを確定して登録する前に、元の見た目と当たり判定へ戻すための状態。
     engine::Vector4 previewObjectOriginalColor_ = engine::colors::kWhite;
     BlendMode previewObjectOriginalBlendMode_ = BlendMode::kNormal;
-    int32_t previewObjectOriginalMaterialType_ = 0;
+    engine::MaterialType previewObjectOriginalMaterialType_ = engine::MaterialType::kStandard;
     int32_t previewObjectOriginalSelectedLighting_ = 2;
     int32_t previewObjectOriginalEnableLighting_ = 1;
     float previewObjectOriginalEmissive_ = 1.0f;
@@ -809,7 +810,7 @@ private:
         std::string className;
         engine::Vector4 color = engine::colors::kWhite;
         BlendMode blendMode = BlendMode::kNormal;
-        int32_t materialType = 0;
+        engine::MaterialType materialType = engine::MaterialType::kStandard;
         int32_t selectedLighting = 2;
         int32_t enableLighting = 1;
         float emissive = 1.0f;

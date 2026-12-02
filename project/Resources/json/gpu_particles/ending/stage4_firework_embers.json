@@ -1,0 +1,72 @@
+{
+  "baseColor": [
+    1,
+    0.77,
+    0.29,
+    0.98
+  ],
+  "baseSize": 0.247,
+  "blendModeIndex": 1,
+  "colorEaseType": 3,
+  "colorIntensity": 8.6,
+  "colorMidTime": 0.39,
+  "emitArea": [
+    0,
+    0,
+    0
+  ],
+  "emitCount": 33,
+  "emitInterval": 1.0,
+  "emitLife": 0.93,
+  "emitPos": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "emitVelocity": [
+    0,
+    0.45,
+    0
+  ],
+  "enableCollision": 0,
+  "endColor": [
+    1,
+    0.58,
+    0.23,
+    0
+  ],
+  "endSize": 0.055,
+  "envDrag": 0.68,
+  "envGravity": [
+    0,
+    -2.6,
+    0
+  ],
+  "envTurbulence": 0.34,
+  "envWind": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "isLooping": false,
+  "midColor": [
+    1,
+    0.56,
+    0.16,
+    0.84
+  ],
+  "midSize": 0.217,
+  "restitution": 0.0,
+  "rotSpeed": 1.7,
+  "shapeAngle": 72.0,
+  "shapeRadius": 0.12,
+  "shapeType": 1,
+  "sizeEaseType": 3,
+  "sizeMidTime": 0.26,
+  "softParticleFade": 0,
+  "texturePath": "Resources/sprite/particle/spark_star.png",
+  "velocityVariance": 4.4,
+  "alignToVelocity": 0,
+  "velocityStretch": 0,
+  "maxParticles": 256
+}

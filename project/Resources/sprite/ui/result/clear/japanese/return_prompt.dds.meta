@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "0afdc8fc8af1f52b15fb6ee1c2ca95e6",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/return_prompt.dds",
+  "version": 1
+}

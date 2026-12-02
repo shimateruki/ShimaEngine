@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "d84271cd0892d48f65cb7c97fc212225",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_platforms/stage4_ending_platforms.obj",
+  "version": 1
+}

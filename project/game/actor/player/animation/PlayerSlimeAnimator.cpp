@@ -681,8 +681,7 @@ bool PlayerSlimeAnimator::TryBuildAuthoredBodyPose(Player* player, engine::Vecto
 
     scaleOut = {baseScale_.x * sample.scale.x, baseScale_.y * sample.scale.y, baseScale_.z * sample.scale.z};
     const engine::Vector3 proceduralRotation = BuildModeRotation(player);
-    rotationOut = {proceduralRotation.x + sample.rotate.x, proceduralRotation.y + sample.rotate.y,
-                   proceduralRotation.z + sample.rotate.z};
+    rotationOut = proceduralRotation + sample.rotate;
 
     // 位置キーは物理座標ではなく描画専用Transformへ渡します。
     visualOffsetOut = sample.translate;

@@ -34,6 +34,15 @@ class EnemySlime : public BaseEnemy {
         kRecover,
     };
 
+    /// 通常行動を停止する状態を処理し、このフレームの処理が済んだ場合は true を返す。
+    bool UpdateInactiveState(float deltaTime);
+
+    /// 標的情報を確定し、発見演出と各行動への振り分けを行う。
+    void UpdateMoveState(float deltaTime);
+
+    /// 待機・溜め中の接地と射程を見て、方向と水平距離を次の行動へ渡す。
+    void UpdateGroundMovement(float deltaTime, const engine::Vector3& direction, float distance, bool canDiveAtTarget);
+
     // 移動・攻撃の切り替えと、対象への平面方向を計算します。
     /// 未設定なら現在の大きさをアニメーションの基準として記録する。
     void EnsureBaseScale();
@@ -62,7 +71,7 @@ class EnemySlime : public BaseEnemy {
     /// 対象方向へ急降下する段階を開始する。
     void BeginDive(const engine::Vector3& direction, float distance);
 
-    /// 急降下中の追尾と加速を進める。接地から着地へ切り替えるのは Update()。
+    /// 着地時は硬直へ移り、空中では急降下の追尾と加速を進める。
     void UpdateDive(float deltaTime);
 
     /// 着地後の硬直と見た目の回復を開始する。

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "name": "stage4_smile_slime_right",
+  "entryState": "Hop",
+  "parameters": [],
+  "states": [
+    {
+      "name": "Hop",
+      "clipName": "",
+      "bodyClipName": "stage4_smile_slime_hop",
+      "speed": 0.87,
+      "loop": true,
+      "blendDuration": 0,
+      "blendEasing": 4,
+      "events": []
+    }
+  ],
+  "transitions": []
+}

@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/system/scene/GimmickFactory.h"
 #include "GimmickMovingFloor.h"
 #include "GimmickHazardRideFloor.h"
@@ -60,7 +61,7 @@ GimmickFactory::GimmickFactory() {
             object.SetColliderConfig(collider);
 
             // 既存の屈折表示を使い、奥の道が透ける乳白色のガラスにします。
-            object.SetMaterialType(10);
+            object.SetMaterialType(engine::MaterialType::kThickIce);
             object.SetBlendMode(BlendMode::kNormal);
             object.SetCastShadow(false);
             object.SetColor({0.98f, 0.99f, 1.0f, 0.36f});
@@ -84,7 +85,7 @@ GimmickFactory::GimmickFactory() {
             object.SetName("Gimmick_DashPanelStop");
             object.SetScale({1.0f, 1.0f, 1.0f});
             object.SetColor({0.04f, 0.38f, 1.0f, 1.0f});
-            object.SetMaterialType(0);
+            object.SetMaterialType(engine::MaterialType::kStandard);
             object.SetShaderMaterialId("dash_panel_stop");
             // 走路のパネルと同じ寸法で、上面に触れたプレイヤーを検出します。
             engine::Object3D::ColliderConfig collider;

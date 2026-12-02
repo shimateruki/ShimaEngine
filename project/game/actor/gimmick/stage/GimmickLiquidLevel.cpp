@@ -1,3 +1,4 @@
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "GimmickLiquidLevel.h"
 #include "ObjectPropertyDefinition.h"
@@ -136,11 +137,11 @@ void GimmickLiquidLevel::ApplyLiquidVisual() {
 
     // 設定値1ならマグマの材質と赤橙の透過色にする。
     if (colorType == 1) {
-        SetMaterialType(9);
+        SetMaterialType(engine::MaterialType::kMagma);
         SetColor({1.0f, 0.25f, 0.02f, 0.88f});
     // 設定がない場合やマグマ以外の値では、水の青い透過材質にする。
     } else {
-        SetMaterialType(8);
+        SetMaterialType(engine::MaterialType::kWater);
         SetColor({0.45f, 0.85f, 1.0f, 0.65f});
     }
 }
@@ -249,7 +250,7 @@ void GimmickLiquidLevel::UpdateEscape(float deltaTime) {
     }
 
     // 接触判定はPlayerが現在の液面を読むため、ここで行列まで確定します。
-    SetMaterialType(9);
+    SetMaterialType(engine::MaterialType::kMagma);
     BaseGimmick::Update(deltaTime);
 }
 

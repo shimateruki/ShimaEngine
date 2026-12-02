@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "2b6b29ce368d3e92708db288e145a116",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/result/clear/japanese/clear_celebration.dds",
+  "version": 1
+}

@@ -57,7 +57,7 @@ engine::Vector3 GetObjectForward(engine::Object3D* object) {
         return { 0.0f, 0.0f, 1.0f };
     }
 
-    return { forward.x / length, forward.y / length, forward.z / length };
+    return forward / length;
 }
 
 // 親がある対象はワールド位置を使う。親なしでは最新の平行移動値を使い、対象なしは原点とする。
@@ -1124,7 +1124,8 @@ void Camera::Update(float deltaTime) {
         }
 
         // 視点・注視点それぞれに平滑指定がある場合だけ、前フレームから時間補間する。
-        if (overrideParams_.eyeFollowMode == OverrideFollowMode::kSmooth) {
+        // 距離構図の視点に時刻ベースの遅れを重ねると、停止後も混合位置が動いてしまう。
+        if (!UsesRegionDistanceWeight() && overrideParams_.eyeFollowMode == OverrideFollowMode::kSmooth) {
             overrideFollowEye_ = animationInterpolation::Damp(
                 overrideFollowEye_, desiredEye, (std::max)(overrideParams_.eyeFollowResponse, 0.01f), frameDelta);
         }
@@ -1132,7 +1133,8 @@ void Camera::Update(float deltaTime) {
             overrideFollowEye_ = desiredEye;
         }
 
-        if (overrideParams_.targetFollowMode == OverrideFollowMode::kSmooth) {
+        // 距離構図の注視点に時刻ベースの遅れを重ねると、停止後も混合位置が動いてしまう。
+        if (!UsesRegionDistanceWeight() && overrideParams_.targetFollowMode == OverrideFollowMode::kSmooth) {
             overrideFollowTarget_ = animationInterpolation::Damp(
                 overrideFollowTarget_, desiredTarget, (std::max)(overrideParams_.targetFollowResponse, 0.01f), frameDelta);
         }
@@ -1140,11 +1142,24 @@ void Camera::Update(float deltaTime) {
             overrideFollowTarget_ = desiredTarget;
         }
 
+        // 高さ補正も含めて求めた目標との差だけを残す。後続の見回しと壁回避は引継ぎに含めない。
+        regionFollowLag_.eye = overrideFollowEye_ - desiredEye;
+        regionFollowLag_.target = overrideFollowTarget_ - desiredTarget;
         return std::pair<engine::Vector3, engine::Vector3>{ overrideFollowEye_, overrideFollowTarget_ };
     };
 
     // 重みを増減して演出へ入る・戻る。継続時間0なら目標姿勢を直ちに適用する。
-    if (overrideDuration_ > 0.0f) {
+    if (isOverridden_ && UsesRegionDistanceWeight()) {
+        // 通過した秒数を使わず、同じ位置なら同じ割合で現在の通常追従と領域構図を合成する。
+        const auto [endEye, endTarget] = resolveOverridePose();
+        overrideWeight_ = regionDistanceWeight_;
+        eye_ = lerpVec3(normalEye, endEye, overrideWeight_);
+        target_ = lerpVec3(normalTarget, endTarget, overrideWeight_);
+        // 次の領域へ渡す追従位置を、見回し・障害物補正をまだ適用していない段階で保存する。
+        overrideFollowEye_ = eye_;
+        overrideFollowTarget_ = target_;
+        SyncRotationToCurrentView();
+    } else if (overrideDuration_ > 0.0f) {
         if (isOverridden_) {
             overrideTimer_ += frameDelta;
         }
@@ -1169,6 +1184,9 @@ void Camera::Update(float deltaTime) {
                 target_ = lerpVec3(normalTarget, finalEndTarget, overrideWeight_);
             }
 
+            // 通常領域へ入り切る前なら、その時間補間で残っている差も次の距離帯に引き継ぐ。
+            regionFollowLag_.eye = regionFollowLag_.eye + (eye_ - finalEndEye);
+            regionFollowLag_.target = regionFollowLag_.target + (target_ - finalEndTarget);
             SyncRotationToCurrentView();
         }
     }
@@ -1273,7 +1291,7 @@ void Camera::Update(float deltaTime) {
         }),
         fovPulseLayers_.end());
 
-    engine::Vector3 forward = { viewTarget.x - viewEye.x, viewTarget.y - viewEye.y, viewTarget.z - viewEye.z };
+    engine::Vector3 forward = viewTarget - viewEye;
     engine::Vector3 currentUp = up_;
 
     // 真上・真下を見るとLookAtの上方向が視線と平行になるため、別の上方向を選ぶ。
@@ -1291,7 +1309,9 @@ void Camera::Update(float deltaTime) {
     // 範囲投影への進入と退出では、異なる開始・終端のレンズから同じ演出の重みを適用する。
     if (regionProjectionActive_) {
         if (isOverridden_) {
-            lens = regionProjectionStart_ + (regionProjection_ - regionProjectionStart_) * overrideWeight_;
+            // 距離補間の外端ではその時点の通常レンズへ戻す。時間補間は従来の開始レンズを使う。
+            const auto start = UsesRegionDistanceWeight() ? lens : regionProjectionStart_;
+            lens = start + (regionProjection_ - start) * overrideWeight_;
         } else {
             const float weight = std::clamp(overrideWeight_ / regionProjectionExitWeight_, 0.0f, 1.0f);
             lens = lens + (regionProjection_ - lens) * weight;
@@ -1462,12 +1482,24 @@ void Camera::StartOverride(const CameraOverrideParams& params) {
     overrideWeight_ = 0.0f;
 }
 
+Camera::RegionPoseOffset Camera::StartRegionOverride(const CameraOverrideParams& params) {
+    // 前フレームに設定された領域姿勢との差を取る。今回の移動量やワープ距離を遅れに含めない。
+    const RegionPoseOffset offset{regionFollowLag_.eye, regionFollowLag_.target, renderedProjection_ - regionProjection_};
+    const bool resumeFollow = UsesRegionDistanceWeight();
+    StartOverride(params);
+    // StartOverride は初期化フラグだけを落とす。距離帯で記録した補正前の姿勢から追従を再開する。
+    if (resumeFollow) overrideFollowInitialized_ = true;
+    regionFollowLag_ = {};
+    return offset;
+}
+
 void Camera::EndOverride(float duration) {
     // 範囲投影から戻るときは、現在のレンズと演出の重みを退出側の基準にする。
     if (regionProjectionActive_) {
         regionProjection_ = renderedProjection_;
         regionProjectionExitWeight_ = (std::max)(0.0001f, overrideWeight_);
     }
+    regionDistanceWeight_ = -1.0f;
     isOverridden_ = false;
     overrideDuration_ = (std::max)(duration, 0.0f);
     overrideStartEye_ = eye_;
