@@ -6,6 +6,7 @@
 #include "VfxSequencer.h"
 #include "WinApp.h"
 #include "game/system/settings/GameAudioSettings.h"
+#include "game/scene/PlayerCameraLook.h"
 
 #include <algorithm>
 #include <cmath>
@@ -75,7 +76,7 @@ void EndingScene::OnActivated() {
         LockPlayer();
         UpdateStage4Arrival();
         UpdateStage4ExitLight();
-        UpdateCamera();
+        UpdateCamera(0.0f);
     }
 }
 
@@ -149,7 +150,7 @@ void EndingScene::Update(float deltaTime) {
     }
 
     // 先に空島の視点を確定し、移動方向や物理更新も同じカメラを参照させる。
-    UpdateCamera();
+    UpdateCamera(deltaTime);
     UpdateFreeRoamScene(deltaTime);
     KeepPlayerOnIsland();
     TryCelebrateStage4();
@@ -212,7 +213,7 @@ void EndingScene::UpdateStage4ExitLight() {
     stage4ExitLight_->SetColor({0.66f, 0.92f, 1.0f, light * 0.88f});
 }
 
-void EndingScene::UpdateCamera() {
+void EndingScene::UpdateCamera(float deltaTime) {
     auto* camera = CameraManager::GetInstance()->GetMainCamera();
     if (!camera) return;
     auto eye = kWalkEye;
@@ -236,11 +237,17 @@ void EndingScene::UpdateCamera() {
     } else if (placed_) {
         eye = engine::Math::Lerp(kWalkEye, kEndingEye, SmoothProgress(time_, 1.05f));
     }
-    const auto direction = target - eye;
-    const engine::Vector3 rotation{-std::atan2(direction.y, std::hypot(direction.x, direction.z)),
-                                     std::atan2(direction.x, direction.z), 0.0f};
     camera->SetFollowTarget(nullptr);
     camera->SetFollowMode(engine::Camera::FollowMode::kFixedPoint);
+
+    // 台座や並木に沿うカメラ位置を維持し、操作中は注視方向だけを左右に振る。
+    const bool canWalk = phase_ == Phase::kWalk || phase_ == Phase::kCelebrate;
+    const float yawOffset = playerCameraLook::Update(*camera, *engine::InputManager::GetInstance(),
+        deltaTime, canWalk && WantsMouseLook(), playerCameraLook::View::kFixedShot);
+    const auto lookDirection = engine::Math::TransformNormal(target - eye, engine::Math::MakeRotateYMatrix(yawOffset));
+    target = eye + lookDirection;
+    const engine::Vector3 rotation{-std::atan2(lookDirection.y, std::hypot(lookDirection.x, lookDirection.z)),
+                                     std::atan2(lookDirection.x, lookDirection.z), 0.0f};
     camera->ConfigFixedPoint(eye, rotation);
     camera->ApplyReplayView(eye, target, rotation, fieldOfView, camera->GetNearClip(), camera->GetFarClip());
     CameraManager::GetInstance()->SetActiveCamera(nullptr);

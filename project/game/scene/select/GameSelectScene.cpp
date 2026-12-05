@@ -48,7 +48,7 @@
 #include "game/system/progress/StageManager.h"
 #include "game/system/progress/GameDataManager.h"
 #include "game/system/settings/GameAudioSettings.h"
-#include "game/system/settings/GameSettingsManager.h"
+#include "game/scene/PlayerCameraLook.h"
 #include "GimmickStageGate.h"
 #include "CollisionConfig.h"
 #include <algorithm>
@@ -317,6 +317,10 @@ void GameSelectScene::Finalize() {
     gateEntryPresentation_.Reset();
     ResetGateCinematicBars();
     GimmickStageGate::ResetSceneEntries(*this);
+    // 共有カメラへ広場の見回し角度を持ち越さない。
+    if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) {
+        camera->ResetGuidedPeek();
+    }
     // 共有マネージャーのシーン固有状態を消してから所有リソースを解放する。
     unlockPlayer_.Stop(false);
     unlockTimelineLoaded_ = false;
@@ -363,10 +367,11 @@ void GameSelectScene::Update(float deltaTime) {
         isChangingStage_ = false;
         ResetGateCinematicBars();
     }
-    // ゲート側が入場を進めるフレームは、ステージ選択の操作を重ねない。
-    if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime)) return;
-    // ポーズ中はゲーム側の時計と衝突処理を進めず、オーバーレイだけ更新する。
-    if (HandlePauseOverlay(deltaTime)) {
+    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+
+    // 接触による入場演出やポーズに処理を譲る間は、広場の見回しを終了する。
+    if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime) || HandlePauseOverlay(deltaTime)) {
+        if (camera) camera->ResetGuidedPeek();
         return;
     }
 
@@ -383,8 +388,6 @@ void GameSelectScene::Update(float deltaTime) {
 
     static engine::Math sMath;
     LightEditor::GetInstance()->Update();
-
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
 
     // 通常カメラを更新する前に、現在のロックオン対象を評価します。
     lockOnSystem_->Update(objectManager_->GetObjects(), camera, player_, deltaTime);
@@ -445,20 +448,8 @@ void GameSelectScene::Update(float deltaTime) {
         isDrawLockOn_ = false;
     }
 
-    // 自由視点で編集している間は、ゲーム側の視点入力を重ねません。
-    if (!CameraEditor::GetInstance()->IsEditorMode()) {
-        engine::Camera::FollowMode currentMode = camera->GetFollowMode();
-
-        // 照準操作または一人称モードの場合だけ、設定の感度でプレイヤーのカメラ入力を受け取ります。
-        if (currentMode == engine::Camera::FollowMode::kAimable || currentMode == engine::Camera::FollowMode::kFirstPerson) {
-            const auto* settings = GameSettingsManager::GetInstance();
-            camera->SetRotationSensitivity(settings->GetCameraSensitivity());
-            const engine::Vector2 lookDelta = inputManager_->GetCameraLookDelta(deltaTime);
-            // 実際に入力された軸に動きがある場合にだけ、回転量を加えます。
-            if (lookDelta.x != 0.0f || lookDelta.y != 0.0f)
-                camera->AddRotation(settings->ApplyCameraLookInversion(lookDelta));
-        }
-    }
+    // 広場が操作を受け付ける間だけ、通常構図に見回しを重ねる。
+    playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
 
     // 入場または帰還の演出が進行している場合に、その演出の時間と姿勢を先に更新します。
     if (gateEntryCinematicActive_) {

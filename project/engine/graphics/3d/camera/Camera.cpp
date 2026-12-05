@@ -294,6 +294,7 @@ void Camera::Initialize() {
     distance_ = 10.0f;
 
     isInputEnabled_ = true;
+    ResetGuidedPeek();
 
     // 定数バッファ作成
     constBuffer_ = engine::DirectXCommon::GetInstance()->CreateBufferResource(sizeof(CameraVP));
@@ -315,6 +316,7 @@ void Camera::ConfigureGameplayStyle(GameplayStyle style, ObstacleResponse obstac
         // ガイドへ入るときに自由視点の画角を控え、自由視点へ戻るときに復元する。
         if (style == GameplayStyle::kGuided) freeStyleFov_ = fovY_;
         else SetFovY(freeStyleFov_);
+        ResetGuidedPeek();
         guidedLookOffset_ = {}; guidedInputThisFrame_ = false; guidedFocusInitialized_ = false;
         collisionDistance_ = -1.0f; hasRegionSafeEye_ = false;
     }
@@ -1406,6 +1408,85 @@ void Camera::AddRotation(const engine::Vector2& mouseDelta) {
     if (rotation_.y < -std::numbers::pi_v<float>) {
         rotation_.y += 2.0f * std::numbers::pi_v<float>;
     }
+}
+
+// カメラ入力の所有者が切り替わるときは、直前の横見回しを破棄する。
+void Camera::SetInputEnabled(bool enabled) {
+    isInputEnabled_ = enabled;
+    // 演出がカメラを引き受けた瞬間に、それまでの見回しを捨てる。
+    if (!enabled) ResetGuidedPeek();
+}
+
+// 誘導構図の高さと見下ろし角を保ち、入力から求めた横の角度だけを滑らかに重ねる。
+void Camera::UpdateGuidedPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    // 演出や自由操作に切り替わった後に、前の横見回しを再適用しない。
+    if (!IsGuidedGameplay() || !isInputEnabled_) {
+        ResetGuidedPeek();
+        return;
+    }
+
+    UpdateHorizontalPeek(mouseDeltaX, stickX, deltaTime);
+}
+
+float Camera::UpdateFixedShotPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    // 固定ショットを所有するシーンから操作を許可された間だけ横見回しを計算する。
+    if (followMode_ != FollowMode::kFixedPoint || !isInputEnabled_) {
+        ResetGuidedPeek();
+        return 0.0f;
+    }
+
+    UpdateHorizontalPeek(mouseDeltaX, stickX, deltaTime);
+    return guidedLookOffset_.x;
+}
+
+void Camera::UpdateHorizontalPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    constexpr float kMouseHoldSeconds = 0.4f;
+    constexpr float kMouseRadiansPerUnit = 0.005f;
+    constexpr float kPeekResponse = 16.0f;
+    const float step = std::clamp(deltaTime, 0.0f, 0.1f);
+    guidedPeekActive_ = true;
+
+    // スティックは倒した量を目標角度にする。機器を切り替えたらマウスの保持を終える。
+    float targetYaw = 0.0f;
+    bool hasTarget = false;
+    if (stickX != 0.0f) {
+        guidedPeekMouseHold_ = 0.0f;
+        targetYaw = std::clamp(stickX, -1.0f, 1.0f) * guidedYawLimit_;
+        hasTarget = true;
+    } else {
+        // マウスを止めても、対象を確かめられる時間だけ角度を残す。
+        if (mouseDeltaX != 0.0f) {
+            const float baseYaw = guidedPeekMouseHold_ > 0.0f ? guidedPeekMouseYaw_ : guidedLookOffset_.x;
+            guidedPeekMouseYaw_ = std::clamp(baseYaw + mouseDeltaX * kMouseRadiansPerUnit * rotationSensitivity_,
+                -guidedYawLimit_, guidedYawLimit_);
+            guidedPeekMouseHold_ = kMouseHoldSeconds;
+        } else {
+            // 最後の入力から保持時間が過ぎたフレームで中央へ戻し始める。
+            guidedPeekMouseHold_ = (std::max)(0.0f, guidedPeekMouseHold_ - step);
+        }
+        hasTarget = guidedPeekMouseHold_ > 0.0f;
+        targetYaw = hasTarget ? guidedPeekMouseYaw_ : 0.0f;
+    }
+
+    // 見回しは素早く追従し、中央へ戻る速さはエディターの既存設定に従う。
+    const float response = hasTarget ? kPeekResponse : guidedReturnResponse_;
+    const float blend = 1.0f - std::exp(-response * step);
+    const float yaw = std::lerp(guidedLookOffset_.x, targetYaw, blend);
+    guidedLookOffset_ = {std::clamp(yaw, -guidedYawLimit_, guidedYawLimit_), 0.0f};
+
+    // このフレームの角度が確定したため、Updateの従来の減衰は重ねない。
+    guidedInputThisFrame_ = true;
+}
+
+void Camera::ResetGuidedPeek() {
+    // この操作を使っていないカメラの補助角度には触れない。
+    if (!guidedPeekActive_) return;
+
+    guidedPeekActive_ = false;
+    guidedPeekMouseYaw_ = 0.0f;
+    guidedPeekMouseHold_ = 0.0f;
+    guidedLookOffset_ = {};
+    guidedInputThisFrame_ = false;
 }
 
 // マウス移動から角度への倍率を設定し、極端に低い・高い感度を制限する。

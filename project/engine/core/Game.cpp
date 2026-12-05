@@ -20,9 +20,7 @@
 #include "game/system/settings/GameAudioSettings.h"
 #include "game/system/progress/GameDataManager.h"
 #include "game/system/settings/GameSettingsManager.h"
-#ifndef USE_IMGUI
 #include "game/ui/SettingsMenuOverlay.h"
-#endif
 #include "InputManager.h"
 #include "KeyConfig.h"
 #include "LightManager.h"
@@ -388,11 +386,17 @@ void Game::Update() {
 		finalDeltaTime = 0.0f;
 #endif
 	UpdateGameSystems(deltaTime, finalDeltaTime);
-#ifndef USE_IMGUI
-	// シーン更新で開閉したメニューを反映してから描画し、遷移中と設定操作中はポインターを使えるようにする。
+
+	// 演出やメニューでシーン更新が早期終了したフレームも、次の操作に見回し角を持ち越さない。
 	const BaseScene* scene = sceneManager_->GetCurrentScene();
-	GetWindow()->SetGameplayCursorRequested(scene && !sceneManager_->IsTransitioning() &&
-		!SettingsMenuOverlay::IsAnyActive() && scene->WantsMouseLook());
+	const bool wantsMouseLook = scene && !sceneManager_->IsTransitioning() &&
+		!SettingsMenuOverlay::IsAnyActive() && scene->WantsMouseLook();
+	if (!isPlaying_ || !wantsMouseLook || CameraManager::GetInstance()->GetActiveCameraOverride()) {
+		if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) camera->ResetGuidedPeek();
+	}
+#ifndef USE_IMGUI
+	// メニューを開いたフレームからポインターを使えるよう、シーン更新後に入力先を切り替える。
+	GetWindow()->SetGameplayCursorRequested(wantsMouseLook);
 #endif
 
 	// コインの連続取得を短時間まとめ、シーン切替中は保留分を確定する。

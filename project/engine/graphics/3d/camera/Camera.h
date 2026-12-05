@@ -180,7 +180,7 @@ public:
     void SetInputManager(engine::InputManager* inputManager) { inputManager_ = inputManager; }
 
     /// <summary>カメラ操作入力の有効・無効を切り替える。</summary>
-    void SetInputEnabled(bool enabled) { isInputEnabled_ = enabled; }
+    void SetInputEnabled(bool enabled);
 
     bool IsInputEnabled() const { return isInputEnabled_; }
 
@@ -310,6 +310,12 @@ public:
     // 入力操作と現在視点への同期。
     /// <summary>入力差分から現在のカメラ回転を進める。</summary>
     void AddRotation(const engine::Vector2& mouseDelta);
+    // 誘導構図に横見回しを加える。引数はマウス相対量、スティック比率（-1～1）、経過秒。
+    void UpdateGuidedPeek(float mouseDeltaX, float stickX, float deltaTime);
+    // 固定ショットで使う横見回し角をラジアンで返す。カメラの位置や向きは呼出元が決める。
+    float UpdateFixedShotPeek(float mouseDeltaX, float stickX, float deltaTime);
+    // 演出やシーンの切替に備え、横見回しで保持した角度と待機時間を破棄する。
+    void ResetGuidedPeek();
 
     /// <summary>入力による回転感度を設定する。</summary>
     void SetRotationSensitivity(float sensitivity);
@@ -441,6 +447,11 @@ private:
     float guidedReturnResponse_ = 5.0f;
     float freeStyleFov_ = 0.45f; // 自由操作スタイルの縦画角（ラジアン）。
     bool guidedInputThisFrame_ = false;
+    // 入力機器ごとの目標角と復帰時間を、誘導構図と固定ショットで共用する。
+    void UpdateHorizontalPeek(float mouseDeltaX, float stickX, float deltaTime);
+    bool guidedPeekActive_ = false; // 横見回しで加えた角度を片付ける必要があるか。
+    float guidedPeekMouseYaw_ = 0.0f; // マウスで指定した横の目標角度（ラジアン）。
+    float guidedPeekMouseHold_ = 0.0f; // 最後のマウス入力から目標角度を保持する残り秒数。
 
     CameraVisibilitySettings visibilitySettings_;
     // 衝突で調整済みの視点距離。負値は前回距離の履歴がない状態を表す。

@@ -994,11 +994,11 @@ bool TutorialDirector::IsActionTriggered(const std::string& action) const {
         return inputManager_->IsActionTriggered("PrimaryAttack");
     if (action == "MouseRight")
         return inputManager_->IsActionTriggered("SecondaryAction");
-    // 視点移動の課題は、マウスか右スティックのどちらかが閾値を超えたら達成とする。
+    // 誘導カメラで見回せる横方向の操作を、練習の達成条件にする。
     if (action == "MouseMove") {
         const engine::Vector2 delta = inputManager_->GetMouseMoveDelta();
         const engine::Vector2 stick = inputManager_->GetRightStick();
-        return std::abs(delta.x) + std::abs(delta.y) > 0.5f || std::abs(stick.x) + std::abs(stick.y) > 0.25f;
+        return std::abs(delta.x) > 0.5f || std::abs(stick.x) > 0.25f;
     }
 
     return !action.empty() && inputManager_->IsActionTriggered(action);

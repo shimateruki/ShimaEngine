@@ -56,7 +56,7 @@
 #include "game/system/progress/StageManager.h"
 #include "game/system/progress/GameDataManager.h"
 #include "DirectXCommon.h"
-#include "game/system/settings/GameSettingsManager.h"
+#include "game/scene/PlayerCameraLook.h"
 #include "game/system/tutorial/TutorialDirector.h"
 
 #include <algorithm>
@@ -786,22 +786,8 @@ void TutorialScene::Update(float deltaTime) {
         isDrawLockOn_ = false;
     }
 
-    // ゲームカメラが操作を許すモードのときだけ、設定の感度を使って視点を回します。
-    if (!CameraEditor::GetInstance()->IsEditorMode()) {
-        engine::Camera::FollowMode currentMode = camera->GetFollowMode();
-
-        // 三人称エイムまたは一人称を使う場合だけ、視点操作の設定を反映する。
-        if (currentMode == engine::Camera::FollowMode::kAimable || currentMode == engine::Camera::FollowMode::kFirstPerson) {
-            const auto* settings = GameSettingsManager::GetInstance();
-            camera->SetRotationSensitivity(settings->GetCameraSensitivity());
-            const engine::Vector2 lookDelta = inputManager_->GetCameraLookDelta(deltaTime);
-
-            // カーソルかスティックの差分があるときだけ、視線の回転を依頼する。
-            if (lookDelta.x != 0.0f || lookDelta.y != 0.0f) {
-                camera->AddRotation(settings->ApplyCameraLookInversion(lookDelta));
-            }
-        }
-    }
+    // カメラを通常操作に使えるフレームだけ、ガイド構図へ見回しを渡す。
+    playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
 
     ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
     CameraManager::GetInstance()->Update(deltaTime);
