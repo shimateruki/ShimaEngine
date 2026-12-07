@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "89b501a390a87ba977a7b94f60ff3ed6",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/Slime_intro_weary.dds",
+  "version": 1
+}

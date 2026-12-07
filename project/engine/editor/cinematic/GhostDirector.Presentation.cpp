@@ -399,6 +399,27 @@ void GhostDirector::DrawPresentationEditor() {
     // カットごとの基準点と補正値は部品とは別に編集し、キー時刻は演出全体の秒数で指定する。
     if (ImGui::TreeNode("演出カメラと黒帯")) {
         ImGui::Checkbox("カメラ補正をワールド座標で指定",&p.viewWorldSpace);
+        bool useBias = p.viewBias.has_value();
+        // 有効化したときだけ対象と補正区間を保存する。
+        if (ImGui::Checkbox("部品の開始位置へ一時的に寄せる", &useBias)) {
+            if (useBias) p.viewBias.emplace(); else p.viewBias.reset();
+        }
+        // 部品は演出内の名前で選び、ステージで配置を動かした場合も同じ設定を使う。
+        if (p.viewBias) {
+            auto& bias = *p.viewBias;
+            if (ImGui::BeginCombo("寄せる部品", bias.clip.empty() ? "未選択" : bias.clip.c_str())) {
+                for (const auto& clip : p.objects) {
+                    if (ImGui::Selectable(clip.name.c_str(), bias.clip == clip.name)) bias.clip = clip.name;
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::DragFloat("寄せ開始（秒）", &bias.start, .01f, 0, bias.end, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::DragFloat("寄せ終了（秒）", &bias.end, .01f, bias.start, (std::max)(bias.start + .01f, sequence_.GetAuthoredDuration()), "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::DragFloat("寄せの出入り（秒）", &bias.fade, .01f, .001f, 120, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SliderFloat("部品への水平移動割合", &bias.horizontal, 0, 1);
+            ImGui::DragFloat("注視点の高さ補正", &bias.heightOffset, .01f);
+            ImGui::DragFloat("視点距離倍率", &bias.distanceScale, .01f, .01f, 100, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        }
         // 追加時は選択中のカットを複製し、未登録なら既定姿勢で現在時刻に作る。
         if (ImGui::Button("カメラキーを追加")) {
             auto key=p.view.empty()?CinematicViewKey{}:p.view[std::clamp(selectedViewKey_,0,static_cast<std::int32_t>(p.view.size())-1)];

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "82ad79ee9d725a909d13fb24dd4fc384",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/RingCourt_Rework_OuterA_Turf_Grass.obj",
+  "version": 1
+}

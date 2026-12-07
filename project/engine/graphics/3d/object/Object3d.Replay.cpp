@@ -52,6 +52,7 @@ Object3D::ReplayState Object3D::CaptureReplayState() const {
     state.materialType = GetMaterialType();
     state.color = GetColor();
     state.emissive = GetEmissive();
+    state.vegetationBrightness = GetVegetationBrightness();
 
     state.particleEmitterComponent = particleEmitterComponent_;
     state.meshEffectComponent = meshEffectComponent_;
@@ -122,6 +123,7 @@ void Object3D::RestoreReplayState(const ReplayState& state) {
     SetMaterialType(state.materialType);
     SetColor(state.color);
     SetEmissive(state.emissive);
+    SetVegetationBrightness(state.vegetationBrightness);
 
     // コンポーネントを上書きする前に、実行中のインスタンスが依存するアセットの変更を判定します。
     const bool particleAssetChanged =

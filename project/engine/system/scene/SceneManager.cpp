@@ -20,6 +20,7 @@
 #include <cassert>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <exception>
 #include <utility>
@@ -28,6 +29,41 @@
 using json = nlohmann::json;
 
 namespace {
+// いずれもゲージ全体に対する割合。工程の切り替え先は前工程の最大値以上に置く。
+constexpr float kLoadingStart = 0.08f;
+constexpr float kCpuAssetPreparationStart = 0.20f;
+constexpr float kGpuAssetCreationStart = 0.60f;
+constexpr float kGpuAssetCreationEnd = 0.95f;
+constexpr float kSharedRenderPreparationStart = 0.96f;
+constexpr float kSceneInitializationStart = 0.97f;
+constexpr float kSceneInitializationEnd = 0.985f;
+constexpr float kFinalUploadProgress = 0.99f;
+
+enum class LoadingProgressPhase {
+    kCpuPreload,
+    kAssetCreation,
+    kAssetUpload,
+    kSharedRenderPreparation,
+    kSceneInitialization,
+    kFinalUpload,
+    kComplete,
+};
+
+float GetCpuPreloadProgress(const ScenePreloadProgress::Snapshot& progress) {
+    switch (progress.phase) {
+    case ScenePreloadProgress::Phase::kDiscoveringDependencies:
+        // 発見した依存の総数が確定するまで、探索用の区間内を進める。
+        return std::lerp(kLoadingStart, kCpuAssetPreparationStart, progress.ratio);
+    case ScenePreloadProgress::Phase::kPreparingAssets:
+        // 確定済みの素材を処理した割合で、CPU先読みの残りの区間を進める。
+        return std::lerp(kCpuAssetPreparationStart, kGpuAssetCreationStart, progress.ratio);
+    case ScenePreloadProgress::Phase::kComplete:
+        // 先読み結果を回収するフレームまで、次の工程との境目に留める。
+        return kGpuAssetCreationStart;
+    }
+    return kLoadingStart;
+}
+
 // GPU待機後、Scene固有の実行中演出を片付ける。共有Common自体は破棄しない。
 // LoadingSceneから次Sceneへ渡る際は、準備中に生成した演出を消さない。
 void ReleaseSceneEffects(BaseScene* scene) {
@@ -570,7 +606,7 @@ void SceneManager::BeginLoadingTransition() {
 
     PrepareRenderCommons(currentScene_.get());
     currentScene_->Initialize();
-    SetLoadingProgress(0.08f);
+    SetLoadingProgress(kLoadingStart);
 
     // 先読みを別スレッドで開始し、ロード画面の表示と並行させる。
     StartAsyncSceneCreate();
@@ -687,8 +723,18 @@ void SceneManager::PrepareLoadedSceneOnMainThread() {
         return;
     }
 
-    // 先読み分が揃ってから分割初期化へ進む。初期化中に追加されたGPU転送も完了まで待つ。
-    if (!PreparePreloadedAssets() || !AdvancePreparedSceneInitialization() || !SubmitAndPollTextureUploads()) {
+    // 先読みした素材の生成と最初のGPU転送が済むまでは、シーン初期化に入らない。
+    if (!PreparePreloadedAssets()) {
+        return;
+    }
+
+    // 共有描画資源やシーンの分割初期化に残りがあれば、次のフレームへ引き継ぐ。
+    if (!AdvancePreparedSceneInitialization()) {
+        return;
+    }
+
+    // 初期化中に追加されたGPU転送は、完了を確認してからシーンを有効化する。
+    if (!SubmitAndPollTextureUploads()) {
         return;
     }
 
@@ -868,55 +914,79 @@ void SceneManager::StartPreparedAssetsAsync() {
 }
 
 float SceneManager::CalculateLoadingProgress() const {
-    // シーンの初期化と必要なGPU転送を完了した段階では、ロード進捗を100%とする。
-    if (preparedSceneInitialized_) {
-        return 1.0f;
-    }
-
-    const float workerRatio = preloadProgress_ ? preloadProgress_->GetRatio() : 0.0f;
-
-    // CPU先読み中は8～60%に割り当て、ロード画面を開いた時点から進捗を表示する。
-    if (!preparedLoadData_) {
-        return 0.08f + workerRatio * 0.52f;
-    }
-
-    const std::size_t totalAssets =
-        preparedLoadData_->textures.size() + preparedLoadData_->modelNames.size();
+    // 完了数は素材生成ワーカーから読む。各値は処理ごとに増え、ロード開始時だけゼロに戻る。
+    const std::size_t totalAssets = preparedLoadData_
+        ? preparedLoadData_->textures.size() + preparedLoadData_->modelNames.size()
+        : 0;
     const std::size_t completedAssets =
         preparedTextureIndex_.load(std::memory_order_relaxed) +
         preparedModelIndex_.load(std::memory_order_relaxed);
-    // 進捗の60〜96%をテクスチャ・モデルの準備件数で配分する。対象が0件ならこの帯を完了扱いにする。
-    const float assetRatio = totalAssets == 0
-        ? 1.0f
-        : static_cast<float>(completedAssets) / static_cast<float>(totalAssets);
-    const float assetProgress = 0.60f + (std::min)(1.0f, assetRatio) * 0.36f;
 
-    // アセットが揃い共有資源を準備中なら、シーン初期化前の進捗帯に共有資源の進捗を足す。
-    if (preparedAssetsReady_ && !sceneInitializationStarted_ && preparedScene_ && renderCommonResources_) {
-        return 0.96f + renderCommonResources_->GetPreparationProgress(preparedScene_->GetRenderPreparation()) * 0.01f;
+    // 実行側が持つ状態を、現在表示すべき工程へ対応づける。
+    const LoadingProgressPhase phase = [&] {
+        // 最後のGPU転送まで済んだ場合だけ、ゲージを完了にする。
+        if (preparedSceneInitialized_) {
+            return LoadingProgressPhase::kComplete;
+        }
+        // 初期化済みのシーンは、最後の転送を投入できていないフレームも転送待ちとする。
+        if (sceneInitializationFinished_) {
+            return LoadingProgressPhase::kFinalUpload;
+        }
+        // 共有資源の準備を終えて、シーンの分割初期化を開始した場合。
+        if (sceneInitializationStarted_) {
+            return LoadingProgressPhase::kSceneInitialization;
+        }
+        // 最初の転送を完了してから、共有描画資源の進捗へ切り替える。
+        if (preparedAssetsReady_) {
+            return LoadingProgressPhase::kSharedRenderPreparation;
+        }
+        // 一覧をまだ受け取っていなければ、CPU先読みの段階を使う。
+        if (!preparedLoadData_) {
+            return LoadingProgressPhase::kCpuPreload;
+        }
+        // ワーカーが終了し、要求した素材数も揃った場合だけ最初の転送待ちとする。
+        if (assetCreationFinished_ && completedAssets >= totalAssets) {
+            return LoadingProgressPhase::kAssetUpload;
+        }
+        return LoadingProgressPhase::kAssetCreation;
+    }();
+
+    switch (phase) {
+    case LoadingProgressPhase::kCpuPreload:
+        // 探索と確定済み素材の準備は、別々の区間で進める。
+        return preloadProgress_ ? GetCpuPreloadProgress(preloadProgress_->GetSnapshot()) : kLoadingStart;
+    case LoadingProgressPhase::kAssetCreation: {
+        // 素材がないシーンは、生成区間の残りを待つ必要がない。
+        const float ratio = totalAssets == 0
+            ? 1.0f
+            : std::clamp(static_cast<float>(completedAssets) / static_cast<float>(totalAssets), 0.0f, 1.0f);
+        return std::lerp(kGpuAssetCreationStart, kGpuAssetCreationEnd, ratio);
     }
-
-    // シーンの分割初期化中は、シーンから取得したステップ進捗に合わせて表示を進める。
-    if (sceneInitializationStarted_ && !sceneInitializationFinished_) {
-        const float initializeRatio = preparedScene_
+    case LoadingProgressPhase::kAssetUpload:
+        // 次の共有資源準備の開始値で、最初の転送完了を待つ。
+        return kSharedRenderPreparationStart;
+    case LoadingProgressPhase::kSharedRenderPreparation: {
+        // 次シーンが要求する共有資源だけを進捗に含める。
+        const float ratio = preparedScene_ && renderCommonResources_
+            ? renderCommonResources_->GetPreparationProgress(preparedScene_->GetRenderPreparation())
+            : 0.0f;
+        return std::lerp(kSharedRenderPreparationStart, kSceneInitializationStart, ratio);
+    }
+    case LoadingProgressPhase::kSceneInitialization: {
+        // 配置やHUD生成など、シーン固有の初期化の進捗を渡す。
+        const float ratio = preparedScene_
             ? std::clamp(preparedScene_->GetLoadingInitializeProgress(), 0.0f, 1.0f)
             : 0.0f;
-        return 0.97f + initializeRatio * 0.015f;
+        return std::lerp(kSceneInitializationStart, kSceneInitializationEnd, ratio);
     }
-
-    // 初期化を終えてもGPU転送中は99%で止め、描画可能になるまで完了表示を出さない。
-    if (sceneInitializationFinished_ &&
-        engine::TextureManager::GetInstance()->IsAsyncUploadBatchPending()) {
-        return 0.99f;
+    case LoadingProgressPhase::kFinalUpload:
+        // 最後に追加された転送が終わるまで、完了表示を出さない。
+        return kFinalUploadProgress;
+    case LoadingProgressPhase::kComplete:
+        // 描画に必要な最後の転送を確認してから、完了表示へ進める。
+        return 1.0f;
     }
-
-    // アセット転送を提出した直後でGPUが処理中なら、より後の進捗帯へ進めない。
-    if (asyncUploadBatchSubmitted_ &&
-        engine::TextureManager::GetInstance()->IsAsyncUploadBatchPending()) {
-        return 0.97f;
-    }
-
-    return assetProgress;
+    return kLoadingStart;
 }
 
 void SceneManager::ReplaceCurrentScene(std::unique_ptr<BaseScene>&& incomingScene) {

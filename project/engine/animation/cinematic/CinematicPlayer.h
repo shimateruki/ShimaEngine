@@ -262,6 +262,8 @@ class CinematicPlayer {
     std::unordered_map<std::string, Vector3> mountAnchors_; // 装着トラックが評価したワールド座標。
     std::unordered_map<std::string, float> groundingOffsets_; // 役ごとの開始時の床からの差。
     std::vector<PresentationObject> presentationObjects_;
+    // 配置に合わせた再生用のカメラキー。元の編集用キーを保ち、シークでも同じ構図を使う。
+    std::vector<CinematicViewKey> biasedView_;
     std::vector<std::pair<engine::Object3D*, bool>> presentationHidden_;
     std::unique_ptr<engine::Camera> presentationCamera_;
     struct CameraBlendOrigin {

@@ -2,6 +2,9 @@
 #include <cstdint>
 #include "DebugEditor.h"
 #ifdef USE_IMGUI
+#include "engine/editor/scene/placement/TerrainPlacementEditor.h"
+#endif
+#ifdef USE_IMGUI
 #include "engine/editor/scene/DebugTeleportEditor.h"
 #endif
 #include <numbers>
@@ -477,6 +480,10 @@ void DebugEditor::ResetPrefabEditSessionForSceneChange() {
 // ========================================================================
 // 更新 (ImGui処理 / エディタ操作のコア)
 // ========================================================================
+// 配置エディターの内部型を含むこの翻訳単位で所有メンバーを構築・破棄する。
+DebugEditor::DebugEditor() = default;
+DebugEditor::~DebugEditor() = default;
+
 void DebugEditor::Update() {
 #ifdef USE_IMGUI
     AssetDatabase::GetInstance()->Update();
@@ -513,6 +520,7 @@ void DebugEditor::Update() {
         isPresetBrushMode_ = false;
         brushPresetName_.clear();
         hasLastBrushStamp_ = false;
+        terrainPlacementEditor_.reset();
         previewCreateCommandLabel_ = "Place Preview Object";
         lastUpdatedScene_ = currentScene;
         EditorTransactionManager::GetInstance()->Clear();
@@ -562,6 +570,10 @@ void DebugEditor::Update() {
         }
     }
 
+    // 配置の点を編集している間は、同じクリックを通常選択へ渡さない。
+    const bool editingTerrainPlacement = !previewObject_ && !isPresetBrushMode_ && terrainPlacementEditor_ &&
+        terrainPlacementEditor_->Update(*this);
+
     // --- カメラ制御 (設置モード用) ---
     bool isPreviewActive = (previewObject_ != nullptr);
 
@@ -584,6 +596,9 @@ void DebugEditor::Update() {
     // =========================================================
     if (SettingsMenuOverlay::IsAnyActive()) {
         // 設定項目をクリックしても背後のオブジェクトを選択・移動しないようにします。
+    }
+    else if (editingTerrainPlacement) {
+        // Game Viewのクリックは地形配置側で制御点の追加・移動に使用済みです。
     }
     // 配置中はGame Viewの有効な左ボタン解放で確定する。
     else if (previewObject_) {
@@ -969,6 +984,7 @@ void DebugEditor::Finalize() {
     PresetEditor::GetInstance()->ClearPropertyEditors();
     FinalizeCrashRecovery();
 #ifdef USE_IMGUI
+    terrainPlacementEditor_.reset();
     animationWorkbench_.Finalize();
 #endif
     primitiveDrawer_.Finalize();

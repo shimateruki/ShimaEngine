@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "48d2922765a67575ae16b2b939662c0f",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/stage1_coastal_terrace/coast_rise_surface.dds",
+  "version": 1
+}

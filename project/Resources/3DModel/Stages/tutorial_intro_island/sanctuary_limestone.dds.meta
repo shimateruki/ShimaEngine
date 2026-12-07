@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "664de94f913537762ab38363a2797441",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/tutorial_intro_island/sanctuary_limestone.dds",
+  "version": 1
+}

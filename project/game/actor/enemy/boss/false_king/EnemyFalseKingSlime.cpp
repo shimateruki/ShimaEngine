@@ -127,11 +127,7 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
     // 封印段階は通常AIと移動を止め、封印・詠唱の進行だけを更新します。
     if (battlePhase_ == 2 &&
         (debugPreviewAttackId_.empty() || debugPreviewAttackId_ == kSealBarragePreviewId) && !IsDead()) {
-        UpdateCrownSeals(deltaTime);
-        SetVelocity({});
-        ApplyBossAnimation(deltaTime);
-        engine::Object3D::Update(deltaTime);
-        UpdateSpellChant(deltaTime);
+        UpdateSealCombatFrame(deltaTime);
         return;
     }
 
@@ -151,16 +147,34 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
         return;
     }
 
+    // 演出や共通状態で更新を終えなかったフレームだけ、移動と攻撃を進める。
+    UpdateNormalCombat(deltaTime);
+}
+
+void EnemyFalseKingSlime::UpdateSealCombatFrame(float deltaTime) {
+    // 結晶・詠唱・弾幕を現在の封印段階に従って進める。
+    UpdateCrownSeals(deltaTime);
+
+    // 封印中は足を止め、基底の物理を通さず姿勢と詠唱表示を反映する。
+    SetVelocity({});
+    ApplyBossAnimation(deltaTime);
+    engine::Object3D::Update(deltaTime);
+    UpdateSpellChant(deltaTime);
+}
+
+void EnemyFalseKingSlime::UpdateNormalCombat(float deltaTime) {
+    // 配置時の倍率を確保し、行動と再使用の時計を今フレームへ進める。
     EnsureBaseScale();
     scriptedMovementThisFrame_ = false;
     idleTimer_ += deltaTime;
     attackCooldown_ = (std::max)(0.0f, attackCooldown_ - deltaTime);
     locomotionCooldown_ = (std::max)(0.0f, locomotionCooldown_ - deltaTime);
 
-    // 対象が失われたフレームは最後の向きを保ち、距離だけ到達不能値で扱います。
+    // 対象が失われたフレームは最後の向きを保ち、距離だけ到達不能値で扱う。
     engine::Vector3 targetDirection = lockedDirection_;
     float targetDistance = 9999.0f;
 
+    // 標的がいる場合は、行動選択に使う水平の向きと距離を更新する。
     if (GetTarget()) {
         targetDirection = NormalizePlanar(GetTarget()->GetWorldPosition() - GetWorldPosition());
         targetDistance = PlanarDistance(GetTarget()->GetWorldPosition(), GetWorldPosition());
@@ -180,6 +194,7 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
         velocity = combatMath::SmoothPlanarVelocity(previousVelocity, velocity, deltaTime, 4.5f);
         const engine::Vector3 candidate = GetTranslate() + engine::Vector3{velocity.x * 0.48f, 0.0f, velocity.z * 0.48f};
 
+        // 接地中に進行先の足場が途切れる場合は、落下を避けるため水平移動だけを止める。
         if (IsGrounded() && !combatGroundQuery::CanWalkTo(GetTranslate(), candidate, this, {5.0f, 14.0f}, 1.4f)) {
             velocity.x = 0.0f;
             velocity.z = 0.0f;
@@ -190,14 +205,19 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
     if (attackState_ == AttackState::kIdle && locomotionPhase_ == LocomotionPhase::kNone && IsGrounded()) {
         travelPhase_ += slimeBounceAnimator::PlanarSpeed(velocity) * deltaTime * 1.7f;
     }
+
+    // 決定した速度を反映し、姿勢・発光・衝突判定を本体の移動に合わせる。
     SetVelocity(velocity);
     ApplyBossAnimation(deltaTime);
     UpdateRoyalGlow(deltaTime);
     SyncCollisionBounds();
+
     // 演出や専用移動で座標を直接進めたフレームは、通常の重力・移動を重ねない。
     SetMotorSuspended(scriptedMovementThisFrame_);
     BaseEnemy::Update(deltaTime);
     SetMotorSuspended(false);
+
+    // 本体の移動後に詠唱を追従させ、発動中の表示位置をそろえる。
     UpdateSpellChant(deltaTime);
 }
 
@@ -974,15 +994,18 @@ void EnemyFalseKingSlime::StartAttack(AttackKind kind, const engine::Vector3& ta
 }
 
 void EnemyFalseKingSlime::UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float, engine::Vector3& velocity) {
-    // 現在の段階だけを進める。予兆と実行で残り時間の扱いが異なるため、段階を明示して渡す。
+    // 更新を始めた時点の段階だけを進め、遷移先の毎フレーム処理は次の更新へ渡す。
     switch (attackState_) {
     case AttackState::kWindup:
-        UpdateAttackPattern(AttackState::kWindup, deltaTime, targetDirection, velocity);
+        // 予兆中は照準と警告を更新し、予兆が尽きたら発動を起動する。
+        UpdateAttackWindup(deltaTime, targetDirection);
         break;
     case AttackState::kActive:
-        UpdateAttackPattern(AttackState::kActive, deltaTime, targetDirection, velocity);
+        // 発動中は選択した技を進め、最後の処理を終えてから硬直へ移る。
+        UpdateAttackActive(deltaTime, targetDirection, velocity);
         break;
     case AttackState::kRecovery:
+        // 硬直中は足を止め、待機に戻れる時刻まで時計を進める。
         UpdateAttackRecovery(deltaTime, velocity);
         break;
     case AttackState::kIdle:
@@ -991,6 +1014,70 @@ void EnemyFalseKingSlime::UpdateAttack(float deltaTime, const engine::Vector3& t
     case AttackState::kPhaseShift:
         // 形態の切り替えは UpdateBehavior() から UpdatePhaseShift() へ渡す。
         break;
+    }
+}
+
+void EnemyFalseKingSlime::UpdateAttackWindup(float deltaTime, const engine::Vector3& targetDirection) {
+    // 予兆と粒子の時計を進める。連続攻撃の発生間隔は発動中にだけ進む。
+    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
+    FalseKingAttack* attackLogic = GetAttackLogic();
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    effectTimer_ -= deltaTime;
+
+    // 予兆の進行率は0から1へ進め、形態によって警告色を切り替える。
+    const float progress = 1.0f - std::clamp(attackTimer_ / (std::max)(attackStateDuration_, 0.01f), 0.0f, 1.0f);
+    const engine::Vector4 warningColor =
+        battlePhase_ >= 3 ? engine::Vector4{0.90f, 0.18f, 1.0f, 0.86f} : engine::Vector4{1.0f, 0.72f, 0.12f, 0.86f};
+
+    // 予告時刻より前は標的を追尾し、着弾点を先に確定する技は照準を維持する。
+    if (attackTimer_ > attack.warningLeadTime && GetTarget() &&
+        (!attackLogic || attackLogic->TracksTargetDuringWindup())) {
+        lockedDirection_ = NormalizePlanar(targetDirection);
+        lockedTargetPosition_ = FindGroundPoint(GetTarget()->GetWorldPosition());
+    }
+    UpdateFacing(lockedDirection_, 0.18f);
+
+    // 選択した技があるときは、確定した向きと現在の進行率で予兆を更新する。
+    if (attackLogic) {
+        attackLogic->UpdateWindup(deltaTime, attack, progress, warningColor);
+    }
+
+    // 専用の溜め演出を持つ技を除き、発動へ近づくにつれて共通の粒子を短い間隔で出す。
+    if (effectTimer_ <= 0.0f && (!attackLogic || attackLogic->UsesSharedChargeParticles())) {
+        EmitDirectedPreset(currentAttack_ == AttackKind::kCrownDominion ? kDominionPreset : kChargePreset,
+                           GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 1.5f, 0.0f},
+                           {-lockedDirection_.x * 0.12f, 1.0f, -lockedDirection_.z * 0.12f}, 0.92f + progress * 0.78f);
+        effectTimer_ += (std::max)(0.12f, 0.24f - progress * 0.08f);
+    }
+
+    // 残り時間がしきい値に達したフレームだけ、発動前の警告を強調する。
+    if (!warningTriggered_ && attackTimer_ <= attack.warningLeadTime) {
+        TriggerAttackTelegraphCue(warningColor);
+        warningTriggered_ = true;
+    }
+
+    // 残り時間が尽きたら、このフレームの予兆と警告を反映してから技の実体を起動する。
+    if (attackTimer_ <= 0.0f) {
+        BeginActive();
+    }
+}
+
+void EnemyFalseKingSlime::UpdateAttackActive(float deltaTime, const engine::Vector3& targetDirection,
+                                            engine::Vector3& velocity) {
+    // 連続発生と粒子の間隔は、技が今フレームの判定を行う前に進める。
+    FalseKingAttack* attackLogic = GetAttackLogic();
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    actionTimer_ -= deltaTime;
+    effectTimer_ -= deltaTime;
+
+    // 選択した技があるときは、今フレームの技固有の移動と命中判定を進める。
+    if (attackLogic) {
+        attackLogic->UpdateActive(deltaTime, targetDirection, velocity);
+    }
+
+    // 発動時間を使い切っても今フレームの技の処理を済ませてから硬直へ移る。
+    if (attackTimer_ <= 0.0f) {
+        BeginRecovery();
     }
 }
 
@@ -1004,70 +1091,6 @@ void EnemyFalseKingSlime::UpdateAttackRecovery(float deltaTime, engine::Vector3&
     // 残り時間を使い切ったら、技の状態を片付けて待機へ戻す。
     if (attackTimer_ <= 0.0f) {
         FinishAttack();
-    }
-}
-
-void EnemyFalseKingSlime::UpdateAttackPattern(AttackState phase, float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity) {
-    // このフレームの段階を引数で受け取り、技の処理が終わってから次の段階へ移る。
-    const bool windup = phase == AttackState::kWindup;
-    const EnemyAttackDefinition* attack = windup ? &GetCurrentAttackDefinition() : nullptr;
-    FalseKingAttack* attackLogic = GetAttackLogic();
-    // 現在の段階の残り時間を減らす。連続攻撃の間隔は実行中だけ進める。
-    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-    if (!windup) {
-        actionTimer_ -= deltaTime;
-    }
-    effectTimer_ -= deltaTime;
-
-    // 予兆の進行率は0から1へ進め、形態によって警告色を切り替える。
-    const float progress = windup
-        ? 1.0f - std::clamp(attackTimer_ / (std::max)(attackStateDuration_, 0.01f), 0.0f, 1.0f)
-        : 0.0f;
-    const engine::Vector4 warningColor =
-        battlePhase_ >= 3 ? engine::Vector4{0.90f, 0.18f, 1.0f, 0.86f} : engine::Vector4{1.0f, 0.72f, 0.12f, 0.86f};
-
-    if (windup) {
-        // 予兆が確定するまでは追尾し、確定済みの地点を使う技は上書きしない。
-        if (attackTimer_ > attack->warningLeadTime && GetTarget() &&
-            (!attackLogic || attackLogic->TracksTargetDuringWindup())) {
-            lockedDirection_ = NormalizePlanar(targetDirection);
-            lockedTargetPosition_ = FindGroundPoint(GetTarget()->GetWorldPosition());
-        }
-
-        UpdateFacing(lockedDirection_, 0.18f);
-    }
-
-    // 時計と照準を進めた後に、技ごとの表示や判定をその段階のまま更新する。
-    if (attackLogic) {
-        if (windup) {
-            attackLogic->UpdateWindup(deltaTime, *attack, progress, warningColor);
-        } else {
-            attackLogic->UpdateActive(deltaTime, targetDirection, velocity);
-        }
-    }
-
-    if (windup) {
-        // 専用の溜め演出を持つ技を除き、発動へ近づくにつれて共通の粒子を短い間隔で出す。
-        if (effectTimer_ <= 0.0f && (!attackLogic || attackLogic->UsesSharedChargeParticles())) {
-            EmitDirectedPreset(currentAttack_ == AttackKind::kCrownDominion ? kDominionPreset : kChargePreset,
-                               GetWorldPosition() + engine::Vector3{0.0f, baseScale_.y * 1.5f, 0.0f},
-                               {-lockedDirection_.x * 0.12f, 1.0f, -lockedDirection_.z * 0.12f}, 0.92f + progress * 0.78f);
-            effectTimer_ += (std::max)(0.12f, 0.24f - progress * 0.08f);
-        }
-
-        // 残り時間がしきい値に達したフレームだけ、発動前の警告を強調する。
-        if (!warningTriggered_ && attackTimer_ <= attack->warningLeadTime) {
-            TriggerAttackTelegraphCue(warningColor);
-            warningTriggered_ = true;
-        }
-
-        if (attackTimer_ <= 0.0f) {
-            // このフレームの予兆と警告を更新し終えてから、判定や技の実体を起動する。
-            BeginActive();
-        }
-    } else if (attackTimer_ <= 0.0f) {
-        // 今フレームに予定された技の処理を済ませてから硬直へ移る。
-        BeginRecovery();
     }
 }
 

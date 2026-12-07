@@ -33,7 +33,7 @@ bool GamePlayScene::StartCrownDefeat(EnemyFalseKingSlime* boss) {
     // 報酬トラックが登録されている場合だけ、今回の配置に合わせる。
     if (crown != clips.end()) {
         crown->enabled = reward && reward->GetModel();
-        // 表示できる報酬モデルがある場合だけ、着地までの姿勢とカメラを補正する。
+        // 表示できる報酬モデルがある場合だけ、着地までの王冠の姿勢を補正する。
         if (crown->enabled) {
             // キーのXは頭から着地点への進行率、Yは軌道の高さ補正。着地姿勢はシーン配置から取る。
             const auto landing = reward->GetTranslate() - boss->GetTranslate();
@@ -48,19 +48,6 @@ bool GamePlayScene::StartCrownDefeat(EnemyFalseKingSlime* boss) {
                 key.position = engine::Math::Lerp(head, landing, travel) + engine::Vector3{0.0f, key.position.y, 0.0f};
                 key.rotation.y += bossRotation.y + turn * travel;
                 key.scale = engine::Math::Lerp(bossScale, reward->GetScale(), size);
-            }
-
-            // 着地まで王冠が画面に残るよう、床へ向かう間だけ既存カットの注視点と距離を調整する。
-            auto& presentation = crownDefeatVfxSequence_.presentation;
-            const auto towardPlayer = player_->GetTranslate() - boss->GetTranslate();
-            const auto viewYaw = presentation.viewWorldSpace ? 0.0f : std::atan2(towardPlayer.x, towardPlayer.z);
-            const auto pan = CinematicAnchorPosition({landing.x * 0.72f, -0.72f, landing.z * 0.72f}, {}, -viewYaw);
-            for (auto& key : presentation.view) {
-                const float enter = (std::clamp)((key.time - 3.36f) / 1.60f, 0.0f, 1.0f);
-                const float exit = (std::clamp)((7.15f - key.time) / 1.60f, 0.0f, 1.0f);
-                const float weight = enter * enter * (3.0f - 2.0f * enter) * exit * exit * (3.0f - 2.0f * exit);
-                key.focusOffset += pan * weight;
-                key.eyeOffset = key.eyeOffset * (1.0f + 0.20f * weight);
             }
         }
     }

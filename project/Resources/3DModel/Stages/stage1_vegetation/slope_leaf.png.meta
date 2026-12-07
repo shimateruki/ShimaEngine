@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "6c50373f46b95d4389fdd1f419fafcbb",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/slope_leaf.png",
+  "version": 1
+}

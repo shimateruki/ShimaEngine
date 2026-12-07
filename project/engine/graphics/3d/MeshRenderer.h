@@ -48,7 +48,9 @@ public:
     struct MaterialData {
         engine::Vector4 color;
         int32_t enableLighting;
-        float padding1[3];
+        // 芝と葉に明るい配色・間接光を適用する割合。0で従来どおり。
+        float vegetationBrightness;
+        float padding1[2];
 
         engine::Matrix4x4 uvTransform;
 
@@ -398,6 +400,10 @@ public:
 
     /// <summary>自己発光の強度を返す。</summary>
     float GetEmissive() const;
+
+    // Inspectorで調整した植生の明るさを、0〜1に制限してGPU定数へ渡す。
+    void SetVegetationBrightness(float brightness);
+    float GetVegetationBrightness() const;
 
     // UIの撮影・プレビューではゲーム視点の遮蔽物透過を適用しない。
     void SetIsUiPreview(bool isPreview) { isUiPreview_ = isPreview; }

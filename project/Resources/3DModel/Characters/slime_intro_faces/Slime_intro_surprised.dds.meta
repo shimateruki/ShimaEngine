@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "cd87ff2f1266e4221bf0a5549ccfd234",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime_intro_faces/Slime_intro_surprised.dds",
+  "version": 1
+}

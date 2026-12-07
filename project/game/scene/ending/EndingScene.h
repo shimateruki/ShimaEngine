@@ -37,7 +37,7 @@ private:
     void UpdateStage4Arrival();
     void TryCelebrateStage4();
     void UpdateStage4ExitLight();
-    void UpdateCamera();
+    void UpdateCamera(float deltaTime);
     void KeepPlayerOnIsland();
     bool IsNear(const engine::Vector3& worldPosition, float radius) const;
     void LockPlayer();

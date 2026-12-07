@@ -1,4 +1,6 @@
 #include "VideoSpritePlayer.h"
+#include "engine/graphics/2d/SpriteLayoutVideo.h"
+#include "engine/graphics/core/DirectXCommon.h"
 #include "engine/graphics/core/TextureManager.h"
 
 #include <mfapi.h>
@@ -307,6 +309,32 @@ void VideoSpritePlayer::Update(double deltaSeconds) {
     }
     // キューに空きができた可能性をワーカーへ通知する。
     state.changed.notify_one();
+}
+
+bool VideoSpritePlayer::ApplyFrameTo(engine::Sprite& sprite) {
+    auto* commands = engine::DirectXCommon::GetInstance()->GetCommandList();
+    // 描画基盤が未準備なら転送できないため、元の画像のまま戻る。
+    if (!commands) {
+        return false;
+    }
+
+    const auto frame = PrepareTextureForDraw(*commands);
+    // 先頭フレームの読込中や再生エラー時は、Spriteの画像を差し替えない。
+    if (!frame) {
+        return false;
+    }
+
+    spriteLayoutVideo::SetTexture(sprite, *frame);
+    return true;
+}
+
+void VideoSpritePlayer::DrawFrame(engine::Sprite& sprite) {
+    // 非表示のSpriteではGPU転送を省き、映像を取得できた場合だけ描画する。
+    if (!sprite.IsVisible() || !ApplyFrameTo(sprite)) {
+        return;
+    }
+    sprite.Update();
+    sprite.Draw();
 }
 
 // 動画用の共有テクスチャに選択フレームを転送し、表示可能ならSRV番号を返します。

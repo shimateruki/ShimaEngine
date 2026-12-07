@@ -318,8 +318,12 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     /// <summary>攻撃の予備・発動・硬直を進め、技固有の処理へ振り分ける。</summary>
     void UpdateAttack(float deltaTime, const engine::Vector3& targetDirection, float targetDistance, engine::Vector3& velocity);
 
-    /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
-    void UpdateAttackPattern(AttackState phase, float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
+    // 予兆中の照準と警告を更新する。deltaTime はフレームの経過秒数。
+    void UpdateAttackWindup(float deltaTime, const engine::Vector3& targetDirection);
+
+    // 発動中の時計と技固有の判定を進める。velocity は技が書き換える今フレームの速度。
+    void UpdateAttackActive(float deltaTime, const engine::Vector3& targetDirection, engine::Vector3& velocity);
+
     // 硬直中は水平速度と予兆を抑え、残り秒数を使い切ったら待機へ戻る。
     void UpdateAttackRecovery(float deltaTime, engine::Vector3& velocity);
 
@@ -603,6 +607,10 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     bool introPresentationActive_ = false;
     // このフレームの登場、各形態の行動、撃破を処理し、共通更新へ渡すか決める。
     void UpdateState(float deltaTime);
+    // 封印の段階を進め、足を止めたまま本体の姿勢と詠唱表示を反映する。
+    void UpdateSealCombatFrame(float deltaTime);
+    // 標的と攻撃状態から移動を決め、共通物理の後で詠唱表示を追従させる。
+    void UpdateNormalCombat(float deltaTime);
     // 通常戦闘の状態に合うオーラを更新する。登場中はUpdateIntroPortal()側で更新する。
     void UpdateBossAura(float deltaTime);
     // 板状のオーラを強さとポーズの強調に合わせ、発生間隔を満たせば粒子を出す。

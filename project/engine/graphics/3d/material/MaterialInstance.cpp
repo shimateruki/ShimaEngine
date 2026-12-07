@@ -72,6 +72,7 @@ void OverlayMaterial(const json& source, MaterialInstanceData& material) {
     ReadValue(source, "metallic", material.metallic);
     ReadValue(source, "roughness", material.roughness);
     ReadValue(source, "emissive", material.emissive);
+    ReadValue(source, "vegetationBrightness", material.vegetationBrightness);
     ReadValue(source, "enableLighting", material.enableLighting);
     ReadValue(source, "enableNormalMap", material.enableNormalMap);
     ReadValue(source, "enableEnvMap", material.enableEnvMap);
@@ -199,6 +200,7 @@ MaterialInstanceData MaterialInstanceAsset::Capture(const engine::Object3D& obje
     material.metallic = object.GetMetallic();
     material.roughness = object.GetRoughness();
     material.emissive = object.GetEmissive();
+    material.vegetationBrightness = object.GetVegetationBrightness();
     material.enableLighting = object.GetEnableLighting();
     material.enableNormalMap = object.GetEnableNormalMap();
     material.enableEnvMap = object.GetEnableEnvMap();
@@ -242,6 +244,7 @@ void MaterialInstanceAsset::Apply(const MaterialInstanceData& material, engine::
     object.SetMetallic(material.metallic);
     object.SetRoughness(material.roughness);
     object.SetEmissive(material.emissive);
+    object.SetVegetationBrightness(material.vegetationBrightness);
     object.SetEnableLighting(material.enableLighting);
     object.SetEnableNormalMap(material.enableNormalMap);
     object.SetEnableEnvMap(material.enableEnvMap);
@@ -332,6 +335,7 @@ bool MaterialInstanceAsset::Save(
     properties["metallic"] = material.metallic;
     properties["roughness"] = material.roughness;
     properties["emissive"] = material.emissive;
+    properties["vegetationBrightness"] = material.vegetationBrightness;
     properties["enableLighting"] = material.enableLighting;
     properties["enableNormalMap"] = material.enableNormalMap;
     properties["enableEnvMap"] = material.enableEnvMap;

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "4fc1b17ea84f599aa2eb797a7a1ff5cb",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/TerrainPart_DashRunB_Grass.obj",
+  "version": 1
+}

@@ -1,5 +1,6 @@
 #include "Object3d.hlsli"
 #include "../common/CameraVisibility.hlsli"
+#include "../common/AtmosphericHaze.hlsli"
 
 static const int kMaxPointLights = 100;
 static const int kMaxSpotLights = 100;
@@ -13,7 +14,8 @@ struct Material
 {
     float32_t4 color;
     int32_t enableLighting;
-    float32_t3 padding1;
+    float vegetationBrightness;
+    float32_t2 padding1;
     float32_t4x4 uvTransform;
     int32_t selectedLighting;
     float32_t shininess;
@@ -33,24 +35,6 @@ struct Material
     float32_t3 portalClipNormal;
     float portalClipDissolve;
     float32_t4 portalClipColor;
-};
-
-struct DirectionalLight
-{
-    float32_t4 color;
-    float32_t3 direction;
-    float intenssity;
-    float32_t3 ambientColor;
-    float fogStart;
-    float fogEnd;
-    float32_t3 fogColor;
-    float fogHeightMin; // 霧が最も濃い（100%溜まっている）高さ
-    float fogHeightMax; // 霧が完全に晴れる高さ
-    float volumetricIntensity;
-    int volumetricSteps;
-    int enableFog;
-    float3 padding3;
-    float32_t4x4 lightViewProj;
 };
 
 struct Camera
@@ -1055,6 +1039,14 @@ PixelShaderOutput main(VertexShaderOutput input)
                     }
 
                     float3 albedo = MATERIAL_COLOR.rgb * textureColor.rgb;
+                    float vegetationBrightness = saturate(gMaterial.vegetationBrightness);
+                    float turfCoverage = 0.0f;
+                    float foliageCoverage = 0.0f;
+                    if (vegetationBrightness > 0.0f && (OBJECT3D_MATERIAL_TYPE == 0 || OBJECT3D_MATERIAL_TYPE == 34)) {
+                        // Authored grass meshes and standalone shrubs opt in as whole objects.
+                        foliageCoverage = 1.0f;
+                        N = normalize(lerp(N, float3(0.0f, 1.0f, 0.0f), vegetationBrightness * 0.32f));
+                    }
                     // A solid terrain block shades its upward face as turf and the other faces as earth.
                     if (OBJECT3D_MATERIAL_TYPE == 29 || OBJECT3D_MATERIAL_TYPE == 32 || (OBJECT3D_MATERIAL_TYPE == 36 && N.y > 0.5f)) {
                         // Soft painted turf evaluated before the normal PBR lighting.
@@ -1069,20 +1061,46 @@ PixelShaderOutput main(VertexShaderOutput input)
                         float detail = ValueNoise2D(input.worldPosition.xz * 1.4f);
                         float3 turf = lerp(float3(0.22f, 0.32f, 0.105f),
                             float3(0.31f, 0.42f, 0.16f), broad);
-                        albedo = turf * (0.94f + detail * 0.12f) * MATERIAL_COLOR.rgb;
+                        // A common sunny turf palette spans the floor materials while retaining their noise.
+                        float3 sunnyTurf = lerp(float3(0.48f, 0.62f, 0.37f), float3(0.60f, 0.71f, 0.49f), broad);
+                        float3 groundTurf = lerp(turf, sunnyTurf, vegetationBrightness) * (0.94f + detail * 0.12f);
+                        // A white fallback leaves the old surface intact. The coastal map packs turf grain in R,
+                        // sand grain in G and an inverse layer weight in B. Sample in world units across mesh seams.
+                        float3 turfDetail = float3(0.5f, 0.5f, 1.0f);
+                        if (vegetationBrightness > 0.0f) {
+                            turfDetail = gTexture.Sample(gSampler, input.worldPosition.xz / 5.0f).rgb;
+                        }
+                        float coastalSurface = 1.0f - turfDetail.b;
+                        float shoreVariation = (turfDetail.r - 0.5f) * 0.72f + (broad - 0.5f) * 0.16f;
+                        float3 shoreTurf = float3(0.752f, 0.99f, 0.548f) + shoreVariation;
+                        albedo = lerp(groundTurf, shoreTurf, coastalSurface) * MATERIAL_COLOR.rgb;
+                        turfCoverage = 1.0f;
                         if (OBJECT3D_MATERIAL_TYPE == 32 || (OBJECT3D_MATERIAL_TYPE == 36 && gMaterial.envIntensity > 0.0f)) {
                             // UV cross-section defines the path; noise softens the soil/turf boundary.
                             float acrossPath = abs(input.texcoord.y - 0.5f) * 44.0f;
                             float edgeNoise = ValueNoise2D(input.worldPosition.xz * 0.65f);
-                            float pathMask = 1.0f - smoothstep(max(gMaterial.envIntensity, 1.0f) - 0.6f,
-                                max(gMaterial.envIntensity, 1.0f) + 0.65f, acrossPath + (edgeNoise - 0.5f) * 1.1f);
+                            float edgeDistance = acrossPath + (edgeNoise - 0.5f) * 1.1f - max(gMaterial.envIntensity, 1.0f);
+                            float pathMask = 1.0f - smoothstep(-0.6f, 0.65f, edgeDistance);
                             float3 soil = lerp(float3(0.34f, 0.235f, 0.12f),
                                 float3(0.51f, 0.385f, 0.22f), broad) * (0.94f + detail * 0.12f);
                             // A smoother worn center contrasts with darker granular path margins.
                             float worn = 1.0f - smoothstep(0.7f, max(gMaterial.envIntensity, 1.0f), acrossPath);
                             soil = lerp(soil * (0.88f + detail * 0.12f),
                                 float3(0.49f, 0.37f, 0.22f) * (0.97f + broad * 0.06f), worn * 0.65f);
-                            albedo = lerp(albedo, soil * MATERIAL_COLOR.rgb, pathMask);
+                            // The sand wears into the grass over two overlapping bands at the path edge.
+                            float sandDetail = 0.5f;
+                            if (vegetationBrightness > 0.0f) {
+                                sandDetail = gTexture.Sample(gSampler, input.worldPosition.xz / 7.0f).g;
+                            }
+                            float sandVariation = (sandDetail - 0.5f) * 0.56f + (broad - 0.5f) * 0.12f;
+                            float3 shoreSand = float3(1.05f, 1.015f, 0.752f) + sandVariation;
+                            float shoulder = 1.0f - smoothstep(-0.32f, 1.15f, edgeDistance);
+                            float center = 1.0f - smoothstep(-0.98f, 0.37f, edgeDistance);
+                            float coastalPathMask = 0.44f * shoulder + 0.56f * center;
+                            float3 groundSoil = lerp(soil, shoreSand, coastalSurface);
+                            pathMask = lerp(pathMask, coastalPathMask, coastalSurface);
+                            albedo = lerp(albedo, groundSoil * MATERIAL_COLOR.rgb, pathMask);
+                            turfCoverage -= pathMask * (1.0f - coastalSurface);
                         }
                         metallic = 0.0f;
                         roughness = max(roughness, 0.85f);
@@ -1109,6 +1127,9 @@ PixelShaderOutput main(VertexShaderOutput input)
                         float tip = saturate(input.texcoord.y);
                         albedo = lerp(float3(0.09f, 0.18f, 0.045f),
                             float3(0.42f, 0.55f, 0.18f), tip) * MATERIAL_COLOR.rgb;
+                        float3 sunnyBlade = lerp(float3(0.18f, 0.29f, 0.10f), float3(0.435f, 0.605f, 0.28f), tip);
+                        albedo = lerp(albedo, sunnyBlade * MATERIAL_COLOR.rgb, vegetationBrightness);
+                        foliageCoverage = lerp(0.42f, 1.0f, tip);
                         N = normalize(float3(N.x * 0.35f, abs(N.y) + 0.65f, N.z * 0.35f));
                         metallic = 0.0f;
                         roughness = max(roughness, 0.85f);
@@ -1120,6 +1141,9 @@ PixelShaderOutput main(VertexShaderOutput input)
                         float variation = ValueNoise2D(input.worldPosition.xz * 0.7f);
                         float3 leaves = lerp(float3(0.12f, 0.26f, 0.075f),
                             float3(0.38f, 0.51f, 0.16f), saturate(abs(N.y) * 0.3f + 0.5f + variation * 0.2f));
+                        float3 sunnyLeaves = lerp(float3(0.22f, 0.35f, 0.125f), float3(0.41f, 0.53f, 0.235f), variation);
+                        leaves = lerp(leaves, sunnyLeaves, vegetationBrightness);
+                        foliageCoverage = leafMask;
                         float3 bark = lerp(float3(0.25f, 0.12f, 0.045f),
                             float3(0.40f, 0.23f, 0.10f), variation);
                         albedo = lerp(bark, leaves, leafMask) * MATERIAL_COLOR.rgb;
@@ -1256,6 +1280,12 @@ PixelShaderOutput main(VertexShaderOutput input)
                         // Keep indirect fill, but do not let it erase the shadowed side of foliage.
                         ambient *= lerp(0.78f, 1.0f, shadowFactor);
                     }
+                    if (vegetationBrightness > 0.0f) {
+                        // Sky fill keeps undersides readable and fades smoothly at the turf-to-dirt edge.
+                        float turfFill = turfCoverage * lerp(0.32f, 0.18f, shadowFactor);
+                        float foliageFill = foliageCoverage * lerp(0.47f, 0.24f, shadowFactor);
+                        ambient += albedo * float3(1.0f, 1.0f, 0.91f) * vegetationBrightness * (turfFill + foliageFill);
+                    }
                     output.color.rgb = Lo + ambient;
                     output.color.a = MATERIAL_COLOR.a * textureColor.a;
                 }
@@ -1284,7 +1314,11 @@ PixelShaderOutput main(VertexShaderOutput input)
                     float finalFogFactor = distanceFogFactor * heightFogFactor;
 
                 // ピクセルの色とフォグの色を合成
-                    output.color.rgb = lerp(output.color.rgb, fogColor, finalFogFactor);
+                    // The legacy color fog yields to the atmosphere; God Rays remain independently usable.
+                    if (gDirectionalLight.atmosphericDensity <= 0.0f)
+                    {
+                        output.color.rgb = lerp(output.color.rgb, fogColor, finalFogFactor);
+                    }
                 
                 // ===========================================================
                 // ボリューメトリックフォグ (光の筋 / ゴッドレイ) の計算
@@ -1361,5 +1395,11 @@ PixelShaderOutput main(VertexShaderOutput input)
             }
     }
   
+    // Apply one height-aware haze after shading, including materials with their own lighting paths.
+    if (gDirectionalLight.atmosphericDensity > 0.0f && output.color.a > 0.0f)
+    {
+        float amount = AtmosphericHazeAmount(gDirectionalLight, gCamera.worldPosition, input.worldPosition);
+        output.color.rgb = lerp(output.color.rgb, gDirectionalLight.fogColor, amount);
+    }
     return output;
 }

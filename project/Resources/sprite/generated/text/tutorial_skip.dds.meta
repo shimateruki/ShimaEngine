@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "2e26fddf06d67cb11161967ca0ad7b66",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/generated/text/tutorial_skip.dds",
+  "version": 1
+}

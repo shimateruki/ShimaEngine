@@ -101,7 +101,8 @@ EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, 
                 debugEditor_->SetGameViewMousePos({mousePos.x - area.screenX, mousePos.y - area.screenY});
             }
 			// 編集可能でアクターやクリップのプレビュー操作中ではない場合だけ、素材のドロップを受け付ける。
-			if (canEditViewport && !actorToolsActive) {
+			// 道や範囲の点を操作する間は、別の素材をGame Viewに配置しない。
+			if (canEditViewport && !actorToolsActive && (!debugEditor_ || !debugEditor_->HasTerrainPlacementInput())) {
 				HandleGameViewDropTargets(sceneManager, area);
 			}
 
@@ -137,7 +138,8 @@ EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, 
 			}
 
             // 通常の編集が可能で、スプライトの補助表示が有効な場合だけ、スプライト用の入力座標を作る。
-            if (spriteDebugEditor_ && canEditViewport && !actorToolsActive && EditorToolSettings::Get().IsVisible("spriteGuides")) {
+            if (spriteDebugEditor_ && canEditViewport && !actorToolsActive &&
+                (!debugEditor_ || !debugEditor_->HasTerrainPlacementInput()) && EditorToolSettings::Get().IsVisible("spriteGuides")) {
 				// ImGuiの画面座標から画像の左上を引き、表示倍率を戻してゲーム側のピクセル座標に換算する。
 				const engine::Vector2 spriteLocalPos = {
 					(mousePos.x - area.screenX) * (static_cast<float>(WinApp::GetClientWidth()) / area.width),

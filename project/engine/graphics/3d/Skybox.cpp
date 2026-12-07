@@ -1,4 +1,5 @@
 #include "Skybox.h"
+#include "LightManager.h"
 #include "RenderStats.h"
 #include "SrvManager.h"
 #ifdef USE_IMGUI
@@ -69,14 +70,15 @@ void Skybox::CreateMesh() {
 }
 
 void Skybox::Draw(ID3D12Resource* vpResource) {
-    // 描画基盤またはビュー・射影のバッファが欠ける場合は、GPUへ無効な定数バッファアドレスを渡さないよう中止します。
-    if (!common_ || !vpResource) {
+    // 描画基盤、カメラ、霞に使う平行光の定数が揃わなければ、GPUへ不正なアドレスを渡さない。
+    auto* directionalLight = engine::LightManager::GetInstance()->GetDirectionalLightResource();
+    if (!common_ || !vpResource || !directionalLight) {
 #ifdef USE_IMGUI
         static bool sLoggedInvalidDraw = false;
 
         // 最初の無効な描画要求だけ、ImGuiを使う構成でログへ残す。
         if (!sLoggedInvalidDraw) {
-            DebugConsole::GetInstance()->AddLog("[WARN] Skybox draw skipped: invalid common or camera buffer.");
+            DebugConsole::GetInstance()->AddLog("[WARN] Skybox draw skipped: invalid common, camera, or lighting buffer.");
             sLoggedInvalidDraw = true;
         }
 #endif
@@ -107,6 +109,9 @@ void Skybox::Draw(ID3D12Resource* vpResource) {
 
     // RootParameter 1: キューブマップテクスチャ
     engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(commandList, 1, textureHandle_);
+
+    // RootParameter 2: 地平線の霞に使う平行光定数
+    commandList->SetGraphicsRootConstantBufferView(2, directionalLight->GetGPUVirtualAddress());
 
     // 立方体の頂点と面を組み合わせ、内側の面を描けるようにする。
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

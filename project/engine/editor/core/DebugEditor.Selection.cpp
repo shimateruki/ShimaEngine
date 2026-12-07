@@ -211,7 +211,7 @@ void DebugEditor::PruneInvalidSelectedObjects() {
 // ワールド座標の線分上で、選択または配置に使える最も手前の面を探す。交差位置は0～1の線分比率。
 bool DebugEditor::RaycastSceneSurface(const engine::Ray& ray, engine::RayResult& result,
     engine::Object3D** hitObject, const engine::Object3D* ignore, bool forSelection,
-    const std::unordered_set<std::string>* ignoredRootGuids) {
+    const std::unordered_set<std::string>* ignoredRootGuids, const engine::Object3D* onlyObject) {
 
     result = {};
     // 当たった実体を受け取る引数がある場合は、未命中の状態に初期化する。
@@ -240,8 +240,8 @@ bool DebugEditor::RaycastSceneSurface(const engine::Ray& ray, engine::RayResult&
     auto& objects = sceneManager_->GetCurrentScene()->GetObjects();
 
     for (auto& obj : objects) {
-        // 空の枠とエディター内部のオブジェクトを判定から外す。
-        if (!obj || obj->IsEditorInternal())
+        // 地面が指定されている場合は他の物を拾わず、内部オブジェクトも共通で除外する。
+        if (!obj || obj->IsEditorInternal() || (onlyObject && obj.get() != onlyObject))
             continue;
         // カーソルや描画補助の線を名前で除外する。
         if (obj->GetName() == "Cursor" || obj->GetName() == "Line")

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "e03995ec94e5588699ab5ada489e737d",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/TerrainPart_GoalApproach_Grass.obj",
+  "version": 1
+}

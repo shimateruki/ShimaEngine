@@ -356,8 +356,9 @@ void MeshRenderer::DrawWater(uint32_t depthSrvHandle, uint32_t colorSrvHandle) {
 // 描画対象と水面描画に必要な共通状態をそろえられなければ描画しない。
 void MeshRenderer::DrawWaterWithWvp(ID3D12Resource* wvpResource, uint32_t depthSrvHandle, uint32_t colorSrvHandle, ID3D12Resource* waterResource) {
     Model* drawModel = ResolveDrawModel();
-    // 水面の描画にはモデルと共通の描画バッファに加え、材質値とWVPの定数バッファが必要になる。
-    if (!drawModel || !common_ || !HasRequiredBuffers() || !waterParamResource_ || !wvpResource)
+    // 水面の描画にはWVPと材質に加え、地形と霞の設定を共有する平行光の定数が必要になる。
+    auto* directionalLight = LightManager::GetInstance()->GetDirectionalLightResource();
+    if (!drawModel || !common_ || !HasRequiredBuffers() || !waterParamResource_ || !wvpResource || !directionalLight)
         return;
 
     // 0/1は従来、2/3はイラスト調。それぞれ偶数が専用グリッドです。
@@ -381,6 +382,7 @@ void MeshRenderer::DrawWaterWithWvp(ID3D12Resource* wvpResource, uint32_t depthS
     //  4番目にカラーテクスチャをセット
     engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(commandList, 4, colorSrvHandle);
     BindBakedShaderTextures(commandList, GetWaterBakedShaderTextures());
+    commandList->SetGraphicsRootConstantBufferView(8, directionalLight->GetGPUVirtualAddress());
 
     drawModel = (useWaterGrid && waterProxyModel_) ? waterProxyModel_.get() : drawModel;
     drawModel->DrawMeshOnly((useWaterGrid && waterProxyModel_) ? -1 : meshDrawIndex_);

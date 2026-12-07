@@ -1,0 +1,154 @@
+{
+  "designResolution": [
+    1920.0,
+    1080.0
+  ],
+  "scaleToWindow": true,
+  "sprites": [
+    {
+      "name": "label_gamepad",
+      "texture": "ui/tutorial/tutorial_move.png",
+      "position": [
+        1660.0,
+        1014.0
+      ],
+      "size": [
+        200.0,
+        54.0
+      ],
+      "anchor": [
+        0.0,
+        0.5
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
+    },
+    {
+      "name": "glyph_gamepad",
+      "texture": "ui/input/controller/pad_l_stick.png",
+      "position": [
+        1648.0,
+        1014.0
+      ],
+      "size": [
+        100.0,
+        46.0
+      ],
+      "anchor": [
+        1.0,
+        0.5
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
+    },
+    {
+      "name": "label_keyboard",
+      "texture": "ui/tutorial/tutorial_move.png",
+      "position": [
+        1660.0,
+        1014.0
+      ],
+      "size": [
+        200.0,
+        54.0
+      ],
+      "anchor": [
+        0.0,
+        0.5
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
+    },
+    {
+      "name": "glyph_keyboard",
+      "texture": "ui/input/combo/combo_wasd.png",
+      "position": [
+        1648.0,
+        1014.0
+      ],
+      "size": [
+        100.0,
+        46.0
+      ],
+      "anchor": [
+        1.0,
+        0.5
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
+    },
+    {
+      "name": "video",
+      "texture": "common/white.png",
+      "position": [
+        1860.0,
+        980.0
+      ],
+      "size": [
+        360.0,
+        202.5
+      ],
+      "anchor": [
+        1.0,
+        1.0
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": "",
+      "video": "tutorial/01-move.mp4"
+    },
+    {
+      "name": "completion_check",
+      "texture": "ui/tutorial/tutorial_prompt_complete.png",
+      "position": [
+        1680.0,
+        878.75
+      ],
+      "size": [
+        81.0,
+        81.0
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": 1.0,
+      "parentName": ""
+    }
+  ]
+}

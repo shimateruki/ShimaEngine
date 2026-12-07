@@ -62,6 +62,30 @@
                 0.5
             ],
             "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "emissive": 1.0,
+            "name": "mainMenuQuitFrame",
+            "parentName": "",
+            "position": [
+                1536.0,
+                924.0
+            ],
+            "size": [
+                490.0,
+                92.0
+            ],
+            "texture": "ui/title/title_menu_button_beige.png"
+        },
+        {
+            "anchor": [
+                0.5,
+                0.5
+            ],
+            "color": [
                 0.4099999964237213,
                 0.9100000262260437,
                 1.0,
@@ -103,6 +127,30 @@
                 64.0
             ],
             "texture": "ui/menu_hints/title_setting.png"
+        },
+        {
+            "anchor": [
+                0.5,
+                0.5
+            ],
+            "color": [
+                0.6200000047683716,
+                0.7400000095367432,
+                0.8199999928474426,
+                0.7200000286102295
+            ],
+            "emissive": 1.0,
+            "name": "quit.png",
+            "parentName": "",
+            "position": [
+                1536.0,
+                924.0
+            ],
+            "size": [
+                300.0,
+                64.0
+            ],
+            "texture": "ui/menu_hints/title_quit.png"
         },
         {
             "anchor": [

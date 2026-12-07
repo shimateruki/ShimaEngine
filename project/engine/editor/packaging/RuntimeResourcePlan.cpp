@@ -155,19 +155,22 @@ struct Asset {
     std::string reason;
     std::string source;
     bool used = false;
+    bool explicitTexture = false; // パスなどで指定された画像は、形式の選別でも保持する。
 };
 
 // 一回の配布作成だけで使う索引です。共有のAssetDatabaseやGPUロード状態には触れません。
 class Collector {
 public:
     explicit Collector(fs::path project) : project_(std::move(project)), resources_(project_ / "Resources") {}
-    RuntimeResourcePlan Build(const std::string& keep);
+    RuntimeResourcePlan Build(const std::string& keep, RuntimeSceneRoots sceneRoots);
 
 private:
     void Index();
     std::string ReadInput(const fs::path& path);
-    void Keep(const std::string& key, const std::string& source, const std::string& reason);
-    bool Folder(const std::string& key, const std::string& source, const std::string& reason);
+    void Keep(const std::string& key, const std::string& source, const std::string& reason,
+              bool protectTexture = false);
+    bool Folder(const std::string& key, const std::string& source, const std::string& reason,
+                bool protectTextures = false);
     bool Reference(std::string value, const fs::path& relativeTo, const std::string& source, bool explicitKeep = false);
     void VisitJson(const json& value, const fs::path& relativeTo, const std::string& source);
     void Dependencies(const std::string& key);
@@ -266,11 +269,16 @@ void Collector::Index() {
 }
 
 // 索引済みの素材を使用対象にし、初回の参照理由を残して依存の調査を予約する。
-void Collector::Keep(const std::string& key, const std::string& source, const std::string& reason) {
+void Collector::Keep(const std::string& key, const std::string& source, const std::string& reason,
+                     bool protectTexture) {
     const auto found = assets_.find(key);
-    // 索引に無いか処理済みなら、依存を調べるキューへ重複して入れない。
-    if (found == assets_.end() || found->second.used) return;
+    // 索引にない素材は配布候補に加えられない。
+    if (found == assets_.end()) return;
     auto& asset = found->second;
+    // PNG/DDSのペアとして先に保持されても、後からパスで指定された形式は保護する。
+    asset.explicitTexture |= protectTexture && IsTexture(asset.relative);
+    // 依存を調べるキューには、素材ごとに初回だけ登録する。
+    if (asset.used) return;
     // 除外理由が付けられた素材を実行時参照が指した場合は、矛盾をレポートへ残す。
     if (!asset.reason.empty()) {
         Problem(source, Text(asset.relative), "実行参照が制作・保存データの除外規則と競合: " + asset.reason);
@@ -293,12 +301,13 @@ void Collector::Keep(const std::string& key, const std::string& source, const st
 }
 
 // フォルダー以下の索引済み素材を保持候補にする。照合したファイルが一つでもあれば true。
-bool Collector::Folder(const std::string& key, const std::string& source, const std::string& reason) {
+bool Collector::Folder(const std::string& key, const std::string& source, const std::string& reason,
+                       bool protectTextures) {
     bool any = false;
     for (const auto& [candidate, asset] : assets_) {
         // 指定したフォルダー配下に該当しない素材は飛ばす。
         if (!Under(candidate, key)) continue;
-        Keep(candidate, source, reason);
+        Keep(candidate, source, reason, protectTextures);
         any = true;
     }
     return any;
@@ -324,7 +333,7 @@ bool Collector::Reference(std::string value, const fs::path& relativeTo, const s
     if (value.starts_with("guid:")) value.erase(0, 5);
     if (const auto guid = guids_.find(value); guid != guids_.end()) {
         // GUIDの重複がある素材も、どちらかを未使用と断定せず両方を残します。
-        for (const auto& candidate : guid->second) Keep(candidate, source, "GUIDの参照先");
+        for (const auto& candidate : guid->second) Keep(candidate, source, "GUIDの参照先", true);
         // 同じ GUID の実ファイルが複数ある場合は、曖昧な参照としてレポートにも残す。
         if (guid->second.size() > 1) Problem(source, value, "GUIDが重複しているため全候補を保持");
         return true;
@@ -340,7 +349,10 @@ bool Collector::Reference(std::string value, const fs::path& relativeTo, const s
     const std::string local = Lower(Text((relativeTo / path).lexically_normal()));
     for (const auto& candidate : {local, Lower(Text(path))}) {
         // 索引のパスと一致すれば、曖昧な短縮名を調べる前にその参照を確定する。
-        if (assets_.contains(candidate)) { Keep(candidate, source, "直接参照"); return true; }
+        if (assets_.contains(candidate)) {
+            Keep(candidate, source, "直接参照", true);
+            return true;
+        }
         // PNGが存在しなくてもTextureManagerが同名DDSへ解決できる素材を保持します。
         if (IsTexture(Path(candidate))) {
             for (const auto* extension : {".dds", ".png", ".jpg", ".jpeg", ".tga", ".hdr"}) {
@@ -349,7 +361,7 @@ bool Collector::Reference(std::string value, const fs::path& relativeTo, const s
                 const auto alternativeKey = Lower(Text(alternative));
                 // 代替の画像形式が実際に索引にある場合、そのファイルを使って参照を解決する。
                 if (assets_.contains(alternativeKey)) {
-                    Keep(alternativeKey, source, "画像の代替形式");
+                    Keep(alternativeKey, source, "画像の代替形式", true);
                     return true;
                 }
             }
@@ -387,10 +399,10 @@ bool Collector::Reference(std::string value, const fs::path& relativeTo, const s
     const bool broadRoot = key == "" || key == "json" || key == "sprite" || key == "3dmodel" || key == "texture";
     // 共通ルートより具体的なフォルダー名が一致した場合は、動的な依存として中を保持する。
     if (!broadRoot && directories_.contains(key)) {
-        return Folder(key, source, explicitKeep ? "追加保持フォルダー" : "動的なフォルダー参照を保護");
+        return Folder(key, source, explicitKeep ? "追加保持フォルダー" : "動的なフォルダー参照を保護", explicitKeep);
     }
     // 広いルートを保持するのは、追加保持で明示的に指定された場合に限る。
-    if (explicitKeep && broadRoot) return Folder(key, source, "明示的な追加保持");
+    if (explicitKeep && broadRoot) return Folder(key, source, "明示的な追加保持", true);
 
     // unlock_ + 番号などの動的な名前は、同じ親フォルダー内で一致する接頭辞の全候補を残します。
     if (!path.has_extension() && !broadRoot && value.starts_with("resources/")) {
@@ -405,7 +417,9 @@ bool Collector::Reference(std::string value, const fs::path& relativeTo, const s
 
     // 短いプリセット名が複数フォルダーで一致する場合は全候補を保持し、除外を断定しません。
     if (const auto alias = aliases_.find(value); alias != aliases_.end()) {
-        for (const auto& candidate : alias->second) Keep(candidate, source, "短い素材名の参照");
+        // 拡張子のある短縮名も、指定された画像形式は選別後に使えるようにする。
+        const bool protectTexture = explicitKeep || IsTexture(path);
+        for (const auto& candidate : alias->second) Keep(candidate, source, "短い素材名の参照", protectTexture);
         return true;
     }
     // 具体的な Resources 内の指定を解決できなかった場合に、見直せる参照として記録する。
@@ -535,20 +549,33 @@ void Collector::Dependencies(const std::string& key) {
 }
 
 // 素材の索引から公開シーン・コード・明示保持を起点に依存をたどり、配布可否と理由を一覧化する。
-RuntimeResourcePlan Collector::Build(const std::string& keep) {
+RuntimeResourcePlan Collector::Build(const std::string& keep, RuntimeSceneRoots sceneRoots) {
     Index();
+    std::set<std::string> editorSceneCandidates;
     // シェーダーのinclude、フォント、ルート直下のシステム素材は実行基盤として保持します。
     for (const auto& [key, asset] : assets_) {
         const auto ext = Lower(Text(asset.relative.extension()));
         if (ext == ".hlsl" || ext == ".hlsli" || ext == ".cso" || Under(key, "font") ||
             (asset.relative.parent_path().empty() && ext != ".meta"))
             Keep(key, "実行基盤", "シェーダー・フォント・共通素材");
-        // エディターで公開したシーンを全て起点にし、新規シーン追加でも配布設定の修正を不要にします。
+        // シーンの入口を調べ、構成に応じて自動採用の対象を決める。
         if (Under(key, "json/3dobject") && ext == ".json" && asset.reason.empty()) {
             try {
                 const auto data = json::parse(ReadInput(resources_ / asset.relative));
-                // シーンアセットのメタ情報を持つ配置は、コードから直接参照されない場合も起点にする。
-                if (data.is_object() && data.contains("_sceneAsset")) Keep(key, "Scene Asset", "公開されたシーン");
+                // 旧来の分割ファイルや通常のJSONは、他の起点からの依存で採用する。
+                const auto meta = data.find("_sceneAsset");
+                if (meta == data.end()) continue;
+
+                // 編集専用と明示されたときだけ自動採用から外す。実行側の参照や追加保持は後からたどる。
+                const auto runtimeScene = meta->find("runtimeScene");
+                if (sceneRoots == RuntimeSceneRoots::kGameSceneAssets && runtimeScene != meta->end() &&
+                    runtimeScene->is_string() && runtimeScene->get_ref<const std::string&>() == "SCENE_EDITOR") {
+                    editorSceneCandidates.insert(key);
+                    continue;
+                }
+
+                // 形式が古く実行クラスを判定できない公開シーンも、従来どおり保持する。
+                Keep(key, "Scene Asset", "公開されたシーン");
             } catch (const json::exception&) {
                 Problem(key, "", "シーン候補のJSONを解析できません");
             }
@@ -573,16 +600,29 @@ RuntimeResourcePlan Collector::Build(const std::string& keep) {
 
     RuntimeResourcePlan result;
     for (const auto& [path, input] : inputs_) result.inputs.push_back(input);
-    result.report = {{"formatVersion", 1}, {"files", json::array()}, {"unresolvedReferences", problems_}};
+    result.report = {{"formatVersion", 1}, {"files", json::array()}, {"unresolvedReferences", problems_},
+                     {"includeEditorSceneRoots", sceneRoots == RuntimeSceneRoots::kAllSceneAssets}};
     uint64_t keptBytes = 0, excludedBytes = 0, keptCount = 0;
     for (const auto& [key, asset] : assets_) {
-        // 保持する素材は採用件数と容量に加える。
-        if (asset.used) { keptBytes += asset.bytes; ++keptCount; }
-        // 除外する素材は容量と、コピー側が照合する相対パスを記録する。
-        else { excludedBytes += asset.bytes; result.excludedPaths.insert(CopyKey(asset.relative)); }
+        // 採用素材のうち形式まで指定された画像は、コピー側の形式選別からも保護する。
+        if (asset.used) {
+            keptBytes += asset.bytes;
+            ++keptCount;
+            if (asset.explicitTexture) result.explicitTexturePaths.insert(CopyKey(asset.relative));
+        // 除外素材は容量と照合用の相対パスを記録する。
+        } else {
+            excludedBytes += asset.bytes;
+            result.excludedPaths.insert(CopyKey(asset.relative));
+        }
+        std::string reason = asset.reason;
+        // 依存からも参照されなかった編集専用シーンは、自動採用から外した理由を表示する。
+        if (reason.empty()) {
+            reason = editorSceneCandidates.contains(key) ? "編集専用シーンに実行からの参照がありません"
+                                                         : "実行の起点から参照がありません";
+        }
         result.report["files"].push_back({{"path", Text(asset.relative)}, {"included", asset.used},
-            {"bytes", asset.bytes}, {"source", asset.source},
-            {"reason", asset.reason.empty() ? "実行の起点から参照がありません" : asset.reason}});
+            {"bytes", asset.bytes}, {"source", asset.source}, {"reason", reason},
+            {"explicitTextureReference", asset.used && asset.explicitTexture}});
     }
     result.report["summary"] = {{"includedFiles", keptCount}, {"excludedFiles", result.excludedPaths.size()},
                                {"includedBytes", keptBytes}, {"excludedBytes", excludedBytes}};
@@ -592,11 +632,11 @@ RuntimeResourcePlan Collector::Build(const std::string& keep) {
 
 // 配布の採否一覧を構築できたときに true を返す。失敗理由は error へ渡す。
 bool BuildRuntimeResourcePlan(const std::filesystem::path& projectRoot, const std::string& additionalKeep,
-                              RuntimeResourcePlan& result, std::string& error) {
+                              RuntimeSceneRoots sceneRoots, RuntimeResourcePlan& result, std::string& error) {
     result = {};
     error.clear();
     try {
-        result = Collector(projectRoot).Build(additionalKeep);
+        result = Collector(projectRoot).Build(additionalKeep, sceneRoots);
         return true;
     } catch (const std::exception& exception) {
         error = exception.what();

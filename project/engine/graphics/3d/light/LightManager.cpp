@@ -532,6 +532,7 @@ bool LightManager::SaveState(const std::string& filename) {
     root["directionalLight"]["volumetricIntensity"] = directionalLightData_.volumetricIntensity;
     root["directionalLight"]["volumetricSteps"] = directionalLightData_.volumetricSteps;
     root["directionalLight"]["enableFog"] = directionalLightData_.enableFog;
+    root["directionalLight"]["atmosphericDensity"] = directionalLightData_.atmosphericDensity;
 
     // 点光源の描画値と点滅の基準値を別々に保存します。
     json pArray = json::array();
@@ -630,7 +631,10 @@ bool LightManager::LoadState(const std::string& filename) {
     try { file >> root; }
     catch (...) { return false; }
 
-    // ファイルの読み取りと解析が済んでから、前シーンの点光源・スポットライト・一時発光を取り除きます。
+    // ライトファイルを切り替えたら、旧シーンの環境補間と局所ライトを引き継がない。
+    environmentBlendActive_ = false;
+    currentEnvironmentProfileFile_.clear();
+    directionalLightData_.atmosphericDensity = 0.0f;
     ClearAllLights();
 
     // 背景色に配列の4成分があれば、RGBAとして反映します。
@@ -731,6 +735,8 @@ bool LightManager::LoadState(const std::string& filename) {
             directionalLightData_.volumetricSteps = d["volumetricSteps"];
         if (d.contains("enableFog"))
             directionalLightData_.enableFog = d["enableFog"];
+        // 霞を持たないシーンでは、直前のステージから濃度を持ち越さない。
+        directionalLightData_.atmosphericDensity = std::clamp(d.value("atmosphericDensity", 0.0f), 0.0f, 0.1f);
     }
 
     // 点光源とスポットライトの共通項目は、各キーがある場合だけ新規ライトの既定値を上書きします。
@@ -878,7 +884,8 @@ bool LightManager::SaveEnvironmentProfile(const std::string& filename) const {
         { "fogHeightMax", light.fogHeightMax },
         { "volumetricIntensity", light.volumetricIntensity },
         { "volumetricSteps", light.volumetricSteps },
-        { "enableFog", light.enableFog }
+        { "enableFog", light.enableFog },
+        { "atmosphericDensity", light.atmosphericDensity }
     };
 
     root["clearColor"] = {
@@ -993,6 +1000,7 @@ bool LightManager::LoadEnvironmentProfile(
             light.volumetricIntensity = source.value("volumetricIntensity", light.volumetricIntensity);
             light.volumetricSteps = source.value("volumetricSteps", light.volumetricSteps);
             light.enableFog = source.value("enableFog", light.enableFog);
+            light.atmosphericDensity = std::clamp(source.value("atmosphericDensity", light.atmosphericDensity), 0.0f, 0.1f);
         }
 
         // 背景色が指定されている場合は、配列の成分数を確認してから反映します。
@@ -1160,6 +1168,8 @@ void LightManager::UpdateEnvironmentProfile(float deltaTime) {
     directionalLightData_.fogColor = lerp3(fromLight.fogColor, toLight.fogColor);
     directionalLightData_.fogHeightMin = lerp(fromLight.fogHeightMin, toLight.fogHeightMin);
     directionalLightData_.fogHeightMax = lerp(fromLight.fogHeightMax, toLight.fogHeightMax);
+    // 領域の境で地形や海の霞を一斉に切り替えず、同じ時間で密度を補間する。
+    directionalLightData_.atmosphericDensity = lerp(fromLight.atmosphericDensity, toLight.atmosphericDensity);
     directionalLightData_.volumetricIntensity =
         lerp(fromLight.volumetricIntensity, toLight.volumetricIntensity);
     directionalLightData_.volumetricSteps = linearT < 0.5f

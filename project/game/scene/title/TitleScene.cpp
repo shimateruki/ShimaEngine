@@ -107,8 +107,9 @@ bool controllerNoticeCompleted = false;
 
 constexpr const char* kTitleSpriteLayoutPath = "Resources/json/sprite/titleScene.json";
 constexpr float kTitleIntroPi = std::numbers::pi_v<float>;
-const engine::Vector2 kMenuStartFramePosition = {1536.0f, 712.0f};
-const engine::Vector2 kMenuSettingFramePosition = {1536.0f, 818.0f};
+const std::array<engine::Vector2, 3> kMenuFramePositions = {{
+    {1536.0f, 712.0f}, {1536.0f, 818.0f}, {1536.0f, 924.0f},
+}};
 const engine::Vector2 kMenuCursorTextureLeftTop = {115.0f, 218.0f};
 const engine::Vector2 kMenuCursorTextureSize = {1024.0f, 827.0f};
 const engine::Vector3 kTitleHeroDefaultPosition = {0.0f, -0.42f, 5.5f};
@@ -250,8 +251,6 @@ void TitleScene::Initialize() {
 
     // JSONから作られたSpriteとヒーローを名前で取得し、後続の演出で操作します。
     titleTextSprite_ = GetSpriteByName("titleText.png");
-    startTextSprite_ = GetSpriteByName("gameStartText.png");
-    settingTextSprite_ = GetSpriteByName("setting.png");
     titleHeroSlime_ = FindObjectByName(this, kTitleHeroSlimeName);
 
     // 配置JSONに演出用ヒーローがない場合だけ補い、二重生成を防ぎます。
@@ -292,20 +291,10 @@ void TitleScene::Initialize() {
     titleHeroSequenceTime_ = 0.0f;
     titleIntroTime_ = 0.0f;
     titleIntroComplete_ = false;
+    InitializeTitleLogoUi();
     InitializeMainMenuUi();
 
     // メニューの文字は存在するものだけ、位置と拡大の復帰先を保存する。
-    if (startTextSprite_) {
-        startTextBaseSize_ = startTextSprite_->GetSize();
-        startTextBasePosition_ = startTextSprite_->GetPosition();
-    }
-
-    if (settingTextSprite_) {
-        settingTextBaseSize_ = settingTextSprite_->GetSize();
-        settingTextBasePosition_ = settingTextSprite_->GetPosition();
-    }
-
-    InitializeTitleLogoUi();
     settingsOverlay_ = std::make_unique<SettingsMenuOverlay>();
     settingsOverlay_->Initialize(GetSpriteCommon());
     InitializeSaveSlotUi();
@@ -374,10 +363,7 @@ void TitleScene::Finalize() {
     saveConfirmYesText_ = nullptr;
     saveConfirmBackText_ = nullptr;
     titleTextSprite_ = nullptr;
-    startTextSprite_ = nullptr;
-    settingTextSprite_ = nullptr;
-    mainMenuStartFrameSprite_ = nullptr;
-    mainMenuSettingFrameSprite_ = nullptr;
+    mainMenuItems_ = {};
     mainMenuArrowSprite_ = nullptr;
     mainMenuCursorSprite_ = nullptr;
     mainMenuPromptSprite_ = nullptr;
@@ -430,10 +416,12 @@ void TitleScene::Update(float deltaTime) {
             }
 
             // 配置されたメニュー部品だけを更新し、ロゴ登場中でも非表示状態を描画へ反映する。
-            if (mainMenuStartFrameSprite_)
-                mainMenuStartFrameSprite_->Update();
-            if (mainMenuSettingFrameSprite_)
-                mainMenuSettingFrameSprite_->Update();
+            for (auto& item : mainMenuItems_) {
+                // 配置済みの枠だけ、フェードと画面切り替えに合わせて更新する。
+                if (item.frame) {
+                    item.frame->Update();
+                }
+            }
             if (mainMenuArrowSprite_)
                 mainMenuArrowSprite_->Update();
             if (mainMenuCursorSprite_)
@@ -472,10 +460,12 @@ void TitleScene::Update(float deltaTime) {
     }
 
     // 背景のSpriteに続き、任意配置のメニュー部品と追加生成した部品の描画値も確定する。
-    if (mainMenuStartFrameSprite_)
-        mainMenuStartFrameSprite_->Update();
-    if (mainMenuSettingFrameSprite_)
-        mainMenuSettingFrameSprite_->Update();
+    for (auto& item : mainMenuItems_) {
+        // 配置済みの枠だけ、フェードと画面切り替えに合わせて更新する。
+        if (item.frame) {
+            item.frame->Update();
+        }
+    }
     if (mainMenuArrowSprite_)
         mainMenuArrowSprite_->Update();
     if (mainMenuCursorSprite_)
@@ -599,34 +589,39 @@ void TitleScene::InitializeTitleLogoUi() {
 
 void TitleScene::InitializeMainMenuUi() {
     // ボタン枠を基準に、文字・カーソルの相対位置を保存する。
-    if (startTextSprite_) {
-        startTextSprite_->SetAnchorPoint({0.5f, 0.5f});
-        SetFullSaveUiTexture(startTextSprite_, engine::Sprite::LoadTexture("ui/menu_hints/title_start.png"));
-        startTextSprite_->SetColor({0.41f, 0.91f, 1.0f, 0.0f});
-    }
+    struct MenuSpriteNames {
+        const char* label;
+        const char* frame;
+        const char* texture;
+    };
+    constexpr std::array<MenuSpriteNames, static_cast<size_t>(MenuIndex::kMax)> kSprites = {{
+        {"gameStartText.png", "mainMenuStartFrame", "ui/menu_hints/title_start.png"},
+        {"setting.png", "mainMenuSettingFrame", "ui/menu_hints/title_setting.png"},
+        {"quit.png", "mainMenuQuitFrame", "ui/menu_hints/title_quit.png"},
+    }};
 
-    if (settingTextSprite_) {
-        settingTextSprite_->SetAnchorPoint({0.5f, 0.5f});
-        SetFullSaveUiTexture(settingTextSprite_, engine::Sprite::LoadTexture("ui/menu_hints/title_setting.png"));
-        settingTextSprite_->SetColor({0.62f, 0.74f, 0.82f, 0.0f});
+    // Spriteエディターで配置した枠と文字を結び、選択演出が始まるまで透明にする。
+    for (size_t index = 0; index < mainMenuItems_.size(); ++index) {
+        auto& item = mainMenuItems_[index];
+        const auto& names = kSprites[index];
+        item.label = GetSpriteByName(names.label);
+        item.frame = GetSpriteByName(names.frame);
+        // 別レイアウトで文字を省いた項目は、画像の準備とサイズの記録を飛ばす。
+        if (item.label) {
+            item.label->SetAnchorPoint({0.5f, 0.5f});
+            SetFullSaveUiTexture(item.label, engine::Sprite::LoadTexture(names.texture));
+            item.label->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
+            item.labelBaseSize = item.label->GetSize();
+        }
+        // 枠のある項目だけ、保存された中心位置を基準に拡縮できるようにする。
+        if (item.frame) {
+            item.frame->SetAnchorPoint({0.5f, 0.5f});
+            item.frame->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
+        }
     }
-
-    // 配置名で部品を取得し、レイアウトで部品が省略されていれば既存の残りだけを初期化します。
-    mainMenuStartFrameSprite_ = GetSpriteByName("mainMenuStartFrame");
-    mainMenuSettingFrameSprite_ = GetSpriteByName("mainMenuSettingFrame");
     mainMenuArrowSprite_ = GetSpriteByName("mainMenuArrow");
     mainMenuCursorSprite_ = GetSpriteByName("mainMenuCursor");
     mainMenuPromptSprite_ = GetSpriteByName("mainMenuPrompt");
-
-    if (mainMenuStartFrameSprite_) {
-        mainMenuStartFrameSprite_->SetAnchorPoint({0.5f, 0.5f});
-        mainMenuStartFrameSprite_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
-    }
-
-    if (mainMenuSettingFrameSprite_) {
-        mainMenuSettingFrameSprite_->SetAnchorPoint({0.5f, 0.5f});
-        mainMenuSettingFrameSprite_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
-    }
 
     if (mainMenuArrowSprite_) {
         mainMenuArrowSprite_->SetAnchorPoint({0.5f, 0.5f});
@@ -649,8 +644,8 @@ void TitleScene::InitializeMainMenuUi() {
     }
 
     // 矢印とカーソルは開始枠に対する差を記録し、選択中の枠へ同じ間隔で移せるようにします。
-    const engine::Vector2 startFramePosition =
-        mainMenuStartFrameSprite_ ? mainMenuStartFrameSprite_->GetPosition() : kMenuStartFramePosition;
+    const auto* startFrame = mainMenuItems_.front().frame;
+    const engine::Vector2 startFramePosition = startFrame ? startFrame->GetPosition() : kMenuFramePositions.front();
     if (mainMenuArrowSprite_) {
         const engine::Vector2 arrowPosition = mainMenuArrowSprite_->GetPosition();
         mainMenuArrowOffset_ = {arrowPosition.x - startFramePosition.x, arrowPosition.y - startFramePosition.y};
@@ -827,7 +822,7 @@ void TitleScene::UpdateMainMenu() {
     engine::InputManager* input = engine::InputManager::GetInstance();
     const auto menu = menuControls::Read(menuControls::Screen::kTitle, *input);
 
-    // 上下の選択は端で折り返し、開始と設定の間を循環させます。
+    // 上下の選択は端で折り返し、開始・設定・終了の3項目を循環させる。
     if (menu.up) {
         currentMenuIndex_--;
         if (currentMenuIndex_ < 0)
@@ -844,51 +839,35 @@ void TitleScene::UpdateMainMenu() {
     const float selectedScale = 1.0f + pulse * settings.selectedScaleGain;
     const float menuAlpha =
         std::clamp((titleIntroTime_ - presentation_->MenuStartSeconds(titleLogoGlyphs_.size())) / presentation_->logo.menuFadeSeconds, 0.0f, 1.0f);
-    engine::Vector4 normalColor = {0.07f, 0.17f, 0.21f, menuAlpha};
-    engine::Vector4 selectColor = normalColor;
-    const engine::Vector2 startFramePosition =
-        mainMenuStartFrameSprite_ ? mainMenuStartFrameSprite_->GetPosition() : kMenuStartFramePosition;
-    const engine::Vector2 settingFramePosition =
-        mainMenuSettingFrameSprite_ ? mainMenuSettingFrameSprite_->GetPosition() : kMenuSettingFramePosition;
-
-    if (startTextSprite_) {
-        const bool selected = currentMenuIndex_ == (std::int32_t)MenuIndex::kGameStart;
-
-        // エディタでボタンを移動しても文字は常に枠の中心へ追従する。
-        startTextSprite_->SetPosition(startFramePosition);
-        startTextSprite_->SetColor(selected ? selectColor : normalColor);
-        startTextSprite_->SetSize({startTextBaseSize_.x * (selected ? selectedScale : 0.98f),
-                                   startTextBaseSize_.y * (selected ? selectedScale : 0.98f)});
-    }
-
-    if (settingTextSprite_) {
-        const bool selected = currentMenuIndex_ == (std::int32_t)MenuIndex::kSetting;
-        settingTextSprite_->SetPosition(settingFramePosition);
-        settingTextSprite_->SetColor(selected ? selectColor : normalColor);
-        settingTextSprite_->SetSize({settingTextBaseSize_.x * (selected ? selectedScale : 0.98f),
-                                     settingTextBaseSize_.y * (selected ? selectedScale : 0.98f)});
-    }
-
-    // 選択状態に対応する枠画像を使い、文字と同じフェード時間で表示します。
-    const bool startSelected = currentMenuIndex_ == (std::int32_t)MenuIndex::kGameStart;
+    const engine::Vector4 labelColor = {0.07f, 0.17f, 0.21f, menuAlpha};
     const uint32_t selectedFrame = engine::Sprite::LoadTexture("ui/title/title_menu_button_blue.png");
     const uint32_t normalFrame = engine::Sprite::LoadTexture("ui/title/title_menu_button_beige.png");
+    const auto selectedIndex = static_cast<size_t>(currentMenuIndex_);
+    const auto* selectedFrameSprite = mainMenuItems_[selectedIndex].frame;
+    const auto selectedFramePosition =
+        selectedFrameSprite ? selectedFrameSprite->GetPosition() : kMenuFramePositions[selectedIndex];
 
-    if (mainMenuStartFrameSprite_) {
-        mainMenuStartFrameSprite_->SetTextureHandle(startSelected ? selectedFrame : normalFrame);
-        mainMenuStartFrameSprite_->SetColor({1.0f, 1.0f, 1.0f, (startSelected ? 1.0f : 0.98f) * menuAlpha});
-        mainMenuStartFrameSprite_->Update();
-    }
-
-    if (mainMenuSettingFrameSprite_) {
-        mainMenuSettingFrameSprite_->SetTextureHandle(startSelected ? normalFrame : selectedFrame);
-        mainMenuSettingFrameSprite_->SetColor({1.0f, 1.0f, 1.0f, (startSelected ? 0.98f : 1.0f) * menuAlpha});
-        mainMenuSettingFrameSprite_->Update();
+    // 3項目を同じ枠、文字の拡縮、フェードで描き、文字をエディターで動かした枠の中心に合わせる。
+    for (size_t index = 0; index < mainMenuItems_.size(); ++index) {
+        auto& item = mainMenuItems_[index];
+        const bool selected = index == selectedIndex;
+        const auto framePosition = item.frame ? item.frame->GetPosition() : kMenuFramePositions[index];
+        // 文字を配置した行だけ、強調倍率を画面上の基準サイズに掛ける。
+        if (item.label) {
+            const float scale = selected ? selectedScale : 0.98f;
+            item.label->SetPosition(framePosition);
+            item.label->SetColor(labelColor);
+            item.label->SetSize({item.labelBaseSize.x * scale, item.labelBaseSize.y * scale});
+        }
+        // 枠を配置した行だけ、選択色とフェードの透明度を反映する。
+        if (item.frame) {
+            item.frame->SetTextureHandle(selected ? selectedFrame : normalFrame);
+            item.frame->SetColor({1.0f, 1.0f, 1.0f, (selected ? 1.0f : 0.98f) * menuAlpha});
+            item.frame->Update();
+        }
     }
 
     // カーソルと矢印は保存した相対位置を保ったまま、選択中の枠へ移します。
-    const engine::Vector2 selectedFramePosition = startSelected ? startFramePosition : settingFramePosition;
-
     if (mainMenuCursorSprite_) {
         const float bob = std::sin(titleUiTime_ * settings.cursorRate) * settings.cursorTravelPixels;
         const float squash = 1.0f + pulse * settings.cursorScaleGain;
@@ -938,7 +917,7 @@ void TitleScene::UpdateMainMenu() {
         mainMenuPromptSprite_->Update();
     }
 
-    // 開始は枠選択を開く段階まで進め、設定はタイトル上にオーバーレイを開きます。
+    // 決定された項目だけを実行する。終了はウィンドウを閉じた時と同じ終了処理に渡す。
     if (menu.confirm) {
         if (currentMenuIndex_ == (std::int32_t)MenuIndex::kGameStart) {
             titleMode_ = TitleMode::kSaveSelect;
@@ -959,6 +938,9 @@ void TitleScene::UpdateMainMenu() {
             if (settingsOverlay_) {
                 settingsOverlay_->SetActive(true);
             }
+        } else if (currentMenuIndex_ == static_cast<std::int32_t>(MenuIndex::kQuit)) {
+            // 確定で終了要求を送り、保存とウィンドウの破棄は Game に任せる。
+            WinApp::RequestClose();
         }
     }
 }
@@ -1343,8 +1325,11 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
     // メインメニューとセーブ選択画面を同時に見せないよう、共通部品の可視性を揃える。
     SetSaveUiVisible(titleTextSprite_, false);
-    for (auto* sprite : {startTextSprite_, settingTextSprite_, mainMenuStartFrameSprite_, mainMenuSettingFrameSprite_,
-                         mainMenuArrowSprite_, mainMenuCursorSprite_, mainMenuPromptSprite_}) {
+    for (const auto& item : mainMenuItems_) {
+        SetSaveUiVisible(item.label, showMainMenu);
+        SetSaveUiVisible(item.frame, showMainMenu);
+    }
+    for (auto* sprite : {mainMenuArrowSprite_, mainMenuCursorSprite_, mainMenuPromptSprite_}) {
         SetSaveUiVisible(sprite, showMainMenu);
     }
     SetSaveUiVisible(GetSpriteByName("mainMenuPromptSuffix"), showMainMenu);

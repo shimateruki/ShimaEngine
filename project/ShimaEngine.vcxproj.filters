@@ -681,6 +681,9 @@
     <ClCompile Include="game\ui\ControlsGuideOverlay.cpp">
       <Filter>Game\UI</Filter>
     </ClCompile>
+    <ClCompile Include="game\ui\SpriteGuideLayout.cpp">
+      <Filter>Game\UI</Filter>
+    </ClCompile>
     <ClCompile Include="game\ui\ControlsGuideOverlay.Video.cpp">
       <Filter>Game\UI</Filter>
     </ClCompile>
@@ -1309,6 +1312,15 @@
       <Filter>Engine\Editor\Scene\inspector</Filter>
     </ClCompile>
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Gameplay.cpp">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\editor\scene\placement\TerrainPlacementEditor.cpp">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\editor\scene\placement\TerrainPlacementEditor.Commit.cpp">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\editor\scene\placement\TerrainRoadMesh.cpp">
       <Filter>Engine\Editor\Scene\inspector</Filter>
     </ClCompile>
     <ClCompile Include="engine\editor\scene\inspector\InspectorTextureCatalog.cpp">
@@ -2537,6 +2549,9 @@
     <ClInclude Include="game\ui\ControlsGuideOverlay.h">
       <Filter>Game\UI</Filter>
     </ClInclude>
+    <ClInclude Include="game\ui\SpriteGuideLayout.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
     <ClInclude Include="game\ui\PauseMenuOverlay.h">
       <Filter>Game\UI</Filter>
     </ClInclude>
@@ -2835,6 +2850,15 @@
       <Filter>Engine\Editor\Scene</Filter>
     </ClInclude>
     <ClInclude Include="engine\editor\scene\inspector\InspectorWindow.h">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\editor\scene\placement\TerrainPlacementEditor.h">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\editor\scene\placement\TerrainPlacementGeometry.h">
+      <Filter>Engine\Editor\Scene\inspector</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\editor\scene\placement\TerrainRoadMesh.h">
       <Filter>Engine\Editor\Scene\inspector</Filter>
     </ClInclude>
     <ClInclude Include="engine\editor\scene\inspector\InspectorTextureCatalog.h">

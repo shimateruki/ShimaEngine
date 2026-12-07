@@ -1,5 +1,7 @@
 #include "../common/Water.hlsli"
+#include "../common/AtmosphericHaze.hlsli"
 
+ConstantBuffer<DirectionalLight> gWaterDirectionalLight : register(b3);
 Texture2D<float> depthTex : register(t0);
 Texture2D<float4> grabTex : register(t1);
 Texture2D<float4> bakedWaterFoamTex : register(t2);
@@ -319,6 +321,16 @@ float4 main(VSOutput input) : SV_TARGET
     float foam = saturate(contact * foamBand * foamGaps * 0.72f * max(effectScaleZ, 0.0f));
     result = lerp(result, float3(0.85f, 0.94f, 0.96f), foam);
     result *= max(effectIntensity, 0.0f);
+
+    // Use the water-surface path length, not its opaque background depth.
+    if (gWaterDirectionalLight.atmosphericDensity > 0.0f)
+    {
+        float amount = AtmosphericHazeAmount(gWaterDirectionalLight, cameraWorldPosition, input.worldPos);
+
+        // Transmitted geometry was already fogged during the opaque pass.
+        float3 surfaceShare = 1.0f - saturate(transmission * (1.0f - fresnel));
+        result = lerp(result, gWaterDirectionalLight.fogColor, amount * surfaceShare);
+    }
 
     // Refraction is already composited; alpha must not blend the background twice.
     // Artist opacity fades the final composite, rather than reducing water transmission.

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "1a647edbd25f12a22c395da277a22389",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_thanks/thanks.dds",
+  "version": 1
+}

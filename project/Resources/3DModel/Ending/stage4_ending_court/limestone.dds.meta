@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "0aa53d2245d3710986aa3fe5e14735c3",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Ending/stage4_ending_court/limestone.dds",
+  "version": 1
+}

@@ -767,6 +767,28 @@ void CinematicPlayer::CapturePresentation() {
     const auto direction=presentationLookAt_-presentationOrigin_;
     // ワールドの +Z を正面として、注視先へ向く水平角をラジアンで求めます。高さの差はここで使いません。
     presentationYaw_=std::atan2(direction.x,direction.z);
+    // 寄せる対象の開始位置は最初の姿勢を適用する前に一度だけ採取する。
+    if (p.viewBias) {
+        const auto& bias = *p.viewBias;
+        for (size_t i = 0; i < p.objects.size(); ++i) {
+            // 無効・未配置の部品なら、元のカメラキーで再生する。
+            if (p.objects[i].name != bias.clip || !p.objects[i].enabled || !presentationObjects_[i].target) continue;
+            const auto delta = presentationObjects_[i].before.position - presentationOrigin_;
+            const float yaw = p.viewWorldSpace ? 0.0f : playbackYaw_.value_or(presentationYaw_);
+            const auto pan = Rotate({delta.x * bias.horizontal, bias.heightOffset, delta.z * bias.horizontal}, -yaw);
+
+            // 通常のキー補間より先に各キーの構図を決め、再生と逆方向シークを同じ軌道にする。
+            biasedView_ = p.view;
+            for (auto& key : biasedView_) {
+                const float enter = Easing::SmoothStep01(std::clamp((key.time - bias.start) / bias.fade, 0.0f, 1.0f));
+                const float exit = Easing::SmoothStep01(std::clamp((bias.end - key.time) / bias.fade, 0.0f, 1.0f));
+                const float weight = enter * exit;
+                key.focusOffset += pan * weight;
+                key.eyeOffset = key.eyeOffset * (1.0f + (bias.distanceScale - 1.0f) * weight);
+            }
+            break;
+        }
+    }
     // 上書き先を確保する前に旧カメラを保持して、終了時に元の参照へ戻せるようにします。
     presentationPreviousCamera_=CameraManager::GetInstance()->GetActiveCameraOverride();
     presentationCameraOrigin_.reset();
@@ -821,6 +843,7 @@ void CinematicPlayer::ReleasePresentation(bool restore) {
         presentationPreviousCamera_ = nullptr;
     }
     RestorePresentationCamera();
+    biasedView_.clear();
     presentationObjects_.clear(); presentationHidden_.clear(); presentationCaptured_=false;
 }
 
@@ -1025,7 +1048,7 @@ void CinematicPlayer::EvaluatePresentationView(float time, const std::unordered_
     // 演出専用カメラと視点キーが揃っている間だけ構図を更新する。
     if (sequence_ && presentationCamera_ && !sequence_->presentation.view.empty()) {
         const auto& p = sequence_->presentation;
-        const auto k=ViewAt(p.view,time);
+        const auto k=ViewAt(biasedView_.empty() ? p.view : biasedView_, time);
         const auto from=k.reference.empty()?std::optional(presentationOrigin_):PresentationPosition(k.reference,live);
         const auto to=k.lookToward.empty()?std::optional(presentationLookAt_):PresentationPosition(k.lookToward,live);
         const auto eyeAnchor=k.eyeReference.empty()?std::optional(engine::Vector3{}):PresentationPosition(k.eyeReference,live);

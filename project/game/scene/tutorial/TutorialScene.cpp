@@ -56,7 +56,7 @@
 #include "game/system/progress/StageManager.h"
 #include "game/system/progress/GameDataManager.h"
 #include "DirectXCommon.h"
-#include "game/system/settings/GameSettingsManager.h"
+#include "game/scene/PlayerCameraLook.h"
 #include "game/system/tutorial/TutorialDirector.h"
 
 #include <algorithm>
@@ -126,21 +126,13 @@ constexpr const char* kTutorialDebrisPresetsToPreload[] = {"shared/throw_slam_pe
                                                            "player/copy/pink/pink_slime_landing_pebble_burst"};
 
 constexpr const char* kTutorialPromptTexturesToPreload[] = {
-    "Resources/sprite/ui/tutorial/tutorial_move.png",    "Resources/sprite/ui/tutorial/tutorial_look.png",
+    "Resources/sprite/ui/tutorial/tutorial_move.png",
     "Resources/sprite/ui/tutorial/tutorial_jump.png",    "Resources/sprite/ui/tutorial/tutorial_lock_on.png",
     "Resources/sprite/ui/tutorial/tutorial_pull.png",    "Resources/sprite/ui/tutorial/tutorial_throw.png",
     "Resources/sprite/ui/tutorial/tutorial_absorb.png",  "Resources/sprite/ui/tutorial/tutorial_ability.png",
     "Resources/sprite/ui/tutorial/tutorial_release.png", "Resources/sprite/ui/tutorial/tutorial_controls.png",
     "Resources/sprite/ui/tutorial/tutorial_exit.png",    "Resources/sprite/ui/tutorial/tutorial_objective_marker.png",
-    // 入力を切り替えたフレームに文字画像を読み込まないよう、パッド用も先に準備します。
-    "Resources/sprite/ui/tutorial/tutorial_move_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_look_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_jump_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_pull_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_throw_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_absorb_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_release_gamepad.png",
-    "Resources/sprite/ui/tutorial/tutorial_controls_gamepad.png"};
+};
 } // namespace
 
 // チュートリアルのシーン側は入力・描画と手順管理の接続役です。課題の達成判定は TutorialDirector に委ねます。
@@ -554,10 +546,10 @@ void TutorialScene::InitializeTutorialGuides() {
 }
 
 void TutorialScene::InitializeTutorialView() {
-    // シーンの照明を選び、カメラには本編と同じ三人称設定を反映する。
+    // シーンの照明と、浜辺から進む方向が見えるチュートリアル専用の追従カメラを読み込む。
     engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/light_layout.json"));
     CameraEditor::GetInstance()->Initialize();
-    CameraEditor::GetInstance()->LoadFile("game_camera.json");
+    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("Resources/json/camera/tutorial_game_camera.json"));
     CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
 
     // メインカメラが作られていれば、前シーンからの追従補間を消す。
@@ -786,22 +778,8 @@ void TutorialScene::Update(float deltaTime) {
         isDrawLockOn_ = false;
     }
 
-    // ゲームカメラが操作を許すモードのときだけ、設定の感度を使って視点を回します。
-    if (!CameraEditor::GetInstance()->IsEditorMode()) {
-        engine::Camera::FollowMode currentMode = camera->GetFollowMode();
-
-        // 三人称エイムまたは一人称を使う場合だけ、視点操作の設定を反映する。
-        if (currentMode == engine::Camera::FollowMode::kAimable || currentMode == engine::Camera::FollowMode::kFirstPerson) {
-            const auto* settings = GameSettingsManager::GetInstance();
-            camera->SetRotationSensitivity(settings->GetCameraSensitivity());
-            const engine::Vector2 lookDelta = inputManager_->GetCameraLookDelta(deltaTime);
-
-            // カーソルかスティックの差分があるときだけ、視線の回転を依頼する。
-            if (lookDelta.x != 0.0f || lookDelta.y != 0.0f) {
-                camera->AddRotation(settings->ApplyCameraLookInversion(lookDelta));
-            }
-        }
-    }
+    // カメラを通常操作に使えるフレームだけ、ガイド構図へ見回しを渡す。
+    playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
 
     ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
     CameraManager::GetInstance()->Update(deltaTime);
@@ -905,9 +883,12 @@ void TutorialScene::DrawUi() {
     // 案内と保存通知はゲーム本体のSpriteより手前に置き、表示中に読めるようにします。
     BeginSpriteDrawing();
 
-    // チュートリアルのムービー中は画面上の操作UIを描かず、終了後に戻します。
+    // ムービー中は操作案内を隠し、開いているスキップ確認だけを描きます。
     if (tutorialDirector_ && tutorialDirector_->IsCinematicPlaying()) {
-        DrawSkipUi();
+        // 確認操作に入っている場合は、選択肢を見たまま確定や取消ができるようにする。
+        if (skipOverlay_.IsOpen()) {
+            DrawSkipUi();
+        }
         return;
     }
 

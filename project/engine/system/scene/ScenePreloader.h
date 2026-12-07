@@ -2,7 +2,6 @@
 
 #include "json.hpp"
 
-#include <atomic>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -77,34 +76,44 @@ struct SceneDependencyReport {
 };
 
 // 担当：ワーカーの進行状況を、スレッド間で安全に共有する。
-// 関連：ScenePreloader（進捗更新）、SceneManager / LoadingScene（表示）
-// 主な入口：Begin / Advance / Finish / GetRatio
+// 関連：ScenePreloaderが進捗を更新し、SceneManagerが段階と割合をまとめて読み取る。
 class ScenePreloadProgress {
 public:
-    /// <summary>既知のタスク数で進捗を初期化します。</summary>
-    /// <param name="totalTasks">開始時点で分かっているタスク数。</param>
-    void Begin(std::size_t totalTasks);
+    enum class Phase {
+        kDiscoveringDependencies,
+        kPreparingAssets,
+        kComplete,
+    };
 
-    /// <summary>依存解析で後から見つかったタスクを総数へ加えます。</summary>
-    void AddTasks(std::size_t taskCount);
+    struct Snapshot {
+        Phase phase;
+        float ratio; // 現在の段階内での進み具合。0から1。
+    };
 
-    /// <summary>完了数を進め、現在処理中のパスを記録します。</summary>
+    // 最初に分かっているJSONの件数を探索の目安として保存する。
+    void Begin(std::size_t initialJsonCount);
+
+    // 探索を終えて確定した素材の件数を設定し、素材の完了数をゼロから数える。
+    void BeginAssetPreparation(std::size_t totalAssets);
+
+    // 現在の段階で処理を試みた一件を数え、直近のパスを記録する。
     void Advance(const std::string& currentTask);
 
-    /// <summary>すべてのタスクが完了した状態にします。</summary>
+    // 先読みから戻れる状態を通知する。失敗時に空の結果で続ける場合も含む。
     void Finish();
 
-    /// <summary>0～1 に収めた完了割合を返します。</summary>
-    float GetRatio() const;
+    // 段階の変更と同じロックで割合を取得し、異なる段階の値が混ざらないようにする。
+    Snapshot GetSnapshot() const;
 
-    /// <summary>最後に処理したタスク名のコピーを返します。</summary>
+    // 最後に処理したパスのコピーを返す。
     std::string GetCurrentTask() const;
 
 private:
-    // 数値の更新は atomic、表示用の文字列は mutex で保護します。
-    std::atomic<std::size_t> completedTasks_ = 0;
-    std::atomic<std::size_t> totalTasks_ = 1;
     mutable std::mutex taskMutex_;
+    Phase phase_ = Phase::kDiscoveringDependencies;
+    std::size_t initialJsonCount_ = 1; // 探索開始時の目安。後から見つけたJSONは加えない。
+    std::size_t totalAssets_ = 0; // 探索完了時に確定した画像・モデル・音声の総数。
+    std::size_t completedTasks_ = 0; // 現在の段階で処理した件数。
     std::string currentTask_;
 };
 

@@ -49,22 +49,6 @@
         "ui/input/controller/pad_l_stick.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_move.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_move_gamepad.png",
-      "minimumDisplayTime": 0.8,
-      "completionDelay": 0.45
-    },
-    {
-      "id": "look",
-      "condition": "action_triggered",
-      "action": "MouseMove",
-      "promptIcons": [
-        "ui/input/mouse/mouse_move.png"
-      ],
-      "promptIconsGamepad": [
-        "ui/input/controller/pad_r_stick.png"
-      ],
-      "promptLabel": "ui/tutorial/tutorial_look.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_look_gamepad.png",
       "minimumDisplayTime": 0.8,
       "completionDelay": 0.45
     },
@@ -80,7 +64,6 @@
         "ui/input/controller/pad_a.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_jump.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_jump_gamepad.png",
       "minimumDisplayTime": 0.65,
       "completionDelay": 0.55
     },
@@ -101,6 +84,7 @@
     },
     {
       "id": "lock_on_throw_slime",
+      "promptVideo": "tutorial/08-lock-on.mp4",
       "condition": "target_locked",
       "objectiveTarget": "Tutorial_PinkSlime_Throw",
       "objectiveOffsetY": 0.85,
@@ -111,7 +95,6 @@
         "ui/input/controller/pad_r3.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_lock_on.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_lock_on_gamepad.png",
       "minimumDisplayTime": 0.6,
       "completionDelay": 0.45,
       "wrongActionRetryStep": "lock_on_throw_slime"
@@ -130,7 +113,6 @@
         "ui/input/controller/pad_lb.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_pull.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_pull_gamepad.png",
       "minimumDisplayTime": 0.5,
       "completionDelay": 0.45,
       "wrongActionRetryStep": "pull_throw_slime"
@@ -149,7 +131,6 @@
         "ui/input/controller/pad_x.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_throw.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_throw_gamepad.png",
       "minimumDisplayTime": 0.5,
       "completionDelay": 0.3,
       "wrongActionRetryStep": "pull_throw_slime"
@@ -193,7 +174,6 @@
         "ui/input/controller/pad_lb.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_pull.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_pull_gamepad.png",
       "minimumDisplayTime": 0.5,
       "completionDelay": 0.45,
       "wrongActionRetryStep": "pull_absorb_slime"
@@ -212,13 +192,13 @@
         "ui/input/controller/pad_y.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_absorb.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_absorb_gamepad.png",
       "minimumDisplayTime": 0.55,
       "completionDelay": 0.55,
       "wrongActionRetryStep": "pull_absorb_slime"
     },
     {
       "id": "open_controls_guide",
+      "promptVideo": "tutorial/09-controls-guide.mp4",
       "condition": "controls_guide_opened",
       "promptIcons": [
         "ui/input/keyboard/key_tab.png"
@@ -227,7 +207,6 @@
         "ui/input/controller/pad_view.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_controls.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_controls_gamepad.png",
       "minimumDisplayTime": 0.6,
       "completionDelay": 0.45
     },
@@ -252,6 +231,7 @@
     },
     {
       "id": "use_ability",
+      "promptVideo": "tutorial/10-use-ability.mp4",
       "condition": "enemies_defeated",
       "targetEnemyObjects": [
         "Tutorial_AbilityTarget_0",
@@ -269,6 +249,7 @@
     },
     {
       "id": "release_morph",
+      "promptVideo": "tutorial/11-release-morph.mp4",
       "condition": "morph_released",
       "promptIcons": [
         "ui/input/keyboard/key_r.png"
@@ -277,7 +258,6 @@
         "ui/input/controller/pad_b.png"
       ],
       "promptLabel": "ui/tutorial/tutorial_release.png",
-      "promptLabelGamepad": "ui/tutorial/tutorial_release_gamepad.png",
       "minimumDisplayTime": 0.65,
       "completionDelay": 0.55
     },
@@ -298,6 +278,7 @@
     },
     {
       "id": "reach_exit_gate",
+      "promptVideo": "tutorial/12-exit.mp4",
       "condition": "reach_position",
       "objectiveTarget": "Gimmick_StageGate",
       "objectiveOffsetY": 0.9,

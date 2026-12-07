@@ -25,6 +25,7 @@ struct MaterialInstanceData {
     float metallic = 0.0f;
     float roughness = 0.5f;
     float emissive = 1.0f;
+    float vegetationBrightness = 0.0f; // 芝と葉の明るさ調整。0で従来どおり。
     bool enableLighting = true;
     bool enableNormalMap = false;
     bool enableEnvMap = false;

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "dd091cc901475357a2626327802d2f2a",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/MidbossTerrain_ExitBridge_Grass.obj",
+  "version": 1
+}

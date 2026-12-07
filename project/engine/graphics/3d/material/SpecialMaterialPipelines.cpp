@@ -140,6 +140,9 @@ void SpecialMaterialPipelines::CreateWaterRootSignature() {
     builder.AddSimpleDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 3, 1, 0, D3D12_SHADER_VISIBILITY_PIXEL);
     builder.AddSimpleDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 4, 1, 0, D3D12_SHADER_VISIBILITY_PIXEL);
 
+    // [8] 水面が地形と同じ空気遠近を計算するため、共通の平行光定数を読む。
+    builder.AddCbv(3, 0, D3D12_SHADER_VISIBILITY_PIXEL);
+
     // UV が範囲外へ出た場合は端の画素を使う。背景色や深度の反対側をサンプルしないため Clamp を指定する。
     builder.AddStaticSampler(0, 0, D3D12_SHADER_VISIBILITY_PIXEL, D3D12_FILTER_MIN_MAG_MIP_LINEAR, D3D12_TEXTURE_ADDRESS_MODE_CLAMP);
 

@@ -84,6 +84,15 @@
     "Characters/slime_crown/slime_crown_body.gltf"
   ],
   "presentation": {
+    "viewBias": {
+      "clip": "Stage3_HighCrown_VictoryCrown",
+      "start": 3.36,
+      "end": 7.15,
+      "fade": 1.60,
+      "horizontal": 0.72,
+      "heightOffset": -0.72,
+      "distanceScale": 1.20
+    },
     "reference": "$Actor",
     "lookToward": "$Gate",
     "hideObjects": [

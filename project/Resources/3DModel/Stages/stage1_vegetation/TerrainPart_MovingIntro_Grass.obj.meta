@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "7dc9cc83a63e59d4bc5b033adfe98199",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/TerrainPart_MovingIntro_Grass.obj",
+  "version": 1
+}

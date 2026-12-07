@@ -636,7 +636,8 @@ nlohmann::json SceneSerializer::SerializeObject(engine::Object3D* obj) {
                 "terrainCollisionPath", "color", "blendMode", "materialType", "shaderMaterialId",
                 "materialInstance", "meshDrawIndex", "metallic", "roughness", "enableNormalMap",
                 "normalMapPath", "ormMapPath", "texturePath", "textureTiling", "autoTextureTiling",
-                "enableLighting", "enableEnvMap", "envIntensity", "emissive", "castShadow", "isStatic",
+                "enableLighting", "enableEnvMap", "envIntensity", "emissive", "vegetationBrightness",
+                "castShadow", "isStatic",
                 "particleName", "gpuParticleName", "meshEffect1", "meshEffect2", "localFog", "waterParam"});
     scene["eventID"] = snapshot.at("eventType");
 

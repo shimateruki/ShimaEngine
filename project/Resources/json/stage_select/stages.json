@@ -11,6 +11,7 @@
             "defaultUnlocked": true,
             "unlockStageIndex": -1,
             "hasStarCoins": true,
+            "lightPath": "Resources/json/light/stage1_coastal_haze.json",
             "cameraPath": "Resources/json/camera/stage1_game_camera.json"
         },
         {

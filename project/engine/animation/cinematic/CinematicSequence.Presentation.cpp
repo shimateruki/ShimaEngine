@@ -37,6 +37,7 @@ Vector4 ReadMotionColor(const json& data, const char* field, Vector4 fallback) {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicScreenSprite, subject, signal, texture, height, delay, duration, opacity, emissive, pulse, offset, drift, startSize, endSize, rect)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicStandbyMaterial, color, texture, metallic, roughness, emissive, environment)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicStandby, material, alternateMaterial, trigger, subject, observer, particle, accent, bob, angularSpeed, yawSpeed, pulseSpeed, nearDistance, farDistance, nearInterval, farInterval, glow, alternateGlow, offsets, accentStep, nearAccentStep, accentOffset, accentThreshold)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicViewBias, clip, start, end, fade, horizontal, heightOffset, distanceScale)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicFrameSettings, subjects, revealSignal, holdSignal, holdOffset, blendSeconds, margin, overlayCenter, subjectOffset, pitchRelease, overlayPadding, minRight, maxRight)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicBoundsMount, subject, horizontalTrack, verticalTrack, startAnchor, aboveAnchor, seatAnchor, beginSignal, widthRatio, maxInset, yawOffset, reflectionMin, roughnessMax)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CinematicGrounding, endSignal, duration)
@@ -193,6 +194,8 @@ void SaveCinematicPresentation(json& root, const CinematicPresentation& p) {
     // ばねを使用する部品が設定されている場合だけ、名前と係数を保存する。
     if (!p.screenSprites.empty()) data["screenSprites"] = p.screenSprites;
     if (p.standby) data["standby"] = *p.standby;
+    // 対象への寄せを設定した演出だけ追記する。
+    if (p.viewBias) data["viewBias"] = *p.viewBias;
     if (p.framing) data["framing"] = *p.framing;
     if (!p.springs.empty()) data["springs"] = p.springs;
     // カメラのワールド座標を選んだ場合だけ書く。省略時は従来の相対座標で読む。
@@ -268,6 +271,14 @@ void LoadCinematicPresentation(const json& root, CinematicPresentation& p) {
     p.screenSprites = data.value("screenSprites", std::vector<CinematicScreenSprite>{});
     p.cameraBlendEndSignal = data.value("cameraBlendEndSignal", std::string{});
     if (data.contains("standby")) p.standby = data.at("standby").get<CinematicStandby>();
+    // 任意の寄せ設定を読む。フェードの秒数を分母に使うため、正の長さを要求する。
+    if (data.contains("viewBias")) {
+        auto bias = data.at("viewBias").get<CinematicViewBias>();
+        if (!(bias.end >= bias.start && bias.fade > 0 && bias.distanceScale > 0)) {
+            throw std::runtime_error("Invalid cinematic view bias");
+        }
+        p.viewBias = std::move(bias);
+    }
     if (data.contains("framing")) p.framing = data.at("framing").get<CinematicFrameSettings>();
     // 外部JSONの不正な余白でclampの下限と上限が逆転するのを防ぐ。
     if (p.framing && (p.framing->minRight > p.framing->maxRight || p.framing->margin < 0 ||

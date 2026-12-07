@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "b9397d70b0f3549e8ac832f8b6bf61dd",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/Coaster_StarIslandTurf_Grass.obj",
+  "version": 1
+}

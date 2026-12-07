@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "e716d4415ec159cc88e7b3e399dde803",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/Fold_RidgeEast_04_Grass.obj",
+  "version": 1
+}

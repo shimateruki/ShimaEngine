@@ -189,7 +189,6 @@ void DirectXCommon::InitializeFixedFps() {
 }
 
 // 1フレームが短すぎる場合に待機し、60FPS基準のフレーム間隔へ寄せる。
-
 void DirectXCommon::UpdateFixedFps() {
 	// 目標とするフレーム時間をマイクロ秒で表す。
 	const std::chrono::microseconds kMinTimer(uint64_t(1000000.0f / 60.0f));

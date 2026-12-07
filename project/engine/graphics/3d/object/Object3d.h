@@ -195,6 +195,7 @@ public:
         engine::MaterialType materialType = engine::MaterialType::kStandard;
         engine::Vector4 color = engine::colors::kWhite;
         float emissive = 1.0f;
+        float vegetationBrightness = 0.0f; // 0で従来どおりの植生描画。
 
         // 実体Componentの有無と実行状態も巻き戻し対象にします。
         // ParticleEmitterComponentには発生間隔タイマーも含まれます。
@@ -1081,6 +1082,13 @@ public:
     void SetEmissive(float emissive) { if (meshRenderer_) meshRenderer_->SetEmissive(emissive); }
 
     float GetEmissive() const { return meshRenderer_ ? meshRenderer_->GetEmissive() : 1.0f; }
+
+    // 芝や葉の配色と間接光を調整する。描画器がないオブジェクトでは既定値の0を返す。
+    void SetVegetationBrightness(float brightness) {
+        // 描画器を持つオブジェクトだけが材質定数を持つ。
+        if (meshRenderer_) meshRenderer_->SetVegetationBrightness(brightness);
+    }
+    float GetVegetationBrightness() const { return meshRenderer_ ? meshRenderer_->GetVegetationBrightness() : 0.0f; }
 
     /// <summary>描画器がある場合だけUIプレビュー用の描画へ切り替える。</summary>
     void SetIsUiPreview(bool isPreview) { 

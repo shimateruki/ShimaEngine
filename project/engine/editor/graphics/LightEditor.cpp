@@ -592,20 +592,26 @@ void LightEditor::DrawImGui() {
         ImGui::Separator();
         bool isFogEnabled = (sun.enableFog != 0);
 
-        // 一括有効化のチェック状態が変わったら、GPU側で使う整数フラグへ反映する。
-        if (ImGui::Checkbox(ICON_FA_SMOG " フォグ関連をすべて有効化 (Enable All Fog)", &isFogEnabled)) {
+        // 従来のフォグの有効状態だけをGPUへ渡し、遠景の霞の濃度は独立に扱う。
+        if (ImGui::Checkbox(ICON_FA_SMOG " 距離・高さフォグを有効化", &isFogEnabled)) {
             sun.enableFog = isFogEnabled ? 1 : 0;
         }
 
-        // フォグが有効な場合にだけ、距離・高さ・光の散乱を調整できる。
-        if (isFogEnabled) {
+        ImGui::DragFloat("遠景の霞の密度", &sun.atmosphericDensity, 0.0001f, 0.0f, 0.1f, "%.4f",
+            ImGuiSliderFlags_AlwaysClamp);
+
+        // どちらかが有効なときに、共通の距離・高さ・色を表示する。
+        if (isFogEnabled || sun.atmosphericDensity > 0.0f) {
             ImGui::Text(ICON_FA_CLOUD " フォグ (Fog)");
             ImGui::DragFloat(" 開始距離", &sun.fogStart, 1.0f, 0.0f, 5000.0f);
             ImGui::DragFloat(" 終了距離", &sun.fogEnd, 1.0f, 0.0f, 5000.0f);
             ImGui::ColorEdit3(" フォグ色", &sun.fogColor.x);
             ImGui::DragFloat(" 高さの底", &sun.fogHeightMin, 0.1f, -100.0f, 100.0f);
             ImGui::DragFloat(" 晴れる高さ", &sun.fogHeightMax, 0.1f, -100.0f, 100.0f);
+        }
 
+        // 光の筋は従来フォグの機能なので、遠景の霞だけを使うときは表示しない。
+        if (isFogEnabled) {
             ImGui::Spacing();
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), ICON_FA_MAGIC " ボリューメトリックフォグ (God Rays)");
             ImGui::DragFloat(" 強さ (Intensity)", &sun.volumetricIntensity, 0.01f, 0.0f, 5.0f);

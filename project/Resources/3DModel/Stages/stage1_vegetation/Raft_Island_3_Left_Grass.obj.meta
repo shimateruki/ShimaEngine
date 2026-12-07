@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "4786a89f3f4c5da8870df56d72f4942c",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/Raft_Island_3_Left_Grass.obj",
+  "version": 1
+}

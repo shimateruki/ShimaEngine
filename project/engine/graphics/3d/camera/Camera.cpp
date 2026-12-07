@@ -207,7 +207,7 @@ void Camera::SetLookAtPreviewView(const engine::Vector3& eye, const engine::Vect
         forward = safeTarget - eye;
     }
 
-    eye_ = eye;
+    SetEye(eye);
     target_ = safeTarget;
     up_ = { 0.0f, 1.0f, 0.0f };
     aspectRatio_ = aspectRatio;
@@ -239,7 +239,7 @@ void Camera::ApplyReplayView(
         safeTarget = eye + engine::Vector3{ 0.0f, 0.0f, 1.0f };
     }
 
-    eye_ = eye;
+    SetEye(eye);
     target_ = safeTarget;
     rotation_ = rotation;
     // 保存フレームの画角を使う。クリップ面の前後関係だけは描画可能な範囲へ戻す。
@@ -257,7 +257,9 @@ void Camera::ApplyReplayView(
 void Camera::SetFreezeEye(bool freeze) {
     isEyeFrozen_ = freeze;
 
+    // 現在表示している視点を基準に取り込んでから引き補助を消し、固定する瞬間の位置飛びを防ぐ。
     if (freeze) {
+        SetEye(GetEye());
         smoothEye_ = eye_;
     }
 }
@@ -276,7 +278,7 @@ void Camera::SetAimCameraSuppressed(bool suppressed) {
 
 void Camera::Initialize() {
     // デフォルトの視点、注視点、上方向を設定
-    eye_ = { 0.0f, 5.0f, -20.0f };
+    SetEye({ 0.0f, 5.0f, -20.0f });
     target_ = { 0.0f, 0.0f, 0.0f };
     up_ = { 0.0f, 1.0f, 0.0f };
     rotation_ = { 0.0f, 0.0f, 0.0f }; // 回転も初期化
@@ -294,6 +296,7 @@ void Camera::Initialize() {
     distance_ = 10.0f;
 
     isInputEnabled_ = true;
+    ResetGuidedPeek();
 
     // 定数バッファ作成
     constBuffer_ = engine::DirectXCommon::GetInstance()->CreateBufferResource(sizeof(CameraVP));
@@ -315,6 +318,7 @@ void Camera::ConfigureGameplayStyle(GameplayStyle style, ObstacleResponse obstac
         // ガイドへ入るときに自由視点の画角を控え、自由視点へ戻るときに復元する。
         if (style == GameplayStyle::kGuided) freeStyleFov_ = fovY_;
         else SetFovY(freeStyleFov_);
+        ResetGuidedPeek();
         guidedLookOffset_ = {}; guidedInputThisFrame_ = false; guidedFocusInitialized_ = false;
         collisionDistance_ = -1.0f; hasRegionSafeEye_ = false;
     }
@@ -623,8 +627,12 @@ void Camera::Update(float deltaTime) {
         return engine::Vector3{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
         };
 
-    // ロックオンの組み合わせが成立していなければ、以前の対象位置を移動差分へ再利用しない。
-    if (!followObject_ || followMode_ != FollowMode::kLockOn || !targetObject_) {
+    // 誘導カメラではロックオン中も通常追従を進め、引き補助は領域を合成した後に適用する。
+    const auto framingMode = IsGuidedGameplay() && followMode_ == FollowMode::kLockOn
+        ? FollowMode::kAimable : followMode_;
+
+    // 自由カメラのロックオンを終えたら、以前の対象位置を移動差分へ再利用しない。
+    if (!followObject_ || framingMode != FollowMode::kLockOn || !targetObject_) {
         hasLockOnPlayerPosition_ = false;
     }
 
@@ -636,8 +644,8 @@ void Camera::Update(float deltaTime) {
 
         // 回転モードは軌道中心を、その他の追従モードはプレイヤーの上方を基準に見る。
         engine::Vector3 targetPos = playerPos;
-        // ガイド構図かつエイム・ロックオン外の間だけ先読みし、対象外の間は次回の先読み初期化を予約する。
-        if (IsGuidedGameplay() && followMode_ != FollowMode::kLockOn && !isAiming)
+        // 誘導構図の先読みは照準先の切り替えでも継続し、エイム中は次回の初期化を予約する。
+        if (IsGuidedGameplay() && !isAiming)
             targetPos = UpdateGuidedFocus(playerPos, frameDelta);
         else guidedFocusInitialized_ = false;
 
@@ -657,7 +665,7 @@ void Camera::Update(float deltaTime) {
         if (bossFramingActive_) {
             guidedFocusInitialized_ = false;
             UpdateBossFraming(playerPos, frameDelta, targetPos, desiredEye);
-        } else switch (followMode_) {
+        } else switch (framingMode) {
         case FollowMode::kLockOn:
         {
             if (targetObject_) {
@@ -676,15 +684,6 @@ void Camera::Update(float deltaTime) {
                 float idealY = playerFocus.y + (enemyPos.y - playerFocus.y) * 0.25f;
                 targetPos.y = std::min(idealY, maxY);
 
-                if (IsGuidedGameplay()) {
-                    // 敵へ自動旋回せず、基準方向と見下ろしを保って二体を収める。
-                    const float separation = sMath.Length(enemyPos - playerFocus);
-                    const float fitDistance = separation * 0.7f / std::tan(fovY_ * 0.5f) + 4.0f;
-                    const float distance = std::clamp((std::max)(aimDistance_, fitDistance), aimDistance_, aimDistance_ + 35.0f);
-                    const auto rotate = sMath.MakeRotateXMatrix(rotation_.x) * sMath.MakeRotateYMatrix(rotation_.y);
-                    desiredEye = targetPos + sMath.TransformNormal({0,0,-distance}, rotate);
-                    break;
-                }
                 engine::Vector3 toEnemy = enemyPos - playerPos;
 
                 float distanceXZ = std::sqrt(toEnemy.x * toEnemy.x + toEnemy.z * toEnemy.z);
@@ -804,7 +803,7 @@ void Camera::Update(float deltaTime) {
         }
 
         // 急なダッシュでもプレイヤーの画面位置が遅れないよう、移動分を補間の基点へ先に加える。
-        if (followMode_ == FollowMode::kLockOn && targetObject_) {
+        if (framingMode == FollowMode::kLockOn && targetObject_) {
             // 前フレームに位置を記録済みで視点も初期化済みなら、補間の起点に移動分を加える。
             if (hasLockOnPlayerPosition_ && isCameraInitialized_) {
                 engine::Vector3 displacement = playerPos - previousLockOnPlayerPosition_;
@@ -834,9 +833,9 @@ void Camera::Update(float deltaTime) {
                 return 1.0f - std::pow(1.0f - alphaAt60Fps, (std::max)(0.0f, deltaTime) * 60.0f);
             };
 
-            float targetLerpFactor = (followMode_ == FollowMode::kLockOn)
+            float targetLerpFactor = (framingMode == FollowMode::kLockOn)
                 ? 1.0f - std::exp(-10.0f * (std::max)(0.0f, deltaTime)) : frameIndependentAlpha(0.2f);
-            float eyeLerpFactor = (followMode_ == FollowMode::kLockOn)
+            float eyeLerpFactor = (framingMode == FollowMode::kLockOn)
                 ? 1.0f - std::exp(-7.0f * (std::max)(0.0f, deltaTime)) : frameIndependentAlpha(0.15f);
 
             // エイムへの切替中も位置を飛ばさず、視線を視点より速く追従させる。
@@ -1240,8 +1239,6 @@ void Camera::Update(float deltaTime) {
     }
 
     // 位置の確定後に手ブレと画角演出を加算し、最後に描画用行列へ変換する。
-    engine::Vector3 viewEye = eye_;
-    engine::Vector3 viewTarget = target_;
     engine::Vector3 mixedShakeOffset = engine::Vector3::kZero;
 
     for (ShakeLayer& layer : shakeLayers_) {
@@ -1262,8 +1259,6 @@ void Camera::Update(float deltaTime) {
             return layer.elapsed >= layer.duration;
         }),
         shakeLayers_.end());
-    viewEye = viewEye + mixedShakeOffset;
-    viewTarget = viewTarget + mixedShakeOffset * 0.25f;
 
     // FOVの開始側と終了側で別の包絡線を使い、複数パルスを合成する。
     float mixedFovOffset = 0.0f;
@@ -1291,6 +1286,23 @@ void Camera::Update(float deltaTime) {
         }),
         fovPulseLayers_.end());
 
+    engine::Vector3 lens = {fovY_, nearClip_, farClip_};
+    // 範囲投影への進入と退出では、異なる開始・終端のレンズから同じ演出の重みを適用する。
+    if (regionProjectionActive_) {
+        if (isOverridden_) {
+            // 距離補間の外端ではその時点の通常レンズへ戻す。時間補間は従来の開始レンズを使う。
+            const auto start = UsesRegionDistanceWeight() ? lens : regionProjectionStart_;
+            lens = start + (regionProjection_ - start) * overrideWeight_;
+        } else {
+            const float weight = std::clamp(overrideWeight_ / regionProjectionExitWeight_, 0.0f, 1.0f);
+            lens = lens + (regionProjection_ - lens) * weight;
+        }
+    }
+
+    // 領域の最終構図と基礎レンズで見切れを評価する。手ブレと一時的な画角演出は描画時にだけ加える。
+    UpdateGuidedLockOnFraming(lens.x, lens.y, frameDelta);
+    const auto viewEye = GetEye() + mixedShakeOffset;
+    const auto viewTarget = target_ + mixedShakeOffset * 0.25f;
     engine::Vector3 forward = viewTarget - viewEye;
     engine::Vector3 currentUp = up_;
 
@@ -1305,23 +1317,93 @@ void Camera::Update(float deltaTime) {
     }
 
     viewMatrix_ = sMath.MakeLookAtMatrix(viewEye, viewTarget, currentUp);
-    engine::Vector3 lens = {fovY_, nearClip_, farClip_};
-    // 範囲投影への進入と退出では、異なる開始・終端のレンズから同じ演出の重みを適用する。
-    if (regionProjectionActive_) {
-        if (isOverridden_) {
-            // 距離補間の外端ではその時点の通常レンズへ戻す。時間補間は従来の開始レンズを使う。
-            const auto start = UsesRegionDistanceWeight() ? lens : regionProjectionStart_;
-            lens = start + (regionProjection_ - start) * overrideWeight_;
-        } else {
-            const float weight = std::clamp(overrideWeight_ / regionProjectionExitWeight_, 0.0f, 1.0f);
-            lens = lens + (regionProjection_ - lens) * weight;
-        }
-    }
     const float renderFov = std::clamp(lens.x + mixedFovOffset, 5.0f * std::numbers::pi_v<float> / 180.0f, 170.0f * std::numbers::pi_v<float> / 180.0f);
     // 切替に引き継ぐ基礎画角へ演出分を含めると、次フレームで同じPulseが二重に加算される。
     renderedProjection_ = lens;
     projectionMatrix_ = sMath.MakePerspectiveFovMatrix(renderFov, aspectRatio_, lens.y, lens.z);
     RefreshDerivedMatrices();
+}
+
+// 基準構図の余白に二体を収めるための後退距離を求める。カメラ角とレンズは維持する。
+void Camera::UpdateGuidedLockOnFraming(float fov, float nearClip, float deltaTime) {
+    // ボス構図・演出・視点固定には専用制御があるため、通常戦闘の引き補助を解除する。
+    if (!IsGuidedGameplay() || !followObject_ || bossFramingActive_ || isEyeFrozen_ ||
+        (!regionProjectionActive_ && (isOverridden_ || overrideWeight_ > 0.0f))) {
+        guidedLockOnPullback_ = 0.0f;
+        return;
+    }
+    const bool hasTarget = followMode_ == FollowMode::kLockOn && targetObject_;
+    // 対象も復帰する距離もない間は、投影や地形の探索を行わない。
+    if (!hasTarget && guidedLockOnPullback_ <= 0.0f) {
+        return;
+    }
+
+    const auto direction = target_ - eye_;
+    const float viewDistance = sMath.Length(direction);
+    // 視線が作れない場合は後退方向も求められないため、基準視点を使う。
+    if (viewDistance <= 0.001f) {
+        guidedLockOnPullback_ = 0.0f;
+        return;
+    }
+    const auto forward = direction / viewDistance;
+    float desired = 0.0f;
+    // 解除時は目標を0にし、残っている引き幅から復帰する。
+    if (hasTarget) {
+        const auto up = std::abs(forward.x) < 0.001f && std::abs(forward.z) < 0.001f
+            ? engine::Vector3{0.0f, 0.0f, forward.y < 0.0f ? 1.0f : -1.0f} : up_;
+        const auto view = sMath.MakeLookAtMatrix(eye_, target_, up);
+        const float halfHeight = std::tan(std::clamp(fov, 0.09f, 2.96f) * 0.5f);
+        const float safeX = halfHeight * aspectRatio_ * 0.86f;
+        const float safeY = halfHeight * 0.82f;
+        const auto requiredFor = [&](const engine::Object3D& subject) {
+            auto bounds = subject.GetAabb();
+            // 判定箱のない対象は原点ではなくオブジェクトの現在位置で調べる。
+            if (sMath.Length(bounds.max - bounds.min) <= 0.001f) {
+                bounds.min = bounds.max = subject.GetWorldPosition();
+            }
+            // 視点の後ろに回った対象は、距離だけで追い続けない。
+            if (sMath.Transform((bounds.min + bounds.max) * 0.5f, view).z <= nearClip) {
+                return 0.0f;
+            }
+
+            // 引くと変わるのは奥行きだけ。箱の各頂点が余白に入るために必要な奥行きを求める。
+            float required = 0.0f;
+            for (const float x : {bounds.min.x, bounds.max.x}) {
+                for (const float y : {bounds.min.y, bounds.max.y}) {
+                    for (const float z : {bounds.min.z, bounds.max.z}) {
+                        const auto point = sMath.Transform({x, y, z}, view);
+                        const float fitDepth = (std::max)({std::abs(point.x) / safeX, std::abs(point.y) / safeY, nearClip});
+                        required = (std::max)(required, fitDepth - point.z);
+                    }
+                }
+            }
+            return required;
+        };
+        const float maxPullback = (std::min)(8.0f, viewDistance * 0.35f);
+        desired = std::clamp((std::max)(requiredFor(*followObject_), requiredFor(*targetObject_)), 0.0f, maxPullback);
+    }
+
+    // 画面端へは早めに反応し、中央へ戻ったらエディターで設定した応答でゆっくり戻す。
+    const float response = guidedFramingResponse_ * (desired > guidedLockOnPullback_ ? 3.0f : 1.0f);
+    float distance = guidedLockOnPullback_ + (desired - guidedLockOnPullback_) *
+        (1.0f - std::exp(-response * deltaTime));
+    // 復帰の最後に微小な距離を残さず、基準の視点に戻す。
+    if (distance < 0.005f) {
+        guidedLockOnPullback_ = 0.0f;
+        return;
+    }
+
+    // 追加する後退区間だけを球で検査し、壁の手前で止める。
+    const auto backward = forward * -1.0f;
+    auto filter = MakeCameraObstacleFilter(followObject_);
+    filter.refineSphereCastHit = true;
+    const auto hit = CameraSphereCast(eye_, visibilitySettings_.collisionRadius, backward, distance, filter);
+    // 壁が離れた直後も急に引かないよう、実際に進めた距離を次フレームに引き継ぐ。
+    if (hit.isHit) {
+        distance = std::clamp(hit.distance - 0.05f, 0.0f, distance);
+    }
+    guidedLockOnPullback_ = distance;
+    guidedLockOnEye_ = eye_ + backward * distance;
 }
 
 // 固定追従のオフセットを保存する。
@@ -1371,7 +1453,7 @@ void Camera::SnapToThirdPerson(float distance, float height, float pitch) {
     smoothTarget_ = targetPos;
     smoothEye_ = targetPos + offset;
     target_ = smoothTarget_;
-    eye_ = smoothEye_;
+    SetEye(smoothEye_);
     isEyeFrozen_ = false;
 }
 
@@ -1406,6 +1488,85 @@ void Camera::AddRotation(const engine::Vector2& mouseDelta) {
     if (rotation_.y < -std::numbers::pi_v<float>) {
         rotation_.y += 2.0f * std::numbers::pi_v<float>;
     }
+}
+
+// カメラ入力の所有者が切り替わるときは、直前の横見回しを破棄する。
+void Camera::SetInputEnabled(bool enabled) {
+    isInputEnabled_ = enabled;
+    // 演出がカメラを引き受けた瞬間に、それまでの見回しを捨てる。
+    if (!enabled) ResetGuidedPeek();
+}
+
+// 誘導構図の高さと見下ろし角を保ち、入力から求めた横の角度だけを滑らかに重ねる。
+void Camera::UpdateGuidedPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    // 演出や自由操作に切り替わった後に、前の横見回しを再適用しない。
+    if (!IsGuidedGameplay() || !isInputEnabled_) {
+        ResetGuidedPeek();
+        return;
+    }
+
+    UpdateHorizontalPeek(mouseDeltaX, stickX, deltaTime);
+}
+
+float Camera::UpdateFixedShotPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    // 固定ショットを所有するシーンから操作を許可された間だけ横見回しを計算する。
+    if (followMode_ != FollowMode::kFixedPoint || !isInputEnabled_) {
+        ResetGuidedPeek();
+        return 0.0f;
+    }
+
+    UpdateHorizontalPeek(mouseDeltaX, stickX, deltaTime);
+    return guidedLookOffset_.x;
+}
+
+void Camera::UpdateHorizontalPeek(float mouseDeltaX, float stickX, float deltaTime) {
+    constexpr float kMouseHoldSeconds = 0.4f;
+    constexpr float kMouseRadiansPerUnit = 0.005f;
+    constexpr float kPeekResponse = 16.0f;
+    const float step = std::clamp(deltaTime, 0.0f, 0.1f);
+    guidedPeekActive_ = true;
+
+    // スティックは倒した量を目標角度にする。機器を切り替えたらマウスの保持を終える。
+    float targetYaw = 0.0f;
+    bool hasTarget = false;
+    if (stickX != 0.0f) {
+        guidedPeekMouseHold_ = 0.0f;
+        targetYaw = std::clamp(stickX, -1.0f, 1.0f) * guidedYawLimit_;
+        hasTarget = true;
+    } else {
+        // マウスを止めても、対象を確かめられる時間だけ角度を残す。
+        if (mouseDeltaX != 0.0f) {
+            const float baseYaw = guidedPeekMouseHold_ > 0.0f ? guidedPeekMouseYaw_ : guidedLookOffset_.x;
+            guidedPeekMouseYaw_ = std::clamp(baseYaw + mouseDeltaX * kMouseRadiansPerUnit * rotationSensitivity_,
+                -guidedYawLimit_, guidedYawLimit_);
+            guidedPeekMouseHold_ = kMouseHoldSeconds;
+        } else {
+            // 最後の入力から保持時間が過ぎたフレームで中央へ戻し始める。
+            guidedPeekMouseHold_ = (std::max)(0.0f, guidedPeekMouseHold_ - step);
+        }
+        hasTarget = guidedPeekMouseHold_ > 0.0f;
+        targetYaw = hasTarget ? guidedPeekMouseYaw_ : 0.0f;
+    }
+
+    // 見回しは素早く追従し、中央へ戻る速さはエディターの既存設定に従う。
+    const float response = hasTarget ? kPeekResponse : guidedReturnResponse_;
+    const float blend = 1.0f - std::exp(-response * step);
+    const float yaw = std::lerp(guidedLookOffset_.x, targetYaw, blend);
+    guidedLookOffset_ = {std::clamp(yaw, -guidedYawLimit_, guidedYawLimit_), 0.0f};
+
+    // このフレームの角度が確定したため、Updateの従来の減衰は重ねない。
+    guidedInputThisFrame_ = true;
+}
+
+void Camera::ResetGuidedPeek() {
+    // この操作を使っていないカメラの補助角度には触れない。
+    if (!guidedPeekActive_) return;
+
+    guidedPeekActive_ = false;
+    guidedPeekMouseYaw_ = 0.0f;
+    guidedPeekMouseHold_ = 0.0f;
+    guidedLookOffset_ = {};
+    guidedInputThisFrame_ = false;
 }
 
 // マウス移動から角度への倍率を設定し、極端に低い・高い感度を制限する。
@@ -1474,7 +1635,7 @@ void Camera::StartOverride(const CameraOverrideParams& params) {
     isOverridden_ = true;
     overrideParams_ = params;
     overrideDuration_ = (std::max)(params.duration, 0.0f);
-    overrideStartEye_ = eye_;
+    overrideStartEye_ = GetEye();
     overrideStartTarget_ = target_;
     overrideFollowInitialized_ = false;
 
@@ -1487,6 +1648,8 @@ Camera::RegionPoseOffset Camera::StartRegionOverride(const CameraOverrideParams&
     const RegionPoseOffset offset{regionFollowLag_.eye, regionFollowLag_.target, renderedProjection_ - regionProjection_};
     const bool resumeFollow = UsesRegionDistanceWeight();
     StartOverride(params);
+    // 領域切替は基準視点から補間し、前の引き補助を重ねて適用しない。
+    overrideStartEye_ = eye_;
     // StartOverride は初期化フラグだけを落とす。距離帯で記録した補正前の姿勢から追従を再開する。
     if (resumeFollow) overrideFollowInitialized_ = true;
     regionFollowLag_ = {};

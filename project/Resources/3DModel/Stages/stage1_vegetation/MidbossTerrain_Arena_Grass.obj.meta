@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "728732171474549b81d015b79d276b81",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/MidbossTerrain_Arena_Grass.obj",
+  "version": 1
+}

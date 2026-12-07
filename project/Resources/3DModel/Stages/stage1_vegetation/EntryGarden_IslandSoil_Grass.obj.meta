@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "f6e012fe369e5d8c980bc660694895b8",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/EntryGarden_IslandSoil_Grass.obj",
+  "version": 1
+}

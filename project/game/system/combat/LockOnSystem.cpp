@@ -1,6 +1,7 @@
 ﻿#include "game/system/combat/LockOnSystem.h"
 
 #include "Camera.h"
+#include "CameraManager.h"
 #include "Player.h"
 #include "InputManager.h"
 #include "CollisionManager.h"
@@ -9,6 +10,8 @@
 #include "SceneManager.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <tuple>
 namespace {
 // ロックオンの照準点として、ワールドAABBの中心を返します。
 engine::Vector3 AimCenter(engine::Object3D* object) {
@@ -139,71 +142,108 @@ void LockOnSystem::Update(const std::vector<std::unique_ptr<engine::Object3D>>& 
     player->SetLockOnAimPoint(AimCenter(lockOnTarget_), visible);
 }
 
-engine::Object3D* LockOnSystem::FindBestTarget(const std::vector<std::unique_ptr<engine::Object3D>>& objects, engine::Camera* camera,
-                                       Player* player, bool next) {
-    // ロックオン候補の借用参照と選択用スコア。候補を集めてから順序付けする。
+engine::Object3D* LockOnSystem::FindBestTarget(const std::vector<std::unique_ptr<engine::Object3D>>& objects,
+                                              engine::Camera* camera, Player* player, bool next) {
     struct Candidate {
         engine::Object3D* object;
-        float score;
+        float screenX;
+        float centerDistanceSquared;
+        float playerDistance;
+    };
+
+    // 追従を設定するメインカメラとは別に、プレイヤーが見ている画面で候補を並べる。
+    const auto* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+    const auto& viewCamera = activeCamera ? *activeCamera : *camera;
+    const auto& viewProjection = viewCamera.GetViewProjectionMatrix();
+    const auto& projection = viewCamera.GetProjectionMatrix();
+    // 横長の画面でも実際の見た目に沿うよう、横のずれを縦と同じ尺度に換算する。
+    const float aspect = projection.m[0][0] > 0.0f ? projection.m[1][1] / projection.m[0][0] : 1.0f;
+    const auto projectAimCenter = [&viewProjection](engine::Object3D* object) -> std::optional<engine::Vector3> {
+        const auto center = AimCenter(object);
+        const float w = center.x * viewProjection.m[0][3] + center.y * viewProjection.m[1][3] +
+                        center.z * viewProjection.m[2][3] + viewProjection.m[3][3];
+        // カメラの後ろや透視除算できない位置は、画面上の並びを作れない。
+        if (!std::isfinite(w) || w <= 0.001f) {
+            return std::nullopt;
+        }
+
+        const auto screen = engine::Math::Transform(center, viewProjection);
+        // 有効な投影値だけを使い、画面外のXは対象送りの起点として残す。
+        if (!std::isfinite(screen.x) || !std::isfinite(screen.y) || !std::isfinite(screen.z)) {
+            return std::nullopt;
+        }
+        return screen;
     };
 
     std::vector<Candidate> candidates;
-    // カメラの視線を正規化し、視点と注視点が重なる場合はワールドの+Zを前にします。
-    engine::Vector3 forward = camera->GetTargetPoint() - camera->GetEye();
-    const float length = engine::Math::Length(forward);
-    forward = length > 0.001f ? forward / length : engine::Vector3{0, 0, 1};
-
+    const auto playerPosition = player->GetWorldPosition();
     for (const auto& object : objects) {
         // 敵以外、死亡・非表示・運搬中・撃破演出中などは、照準候補の評価から外す。
-        if (!Available(object.get()))
+        if (!Available(object.get())) {
             continue;
-        // プレイヤー自身にぶら下がっているオブジェクトを、親階層をたどって候補から外します。
-        bool owned = false;
+        }
 
-        for (auto* parent = object.get(); parent; parent = parent->GetParent())
-            // 候補から親をたどった先にプレイヤーがいれば、プレイヤーの所有物と判定する。
+        // プレイヤー自身にぶら下がっているオブジェクトを、親階層をたどって候補から外す。
+        bool owned = false;
+        for (auto* parent = object.get(); parent; parent = parent->GetParent()) {
+            // 親をたどった先にプレイヤーがいれば、その時点で所有物と判定する。
             if (parent == player) {
                 owned = true;
                 break;
             }
+        }
+        // プレイヤーの所有物は距離や投影の評価を省く。
+        if (owned) {
+            continue;
+        }
 
-        // プレイヤーの親子階層に含まれる物体を、ロック対象には選ばない。
-        if (owned)
+        const float distance = engine::Math::Length(object->GetWorldPosition() - playerPosition);
+        // 取得距離の外やプレイヤーとほぼ重なる敵は、画面位置や遮蔽を調べない。
+        if (distance > kMaxLockOnDistance_ || distance < 0.1f) {
             continue;
-        // プレイヤーからの距離で先に絞り、カメラ正面かつ地面に遮られない候補を採点します。
-        const float distance = engine::Math::Length(object->GetWorldPosition() - player->GetWorldPosition());
-        // 最大射程を超えるか、プレイヤーに近すぎる対象は、角度や遮蔽の評価を省く。
-        if (distance > kMaxLockOnDistance_ || distance < 0.1f)
+        }
+        const auto screen = projectAimCenter(object.get());
+        // 照準点が表示範囲内にある敵だけに絞ってから、プレイヤーとの間の遮蔽を調べる。
+        if (!screen || std::abs(screen->x) > 1.0f || std::abs(screen->y) > 1.0f ||
+            screen->z < 0.0f || screen->z > 1.0f || !Visible(player, object.get())) {
             continue;
-        const engine::Vector3 delta = object->GetWorldPosition() - camera->GetEye();
-        const float cameraDistance = engine::Math::Length(delta);
-        // 視点と対象がほぼ重なる場合は正規化できる視線が作れないので飛ばす。
-        if (cameraDistance < 0.001f)
-            continue;
-        const float dot = engine::Math::Dot(forward, delta / cameraDistance);
-        // カメラの視線から約60度を超えて外れるか、プレイヤーとの間が地形で遮られていれば候補から外す。
-        if (dot < 0.5f || !Visible(player, object.get()))
-            continue;
-        // 角度のずれを2倍、距離を最大射程で割って足す。小さいほど画面中央寄りで近い候補。
-        candidates.push_back({object.get(), (1 - dot) * 2 + distance / kMaxLockOnDistance_});
+        }
+        const float horizontalOffset = screen->x * aspect;
+        const float centerDistanceSquared = horizontalOffset * horizontalOffset + screen->y * screen->y;
+        candidates.push_back({object.get(), screen->x, centerDistanceSquared, distance});
     }
 
-    // 距離・角度・遮蔽を通った候補がなければ、対象なしを返す。
-    if (candidates.empty())
+    // 画面内で見通せる敵がいなければ、新しく取得する対象はない。
+    if (candidates.empty()) {
         return nullptr;
-
-    // 手動切替は安定したシーン順で巡回し、カメラ移動で同じ2体を往復させません。
-    if (next) {
-        for (size_t i = 0; i < candidates.size(); ++i)
-            // 現在の対象が一覧に残っていれば次の要素を返し、末尾からは先頭へ戻る。
-            if (candidates[i].object == lockOnTarget_)
-                return candidates[(i + 1) % candidates.size()].object;
     }
 
-    // 通常のロック開始時と、対象送りで現在の対象を見つけられない場合は、スコアの小さい順に候補を選ぶ。
-    std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const auto& a, const auto& b) { return a.score < b.score; });
+    // 最初の取得は画面中央に近い敵を選び、中央から同じだけ離れていれば手前の敵を優先する。
+    if (!next) {
+        return std::min_element(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+            return std::tie(a.centerDistanceSquared, a.playerDistance) <
+                   std::tie(b.centerDistanceSquared, b.playerDistance);
+        })->object;
+    }
 
-    // 正面に近く、かつプレイヤーから近い候補を優先する。
-    return candidates.front().object;
+    // 対象送りは押した瞬間の画面で左から右へ巡回する。同じXの敵は手前を先にする。
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        return std::tie(a.screenX, a.playerDistance) < std::tie(b.screenX, b.playerDistance);
+    });
+    const auto current = std::find_if(candidates.begin(), candidates.end(), [this](const Candidate& candidate) {
+        return candidate.object == lockOnTarget_;
+    });
+    // 現在の対象も画面内にいれば右隣へ進む。対象が1体だけなら切り替えを発生させない。
+    if (current != candidates.end()) {
+        const auto index = static_cast<size_t>(current - candidates.begin());
+        return candidates.size() == 1 ? nullptr : candidates[(index + 1) % candidates.size()].object;
+    }
+
+    // 現在の対象が画面外や遮蔽中なら、その右にいる次の候補へ進む。右にいなければ左端へ戻る。
+    const auto currentScreen = projectAimCenter(lockOnTarget_);
+    const auto right = currentScreen
+        ? std::upper_bound(candidates.begin(), candidates.end(), currentScreen->x,
+                           [](float x, const Candidate& candidate) { return x < candidate.screenX; })
+        : candidates.end();
+    return (right == candidates.end() ? candidates.front() : *right).object;
 }

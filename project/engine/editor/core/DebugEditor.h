@@ -42,6 +42,7 @@ class SelectedActorSession;
 #include "SceneSavePreview.h"
 #include "SceneSerializer.h"
 #include "TextSpriteGenerator.h"
+class TerrainPlacementEditor;
 
 namespace engine { class Object3D; class InputManager; }
 class DebrisEffectEditor;
@@ -64,8 +65,12 @@ class TrailEmitterEditor;
 // 主な入口：Initialize / Update / DrawImGui / SaveScene / Finalize
 class DebugEditor : public IEditable {
     friend class HierarchyWindow; // 既存の直接参照互換のため残す。
+    friend class TerrainPlacementEditor; // 接地レイと既存の配置・履歴処理を再利用する。
 
 public:
+    DebugEditor();
+    ~DebugEditor() override;
+
     // 操作開始時の JSON と対象の借用参照。対象が現在シーンに残っていることを登録時に確認する。
     struct ObjectStateSnapshot {
         engine::Object3D* object = nullptr;
@@ -229,6 +234,10 @@ public:
 
     /// <summary>Game Viewの生成メニューを描画し、選択された素材を受け取る。</summary>
     void DrawGameViewCreateContextMenu();
+#ifdef USE_IMGUI
+    // Game Viewの点編集と、他の配置入力を同時に受け付けない。
+    bool HasTerrainPlacementInput() const;
+#endif
 
     /// <summary>Game Viewから指定位置でのPlay開始をControllerへ通知する関数を登録する。</summary>
     void SetPlayFromPositionCallback(std::function<void(const engine::Vector3&, const std::string&)> callback) {
@@ -246,7 +255,8 @@ public:
     void StartGameViewCreatePreview(std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& label);
 
     /// <summary>Editorから単一オブジェクトを追加し、Undo履歴へ登録する。</summary>
-    void AddEditorObject(std::unique_ptr<engine::Object3D> object, const std::string& label);
+    void AddEditorObject(std::unique_ptr<engine::Object3D> object, const std::string& label,
+        bool applyGroundDefaults = true);
 
     /// Inspector描画中に参照を壊さないよう、種類変更を次の編集更新へ予約します。
     void RequestObjectTypeChange(engine::Object3D* object, EditorObjectFactoryRegistry::Kind kind, const std::string& type);
@@ -255,7 +265,8 @@ public:
     bool ChangeObjectType(engine::Object3D* object, EditorObjectFactoryRegistry::Kind kind, const std::string& type);
 
     /// <summary>複数オブジェクトを追加する。作成履歴は個体ごとに登録し、最後に先頭を選択する。</summary>
-    void AddEditorObjects(std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& label);
+    void AddEditorObjects(std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& label,
+        bool applyGroundDefaults = true);
 
     /// <summary>指定Prefabだけを編集する一時セッションを開始する。</summary>
     bool BeginPrefabEditSession(const std::string& prefabName);
@@ -574,7 +585,8 @@ struct PlacementResult {
     /// <remarks>選択ではロック対象を除き、変形モデルなどは境界箱を使う。配置ではignoreとその子を除く。</remarks>
     bool RaycastSceneSurface(const engine::Ray& ray, engine::RayResult& result,
         engine::Object3D** hitObject = nullptr, const engine::Object3D* ignore = nullptr, bool forSelection = false,
-        const std::unordered_set<std::string>* ignoredRootGuids = nullptr);
+        const std::unordered_set<std::string>* ignoredRootGuids = nullptr,
+        const engine::Object3D* onlyObject = nullptr);
 
     /// <summary>Rayと配置用平面の交点を求める。</summary>
     /// <returns>交点がある場合はtrue。座標はintersectOutへ書く。</returns>
@@ -782,6 +794,9 @@ private:
 
     // 連続スタンプの間隔と直前の配置位置。
     bool isPresetBrushMode_ = false;
+#ifdef USE_IMGUI
+    std::unique_ptr<TerrainPlacementEditor> terrainPlacementEditor_;
+#endif
     std::string brushPresetName_;
     float brushSpacing_ = 2.0f;
     bool hasLastBrushStamp_ = false;

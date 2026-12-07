@@ -36,6 +36,9 @@ private:
         bool includeReadMe = true;
         bool excludeUnusedResources = true;
         std::string additionalKeep; // 動的に指定する素材・フォルダーを改行で列挙します。
+        std::string resizeTexturePaths; // 出力コピーだけを縮小する Resources 相対PNGを1行ずつ指定。
+        std::int32_t maxTextureEdge = 1024; // パッケージ内の縮小画像の最大辺（px）。
+        std::int32_t zipLimitMB = 0; // 10進MB。0の場合は上限を設けない。
     };
 
     /// パッケージ作成タスクの成功可否と表示メッセージを返す結果情報。
@@ -72,6 +75,9 @@ private:
     bool includeReadMe_ = true;
     bool excludeUnusedResources_ = true;
     char additionalKeepBuffer_[2048] = {}; // 自動解析に加えて残すResources相対パス。
+    char resizeTexturePathsBuffer_[4096] = {}; // 縮小対象を明示したPNGの相対パス。
+    std::int32_t maxTextureEdge_ = 1024;
+    std::int32_t zipLimitMB_ = 0;
     std::string reportPath_; // 最後に成功した解析・配布結果のレポート。
     std::future<PackageResult> task_; // 配布フォルダー作成処理の完了待ち。
     std::string statusText_ = "設定を選んで作成してください。";

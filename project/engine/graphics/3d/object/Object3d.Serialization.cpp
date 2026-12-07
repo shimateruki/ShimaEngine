@@ -572,6 +572,11 @@ json Object3D::ExportToJson() {
     d["enableEnvMap"] = GetEnableEnvMap();
     d["envIntensity"] = GetEnvIntensity();
     d["emissive"] = GetEmissive();
+    const float vegetationBrightness = GetVegetationBrightness();
+    // 既定値は省略して、既存のシーンを再保存しても無関係な設定を増やさない。
+    if (vegetationBrightness > 0.0f) {
+        d["vegetationBrightness"] = vegetationBrightness;
+    }
 
     // デカールとして有効な場合に、面からの距離・寿命・フェードを出力する。
     if (decalSettings_.enabled) {
@@ -971,6 +976,8 @@ void Object3D::ImportFromJson(const json& j) {
         SetEnvIntensity(j["envIntensity"]);
     if (j.contains("emissive"))
         SetEmissive(j["emissive"].get<float>());
+    // 古いJSONには植生の調整値がないため、従来の描画設定に戻す。
+    SetVegetationBrightness(j.value("vegetationBrightness", 0.0f));
     // 水系の記録があり、現在の材質かRegistryがその設定を扱える場合だけ復元する。
     if (j.contains("waterParam") && (materialRenderPolicy::IsSpecial(GetMaterialType()) ||
         EditorPropertyRegistry::GetInstance()->HasSerializedProperties(*this, "waterParam."))) {

@@ -221,12 +221,20 @@ struct CinematicStandby {
     float accentThreshold = 0.55f;
 };
 
+// 指定部品の再生開始位置へ、一定区間だけ構図を寄せる。時刻とフェード長は秒。
+struct CinematicViewBias {
+    std::string clip;
+    float start = 0, end = 1, fade = 0.25f;
+    float horizontal = 1, heightOffset = 0, distanceScale = 1;
+};
+
 // カットシーンに含まれる一時部品・カメラ・粒子。ゲーム固有のクラスや状態は参照しない。
 // 関連：CinematicSequence（保存）、CinematicPlayer（生成・評価）、GhostDirector（編集）
 struct CinematicPresentation {
     // 名前は呼出側の追従部品ID。シーンや敵の型には依存しない。
     std::unordered_map<std::string, CinematicSpringSettings> springs;
     std::optional<CinematicFrameSettings> framing;
+    std::optional<CinematicViewBias> viewBias;
     std::optional<CinematicStandby> standby;
     std::vector<CinematicScreenSprite> screenSprites;
     std::string reference, lookToward;

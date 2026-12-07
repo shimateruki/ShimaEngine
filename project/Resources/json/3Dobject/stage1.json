@@ -7,7 +7,7 @@
         "resources": {
             "bgm": "",
             "camera": "Resources/json/camera/stage1_game_camera.json",
-            "light": "Resources/json/light/stage1_sunny.json",
+            "light": "Resources/json/light/stage1_coastal_haze.json",
             "skybox": ""
         },
         "runtimeScene": "GAMEPLAY",

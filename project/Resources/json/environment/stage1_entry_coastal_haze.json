@@ -1,0 +1,34 @@
+{
+    "schemaVersion": 1,
+    "directionalLight": {
+        "fogColor": [
+            0.54,
+            0.69,
+            0.76
+        ],
+        "fogStart": 52.0,
+        "fogEnd": 310.0,
+        "fogHeightMin": 0.0,
+        "fogHeightMax": 55.0,
+        "color": [
+            1.0,
+            0.96,
+            0.86,
+            1.0
+        ],
+        "direction": [
+            0.22,
+            -0.7,
+            0.68
+        ],
+        "intensity": 1.85,
+        "ambientColor": [
+            0.27,
+            0.33,
+            0.41
+        ],
+        "enableFog": 0,
+        "volumetricIntensity": 0.0,
+        "atmosphericDensity": 0.007
+    }
+}

@@ -1,0 +1,104 @@
+{
+    "Overrides": {
+        "a": {
+            "duration": 1.0,
+            "easing": 4,
+            "exitDuration": 0.3499999940395355,
+            "eyeFollowMode": 0,
+            "eyeFollowResponse": 12.0,
+            "eyeForwardDistance": 10.0,
+            "eyeObjectName": "",
+            "eyeObjectOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "eyeSource": 0,
+            "fixedEyePos": [
+                -24.627628326416016,
+                13.358030319213867,
+                -44.40861511230469
+            ],
+            "fixedTargetPos": [
+                -20.052412033081055,
+                9.171148300170898,
+                -36.56403350830078
+            ],
+            "targetFollowMode": 0,
+            "targetFollowResponse": 14.0,
+            "targetObjectName": "",
+            "targetObjectOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "targetSource": 0,
+            "trackEyeX": false,
+            "trackEyeY": false,
+            "trackEyeZ": false,
+            "trackTargetX": false,
+            "trackTargetY": false,
+            "trackTargetZ": false
+        }
+    },
+    "angle": [
+        20,
+        74,
+        0
+    ],
+    "boostSpeed": 2.0,
+    "cameraBodyVisible": true,
+    "cameraFrustumLength": 6.0,
+    "cameraGuideSize": 0.6499999761581421,
+    "cameraGuideVisible": true,
+    "cameraPreviewHeight": 180.0,
+    "cameraPreviewVisible": false,
+    "cameraSensitivity": 0,
+    "cinematicPreviewSource": 1,
+    "distance": 17,
+    "fixedPointAngle": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "fixedPointPos": [
+        0.0,
+        5.0,
+        -15.0
+    ],
+    "gameFollowMode": 1,
+    "height": 1.15,
+    "lockOnOffset": [
+        0.0,
+        4.0,
+        -12.0
+    ],
+    "mouseSensitivity": 0.003000000026077032,
+    "moveSpeed": 0.5,
+    "orbitCenterGizmoVisible": true,
+    "orbitCenterHeight": 5.0,
+    "orbitCenterOffset": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "orbitGuideMarkerSize": 0.44999998807907104,
+    "orbitGuideVisible": true,
+    "orbitHeight": 8.269170761108398,
+    "orbitRadius": 18.39358139038086,
+    "orbitSpeed": 0.004999999888241291,
+    "orbitStartAngleDeg": -107.30278015136719,
+    "selectedSceneCameraName": "Cinematic_Camera_01",
+    "gameplayStyle": 1,
+    "guidedControl": {
+        "yawLimit": 10,
+        "pitchLimit": 5,
+        "returnResponse": 5,
+        "fov": 0.65,
+        "obstacleResponse": 1,
+        "lookAhead": 6,
+        "deadZoneWidth": 0.1,
+        "deadZoneHeight": 0.1,
+        "framingResponse": 3
+    }
+}

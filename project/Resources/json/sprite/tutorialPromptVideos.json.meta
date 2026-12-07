@@ -1,0 +1,8 @@
+{
+  "assetType": "JSON",
+  "guid": "a2eb9b1fc4654707ae51056f3305433f",
+  "importSettings": {},
+  "importer": "JsonImporter",
+  "source": "Resources/json/sprite/tutorialPromptVideos.json",
+  "version": 1
+}

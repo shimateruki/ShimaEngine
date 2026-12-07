@@ -1008,6 +1008,11 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
         targetObject->SetEnvIntensity(objData["envIntensity"].get<float>());
     if (objData.contains("emissive"))
         targetObject->SetEmissive(objData["emissive"].get<float>());
+    // 本編のシーンロードでも、ファイルに指定された芝・葉の明るさを描画器に渡す。
+    if (const auto brightness = objData.find("vegetationBrightness");
+        brightness != objData.end() && brightness->is_number()) {
+        targetObject->SetVegetationBrightness(brightness->get<float>());
+    }
     if (objData.contains("castShadow"))
         targetObject->SetCastShadow(objData["castShadow"].get<bool>());
     // 局所フォグの設定が保存されている場合、書き込み可能な実体を探します。

@@ -1,0 +1,123 @@
+{"designResolution": [1920, 1080], "scaleToWindow": true, "sprites": [
+  {
+    "name": "move",
+    "texture": "common/white.png",
+    "video": "tutorial/01-move.mp4",
+    "position": [24, 45],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "jump",
+    "texture": "common/white.png",
+    "video": "tutorial/02-jump.mp4",
+    "position": [984, 45],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "lock_on_throw_slime",
+    "texture": "common/white.png",
+    "video": "tutorial/08-lock-on.mp4",
+    "position": [1464, 45],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "pull_throw_slime",
+    "texture": "common/white.png",
+    "video": "tutorial/03-pull-for-throw.mp4",
+    "position": [24, 375],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "throw_slime",
+    "texture": "common/white.png",
+    "video": "tutorial/04-throw.mp4",
+    "position": [504, 375],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "pull_absorb_slime",
+    "texture": "common/white.png",
+    "video": "tutorial/05-pull-for-absorb.mp4",
+    "position": [984, 375],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "absorb_slime",
+    "texture": "common/white.png",
+    "video": "tutorial/06-absorb.mp4",
+    "position": [1464, 375],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "open_controls_guide",
+    "texture": "common/white.png",
+    "video": "tutorial/09-controls-guide.mp4",
+    "position": [24, 705],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "use_ability",
+    "texture": "common/white.png",
+    "video": "tutorial/10-use-ability.mp4",
+    "position": [504, 705],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "release_morph",
+    "texture": "common/white.png",
+    "video": "tutorial/11-release-morph.mp4",
+    "position": [984, 705],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  },
+  {
+    "name": "reach_exit_gate",
+    "texture": "common/white.png",
+    "video": "tutorial/12-exit.mp4",
+    "position": [1464, 705],
+    "size": [432, 243],
+    "anchor": [0.0, 0.0],
+    "color": [1.0, 1.0, 1.0, 1.0],
+    "emissive": 1.0,
+    "parentName": ""
+  }
+]}

@@ -180,7 +180,7 @@ public:
     void SetInputManager(engine::InputManager* inputManager) { inputManager_ = inputManager; }
 
     /// <summary>カメラ操作入力の有効・無効を切り替える。</summary>
-    void SetInputEnabled(bool enabled) { isInputEnabled_ = enabled; }
+    void SetInputEnabled(bool enabled);
 
     bool IsInputEnabled() const { return isInputEnabled_; }
 
@@ -191,6 +191,7 @@ public:
             bossFramingActive_ = false;
             bossFramingInitialized_ = false;
             guidedFocusInitialized_ = false;
+            guidedLockOnPullback_ = 0.0f;
             hasFollowHeight_ = false;
             collisionDistance_ = -1.0f;
             followTargetGrounded_ = true;
@@ -219,7 +220,7 @@ public:
     engine::Object3D* GetFollowTarget() const { return followObject_; }
 
     /// <summary>現在のカメラ位置を返す。</summary>
-    const engine::Vector3& GetEye() const { return eye_; }
+    const engine::Vector3& GetEye() const { return guidedLockOnPullback_ > 0.0f ? guidedLockOnEye_ : eye_; }
 
     /// <summary>現在の注視点を返す。</summary>
     const engine::Vector3& GetTargetPoint() const { return target_; }
@@ -228,7 +229,10 @@ public:
     const engine::Vector3& GetRotation() const { return rotation_; }
 
     /// <summary>次の行列更新に使うカメラ位置を設定する。</summary>
-    void SetEye(const engine::Vector3& eye) { eye_ = eye; }
+    void SetEye(const engine::Vector3& eye) {
+        eye_ = eye;
+        guidedLockOnPullback_ = 0.0f;
+    }
 
     /// <summary>次の行列更新に使う注視点を設定する。</summary>
     void SetTarget(const engine::Vector3& target) { target_ = target; }
@@ -310,6 +314,12 @@ public:
     // 入力操作と現在視点への同期。
     /// <summary>入力差分から現在のカメラ回転を進める。</summary>
     void AddRotation(const engine::Vector2& mouseDelta);
+    // 誘導構図に横見回しを加える。引数はマウス相対量、スティック比率（-1～1）、経過秒。
+    void UpdateGuidedPeek(float mouseDeltaX, float stickX, float deltaTime);
+    // 固定ショットで使う横見回し角をラジアンで返す。カメラの位置や向きは呼出元が決める。
+    float UpdateFixedShotPeek(float mouseDeltaX, float stickX, float deltaTime);
+    // 演出やシーンの切替に備え、横見回しで保持した角度と待機時間を破棄する。
+    void ResetGuidedPeek();
 
     /// <summary>入力による回転感度を設定する。</summary>
     void SetRotationSensitivity(float sensitivity);
@@ -433,6 +443,10 @@ private:
     float guidedLookAhead_ = 6.0f;
     float guidedDeadZoneWidth_ = 0.10f, guidedDeadZoneHeight_ = 0.10f;
     float guidedFramingResponse_ = 3.0f;
+    // 領域構図に合成するロックオンの引き補助。fovはラジアン、deltaTimeは秒。
+    void UpdateGuidedLockOnFraming(float fov, float nearClip, float deltaTime);
+    float guidedLockOnPullback_ = 0.0f; // 適用済みの後退距離。0なら基準視点を使う。
+    engine::Vector3 guidedLockOnEye_{}; // 補正済み視点。追従や領域補間の入力には使わない。
     GameplayStyle gameplayStyle_ = GameplayStyle::kFree;
     ObstacleResponse obstacleResponse_ = ObstacleResponse::kShortenDistance;
     engine::Vector2 guidedLookOffset_{}; // X=左右、Y=上下。保存する基準角度とは分離する。
@@ -441,6 +455,11 @@ private:
     float guidedReturnResponse_ = 5.0f;
     float freeStyleFov_ = 0.45f; // 自由操作スタイルの縦画角（ラジアン）。
     bool guidedInputThisFrame_ = false;
+    // 入力機器ごとの目標角と復帰時間を、誘導構図と固定ショットで共用する。
+    void UpdateHorizontalPeek(float mouseDeltaX, float stickX, float deltaTime);
+    bool guidedPeekActive_ = false; // 横見回しで加えた角度を片付ける必要があるか。
+    float guidedPeekMouseYaw_ = 0.0f; // マウスで指定した横の目標角度（ラジアン）。
+    float guidedPeekMouseHold_ = 0.0f; // 最後のマウス入力から目標角度を保持する残り秒数。
 
     CameraVisibilitySettings visibilitySettings_;
     // 衝突で調整済みの視点距離。負値は前回距離の履歴がない状態を表す。

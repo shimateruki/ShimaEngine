@@ -18,7 +18,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
+#include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string_view>
 #include <system_error>
 #include <unordered_map>
@@ -70,18 +73,12 @@ class ScopedDirectoryCleanup {
 public:
     explicit ScopedDirectoryCleanup(fs::path path) : path_(std::move(path)) {}
     ~ScopedDirectoryCleanup() {
-        // 正式名への移動が済んで削除予約が解除されていれば、作業ディレクトリの削除は行いません。
-        if (!active_)
-            return;
         std::error_code ec;
         fs::remove_all(path_, ec);
     }
 
-    void Release() { active_ = false; }
-
 private:
     fs::path path_;
-    bool active_ = true;
 };
 
 std::wstring Utf8ToWide(const std::string& text) {
@@ -613,10 +610,15 @@ std::unordered_map<std::wstring, uint8_t> BuildTexturePairs(
 
 // 実コピーと解析だけのプレビューが、画像とその.metaを同じ条件で省くための判定です。
 bool OmitTexture(const fs::path& relative, TexturePackageMode mode,
-                 const std::unordered_map<std::wstring, uint8_t>& pairs) {
+                 const std::unordered_map<std::wstring, uint8_t>& pairs,
+                 const std::unordered_set<std::wstring>& protectedTextures) {
     fs::path texture = relative;
     // 画像の .meta は、その画像と同じ判断を使うよう外側の拡張子を除きます。
     if (texture.extension() == ".meta") texture.replace_extension();
+    // 依存から形式を指定して読まれる画像は、同名の片方を残すモードでも省かない。
+    if (protectedTextures.contains(ToLowerWide(texture.generic_wstring()))) {
+        return false;
+    }
     const auto found = pairs.find(GetTexturePairKey(texture));
     // 同じ位置にDDSとPNGの両方がそろっていなければ、元の画像を保持します。
     if (found == pairs.end() || found->second != 3) return false;
@@ -637,7 +639,7 @@ nlohmann::json BuildCopyReport(const engine::RuntimeResourcePlan& plan, TextureP
         // 依存に必要でも、代替する画像形式が残る場合は最終コピーから省けます。
         entry["requiredByDependencies"] = entry.at("included");
         // 依存上必要な画像でも、選択する画像モードで有効な相方が残る場合は配布から省きます。
-        if (entry.at("included").get<bool>() && OmitTexture(files[i].relative, mode, pairs)) {
+        if (entry.at("included").get<bool>() && OmitTexture(files[i].relative, mode, pairs, plan.explicitTexturePaths)) {
             entry["included"] = false;
             entry["reason"] = "選択したPNG/DDS構成で相方を使用";
         }
@@ -658,6 +660,7 @@ bool CopyDirectoryFiltered(
     const fs::path& destination,
     TexturePackageMode textureMode,
     const std::unordered_set<std::wstring>& unusedResourcePaths,
+    const std::unordered_set<std::wstring>& protectedTextures,
     ResourceCopyStats& stats,
     std::string& errorMessage) {
     std::error_code ec;
@@ -762,7 +765,7 @@ bool CopyDirectoryFiltered(
         }
 
         // 両形式のうち指定モードで不要な画像や付随ファイルは、形式選択による除外へ計上します。
-        if (OmitTexture(file.relative, textureMode, texturePairs)) {
+        if (OmitTexture(file.relative, textureMode, texturePairs, protectedTextures)) {
             ++stats.skippedFiles;
             stats.skippedBytes += file.bytes;
             ++stats.omittedTextureFiles;
@@ -991,92 +994,176 @@ bool WritePackageManifest(
     return true;
 }
 
-std::wstring QuotePowerShellLiteral(const std::wstring& value) {
-    // PowerShellへ渡すパスの引用符を処理し、文字列として扱える形にする。
-    std::wstring escaped;
-    escaped.reserve(value.size() + 2);
-    escaped.push_back(L'\'');
-
-    for (wchar_t c : value) {
-        // リテラル中の単一引用符は二重にし、パスの一部として解析させます。
-        if (c == L'\'') {
-            escaped.push_back(L'\'');
-        }
-
-        escaped.push_back(c);
+// filesystem_errorの表示はWindowsのネイティブなパスから組み立て、ImGuiにUTF-8を渡す。
+std::string DescribePackageError(const std::exception& error) {
+    const auto* filesystemError = dynamic_cast<const fs::filesystem_error*>(&error);
+    // 独自の処理が返したエラー文は、その関数の説明をそのまま使う。
+    if (!filesystemError) {
+        return error.what();
     }
-
-    escaped.push_back(L'\'');
-    return escaped;
+    std::string message = "ファイル操作に失敗しました（OSエラー " +
+        std::to_string(filesystemError->code().value()) + "）";
+    // 元ファイルと移動先が得られたときは、日本語のパスもUTF-8に変換して表示する。
+    if (!filesystemError->path1().empty()) {
+        message += " / " + PathToUtf8(filesystemError->path1());
+    }
+    if (!filesystemError->path2().empty()) {
+        message += " → " + PathToUtf8(filesystemError->path2());
+    }
+    return message;
 }
 
-// 完成したディレクトリから ZIP を作ります。途中結果は完成品として公開しません。
-bool CreateZipArchive(
-    const fs::path& packageRoot,
-    const fs::path& destination,
-    const fs::path& zipPath,
-    std::string& errorMessage) {
-    std::error_code ec;
-
-    // 指定ZIPがパッケージの出力範囲外なら、削除や上書きを始めません。
-    if (!IsInsideDirectory(packageRoot, zipPath)) {
-        errorMessage = "安全のためZIP出力先を操作できません: " + PathToUtf8(zipPath);
+// パスを PowerShell のコードに埋め込まず、-Fileの引数として専用ワーカーから渡す。
+bool RunPackageScript(const fs::path& projectRoot, const wchar_t* scriptName,
+                      const std::vector<std::wstring>& arguments, const fs::path& errorPath,
+                      std::string& errorMessage) {
+    const fs::path script = projectRoot / "tools" / "packaging" / scriptName;
+    // 同梱すべき処理が見つからない場合は、生成途中のパッケージを公開しない。
+    if (!fs::is_regular_file(script)) {
+        errorMessage = "パッケージ用スクリプトが見つかりません: " + PathToUtf8(script);
         return false;
     }
 
-    // 同名のZIPが既にある場合だけ、圧縮前に削除します。
-    if (fs::exists(zipPath, ec)) {
-        fs::remove(zipPath, ec);
-
-        // 古いZIPを削除できないときは、新しい圧縮を開始しません。
-        if (ec) {
-            errorMessage = "既存ZIPを削除できません: " + PathToUtf8(zipPath);
-            return false;
-        }
+    std::wstring command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + Quote(script.wstring());
+    for (const auto& argument : arguments) {
+        command += L" " + Quote(argument);
     }
-
-    const std::wstring script =
-        L"$ErrorActionPreference='Stop'; Compress-Archive -LiteralPath " + QuotePowerShellLiteral(destination.wstring()) +
-        L" -DestinationPath " + QuotePowerShellLiteral(zipPath.wstring()) + L" -Force";
-    const std::wstring command =
-        L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command " + Quote(script);
-    std::vector<wchar_t> mutableCommand(command.begin(), command.end());
-    mutableCommand.push_back(L'\0');
-
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    PROCESS_INFORMATION processInfo{};
-    const std::wstring workingDirectory = packageRoot.wstring();
-    const BOOL created = CreateProcessW(
-        nullptr,
-        mutableCommand.data(),
-        nullptr,
-        nullptr,
-        FALSE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        workingDirectory.c_str(),
-        &startupInfo,
-        &processInfo);
-    // 圧縮用の子プロセスを開始できなければ、ZIPの作成失敗を返します。
-    if (!created) {
-        errorMessage = "ZIP作成用PowerShellを起動できませんでした。";
+    command += L" -ErrorReportPath " + Quote(errorPath.wstring());
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    const auto workingDirectory = projectRoot.wstring();
+    // エディターやユーザーの画面を切り替えないよう、子プロセスにコンソールを開かない。
+    if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                        nullptr, workingDirectory.c_str(), &startup, &process)) {
+        errorMessage = "パッケージ用スクリプトを起動できません: " + PathToUtf8(script.filename());
         return false;
     }
-
-    WaitForSingleObject(processInfo.hProcess, INFINITE);
+    const DWORD waited = WaitForSingleObject(process.hProcess, INFINITE);
     DWORD exitCode = 1;
-    GetExitCodeProcess(processInfo.hProcess, &exitCode);
-    CloseHandle(processInfo.hThread);
-    CloseHandle(processInfo.hProcess);
+    const bool succeeded = waited == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &exitCode) && exitCode == 0;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
 
-    // プロセスの失敗、出力ファイルの欠落、または空のZIPを作成失敗として扱います。
-    if (exitCode != 0 || !fs::exists(zipPath, ec) || fs::file_size(zipPath, ec) == 0) {
-        errorMessage = "ZIP作成に失敗しました。ExitCode: " + std::to_string(exitCode);
-        return false;
+    // 子プロセスが失敗理由を記録していれば、対象パスや上限超過をそのまま画面へ返す。
+    if (!succeeded) {
+        std::ifstream input(errorPath, std::ios::binary);
+        std::string details((std::istreambuf_iterator<char>(input)), {});
+        if (details.starts_with("\xEF\xBB\xBF")) {
+            details.erase(0, 3);
+        }
+        errorMessage = details.empty()
+            ? "処理に失敗しました: " + PathToUtf8(script.filename()) + " / 終了コード " + std::to_string(exitCode)
+            : TrimAscii(details);
+    }
+    return succeeded;
+}
+
+// 確定の印は旧版の片付けが完全に済むまで残す。途中で中断しても確定済みの新版を復旧対象にしない。
+void ClearCommittedPublication(const fs::path& transaction) {
+    fs::remove_all(transaction / "package");
+    fs::remove(transaction / "package.zip");
+    fs::remove(transaction / "previous-state");
+    fs::remove(transaction / "committed");
+    fs::remove(transaction);
+}
+
+// 中断した交換を復旧する。既に確定を記録していれば、新版を残して退避分だけを片付ける。
+void RecoverPackagePublication(const fs::path& transaction, const fs::path& destination, const fs::path& zipPath) {
+    if (!fs::exists(transaction)) {
+        return;
+    }
+    // 完了した交換の後片付けでは、正式な出力には触れない。
+    if (fs::is_directory(transaction / "committed")) {
+        ClearCommittedPublication(transaction);
+        return;
     }
 
-    return true;
+    // 退避前の状態を確定する前に中断した場合は、旧版を動かしていない。
+    const auto marker = transaction / "previous-state";
+    if (!fs::exists(marker) && !fs::exists(transaction / "package") &&
+        !fs::exists(transaction / "package.zip")) {
+        fs::remove_all(transaction);
+        return;
+    }
+
+    std::ifstream state(marker, std::ios::binary);
+    const int previousSet = state.get();
+    const int previousZip = state.get();
+    state.close();
+    // 元の有無が確定できない状態では、自動削除も置き換えも行わない。
+    if ((previousSet != '0' && previousSet != '1') || (previousZip != '0' && previousZip != '1')) {
+        throw std::runtime_error("前回のパッケージ交換状態を確認できません: " + PathToUtf8(transaction));
+    }
+
+    const auto restore = [](const fs::path& backup, const fs::path& target, bool existed) {
+        // 退避済みの旧版があれば、交換途中の新版を除いて元の名前へ戻す。
+        if (fs::exists(backup)) {
+            fs::remove_all(target);
+            fs::rename(backup, target);
+        // 元から無かった出力は、途中で設置された新版だけを取り除く。
+        } else if (!existed) {
+            fs::remove_all(target);
+        }
+    };
+    restore(transaction / "package", destination, previousSet == '1');
+    restore(transaction / "package.zip", zipPath, previousZip == '1');
+    fs::remove_all(transaction);
+}
+
+// 検証済みのフォルダーとZIPを対で公開する。ZIPを作らない場合も旧ZIPの削除は交換の一部にする。
+bool PublishPackage(const fs::path& transaction, const fs::path& staging, const fs::path& stagedZip,
+                    const fs::path& destination, const fs::path& zipPath, bool createZip) {
+    const bool previousSet = fs::exists(destination);
+    const bool previousZip = fs::exists(zipPath);
+    // 別の用途のファイルを、同名のパッケージとして退避または削除しない。
+    if ((previousSet && !fs::is_directory(destination)) || (previousZip && !fs::is_regular_file(zipPath))) {
+        throw std::runtime_error("同名の出力がパッケージの形式と一致しません: " + PathToUtf8(destination));
+    }
+
+    fs::create_directory(transaction);
+    {
+        const auto draft = transaction / "previous-state.tmp";
+        std::ofstream state(draft, std::ios::binary);
+        state << (previousSet ? '1' : '0') << (previousZip ? '1' : '0');
+        state.close();
+        // 交換前の状態を記録できた場合だけ旧版に触れる。
+        if (!state) {
+            fs::remove_all(transaction);
+            throw std::runtime_error("パッケージ交換前の状態を記録できません。");
+        }
+        fs::rename(draft, transaction / "previous-state");
+    }
+    try {
+        // 旧フォルダーと旧ZIPを別に退避し、新版の両方を設置するまで保持する。
+        if (previousSet) {
+            fs::rename(destination, transaction / "package");
+        }
+        if (previousZip) {
+            fs::rename(zipPath, transaction / "package.zip");
+        }
+        fs::rename(staging, destination);
+        // 容量・内容検証を通ったZIPだけ、正式名へ移す。
+        if (createZip) {
+            fs::rename(stagedZip, zipPath);
+        }
+        fs::create_directory(transaction / "committed");
+    } catch (const std::exception& error) {
+        // 交換失敗時は、途中で動かした出力を開始前の状態に戻す。
+        try {
+            RecoverPackagePublication(transaction, destination, zipPath);
+        } catch (const std::exception& recovery) {
+            throw std::runtime_error(DescribePackageError(error) + " / 旧版の復旧保留: " + DescribePackageError(recovery));
+        }
+        throw;
+    }
+    // 退避分の片付けに失敗しても新版は有効。残った旧版は次の実行で再度片付ける。
+    try {
+        ClearCommittedPublication(transaction);
+        return true;
+    } catch (const fs::filesystem_error&) {
+        return false;
+    }
 }
 
 }
@@ -1107,6 +1194,13 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             return makeResult(false, "プロジェクトルートを検出できませんでした。");
         }
 
+        // 容量は10進MBで扱い、縮小が指定されたときだけ最大辺の入力を検証する。
+        if (request.zipLimitMB < 0 ||
+            (!TrimAscii(request.resizeTexturePaths).empty() &&
+             (request.maxTextureEdge < 1 || request.maxTextureEdge > 16384))) {
+            return makeResult(false, "ZIP上限またはPNGの最大辺が有効な範囲にありません。");
+        }
+
         // 必要なら収集前に指定構成をビルドし、その後で現在の素材への依存を調べます。
         if (request.buildBeforePackage) {
             std::string buildError;
@@ -1117,17 +1211,24 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             }
         }
 
+        const TexturePackageMode textureMode = ToTexturePackageMode(request.textureMode);
         engine::RuntimeResourcePlan resourcePlan;
-        // 未使用素材の除外が指定されている場合に、依存関係を収集します。
-        if (request.excludeUnusedResources) {
+        // 未使用除外を無効にしても、片方を省く画像モードでは直接参照の有無を確かめる。
+        const bool analyzeResources = request.excludeUnusedResources || textureMode != TexturePackageMode::kComplete;
+        if (analyzeResources) {
             std::string analysisError;
             // GPUやエディターの共有状態を使わず、この配布作成用の依存一覧を組み立てます。
             // 依存一覧を組み立てられない場合は、必要な素材を欠いた配布物を作らないよう止めます。
-            if (!engine::BuildRuntimeResourcePlan(projectRoot, request.additionalKeep, resourcePlan, analysisError))
+            const auto sceneRoots = request.configuration == "Release"
+                ? engine::RuntimeSceneRoots::kGameSceneAssets : engine::RuntimeSceneRoots::kAllSceneAssets;
+            if (!engine::BuildRuntimeResourcePlan(projectRoot, request.additionalKeep, sceneRoots, resourcePlan, analysisError)) {
                 return makeResult(false, "実行素材の依存解析に失敗しました: " + analysisError);
+            }
+            // 依存を使う目的が画像の保護だけなら、未使用判定はコピー時に適用しない。
+            if (!request.excludeUnusedResources) {
+                resourcePlan.excludedPaths.clear();
+            }
         }
-
-        const TexturePackageMode textureMode = ToTexturePackageMode(request.textureMode);
         // 依存解析を行った場合は、選んだ画像モードによる除外までレポートに反映します。
         if (request.excludeUnusedResources) resourcePlan.report = BuildCopyReport(resourcePlan, textureMode);
 
@@ -1168,53 +1269,46 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
         }
 
         const fs::path destination = packageRoot / PathFromUtf8(packageName);
-        const fs::path staging = packageRoot / PathFromUtf8(packageName + ".building");
-        const fs::path previous = packageRoot / PathFromUtf8(packageName + ".previous");
         const fs::path zipPath = packageRoot / PathFromUtf8(packageName + ".zip");
-        // 操作対象が一つでも出力ルートの外側にあるか、正式出力名が出力ルート自体を指す場合は中止します。
-        if (!IsInsideDirectory(packageRoot, destination) || !IsInsideDirectory(packageRoot, staging) ||
-            !IsInsideDirectory(packageRoot, previous) || !IsInsideDirectory(packageRoot, zipPath) ||
-            fs::weakly_canonical(packageRoot, ec) == fs::weakly_canonical(destination, ec)) {
-            return makeResult(false, "安全のため出力先を削除できません: " + PathToUtf8(destination));
+        const fs::path previous = packageRoot / PathFromUtf8(packageName + ".previous");
+        const fs::path internal = packageRoot / ".packaging";
+        const fs::path packageWork = internal / destination.filename();
+        const fs::path stagingRoot = packageWork / "building";
+        const fs::path transaction = packageWork / "publishing";
+        const fs::path staging = stagingRoot / "package";
+        const fs::path stagedZip = stagingRoot / "package.zip";
+
+        // 内部作業領域を利用者の出力名と分離し、別名のZIPとも衝突させない。
+        const auto lowerName = ToLowerWide(destination.filename().wstring());
+        if (lowerName == L".packaging" || lowerName.ends_with(L".zip") ||
+            !IsInsideDirectory(packageRoot, destination) || !IsInsideDirectory(packageRoot, zipPath) ||
+            !IsInsideDirectory(packageRoot, previous) || !IsInsideDirectory(packageRoot, packageWork) ||
+            IsReparsePoint(internal) || IsReparsePoint(packageWork) || IsReparsePoint(stagingRoot) ||
+            IsReparsePoint(transaction) || IsReparsePoint(previous) ||
+            IsReparsePoint(destination) || IsReparsePoint(zipPath)) {
+            return makeResult(false, "安全のため出力先を操作できません: " + PathToUtf8(destination));
         }
 
-        // 中断された前回の一時Setと退避済み旧版を整理してから新しい一時Setを作ります。
-        // 中断時に残った一時フォルダーがある場合は、新規作業の前に取り除きます。
-        if (fs::exists(staging, ec)) {
-            fs::remove_all(staging, ec);
+        fs::create_directories(packageWork);
+        const auto lockPath = packageWork / "operation.lock";
+        // 別のエディタープロセスが同名で作成中なら、復旧・削除・交換に触れない。
+        const HANDLE lock = CreateFileW(lockPath.c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, 0, nullptr,
+                                        OPEN_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE |
+                                        FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (lock == INVALID_HANDLE_VALUE) {
+            return makeResult(false, "同名パッケージの作業を開始できません: " + PathToUtf8(destination));
+        }
+        const std::unique_ptr<void, decltype(&CloseHandle)> packageLock(lock, CloseHandle);
 
-            // 前回の一時フォルダーを除去できなければ、複製を始めません。
-            if (ec) {
-                return makeResult(false, "前回の一時フォルダを削除できません: " + PathToUtf8(staging));
-            }
+        RecoverPackagePublication(transaction, destination, zipPath);
+        // 旧方式で未復旧のセットがある場合は、正式版が空いている場合にだけ元へ戻す。
+        if (fs::exists(previous) && !fs::exists(destination)) {
+            fs::rename(previous, destination);
         }
 
-        // 退避済み旧版が残っているときだけ、正式版の存在に応じて復旧か整理を選びます。
-        if (fs::exists(previous, ec)) {
-            // 正式版がない場合は前回の退避を戻します。正式版が残っていれば退避分だけを整理します。
-            // 正式版が欠落している場合は、旧版の退避を元の名前へ戻します。
-            if (!fs::exists(destination, ec)) {
-                fs::rename(previous, destination, ec);
-            // 正式版が残っている場合は、退避側だけを消去します。
-            } else {
-                fs::remove_all(previous, ec);
-            }
-
-            // 前回分の処理に失敗した場合は、既存の状態を保ったまま今回の作成を止めます。
-            if (ec) {
-                return makeResult(false, "前回の完成済みSetを復旧・整理できません: " + PathToUtf8(previous));
-            }
-        }
-
-        fs::create_directories(staging, ec);
-
-        // 一時出力を作成できなければ、素材や実行ファイルの収集を開始しません。
-        if (ec) {
-            return makeResult(false, "一時出力先を作成できません: " + PathToUtf8(staging));
-        }
-
-        // 途中で失敗したら作業用フォルダーだけを片付けます。正式名へ移し終えた場合はその削除予約を解除します。
-        ScopedDirectoryCleanup stagingCleanup(staging);
+        fs::remove_all(stagingRoot);
+        fs::create_directories(staging);
+        ScopedDirectoryCleanup stagingCleanup(stagingRoot);
 
         const fs::path runtimeDestination = request.includeProject
             ? staging / fs::path(L"実行ファイルセット")
@@ -1284,18 +1378,22 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
                 runtimeDestination / "Resources",
                 textureMode,
                 resourcePlan.excludedPaths,
+                resourcePlan.explicitTexturePaths,
                 resourceStats,
                 copyError)) {
             return makeResult(false, copyError);
         }
 
-        // 未使用素材を除外した場合は、解析時とコピー時の入力が一致するか確認します。
-        if (request.excludeUnusedResources) {
-            // 編集が入った場合は一時Setのまま失敗させ、前回の完成品との置換を行いません。
+        // 依存を確かめたケースは、コピー時までに元の素材が変わっていないことを確認する。
+        if (analyzeResources) {
             std::string changedInput;
-            // 解析後に対象ファイルが変わった場合は、結果が古くなるため一時出力を公開しません。
-            if (!engine::ValidateRuntimeResourcePlan(resourcePlan, changedInput))
+            if (!engine::ValidateRuntimeResourcePlan(resourcePlan, changedInput)) {
                 return makeResult(false, changedInput);
+            }
+        }
+
+        // 選別を有効にした場合に限り、追加の解析情報を成果物へ残す。
+        if (request.excludeUnusedResources) {
             // 実行用Resourcesと分けて、除外理由と解決できなかった参照を配布結果に残します。
             std::ofstream report(runtimeDestination / "runtime_resource_report.json", std::ios::binary);
             report << resourcePlan.report.dump(2);
@@ -1308,23 +1406,6 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
         // 起動バッチを用意できない場合は正式なパッケージには移しません。
         if (!WriteLaunchBatch(runtimeDestination, exeFileName, batchError)) {
             return makeResult(false, batchError);
-        }
-
-        std::string manifestError;
-        // 資産数と作成条件を記録するマニフェストが書けなければ、作成を中止します。
-        if (!WritePackageManifest(
-            runtimeDestination,
-            packageName,
-            request.configuration,
-            request.buildBeforePackage,
-            textureMode,
-            request.excludeUnusedResources,
-            request.createZip,
-            exeFileName,
-            copiedDlls,
-            resourceStats,
-            manifestError)) {
-            return makeResult(false, manifestError);
         }
 
         // 提出形式だけはソース側の project と README も同じ一時Setへまとめます。
@@ -1357,61 +1438,122 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             }
         }
 
-        // 完成後にだけ旧Setを退避して一時Setを正式名へ移します。移動失敗なら旧Setへ戻します。
-        const bool hadPreviousSet = fs::exists(destination, ec);
+        std::string outputError;
+        const bool resizeRequested = !TrimAscii(request.resizeTexturePaths).empty();
+        uint64_t resizedFiles = 0;
+        // 明示指定したPNGだけに適用し、両方のコピーができるまで元画像に触れない。
+        if (resizeRequested) {
+            const fs::path listPath = stagingRoot / "png-list.txt";
+            std::ofstream list(listPath, std::ios::binary);
+            list << request.resizeTexturePaths;
+            list.close();
+            // 指定一覧を保存できないときは、意図しない素材を処理しない。
+            if (!list) {
+                return makeResult(false, "縮小対象のPNG一覧を保存できません。");
+            }
 
-        // 既存の正式版があれば、一時出力を公開する前に旧版へ退避します。
-        if (hadPreviousSet) {
-            fs::rename(destination, previous, ec);
-
-            // 旧版を退避できなければ、一時出力を正式名へ移動しません。
-            if (ec) {
-                return makeResult(false, "既存の完成済みSetを退避できません: " + PathToUtf8(destination));
+            std::vector<std::wstring> arguments = {
+                L"-ProjectRoot", projectRoot.wstring(),
+                L"-RuntimeDirectory", runtimeDestination.wstring(),
+                L"-TextureListPath", listPath.wstring(),
+                L"-MaxEdge", std::to_wstring(request.maxTextureEdge),
+                L"-WorkDirectory", (stagingRoot / "textures").wstring(),
+                L"-ReportPath", (runtimeDestination / "texture_resize_report.json").wstring()
+            };
+            // 実行版のみの場合は、存在しないprojectコピーを検証対象に含めない。
+            if (request.includeProject) {
+                arguments.insert(arguments.end(), {L"-PackagedProjectDirectory", (staging / "project").wstring()});
+            }
+            if (!RunPackageScript(projectRoot, L"Resize-PackageTextures.ps1", arguments,
+                                  stagingRoot / "resize-error.txt", outputError)) {
+                return makeResult(false, outputError);
+            }
+            // マニフェストと画面には、コピー時の大きさから縮小で減った分を反映する。
+            std::ifstream resizeReport(runtimeDestination / "texture_resize_report.json", std::ios::binary);
+            const auto optimized = nlohmann::json::parse(resizeReport);
+            resizedFiles = optimized.at("resizedCount").get<uint64_t>();
+            uint64_t savedBytes = 0;
+            for (const auto& texture : optimized.at("textures")) {
+                const uint64_t before = texture.at("beforeBytes").get<uint64_t>();
+                const uint64_t after = texture.at("afterBytes").get<uint64_t>();
+                // 縮小レポートと実際にコピーした容量が食い違うときは公開しない。
+                if (after > before || before - after > resourceStats.copiedBytes - savedBytes) {
+                    return makeResult(false, "PNG縮小の容量レポートがコピー結果と一致しません。");
+                }
+                savedBytes += before - after;
+            }
+            resourceStats.copiedBytes -= savedBytes;
+            // projectを含む場合は、同じ縮小結果を反映したproject側も集計から差し引く。
+            if (request.includeProject) {
+                if (savedBytes > projectStats.copiedBytes) {
+                    return makeResult(false, "projectのPNG縮小容量がコピー結果と一致しません。");
+                }
+                projectStats.copiedBytes -= savedBytes;
             }
         }
 
-        fs::rename(staging, destination, ec);
-
-        // 一時出力から正式名への移動に失敗した場合は、復旧を試して失敗を返します。
-        if (ec) {
-            if (hadPreviousSet) {
-                // 新しいフォルダーを正式名へ移せなかった場合に、退避済みの旧版を元の名前へ戻します。
-                std::error_code restoreError;
-                fs::rename(previous, destination, restoreError);
-            }
-
-            return makeResult(false, "完成した一時Setを移動できません: " + PathToUtf8(staging));
+        std::string manifestError;
+        // 資産数と作成条件を記録するマニフェストが書けなければ、作成を中止します。
+        if (!WritePackageManifest(
+            runtimeDestination,
+            packageName,
+            request.configuration,
+            request.buildBeforePackage,
+            textureMode,
+            request.excludeUnusedResources,
+            request.createZip,
+            exeFileName,
+            copiedDlls,
+            resourceStats,
+            manifestError)) {
+            return makeResult(false, manifestError);
         }
 
-        stagingCleanup.Release();
-
-        // 新しい正式版への移動が済み、旧版があった場合にだけ退避を消します。
-        if (hadPreviousSet) {
-            fs::remove_all(previous, ec);
-
-            // 正式版を作成済みでも、旧版の整理に失敗した場合はその状態を伝えます。
-            if (ec) {
-                return makeResult(false, "新しいSetは完成しましたが、旧Setの退避フォルダを削除できません: " + PathToUtf8(previous));
+        const fs::path runtimeRelative = runtimeDestination.lexically_relative(staging);
+        std::vector<fs::path> requiredFiles{
+            runtimeRelative / PathFromUtf8(exeFileName), runtimeRelative / "SDL2.dll",
+            runtimeRelative / "dxcompiler.dll", runtimeRelative / "dxil.dll",
+            runtimeRelative / "package_manifest.json", runtimeRelative / "launch.bat"
+        };
+        // 提出形式では実行ファイルと同じZIPにVisual Studioの入口が揃うことも検証する。
+        if (request.includeProject) {
+            requiredFiles.emplace_back("project/ShimaEngine.sln");
+            requiredFiles.emplace_back("project/ShimaEngine.vcxproj");
+        }
+        for (const auto& relative : requiredFiles) {
+            // ZIPなしの出力でも、必須ファイルのコピー漏れがあれば旧版を公開したままにする。
+            if (!fs::is_regular_file(staging / relative)) {
+                return makeResult(false, "同梱が必要なファイルがありません: " + PathToUtf8(relative));
             }
         }
 
-        // ZIP は正式Setから最後に作り、Set自体が完成した事実は失敗メッセージにも残します。
+        uint64_t zipBytes = 0;
+        // 一時ZIPのサイズと読み戻し検証を通した場合だけ、旧ZIPとの差し替えへ進む。
         if (request.createZip) {
-            std::string zipError;
-
-            // ZIP作成に失敗した場合は、完成済みのフォルダーが使えることも伝えます。
-            if (!CreateZipArchive(packageRoot, destination, zipPath, zipError)) {
-                return makeResult(false, zipError + " / Setフォルダ自体は作成済みです。");
+            const auto requiredPath = stagingRoot / "required-files.txt";
+            std::ofstream manifest(requiredPath, std::ios::binary);
+            for (const auto& relative : requiredFiles) {
+                manifest << PathToUtf8(relative.lexically_normal()) << '\n';
             }
-        // ZIPの作成を選ばなかった場合に古いZIPが残っていれば削除します。
-        } else if (fs::exists(zipPath, ec)) {
-            fs::remove(zipPath, ec);
-
-            // 古いZIPを消せなければ、今回のフォルダーとの差し替え結果を成功扱いにしません。
-            if (ec) {
-                return makeResult(false, "古い提出用ZIPを削除できません: " + PathToUtf8(zipPath));
+            manifest.close();
+            if (!manifest) {
+                return makeResult(false, "ZIPに必要なファイルの一覧を保存できません。");
             }
+
+            const uint64_t limitBytes = static_cast<uint64_t>(request.zipLimitMB) * 1000000;
+            const std::vector<std::wstring> arguments = {
+                L"-StagingDirectory", staging.wstring(), L"-PackageName", Utf8ToWide(packageName),
+                L"-ZipPath", stagedZip.wstring(), L"-SizeLimitBytes", std::to_wstring(limitBytes),
+                L"-RequiredFilesManifest", requiredPath.wstring()
+            };
+            if (!RunPackageScript(projectRoot, L"Write-VerifiedPackageZip.ps1", arguments,
+                                  stagingRoot / "zip-error.txt", outputError)) {
+                return makeResult(false, outputError);
+            }
+            zipBytes = fs::file_size(stagedZip);
         }
+
+        const bool removedBackup = PublishPackage(transaction, staging, stagedZip, destination, zipPath, request.createZip);
 
         std::ostringstream message;
         message << "作成完了: " << PathToUtf8(destination)
@@ -1433,14 +1575,23 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
 
         // ZIPを作成した場合は圧縮済みファイルのサイズも表示します。
         if (request.createZip) {
-            const uint64_t zipBytes = static_cast<uint64_t>(fs::file_size(zipPath, ec));
-            message << " / ZIP " << FormatMiB(zipBytes);
+            message << " / ZIP " << std::fixed << std::setprecision(1)
+                    << static_cast<double>(zipBytes) / 1000000.0 << " MB（内容検証済み）";
         }
 
-        const auto completedRuntime = request.includeProject ? destination / fs::path(L"実行ファイルセット") : destination;
+        // 片付けだけが保留なら、完成品が使えることと次回に片付けることを一緒に表示する。
+        if (!removedBackup) {
+            message << " / 旧版の退避分は次回作成時に片付け";
+        }
+        const auto completedRuntime = destination / runtimeRelative;
+        // 画像を縮小したときは、従来の集計と別に変更した寸法・容量の記録を開けるようにする。
+        if (resizeRequested) {
+            message << " / PNG縮小 " << resizedFiles << "件";
+            return makeResult(true, message.str(), PathToUtf8(completedRuntime / "texture_resize_report.json"));
+        }
         return makeResult(true, message.str(), request.excludeUnusedResources
             ? PathToUtf8(completedRuntime / "runtime_resource_report.json") : "");
     } catch (const std::exception& e) {
-        return makeResult(false, std::string("作成中に例外が発生しました: ") + e.what());
+        return makeResult(false, "作成中に例外が発生しました: " + DescribePackageError(e));
     }
 }

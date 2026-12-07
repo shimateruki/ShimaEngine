@@ -36,10 +36,25 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     std::int32_t checked = 0;
     for (const auto& step : flow["steps"]) {
         if (!ok || !step.value("showPrompt", true) || !step.contains("promptLabel")) continue;
+        const auto id = step["id"].get<std::string>();
+        // 移動は独立レイアウトで描くため、ここでは共通のシーンSpriteを使う課題を比較する。
+        if (id == "move") {
+            continue;
+        }
+
         engine::InputManager::ReplayState state{};
         input->ApplyReplayState(state);
-        ok = director.JumpToStep(step["id"].get<std::string>());
-        director.Update(0.1f);
+        // ジャンプだけは着地足場で案内が開くため、表示場所を足場近くに合わせる。
+        if (id == "jump") {
+            auto atLanding = scene->GetPlayer()->GetTranslate();
+            atLanding.x = -43.0f;
+            atLanding.z = -10.5f;
+            scene->GetPlayer()->SetTranslate(atLanding);
+            scene->GetPlayer()->UpdateWorldMatrix();
+        }
+        ok = director.JumpToStep(id);
+        // 投げる前の案内を調べる区間では、未運搬による復帰判定を進めない。
+        director.Update(id == "throw_slime" ? 0.0f : 0.1f);
         const std::string keyboard = step["promptLabel"].get<std::string>();
         ok = ok && label->GetTextureName() == keyboard;
         // 物理デバイスのポーリング後と同じ入力モードを再生し、手順は移動せず更新します。
@@ -52,7 +67,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
             ok = ok && icon->GetTextureName() == step["promptIconsGamepad"][0].get<std::string>();
         const auto size = label->GetSize();
         const auto& metadata = engine::TextureManager::GetInstance()->GetMetadata(label->GetTextureHandle());
-        ok = ok && label->IsVisible() && size.x > 0 && size.x <= 470.01f && size.y > 0 && size.y <= 76.01f;
+        ok = ok && label->IsVisible() && size.x > 0 && size.x <= 200.01f && size.y > 0 && size.y <= 54.01f;
         ok = ok && std::abs(size.x / size.y - float(metadata.width) / float(metadata.height)) < 0.01f;
         state.gamepadMode = false;
         input->ApplyReplayState(state);
@@ -64,7 +79,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     }
     // 達成後のフェード状態では、切替をしても表示要求を復活させません。
     if (ok) {
-        director.JumpToStep("move");
+        director.JumpToStep("jump");
         json state;
         director.CaptureReplayState(state);
         state["stepConditionSatisfied"] = true;
@@ -75,7 +90,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
         input->ApplyReplayState(pad);
         director.Update(0.0f);
         director.CaptureReplayState(state);
-        ok = !state.value("promptRequestedVisible", true) && label->GetTextureName() == "ui/tutorial/tutorial_move_gamepad.png";
+        ok = !state.value("promptRequestedVisible", true) && label->GetTextureName() == "ui/tutorial/tutorial_jump.png";
         log << (ok ? "OK" : "FAIL") << " fading prompt stays dismissed on input change" << std::endl;
     }
     director.Finalize();

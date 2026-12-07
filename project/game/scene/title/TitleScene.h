@@ -179,6 +179,7 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     enum class MenuIndex {
         kGameStart,
         kSetting,
+        kQuit,
         kMax // 項目数を取るためのダミー
     };
 
@@ -207,19 +208,17 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     // 以下のSprite*は上の所有配列から取得した非所有参照。
     // メインメニューの文字、枠、カーソル、操作案内を個別に動かすため保持する。
     engine::Sprite* titleTextSprite_ = nullptr;
-    engine::Sprite* startTextSprite_ = nullptr;
-    engine::Sprite* settingTextSprite_ = nullptr;
-    engine::Sprite* mainMenuStartFrameSprite_ = nullptr;
-    engine::Sprite* mainMenuSettingFrameSprite_ = nullptr;
+    struct MainMenuItemUi {
+        engine::Sprite* label = nullptr;
+        engine::Sprite* frame = nullptr;
+        engine::Vector2 labelBaseSize = engine::Vector2::kZero; // 選択時の拡縮を掛ける前のサイズ。
+    };
+    std::array<MainMenuItemUi, static_cast<size_t>(MenuIndex::kMax)> mainMenuItems_{};
     engine::Sprite* mainMenuArrowSprite_ = nullptr;
     engine::Sprite* mainMenuCursorSprite_ = nullptr;
     engine::Sprite* mainMenuPromptSprite_ = nullptr;
 
     // 演出でサイズ・位置を変えても戻せるように保存した初期配置。
-    engine::Vector2 startTextBaseSize_ = engine::Vector2::kZero;
-    engine::Vector2 settingTextBaseSize_ = engine::Vector2::kZero;
-    engine::Vector2 startTextBasePosition_ = engine::Vector2::kZero;
-    engine::Vector2 settingTextBasePosition_ = engine::Vector2::kZero;
     engine::Vector2 mainMenuArrowBaseSize_ = engine::Vector2::kZero;
     engine::Vector2 mainMenuCursorBaseSize_ = engine::Vector2::kZero;
     engine::Vector2 mainMenuPromptBaseSize_ = engine::Vector2::kZero;

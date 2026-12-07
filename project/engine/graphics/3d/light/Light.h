@@ -22,7 +22,8 @@ struct DirectionalLight {
     float volumetricIntensity = 0.1f; // 光の筋の強さ (4 byte)
     int32_t volumetricSteps = 16;     // 計算の精密さ (4 byte)
     int32_t enableFog = 0; // 1=ON, 0=OFF
-    float padding3[3];
+    float atmosphericDensity = 0.0f; // ワールド距離1あたりの霞の密度。0で無効。
+    float padding3[2];
     engine::Matrix4x4 lightViewProj;          // ライトのビュープロジェクション行列 (64 byte)
 };
 

@@ -8688,7 +8688,8 @@
             0.0,
             0.0
         ],
-        "type": "Model"
+        "type": "Model",
+        "vegetationBrightness": 0.949999988079071
     },
     "Stage1/Gimmick/BlinkPlatform": {
         "animation": {
@@ -8890,7 +8891,7 @@
             0.03999999910593033,
             1.0
         ],
-        "emissive": 3.595517873764038,
+        "emissive": 3.6755177974700928,
         "enableEnvMap": false,
         "enableLighting": true,
         "enableNormalMap": false,

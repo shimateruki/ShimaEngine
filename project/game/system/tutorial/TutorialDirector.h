@@ -4,13 +4,17 @@
 #include "game/system/cinematic/CinematicSequence.h"
 #include "engine/utility/math/Math.h"
 #include "json.hpp"
+#include "game/ui/SpriteGuideLayout.h"
 
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
-#include <unordered_map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -23,8 +27,8 @@ class Player;
 class VideoSpritePlayer;
 namespace engine { class Sprite; }
 
-// チュートリアルの手順、短時間演出、操作表示、チェックポイントをJSONから進行します。
-// 関連：TutorialSceneのActorを借用し、JSONの手順・練習敵・案内表示・チェックポイントを進める。
+// チュートリアルの課題、演出、練習敵、チェックポイントを進めます。
+// TutorialSceneが入力・描画・保存を担当し、Directorが課題の達成条件と次の行き先を管理します。
 // 主な入口：Initialize / Update / UpdatePromptVideo / DrawPromptVideo / Restart / Finalize
 class TutorialDirector {
   public:
@@ -33,11 +37,8 @@ class TutorialDirector {
     TutorialDirector();
     ~TutorialDirector();
 
-    /// <summary>進行 JSON を読み込み、対象シーンとプレイヤーに紐付けます。</summary>
-    /// <param name="flowPath">チュートリアルの手順と演出を記述した JSON</param>
-    /// <returns>参照先と JSON を準備できた場合は true。scene、player、inputManager は借用します。</returns>
-    bool Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager,
-                    const std::string& flowPath = "Resources/json/tutorial/tutorial_flow.json");
+    // シーン・プレイヤー・入力を借用し、固定の課題と案内を開始できる状態にする。
+    bool Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager);
 
     /// チュートリアルの演出と借用参照を解放する。
     void Finalize();
@@ -45,9 +46,9 @@ class TutorialDirector {
     // 経過秒数で課題・演出・案内を進める。0 秒なら編集停止中の開始演出を起動しない。
     void Update(float deltaTime);
 
-    // 手順確定後に経過秒数で案内動画を進める。メニューや演出で案内を隠す区間は allowed を false にする。
+    // 手順確定後に案内レイアウトと動画を進める。メニューや演出で隠す区間は allowed を false にする。
     void UpdatePromptVideo(float deltaTime, bool allowed = true);
-    // UI描画中に動画を転送し、現在の手順のフレームを準備できた場合だけ描画する。
+    // UI描画中に独立レイアウトを描く。従来の課題では準備できた動画フレームを重ねる。
     void DrawPromptVideo();
 
     // UI とロックオンの外部イベントを、現在の手順の達成条件へ反映します。
@@ -75,9 +76,9 @@ class TutorialDirector {
 
     bool IsCinematicPlaying() const { return cinematicActive_; }
 
-    std::int32_t GetCurrentStepIndex() const { return currentStepIndex_; }
+    std::int32_t GetCurrentStepIndex() const { return static_cast<std::int32_t>(currentStep_); }
 
-    /// 現在手順の JSON 上の ID を返す。
+    /// エディター、案内レイアウト、検証で共通の手順IDを返す。
     const std::string& GetCurrentStepId() const;
 
     // リプレイに必要な進行状態だけを保存・復元します。
@@ -98,75 +99,50 @@ class TutorialDirector {
 #endif
 
   private:
-    enum class CompletionCondition {
-        kTimer,
-        kCinematicFinished,
-        kMoveDistance,
-        kActionTriggered,
-        kTargetLocked,
-        kReachPosition,
-        kCarryEnemy,
-        kEnemyThrown,
-        kEnemiesDefeated,
-        kMorphActive,
-        kMorphReleased,
-        kControlsGuideOpened,
+    // 数値は既存リプレイの currentStepIndex と同じ。順番の変更時は以前の記録も確認する。
+    enum class TutorialStep : std::int32_t {
+        kNone = -1,
+        kIntro = 0,
+        kMove = 1,
+        kJump = 2,
+        kRevealThrowEnemy = 3,
+        kLockOn = 4,
+        kPullForThrow = 5,
+        kThrow = 6,
+        kWaitThrowDefeat = 7,
+        kSpawnAbsorbEnemy = 8,
+        kPullForAbsorb = 9,
+        kAbsorb = 10,
+        kOpenControlsGuide = 11,
+        kRevealAbilityTargets = 12,
+        kUseAbility = 13,
+        kReleaseMorph = 14,
+        kRevealExit = 15,
+        kReachExit = 16,
+        kComplete = 17,
     };
 
-    // JSON の一手順。完了条件と、その間に表示・生成・解除する対象をまとめます。
+    // 課題開始時に適用する見た目・配置と、進行を待つ秒数。達成条件と行き先は各Update関数が持つ。
     struct Step {
         std::string id;
-
-        CompletionCondition condition = CompletionCondition::kTimer;
-        std::string action;
-
+        const char* guideLayout = nullptr; // Spriteエディターで作る案内全体の相対パス。
         std::string cinematicPath;
-
         std::string promptLabel;
-        // 未指定なら共通の説明画像を使い、既存の進行 JSON と互換性を保ちます。
-        std::string promptLabelGamepad;
-        std::string promptVideo; // Resources/video を基準とした、案内動画の相対パス。
-        std::string objectiveTarget;
-
-        std::vector<std::string> promptIcons;
-        std::vector<std::string> promptIconsGamepad;
-
-        std::vector<std::string> objectiveTargets;
-        std::vector<std::string> targetEnemyObjects;
-
+        std::string promptIcon;
+        std::string promptIconGamepad;
+        std::array<std::string, 3> objectiveTargets{};
         std::vector<std::string> spawnEnemyObjects;
         std::vector<std::string> despawnEnemyObjects;
-
-        engine::Vector3 targetPosition = engine::Vector3::kZero;
-        engine::Vector3 checkpointPosition = engine::Vector3::kZero;
-
-        float threshold = 0.0f;
-        float radius = 3.0f;
+        std::optional<engine::Vector3> checkpointPosition;
         float objectiveOffsetY = 0.75f;
-
         float minimumDisplayTime = 0.12f;
         float completionDelay = 0.0f;
-
-        bool hasTargetPosition = false;
-        bool hasCheckpoint = false;
-
-        bool showPrompt = true;
-        bool requireMorph = false;
-
-        bool previewGateUnlock = false;
-        bool unlockGateOnComplete = false;
-
-        bool spawnEnemy = false;
         bool spawnEnemiesDormant = false;
-
         bool allowCarriedThrow = true;
         bool allowCarriedAbsorb = true;
-
-        std::string spawnEnemyObject;
-        std::string despawnEnemyObject;
-
-        std::string wrongActionRetryStep;
     };
+
+    static const std::array<Step, static_cast<std::size_t>(TutorialStep::kComplete)> kSteps;
 
     // 手順を戻した際にも同じ敵を再利用できるよう、初期状態を控えます。
     struct SpawnEnemySlot {
@@ -187,14 +163,12 @@ class TutorialDirector {
         engine::Vector2 basePosition = engine::Vector2::kZero;
         engine::Vector2 baseSize = engine::Vector2::kZero;
         engine::Vector4 baseColor = engine::colors::kWhite;
+        engine::Vector2 layoutSize = engine::Vector2::kZero; // Spriteの配置に保存された最大表示サイズ。
         bool requestedVisible = false;
     };
 
-    // 読み込みと条件名の解析。失敗した場合は未ロード状態のままにします。
-    bool LoadFlow(const std::string& flowPath);
-
-    /// JSON の条件名を内部の判定種別へ変換する。
-    static CompletionCondition ParseCondition(const std::string& conditionName);
+    // 開始前と完了後は nullptr。課題の進行設定は kSteps から借用する。
+    const Step* CurrentStep() const;
 
     /// JSON 配列から三次元座標を読み取れたか返す。
     static bool ReadVector3(const nlohmann::json& value, engine::Vector3& destination);
@@ -203,28 +177,47 @@ class TutorialDirector {
     void BeginFlowIfNeeded();
 
     /// 指定手順の敵、操作案内、演出を有効にする。
-    void EnterStep(std::int32_t stepIndex);
+    void EnterStep(TutorialStep step);
 
     /// 現在手順だけで使う演出と表示を片付ける。
     void LeaveCurrentStep();
 
-    /// 現在手順を終了して次の手順へ進む。
-    void AdvanceStep();
+    // 達成を一度記録し、表示時間を満たしてから指定先へ進む。deltaTime は秒。
+    void CompleteStepThenEnter(bool conditionMet, TutorialStep next, float deltaTime);
 
-    /// 現在手順の完了条件を満たしたか返す。
-    bool EvaluateCurrentStep() const;
+    // この関数群は現在の課題の達成判定と通常の行き先を並べて追うための入口。
+    void UpdateIntro(float deltaTime);
+    void UpdateMove(float deltaTime);
+    void UpdateJump(float deltaTime);
+    // 着地足場に近づいたかを調べる。足場のない編集シーンでは案内をすぐ出す。
+    bool IsNearJumpLanding() const;
+    void UpdateThrowEnemyReveal(float deltaTime);
+    void UpdateLockOn(float deltaTime);
+    void UpdatePullForThrow(float deltaTime);
+    void UpdateThrow(float deltaTime);
+    void UpdateWaitThrowDefeat(float deltaTime);
+    void UpdateAbsorbEnemySpawn(float deltaTime);
+    void UpdatePullForAbsorb(float deltaTime);
+    // 指定の敵を引き寄せ、取り違えた場合は現在の練習に戻る。
+    void UpdatePullPractice(std::string_view target, TutorialStep next, float deltaTime);
+    void UpdateAbsorb(float deltaTime);
+    void UpdateOpenControlsGuide(float deltaTime);
+    void UpdateAbilityTargetReveal(float deltaTime);
+    void UpdateUseAbility(float deltaTime);
+    void UpdateReleaseMorph(float deltaTime);
+    void UpdateExitReveal(float deltaTime);
+    void UpdateReachExit(float deltaTime);
 
-    /// 手順が指定する敵をすべて倒したか返す。
-    bool AreTargetEnemiesDefeated(const Step& step) const;
+    // 実行順を表すenumで開発用の途中開始や失敗時のやり直しを行う。
+    void JumpToStep(TutorialStep step);
 
-    /// 誤った運搬操作からやり直し手順へ戻せたか返す。
-    bool RecoverFromWrongCarriedAction(const Step& step);
+    // 練習対象の消失または禁止した操作から、指定の課題まで戻した場合にtrue。
+    bool RecoverPracticeStep(float deltaTime, TutorialStep retryStep);
+    // 手元を離れた正しい練習相手が投擲状態に入ったか返す。
+    bool DidThrowPracticeEnemy(const BaseEnemy* enemy) const;
 
-    /// 必要な操作より先に失われた練習対象を復元し、再試行する。
-    bool RecoverMissingPracticeEnemy(const Step& step);
-
-    /// 指定操作の入力が発生したか返す。
-    bool IsActionTriggered(const std::string& action) const;
+    // 指定した練習敵がすべて出現済みで、倒されているか調べる。
+    bool AreTargetEnemiesDefeated(std::span<const std::string> objectNames) const;
 
     /// 最終手順を確定し、完了コールバックを呼ぶ。
     void CompleteFlow();
@@ -239,7 +232,7 @@ class TutorialDirector {
     void UpdateCinematic(float deltaTime);
 
     // 予告表示は可能にしても、課題完了前のステージ遷移は許可しない。
-    void UpdateGateStateForStep(const Step& step);
+    void UpdateGateStateForStep();
 
     void SetGateTransitionEnabled(bool enabled);
 
@@ -250,18 +243,23 @@ class TutorialDirector {
     void SetStepSpawnEnemiesDormant(const Step& step, bool dormant);
 
     void SetAllSpawnEnemiesActive(bool active);
+    // 通常は登場演出の休眠を適用し、途中再開では通過済みの手順として適用する。
+    void ApplyStepEnemyChanges(const Step& step, bool playReveal);
 
     // 指定ステップまでの出現・消去履歴を再適用し、途中再開でも敵の状態を一致させる。
     void RestoreSpawnEnemyStateBeforeStep(std::int32_t stepIndex);
 
     // 名前から現在のシーン内で解決し、前回シーンのポインタを使わない。
-    engine::Object3D* FindObjectByName(const std::string& name) const;
+    engine::Object3D* FindObjectByName(std::string_view name) const;
 
     // 操作案内と目標マーカーは JSON から取得した Sprite を更新します。
     void BindPromptSprites();
 
     // 固定操作表から入力機器に合う画像を選び、ゲーム内操作と案内を一致させる。
     void ApplyStepPrompt(const Step* step);
+    // 手順に対応する独立レイアウトを開き、復元時は同じレイアウトを再利用する。
+    void BeginStepPrompt(const Step* step);
+    void CloseStepGuide();
 
     // 指数応答で表示と非表示を補間し、フレーム時間が変わっても速度を揃える。
     void UpdatePrompt(float deltaTime);
@@ -269,6 +267,9 @@ class TutorialDirector {
     void SetPromptVisible(bool visible);
     // 旧手順の取得要求を取り消し、新しい手順の映像と混在しないよう再生状態を空にする。
     void ClosePromptVideo();
+    // 動画の差し替え先はSpriteエディターの独立レイアウトにある。
+    void ReloadPromptVideoLayout();
+    const std::string* FindPromptVideoPath() const;
 
     // 課題の目標名を入れ替え、シーンに実在する対象だけマーカーを表示する。
     void ApplyStepObjective(const Step* step);
@@ -285,18 +286,9 @@ class TutorialDirector {
     engine::InputManager* inputManager_ = nullptr;
     GimmickStageGate* exitGate_ = nullptr;
 
-    std::string flowPath_;
-    std::string exitGateObjectName_ = "Gimmick_StageGate";
-    std::string spawnEnemyObjectName_ = "Tutorial_PinkSlime";
-    std::vector<std::string> spawnEnemyObjectNames_;
-    std::unordered_map<std::string, float> spawnEnemyMaxHpOverrides_;
-    std::unordered_map<std::string, float> spawnEnemyDetectionRangeOverrides_;
-
     // 読み込み済みの敵スロットと現在の手順。再生中の巻き戻しでも保持します。
     std::vector<SpawnEnemySlot> spawnEnemies_;
-
-    std::vector<Step> steps_;
-    std::int32_t currentStepIndex_ = -1;
+    TutorialStep currentStep_ = TutorialStep::kNone;
 
     float stepTimer_ = 0.0f;
     float conditionSatisfiedTimer_ = 0.0f;
@@ -320,12 +312,17 @@ class TutorialDirector {
     CinematicSequence cinematicSequence_;
     CinematicPlayer cinematicPlayer_;
 
-    PromptVisual promptPanel_;
+    SpriteGuideLayout stepGuide_;
+    TutorialStep guideStep_ = TutorialStep::kNone; // レイアウトの読込を試した課題。再生中の復元で毎回読まない。
+    bool guideDrawAllowed_ = false; // スキップやゴールで描画を止めるための、そのフレームの許可。
+
     PromptVisual promptLabel_;
     engine::Sprite* promptVideoSprite_ = nullptr; // シーンが所有する動画枠。配置とサイズはSpriteエディターで調整する。
+    std::unique_ptr<engine::Sprite> promptVideoCompletionSprite_; // 達成した動画に、動画枠の位置と大きさに合わせて重ねるチェック。
     std::unique_ptr<VideoSpritePlayer> promptVideoPlayer_;
-    std::int32_t activePromptVideoStep_ = -1; // 読込を試した手順番号。未再生は-1。
-    std::array<PromptVisual, 4> promptIcons_{};
+    std::map<std::string, std::string, std::less<>> promptVideoPaths_; // 手順IDに対応する動画の相対パス。
+    TutorialStep activePromptVideoStep_ = TutorialStep::kNone; // 読込を試した手順。未再生はkNone。
+    PromptVisual promptIcon_;
     float promptAlpha_ = 0.0f;
     bool promptRequestedVisible_ = false;
     bool promptGamepadMode_ = false;

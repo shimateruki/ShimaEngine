@@ -496,7 +496,8 @@ void DebugEditor::RegisterObjectsEdited(const std::vector<ObjectStateSnapshot>& 
     EditorTransactionManager::GetInstance()->Register(std::move(transaction));
 }
 
-void DebugEditor::AddEditorObject(std::unique_ptr<engine::Object3D> object, const std::string& label) {
+void DebugEditor::AddEditorObject(std::unique_ptr<engine::Object3D> object, const std::string& label,
+    bool applyGroundDefaults) {
     // 配置する実体と対象シーンが揃わない場合は履歴も作成しない。
     if (!object || !sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
@@ -514,8 +515,9 @@ void DebugEditor::AddEditorObject(std::unique_ptr<engine::Object3D> object, cons
         raw->SetParent(prefabEditRoot_, true);
     }
 
-    // 既定の床判定を追加した後の状態を控え、作成のやり直しでも同じ判定を復元する。
-    editorObjectDefaults::ApplyGroundCollision(raw);
+    // 道とプリセット散布は設定済みの判定を保ち、通常作成にだけ既定の床判定を補う。
+    if (applyGroundDefaults)
+        editorObjectDefaults::ApplyGroundCollision(raw);
     nlohmann::json afterState = CaptureObjectState(raw);
 
     sceneManager_->GetCurrentScene()->AddObjectImmediate(std::move(object));
@@ -531,7 +533,8 @@ void DebugEditor::AddEditorObject(std::unique_ptr<engine::Object3D> object, cons
     MarkDirtyForObject(raw);
 }
 
-void DebugEditor::AddEditorObjects(std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& label) {
+void DebugEditor::AddEditorObjects(std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& label,
+    bool applyGroundDefaults) {
     // 複数配置を Scene へ移し、最後に先頭 Object を選択して編集を続けられるようにする。
     if (objects.empty())
         return;
@@ -542,7 +545,7 @@ void DebugEditor::AddEditorObjects(std::vector<std::unique_ptr<engine::Object3D>
     for (auto& object : objects) {
         // 所有する個体のうち、実体が有効なものだけシーンへ移す。
         if (object) {
-            AddEditorObject(std::move(object), label);
+            AddEditorObject(std::move(object), label, applyGroundDefaults);
         }
     }
 

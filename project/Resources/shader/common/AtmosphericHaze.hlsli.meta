@@ -1,0 +1,8 @@
+{
+  "assetType": "Shader",
+  "guid": "a7ff3daada0890237b675a2c943fc9f1",
+  "importSettings": {},
+  "importer": "ShaderImporter",
+  "source": "Resources/shader/common/AtmosphericHaze.hlsli",
+  "version": 1
+}

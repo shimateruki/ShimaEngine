@@ -671,6 +671,8 @@ void engine::Object3DCommon::CreateSkyboxPipeline() {
     RootSignatureBuilder rsBuilder;
     rsBuilder.AddCbv(0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
     rsBuilder.AddSimpleDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 0, 1, 0, D3D12_SHADER_VISIBILITY_PIXEL);
+    // [2] 地平線を水面と同じ霞に寄せるため、平行光定数をピクセル段へ渡す。
+    rsBuilder.AddCbv(1, 0, D3D12_SHADER_VISIBILITY_PIXEL);
     rsBuilder.AddStaticSampler(0, 0, D3D12_SHADER_VISIBILITY_PIXEL);
     rsBuilder.Build(dxCommon_->GetDevice(), skyboxRootSignature_.GetAddressOf());
     auto vsBlob = dxCommon_->CompileShader(L"Resources/shader/skybox/Skybox.VS.hlsl", L"vs_6_0");

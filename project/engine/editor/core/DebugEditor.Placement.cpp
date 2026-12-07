@@ -2,6 +2,9 @@
 #include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "DebugEditor.h"
+#ifdef USE_IMGUI
+#include "engine/editor/scene/placement/TerrainPlacementEditor.h"
+#endif
 #include <numbers>
 #include "SceneManager.h"    
 #include "BaseScene.h"      
@@ -274,6 +277,12 @@ void DebugEditor::SetPreviewObject(std::unique_ptr<engine::Object3D> obj, const 
     ApplyPreviewVisual(previewObject_.get());
 }
 
+#ifdef USE_IMGUI
+bool DebugEditor::HasTerrainPlacementInput() const {
+    return terrainPlacementEditor_ && terrainPlacementEditor_->IsCapturingInput();
+}
+#endif
+
 void DebugEditor::OpenGameViewCreateContextMenu() {
 #ifdef USE_IMGUI
     // 配置・ブラシ・経路編集中は右クリックメニューを重ねない。
@@ -284,7 +293,7 @@ void DebugEditor::OpenGameViewCreateContextMenu() {
     if (sceneManager_->IsPlaying())
         return;
     // 配置候補や連続配置、経路編集中は別の操作を優先する。
-    if (previewObject_ || isPresetBrushMode_ || isPathEditMode_)
+    if (previewObject_ || isPresetBrushMode_ || isPathEditMode_ || HasTerrainPlacementInput())
         return;
 
     // メニュー選択中のマウス移動で配置点が変わらないよう、画像内の位置とメニュー表示用の画面位置を別々に控える。
@@ -380,6 +389,13 @@ void DebugEditor::DrawGameViewCreateContextMenu() {
     // ポップアップが描画可能な場合だけ、作成項目を階層画面と共通の処理で描く。
     if (ImGui::BeginPopup(kPopupName)) {
         hierarchyWindow_.DrawCreateContextMenu(sceneManager_->GetCurrentScene(), true);
+        // 既存のシーン作成と同じGame Viewメニューから、道と植生の編集を開く。
+        if (!prefabEditMode_ && ImGui::MenuItem("配置エディター")) {
+            // 選択された時だけツールを所有し、通常の立ち上げでは配置用の状態を作らない。
+            if (!terrainPlacementEditor_)
+                terrainPlacementEditor_ = std::make_unique<TerrainPlacementEditor>();
+            terrainPlacementEditor_->Open(*this);
+        }
 
         // 試験プレイ開始の入口がセットされているときだけ、開始方法を表示する。
         if (playFromPositionCallback_) {

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "d78d8d07a3fd3d3f7acf7725182a7722",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/tutorial_terrain/tutorial_coast_surface.dds",
+  "version": 1
+}

@@ -116,6 +116,7 @@ void MeshRenderer::Initialize(engine::Object3DCommon* common) {
     materialColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
     materialData_->color = engine::colorSpace::AuthoringToWorking(materialColor_);
     materialData_->enableLighting = 1;
+    materialData_->vegetationBrightness = 0.0f;
     materialData_->uvTransform = engine::Math::MakeIdentity4x4();
     materialData_->selectedLighting = 2;
     materialData_->shininess = 20.0f;

@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "727d877139b05e029c207d49bd4db599",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_vegetation/TerrainPart_AppearingRelay_Grass.obj",
+  "version": 1
+}

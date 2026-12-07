@@ -79,6 +79,12 @@ void ExecutablePackageWindow::StartPackageTask(bool buildBeforePackage, bool ana
     request.includeReadMe = includeProject_ && includeReadMe_;
     request.excludeUnusedResources = excludeUnusedResources_;
     request.additionalKeep = additionalKeepBuffer_;
+    // 解析だけの場合は、出力の生成にだけ使う縮小指定と容量上限を送らない。
+    if (!analyzeOnly) {
+        request.resizeTexturePaths = resizeTexturePathsBuffer_;
+        request.maxTextureEdge = maxTextureEdge_;
+        request.zipLimitMB = createZip_ ? zipLimitMB_ : 0;
+    }
 
     const char* packageKind = includeProject_ ? "提出パッケージ" : "実行ファイルセット";
     statusText_ = analyzeOnly ? "実行素材の依存関係を解析しています..." : buildBeforePackage
@@ -103,12 +109,12 @@ void ExecutablePackageWindow::DrawImGui() {
     ImGui::Combo("構成", &configurationIndex_, kConfigurations.data(), static_cast<std::int32_t>(kConfigurations.size()));
     ImGui::Combo("テクスチャ構成", &textureModeIndex_, kTextureModeLabels.data(), static_cast<std::int32_t>(kTextureModeLabels.size()));
 
-    // PNG優先モードでは、対応するDDSとのペアからPNG側を残すことを表示する。
+    // PNG優先モードでは、対応するDDSとのペアでPNGが優先されることを表示する。
     if (textureModeIndex_ == static_cast<std::int32_t>(TexturePackageMode::kCompactPng)) {
-        ImGui::TextDisabled("同名DDS/PNGペアはPNGだけを残します。DDSしかないSkybox等は保持します。");
-    // DDS優先モードでは、同名ペアのDDS側が残ることを表示する。
+        ImGui::TextDisabled("同名ペアはPNGを優先します。DDSしかない画像と、DDSを明示参照する画像は保持します。");
+    // DDS優先モードでは、同名ペアでDDSが優先されることを表示する。
     } else if (textureModeIndex_ == static_cast<std::int32_t>(TexturePackageMode::kFastDds)) {
-        ImGui::TextDisabled("同名DDS/PNGペアはDDSだけを残し、起動時の画像デコード負荷を抑えます。");
+        ImGui::TextDisabled("同名ペアはDDSを優先し、画像デコード負荷を抑えます。明示参照のPNGは保持します。");
     // その他のモードでは、両形式を同梱することを表示する。
     } else {
         ImGui::TextDisabled("DDSとPNGを両方コピーします。容量は最大ですが、素材確認用に安全です。");
@@ -135,7 +141,21 @@ void ExecutablePackageWindow::DrawImGui() {
         ImGui::Unindent();
     }
 
+    // 指定が空なら既存の画像をそのままコピーする。元のPNGとDDSは編集しない。
+    if (ImGui::TreeNode("提出用のPNGを縮小（任意）")) {
+        ImGui::InputTextMultiline("縮小するPNG", resizeTexturePathsBuffer_,
+                                  sizeof(resizeTexturePathsBuffer_), ImVec2(-1, 90));
+        ImGui::InputInt("最大辺（px）", &maxTextureEdge_);
+        ImGui::TextWrapped("Resourcesからの相対パスを1行1枚。例: 3DModel/フォルダー/画像.png");
+        ImGui::TextDisabled("同名DDSのないRGB PNGが対象。元素材には書き込みません。");
+        ImGui::TreePop();
+    }
+
     ImGui::Checkbox("提出用ZIPも作成", &createZip_);
+    // 上限は完成したZIPの実測値に適用するため、フォルダーのみの出力では表示しない。
+    if (createZip_) {
+        ImGui::InputInt("ZIP上限（MB、0で無制限）", &zipLimitMB_);
+    }
 
     // プレビューと実作成で同じ検証・パス変換を通し、表示先の食い違いを防ぎます。
     const std::string sanitizedName = executablePackageInternal::PreviewPackageName(packageNameBuffer_);
@@ -214,7 +234,7 @@ void ExecutablePackageWindow::DrawImGui() {
         ImGui::BulletText("追加除外: 実行の起点から参照されない素材・制作元データ・個人セーブ");
     }
 
-    ImGui::BulletText("DDS/PNGは同一フォルダ・同一名のペアだけを安全に整理します。");
+    ImGui::BulletText("DDS/PNGは同じ場所の同名ペアだけを選び、明示参照された形式は保持します。");
     ImGui::BulletText("作成失敗時は既存の完成済みSetを残し、一時フォルダだけを削除します。");
 #endif
 }

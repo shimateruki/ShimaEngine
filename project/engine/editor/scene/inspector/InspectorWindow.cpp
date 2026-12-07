@@ -780,6 +780,30 @@ void InspectorWindow::Draw() {
                     ImGui::TextWrapped("上面・側面・底面は1つの箱モデルです。地形全体の大きさはTransform、判定はColliderで調整できます。");
                 }
 
+                // 共通シェーダーの芝・葉と、草や低木のモデルにも使われる汎用材質を調整できる。
+                const auto canAdjustVegetation = [](const engine::Object3D& object) {
+                    const auto type = object.GetMaterialType();
+                    return object.GetShaderMaterialId().empty() &&
+                        (type == engine::MaterialType::kMeadowTurf || type == engine::MaterialType::kMeadowPath ||
+                         type == engine::MaterialType::kSolidTerrain || type == engine::MaterialType::kAnimatedGrass ||
+                         type == engine::MaterialType::kAnimatedFoliage || type == engine::MaterialType::kStandard ||
+                         type == engine::MaterialType::kGardenProp);
+                };
+                // 選択中の材質が植生補正を読む場合だけ、専用のスライダーを表示する。
+                if (canAdjustVegetation(*selectedObject)) {
+                    float brightness = selectedObject->GetVegetationBrightness();
+                    // 値が動いたときだけ保存対象にし、選んだ草木をまとめて調整できるようにする。
+                    if (ImGui::SliderFloat("芝・葉の明るさ", &brightness, 0.0f, 1.0f, "%.2f")) {
+                        for (engine::Object3D* object : inspectorTargets) {
+                            // 混在した選択では対象外の材質に調整値を残さない。
+                            if (object && canAdjustVegetation(*object))
+                                object->SetVegetationBrightness(brightness);
+                        }
+                        MarkInspectorTargetsDirty(editor_, inspectorTargets);
+                        isGraphicsChanged = true;
+                    }
+                }
+
                 // 標準と地形系PBR材質では、金属度・粗さを通常の意味で一括調整する。
                 if (material == engine::MaterialType::kStandard || (material >= engine::MaterialType::kMeadowTurf && material <= engine::MaterialType::kSolidTerrain)) {
                     float metallic = selectedObject->GetMetallic();

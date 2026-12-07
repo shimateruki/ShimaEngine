@@ -281,6 +281,7 @@
     <ClCompile Include="game\scene\ending\EndingScene.cpp" />
     <ClCompile Include="game\scene\gameover\GameOverScene.cpp" />
     <ClCompile Include="game\ui\ControlsGuideOverlay.cpp" />
+    <ClCompile Include="game\ui\SpriteGuideLayout.cpp" />
     <ClCompile Include="game\ui\ControlsGuideOverlay.Video.cpp" />
     <ClCompile Include="game\ui\PlayerHealthHud.cpp" />
     <ClCompile Include="game\ui\PauseMenuOverlay.cpp" />
@@ -498,6 +499,9 @@
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Enemy.cpp" />
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Gimmick.cpp" />
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Gameplay.cpp" />
+    <ClCompile Include="engine\editor\scene\placement\TerrainPlacementEditor.cpp" />
+    <ClCompile Include="engine\editor\scene\placement\TerrainPlacementEditor.Commit.cpp" />
+    <ClCompile Include="engine\editor\scene\placement\TerrainRoadMesh.cpp" />
     <ClCompile Include="engine\editor\scene\inspector\InspectorTextureCatalog.cpp" />
     <ClCompile Include="engine\editor\scene\inspector\InspectorWindow.Item.cpp" />
     <ClCompile Include="engine\editor\assets\AssetAuditWindow.cpp" />
@@ -1045,6 +1049,7 @@
     <ClInclude Include="game\scene\select\GameSelectScene.h" />
     <ClInclude Include="game\scene\select\GameSelectScene.Internal.h" />
     <ClInclude Include="game\ui\ControlsGuideOverlay.h" />
+    <ClInclude Include="game\ui\SpriteGuideLayout.h" />
     <ClInclude Include="game\ui\PauseMenuOverlay.h" />
     <ClInclude Include="game\ui\SkipConfirmationOverlay.h" />
     <ClInclude Include="game\ui\SaveIndicatorOverlay.h" />
@@ -1145,6 +1150,9 @@
     <ClInclude Include="engine\editor\scene\HierarchyWindow.h" />
     <ClInclude Include="engine\editor\scene\SceneAssetPanel.h" />
     <ClInclude Include="engine\editor\scene\inspector\InspectorWindow.h" />
+    <ClInclude Include="engine\editor\scene\placement\TerrainPlacementEditor.h" />
+    <ClInclude Include="engine\editor\scene\placement\TerrainPlacementGeometry.h" />
+    <ClInclude Include="engine\editor\scene\placement\TerrainRoadMesh.h" />
     <ClInclude Include="engine\editor\scene\inspector\InspectorTextureCatalog.h" />
     <ClInclude Include="engine\editor\assets\AssetAuditWindow.h" />
     <ClInclude Include="game\editor\CharacterStatusEditor.h" />

@@ -6,42 +6,18 @@
   "scaleToWindow": true,
   "sprites": [
     {
-      "name": "tutorial_prompt_panel",
-      "texture": "ui/save/save_panel.png",
-      "position": [
-        960.0,
-        156.0
-      ],
-      "size": [
-        840.0,
-        170.0
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "color": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "emissive": 1.0,
-      "parentName": ""
-    },
-    {
       "name": "tutorial_prompt_label",
       "texture": "ui/tutorial/tutorial_move.png",
       "position": [
-        1070.0,
-        156.0
+        1660.0,
+        1014.0
       ],
       "size": [
-        470.0,
-        76.0
+        200.0,
+        54.0
       ],
       "anchor": [
-        0.5,
+        0.0,
         0.5
       ],
       "color": [
@@ -57,87 +33,15 @@
       "name": "tutorial_prompt_icon_0",
       "texture": "ui/input/combo/combo_wasd.png",
       "position": [
-        750.0,
-        156.0
+        1648.0,
+        1014.0
       ],
       "size": [
-        200.0,
-        124.0
+        100.0,
+        46.0
       ],
       "anchor": [
-        0.5,
-        0.5
-      ],
-      "color": [
         1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "emissive": 1.0,
-      "parentName": ""
-    },
-    {
-      "name": "tutorial_prompt_icon_1",
-      "texture": "ui/input/mouse/mouse_move.png",
-      "position": [
-        960.0,
-        156.0
-      ],
-      "size": [
-        132.0,
-        132.0
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "color": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "emissive": 1.0,
-      "parentName": ""
-    },
-    {
-      "name": "tutorial_prompt_icon_2",
-      "texture": "ui/input/keyboard/key_tab.png",
-      "position": [
-        1170.0,
-        156.0
-      ],
-      "size": [
-        132.0,
-        132.0
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "color": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-      ],
-      "emissive": 1.0,
-      "parentName": ""
-    },
-    {
-      "name": "tutorial_prompt_icon_3",
-      "texture": "ui/input/keyboard/key_d.png",
-      "position": [
-        880.0,
-        156.0
-      ],
-      "size": [
-        90.0,
-        90.0
-      ],
-      "anchor": [
-        0.5,
         0.5
       ],
       "color": [
@@ -370,11 +274,11 @@
       "texture": "common/white.png",
       "position": [
         1860.0,
-        1020.0
+        980.0
       ],
       "size": [
-        480.0,
-        270.0
+        360.0,
+        202.5
       ],
       "anchor": [
         1.0,

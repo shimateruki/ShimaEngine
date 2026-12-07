@@ -224,6 +224,8 @@ void Model::InitializeFromCpuData(
     // 材質が指定されていないモデルでも使える既定の描画値を用意する。
     materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
     materialData_->enableLighting = true;
+    // Model単体で共通シェーダーを使うときも、植生補正は既定の無効で初期化する。
+    materialData_->padding1[0] = 0.0f;
     materialData_->selectedLighting = 2;
     materialData_->shininess = 50;
     materialData_->materialType = ToMaterialId(engine::MaterialType::kStandard);
@@ -578,6 +580,12 @@ void Model::Draw(
         engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(commandList, 8, envMapHandle);
     }
 
+    // テクスチャはSrvManagerの共有ヒープから払い出されるため、そのヒープの範囲で判定する。
+    const auto isTextureHandle = [](uint32_t handle) {
+        return handle > 0 && handle < SrvManager::kMaxSrvCount;
+    };
+    const bool hasOverrideTexture = isTextureHandle(overrideTextureHandle);
+
     // 対象メッシュごとに材質の差分、画像、頂点を確定して描画する。
     for (size_t meshIndex = 0; meshIndex < modelData_.meshes.size(); ++meshIndex) {
         // 特定のメッシュ番号を指定された場合は、その番号以外を飛ばす。負値は全メッシュを対象にする。
@@ -606,10 +614,8 @@ void Model::Draw(
         };
 
         const MaterialData* primaryMaterial = GetPrimaryMaterialData();
-        const bool usesModelTexture =
-            overrideTextureHandle == 0 || overrideTextureHandle >= DirectXCommon::kMaxSrvCount;
         // 上書き画像を使わず、基準・メッシュの両方の材質があれば、色と粗さの倍率と金属度の差を作る。
-        if (usesModelTexture && meshMaterial && primaryMaterial) {
+        if (!hasOverrideTexture && meshMaterial && primaryMaterial) {
             meshMaterialFactors[0] = CalculateMaterialMultiplier(
                 meshMaterial->baseColorFactor.x, primaryMaterial->baseColorFactor.x);
             meshMaterialFactors[1] = CalculateMaterialMultiplier(
@@ -632,14 +638,14 @@ void Model::Draw(
         // オブジェクト側の上書きを優先し、なければメッシュ材質、どちらも使えなければ共有の白画像を束縛します。ORMも同じ優先順です。
         uint32_t meshNormalHandle = normalMapHandle;
         // オブジェクト側の法線画像を使えないときは、有効なメッシュ材質の法線画像を優先する。
-        if ((meshNormalHandle == 0 || meshNormalHandle >= DirectXCommon::kMaxSrvCount) &&
+        if (!isTextureHandle(meshNormalHandle) &&
             meshMaterial && meshMaterial->hasNormalMap &&
-            meshMaterial->normalMapHandle > 0 && meshMaterial->normalMapHandle < DirectXCommon::kMaxSrvCount) {
+            isTextureHandle(meshMaterial->normalMapHandle)) {
             meshNormalHandle = meshMaterial->normalMapHandle;
         }
 
         // どちらの法線画像も利用できなければ、共有の白画像をSRVとして使用する。
-        if (meshNormalHandle == 0 || meshNormalHandle >= DirectXCommon::kMaxSrvCount) {
+        if (!isTextureHandle(meshNormalHandle)) {
             meshNormalHandle = GetDefaultWhiteTextureHandle();
         }
 
@@ -647,14 +653,14 @@ void Model::Draw(
 
         uint32_t meshOrmHandle = ormMapHandle;
         // オブジェクト側のORM画像を使えない場合は、メッシュ材質のORM画像を確認する。
-        if ((meshOrmHandle == 0 || meshOrmHandle >= DirectXCommon::kMaxSrvCount) &&
+        if (!isTextureHandle(meshOrmHandle) &&
             meshMaterial && meshMaterial->hasOrmMap &&
-            meshMaterial->ormMapHandle > 0 && meshMaterial->ormMapHandle < DirectXCommon::kMaxSrvCount) {
+            isTextureHandle(meshMaterial->ormMapHandle)) {
             meshOrmHandle = meshMaterial->ormMapHandle;
         }
 
         // 両方のORM画像が無効なら、記述子を空にしないよう共有の白画像を使う。
-        if (meshOrmHandle == 0 || meshOrmHandle >= DirectXCommon::kMaxSrvCount) {
+        if (!isTextureHandle(meshOrmHandle)) {
             meshOrmHandle = GetDefaultWhiteTextureHandle();
         }
 
@@ -666,7 +672,7 @@ void Model::Draw(
         commandList->IASetIndexBuffer(&mesh.indexBufferView);
 
         // 上書きテクスチャが有効であれば、メッシュ固有の画像より先に採用する。
-        if (overrideTextureHandle > 0 && overrideTextureHandle < DirectXCommon::kMaxSrvCount) {
+        if (hasOverrideTexture) {
             engine::SrvManager::GetInstance()->SetGraphicsRootDescriptorTable(commandList, 2, overrideTextureHandle);
         }
         // 有効な上書きがなく、メッシュの材質が存在する場合は、インポートした画像を使う。

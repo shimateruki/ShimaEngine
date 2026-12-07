@@ -494,42 +494,54 @@ std::size_t SceneDependencyReport::Count(SceneDependencyType type) const {
         }));
 }
 
-void ScenePreloadProgress::Begin(std::size_t totalTasks) {
-    // 進捗表示でゼロ除算しないよう、最低一件として開始する。
-    completedTasks_.store(0, std::memory_order_relaxed);
-    totalTasks_.store((std::max)(totalTasks, std::size_t{ 1 }), std::memory_order_relaxed);
-    std::lock_guard<std::mutex> lock(taskMutex_);
+void ScenePreloadProgress::Begin(std::size_t initialJsonCount) {
+    // 段階と件数をまとめて初期化し、探索対象がゼロ件でも割合を計算できるようにする。
+    const std::lock_guard lock(taskMutex_);
+    phase_ = Phase::kDiscoveringDependencies;
+    initialJsonCount_ = (std::max)(initialJsonCount, std::size_t{1});
+    totalAssets_ = 0;
+    completedTasks_ = 0;
     currentTask_.clear();
 }
 
+void ScenePreloadProgress::BeginAssetPreparation(std::size_t totalAssets) {
+    // JSONの探索から素材の準備へ切り替える。ここからは確定した総件数を使う。
+    const std::lock_guard lock(taskMutex_);
+    phase_ = Phase::kPreparingAssets;
+    totalAssets_ = totalAssets;
+    completedTasks_ = 0;
+}
+
 void ScenePreloadProgress::Advance(const std::string& currentTask) {
-    // 件数は原子変数、表示文字列はMutexで別々に保護する。
-    completedTasks_.fetch_add(1, std::memory_order_relaxed);
-    std::lock_guard<std::mutex> lock(taskMutex_);
+    const std::lock_guard lock(taskMutex_);
+    ++completedTasks_;
     currentTask_ = currentTask;
 }
 
-void ScenePreloadProgress::AddTasks(std::size_t taskCount) {
-    // JSONから発見した追加依存を進捗の分母へ加える。
-    totalTasks_.fetch_add(taskCount, std::memory_order_relaxed);
-}
-
-// 完了時は処理済み件数を総件数に合わせ、UIの表示を100%にする。
 void ScenePreloadProgress::Finish() {
-    completedTasks_.store(totalTasks_.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    const std::lock_guard lock(taskMutex_);
+    phase_ = Phase::kComplete;
 }
 
-float ScenePreloadProgress::GetRatio() const {
-    // 作業スレッドから更新された件数を読み、UI向けに0から1へ収める。
-    const std::size_t total = totalTasks_.load(std::memory_order_relaxed);
-    const std::size_t completed = completedTasks_.load(std::memory_order_relaxed);
+ScenePreloadProgress::Snapshot ScenePreloadProgress::GetSnapshot() const {
+    const std::lock_guard lock(taskMutex_);
+    const float completed = static_cast<float>(completedTasks_);
 
-    // 総件数がまだ設定されていなければ、除算せず完了相当の値を返す。
-    if (total == 0) {
-        return 1.0f;
+    switch (phase_) {
+    case Phase::kDiscoveringDependencies:
+        // 探索の総件数は未確定。開始時の目安を使い、読み終えた件数が増えるほど区間末尾へ近づける。
+        return {phase_, completed / (completed + static_cast<float>(initialJsonCount_))};
+    case Phase::kPreparingAssets:
+        // 素材がなければ待つ作業がない。素材があれば確定済みの総数に対する完了割合を返す。
+        if (totalAssets_ == 0) {
+            return {phase_, 1.0f};
+        }
+        return {phase_, (std::min)(1.0f, completed / static_cast<float>(totalAssets_))};
+    case Phase::kComplete:
+        // 素材準備の結果を主スレッドへ渡す段階では、先読み区間を完了扱いにする。
+        return {phase_, 1.0f};
     }
-
-    return (std::min)(1.0f, static_cast<float>(completed) / static_cast<float>(total));
+    return {phase_, 0.0f};
 }
 
 std::string ScenePreloadProgress::GetCurrentTask() const {
@@ -603,8 +615,7 @@ std::shared_ptr<ScenePreloadData> ScenePreloader::Prepare(
             }
             result->jsonDocuments.emplace(NormalizePath(path), std::move(document));
 
-            // 参照先JSONが増えた分だけ進捗の総数を伸ばし、割合が早く100%にならないようにする。
-            const std::size_t previousCount = jsonPaths.size();
+            // JSON内で見つけた参照先は探索順へ加え、進捗用の初期件数は維持する。
 
             for (const SceneDependencyRecord& dependency :
                 result->dependencyReport.assets) {
@@ -614,10 +625,6 @@ std::shared_ptr<ScenePreloadData> ScenePreloader::Prepare(
                 }
             }
 
-            // 既に見たパスは追加されない。新規分だけを総件数へ足し、循環参照で同じJSONを読み直さない。
-            if (progress && jsonPaths.size() > previousCount) {
-                progress->AddTasks(jsonPaths.size() - previousCount);
-            }
         }
         // 文書を解析できなかった場合は、得られた警告を結果に移す。
         else if (!warning.empty()) {
@@ -681,10 +688,9 @@ std::shared_ptr<ScenePreloadData> ScenePreloader::Prepare(
         result->warnings.push_back("Scene dependency is missing: " + missing);
     }
 
-    // 進捗の受け手がいる場合は、確定した素材の件数を分母へ加える。
+    // 依存探索が終わり、進捗を表示する場合は確定済みの素材一覧で準備の件数を数え始める。
     if (progress) {
-        // この時点で依存解析が終わり、残りの事前準備件数が確定します。
-        progress->AddTasks(result->textures.size() + result->modelNames.size() + result->audioPaths.size());
+        progress->BeginAssetPreparation(result->textures.size() + result->modelNames.size() + result->audioPaths.size());
     }
 
     // WIC画像デコードを行うため、ワーカースレッド側でCOMを初期化します。

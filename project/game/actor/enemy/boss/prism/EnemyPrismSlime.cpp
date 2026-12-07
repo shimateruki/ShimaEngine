@@ -685,8 +685,7 @@ void EnemyPrismSlime::UpdateAttack(float deltaTime, const engine::Vector3& direc
         break;
     case AttackState::kActive:
         // 実行中は確定済みの向きに合わせた後、当フレーム分の発射や判定を進める。
-        UpdateFacing(lockedDirection_);
-        UpdateAttackPattern(AttackState::kActive, deltaTime);
+        UpdateAttackActive(deltaTime);
         break;
     case AttackState::kRecovery:
         // 硬直中は予兆を隠して技の終了を待つ。
@@ -701,7 +700,6 @@ void EnemyPrismSlime::UpdateAttack(float deltaTime, const engine::Vector3& direc
 
 void EnemyPrismSlime::UpdateAttackWindup(float deltaTime, const engine::Vector3& direction, float distance) {
     // 照準を固定するかは、予兆の時計を減らす前の残り時間で判断する。
-    // 着弾位置を先に決める攻撃は、表示・判定・発生位置の向きを固定します。
     const bool hasFixedGroundTarget = currentAttack_ == AttackKind::kPrismSpikes ||
                                       currentAttack_ == AttackKind::kThunderChain ||
                                       currentAttack_ == AttackKind::kWindWave;
@@ -711,8 +709,68 @@ void EnemyPrismSlime::UpdateAttackWindup(float deltaTime, const engine::Vector3&
         lockedTargetDistance_ = distance;
     }
 
+    // 照準を反映してから予兆の時計を進め、開始0・終了1の進行率を技に渡す。
     UpdateFacing(lockedDirection_);
-    UpdateAttackPattern(AttackState::kWindup, deltaTime);
+    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    effectTimer_ -= deltaTime;
+
+    // 選択中の技があるときだけ、固有の予兆を更新する。
+    if (PrismAttack* attackLogic = GetCurrentAttack()) {
+        const float progress = 1.0f - std::clamp(attackTimer_ / attackStateDuration_, 0.0f, 1.0f);
+        attackLogic->UpdateWindup(attack, progress, GetTranslate());
+    }
+
+    // 残り時間が警告のしきい値に達した最初のフレームだけ、技に応じた色で通知する。
+    if (!warningTriggered_ && attackTimer_ <= attack.warningLeadTime) {
+        engine::Vector4 cueColor = {0.52f, 0.96f, 1.0f, 1.0f};
+        // 扇状の炎は橙色で警告する。
+        if (currentAttack_ == AttackKind::kFireFan) {
+            cueColor = {1.0f, 0.28f, 0.05f, 1.0f};
+        }
+        // 連鎖する落雷は黄色で警告する。
+        if (currentAttack_ == AttackKind::kThunderChain) {
+            cueColor = {1.0f, 0.92f, 0.12f, 1.0f};
+        }
+        // 風の渦は青緑色で警告する。
+        if (currentAttack_ == AttackKind::kWindWave) {
+            cueColor = {0.58f, 1.0f, 0.86f, 1.0f};
+        }
+        // スライム召喚は淡い紫色で警告する。
+        if (currentAttack_ == AttackKind::kSlimeSummon) {
+            cueColor = {0.96f, 0.58f, 1.0f, 1.0f};
+        }
+        // 結晶槍の連射は水色で警告する。
+        if (currentAttack_ == AttackKind::kCrystalLanceVolley) {
+            cueColor = {0.58f, 0.82f, 1.0f, 1.0f};
+        }
+        TriggerAttackTelegraphCue(cueColor);
+        warningTriggered_ = true;
+    }
+
+    // 予兆と警告を更新し終えてから、残り時間が尽きたフレームに発動を始める。
+    if (attackTimer_ <= 0.0f) {
+        BeginActive(attack);
+    }
+}
+
+void EnemyPrismSlime::UpdateAttackActive(float deltaTime) {
+    // 確定済みの照準に向き、発動段階と粒子の残り秒数を進める。
+    UpdateFacing(lockedDirection_);
+    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
+    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
+    effectTimer_ -= deltaTime;
+
+    // 選択中の技があるときだけ、発射間隔を進めてこのフレームの攻撃を処理する。
+    if (PrismAttack* attackLogic = GetCurrentAttack()) {
+        attackLogic->AdvanceActionClock(deltaTime);
+        attackLogic->UpdateActive(attack, deltaTime);
+    }
+
+    // 発動時間の最後のフレームも発射や押し出しを処理してから、硬直へ移る。
+    if (attackTimer_ <= 0.0f) {
+        BeginRecovery();
+    }
 }
 
 void EnemyPrismSlime::UpdateAttackRecovery(float deltaTime) {
@@ -723,53 +781,6 @@ void EnemyPrismSlime::UpdateAttackRecovery(float deltaTime) {
     // 硬直が終わったフレームに技を片付け、次の更新から再配置を進める。
     if (attackTimer_ <= 0.0f) {
         FinishAttack();
-    }
-}
-
-void EnemyPrismSlime::UpdateAttackPattern(AttackState phase, float deltaTime) {
-    // このフレームの段階を引数で受け取り、技の処理が終わってから次の段階へ移る。
-    const bool windup = phase == AttackState::kWindup;
-    const EnemyAttackDefinition& attack = GetCurrentAttackDefinition();
-    // 現在の段階と粒子の残り時間を減らし、発生間隔だけは予兆が終わってから数える。
-    attackTimer_ = (std::max)(0.0f, attackTimer_ - deltaTime);
-    effectTimer_ -= deltaTime;
-
-    // 予兆は開始0・終了1。発動時間中は技内の間隔を進めてから発生処理を呼ぶ。
-    if (PrismAttack* attackLogic = GetCurrentAttack()) {
-        if (windup) {
-            const float progress = 1.0f - std::clamp(attackTimer_ / attackStateDuration_, 0.0f, 1.0f);
-            attackLogic->UpdateWindup(attack, progress, GetTranslate());
-        } else {
-            attackLogic->AdvanceActionClock(deltaTime);
-            attackLogic->UpdateActive(attack, deltaTime);
-        }
-    }
-
-    if (windup) {
-        if (!warningTriggered_ && attackTimer_ <= attack.warningLeadTime) {
-            // 技ごとの属性色は予告が始まる一回だけ通知し、毎フレームの重複発火を防ぐ。
-            engine::Vector4 cueColor = {0.52f, 0.96f, 1.0f, 1.0f};
-            if (currentAttack_ == AttackKind::kFireFan)
-                cueColor = {1.0f, 0.28f, 0.05f, 1.0f};
-            if (currentAttack_ == AttackKind::kThunderChain)
-                cueColor = {1.0f, 0.92f, 0.12f, 1.0f};
-            if (currentAttack_ == AttackKind::kWindWave)
-                cueColor = {0.58f, 1.0f, 0.86f, 1.0f};
-            if (currentAttack_ == AttackKind::kSlimeSummon)
-                cueColor = {0.96f, 0.58f, 1.0f, 1.0f};
-            if (currentAttack_ == AttackKind::kCrystalLanceVolley)
-                cueColor = {0.58f, 0.82f, 1.0f, 1.0f};
-            TriggerAttackTelegraphCue(cueColor);
-            warningTriggered_ = true;
-        }
-
-        // 予兆を描いたフレームの最後で実行へ切り替え、各技の発生時刻を初期化する。
-        if (attackTimer_ <= 0.0f) {
-            BeginActive(attack);
-        }
-    } else if (attackTimer_ <= 0.0f) {
-        // 最後の発射や押し出しを処理してから、硬直へ進む。
-        BeginRecovery();
     }
 }
 

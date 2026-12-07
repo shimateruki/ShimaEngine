@@ -8,6 +8,7 @@
 #include "SceneManager.h"
 #include "CameraManager.h"
 #include "PostEffect.h"
+#include "GateEntryRuntimeProbe.h"
 #include "WinApp.h"
 #include "Player.h"
 #include "game/crown/CrownFinaleTuning.h"
@@ -28,7 +29,9 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     static float sBars=0;
     static std::int32_t sCrowns=0;
     static bool sDone=false;
-    static bool sDefeat=false;
+    static const bool captureDefeat = GetEnvironmentVariableA("CG2_CAPTURE_DEFEAT_CAMERA", nullptr, 0) > 0;
+    // 撮影時は指定した撃破演出から開始し、通常の回帰試験では継承から両方を通す。
+    static bool sDefeat=captureDefeat;
     if (sDone || !manager) return;
     auto finish=[&](const char* message) { log<<message<<std::endl;sDone=true;WinApp::CloseNow(); };
     if (GetTickCount64()-sStarted>240000) { finish("FAIL: cinematic timeout");return; }
@@ -131,6 +134,11 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     }
     if (sPhase==3) {
         // 一巡目の巻戻しは60fps、通し再生は30fpsの刻みでも節目を落とさないことを確かめる。
+        // 明示した撮影起動でだけ、寄せる前・最大付近・戻った後の描画済みフレームを残す。
+        if (captureDefeat &&
+            (sFrames == 90 || sFrames == 159 || sFrames == 225)) {
+            gateEntryRuntimeProbe::Capture(path + "." + std::to_string(sFrames) + ".png");
+        }
         game->StepCrownMoviePreview(1.0f/30.0f);
         const float duration=sDefeat?game->GetCrownDefeatDuration():game->GetCrownFinaleTiming().movieDuration;
         if (++sFrames<static_cast<std::int32_t>(duration*30)+3) return;
@@ -147,7 +155,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
         log<<"END restored objects="<<sObjectCount<<std::endl;sPhase=4;return;
     }
     if (!sDefeat) { sDefeat=true;sPhase=1;sFrames=0;return; }
-    finish("PASS: inheritance and defeat rendered, rewound, held final poses and restored editor state without progress changes");
+    finish(captureDefeat ? "PASS: defeat camera captured, rewound and restored" : "PASS: inheritance and defeat rendered, rewound, held final poses and restored editor state without progress changes");
 }
 }
 #endif

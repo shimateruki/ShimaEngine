@@ -1,0 +1,8 @@
+{
+  "assetType": "Shader",
+  "guid": "ad5382825265f57c7d2539ae864d9d65",
+  "importSettings": {},
+  "importer": "ShaderImporter",
+  "source": "Resources/shader/common/DirectionalLighting.hlsli",
+  "version": 1
+}

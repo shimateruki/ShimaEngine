@@ -286,4 +286,16 @@ float MeshRenderer::GetEmissive() const {
     return materialData_ ? materialData_->emissive : 1.0f;
 }
 
+void MeshRenderer::SetVegetationBrightness(float brightness) {
+    // 描画定数の作成前は更新できないため、確保済みの材質だけに反映する。
+    if (materialData_) {
+        materialData_->vegetationBrightness = std::isfinite(brightness)
+            ? std::clamp(brightness, 0.0f, 1.0f) : 0.0f;
+    }
+}
+
+float MeshRenderer::GetVegetationBrightness() const {
+    return materialData_ ? materialData_->vegetationBrightness : 0.0f;
+}
+
 } // namespace engine

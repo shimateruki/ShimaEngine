@@ -286,14 +286,14 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 予備動作、攻撃、硬直の順に更新し、終了後に再配置へ移ります。
     void UpdateAttack(float deltaTime, const engine::Vector3& direction, float distance);
 
-    // 残り時間を減らす前の値で照準の固定を判断し、予兆の更新へ渡す。
+    // 予兆の照準と表示を更新し、残り時間が尽きたら技を発動する。
     void UpdateAttackWindup(float deltaTime, const engine::Vector3& direction, float distance);
+
+    // 確定した照準と発射間隔で技を進め、発動時間が尽きたら硬直へ移す。
+    void UpdateAttackActive(float deltaTime);
 
     // 硬直の残り秒数を進め、終了したら技を片付けて再配置を始める。
     void UpdateAttackRecovery(float deltaTime);
-
-    /// <summary>予兆または攻撃中の技を進め、残り時間が尽きたら次の段階へ移す。</summary>
-    void UpdateAttackPattern(AttackState phase, float deltaTime);
 
     // 発動時に技定義から実行時間を決め、炎のシーケンスや渦を初期化する。
     void BeginActive(const EnemyAttackDefinition& attack);

@@ -10,10 +10,10 @@
 #include "Camera.h"
 #include "CameraManager.h"
 #include "DebugConsole.h"
-#include "DirectXCommon.h"
 #include "GimmickStageGate.h"
 #include "InputManager.h"
 #include "game/ui/InputGlyphResolver.h"
+#include "game/ui/SpriteLayoutScaler.h"
 #include "Player.h"
 #include "SceneManager.h"
 #include "Sprite.h"
@@ -22,6 +22,7 @@
 #include "TextureManager.h"
 #include "WinApp.h"
 
+#include <fstream>
 #include <utility>
 
 #ifdef USE_IMGUI
@@ -30,14 +31,29 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
+#include <iterator>
 
 using json = nlohmann::json;
 
 namespace {
 constexpr float kPromptFadeResponse = 9.0f;
+constexpr float kPromptVideoCompletionSeconds = 0.6f;
+constexpr float kPromptVideoCheckHeightRatio = 0.4f;
+constexpr const char* kPromptVideoCompletionTexture = "ui/tutorial/tutorial_prompt_complete.png";
 constexpr float kObjectiveFadeResponse = 10.0f;
 constexpr float kObjectiveScreenMargin = 54.0f;
+constexpr char kExitGateName[] = "Gimmick_StageGate";
+
+const std::array<std::string, 1> kThrowEnemy{"Tutorial_PinkSlime_Throw"};
+const std::string kAbsorbEnemy = "Tutorial_PinkSlime_Absorb";
+const std::array<std::string, 3> kAbilityEnemies{
+    "Tutorial_AbilityTarget_0", "Tutorial_AbilityTarget_1", "Tutorial_AbilityTarget_2"};
+
+
+// リプレイの手順番号2は廃止した視点操作。以降の保存番号は既存データと揃える。
+constexpr std::int32_t kRemovedLookReplayIndex = 2;
+constexpr const char* kJumpLandingName = "TutorialCoast_JumpLanding";
+constexpr float kJumpHintDistance = 17.0f; // 着地足場の中心から案内を出す水平距離。
 
 float HorizontalDistance(const engine::Vector3& a, const engine::Vector3& b) {
     // 移動課題の進捗には段差の高さを含めず、地面上の距離を使う。
@@ -71,33 +87,35 @@ void SetFullTextureRect(engine::Sprite* sprite, const std::string& texturePath, 
 }
 } // namespace
 
-// チュートリアルのJSON手順を実行します。表示、課題判定、敵の有効化をステップ遷移に合わせて同期します。
+// 課題の切り替えに合わせ、案内、練習敵、短いカメラ演出を同期します。
 
 TutorialDirector::TutorialDirector() = default;
 TutorialDirector::~TutorialDirector() = default;
 
 // シーン・Player・入力を借用し、手順と表示を準備できた場合にtrueを返す。過去の実行状態は先に終了する。
-bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager,
-                                  const std::string& flowPath) {
+bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager) {
     Finalize();
     scene_ = scene;
     player_ = player;
     inputManager_ = inputManager;
-    flowPath_ = flowPath;
 
-    // 依存する参照が欠けているか、手順を読み込めない場合は準備を中止する。
-    if (!scene_ || !player_ || !inputManager_ || !LoadFlow(flowPath_)) {
-        DebugConsole::GetInstance()->AddLog(std::string("[Tutorial] Flowの初期化に失敗しました: ") + flowPath_);
+    // シーン、プレイヤー、入力を借用できる場合だけ課題と案内を準備する。
+    if (!scene_ || !player_ || !inputManager_) {
+        DebugConsole::GetInstance()->AddLog("[Tutorial] 進行を初期化できませんでした。");
         return false;
     }
 
-    // UI参照とゲートを結んでから、課題で順番に出す敵の初期状態を退避します。
+    // UI参照とゲートを結んでから、練習敵の初期状態を退避する。
     BindPromptSprites();
-    exitGate_ = dynamic_cast<GimmickStageGate*>(FindObjectByName(exitGateObjectName_));
+    ReloadPromptVideoLayout();
+    exitGate_ = dynamic_cast<GimmickStageGate*>(FindObjectByName(kExitGateName));
     SetGateTransitionEnabled(false);
-    spawnEnemies_.clear();
 
-    for (const std::string& objectName : spawnEnemyObjectNames_) {
+    const std::array practiceEnemies{
+        std::pair{kThrowEnemy.front(), 23.0f}, std::pair{kAbsorbEnemy, 75.0f},
+        std::pair{kAbilityEnemies[0], 23.0f}, std::pair{kAbilityEnemies[1], 23.0f}, std::pair{kAbilityEnemies[2], 23.0f},
+    };
+    for (const auto& [objectName, maxHp] : practiceEnemies) {
         auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(objectName));
 
         // 名前で見つからないか敵型ではない対象は登録せず、名前をログに残す。
@@ -117,19 +135,9 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
         slot.collisionMask = enemy->GetCollisionMask() != 0
                                  ? enemy->GetCollisionMask()
                                  : (engine::collisionCategories::Get("player") | engine::collisionCategories::Get("ground") | engine::collisionCategories::Get("player_bullet") | engine::collisionCategories::Get("player_attack"));
-        const auto hpOverride = spawnEnemyMaxHpOverrides_.find(objectName);
-
-        // 名前に対応するHPの上書きがあれば、再出現後にも適用できるよう控える。
-        if (hpOverride != spawnEnemyMaxHpOverrides_.end()) {
-            slot.maxHpOverride = hpOverride->second;
-        }
-
-        const auto detectionOverride = spawnEnemyDetectionRangeOverrides_.find(objectName);
-
-        // 同じ名前に検知距離の指定があれば、配置値と別に控える。
-        if (detectionOverride != spawnEnemyDetectionRangeOverrides_.end()) {
-            slot.detectionRangeOverride = detectionOverride->second;
-        }
+        // 練習中はHPと検知距離を固定し、再出現時にも同じ状態を適用する。
+        slot.maxHpOverride = maxHp;
+        slot.detectionRangeOverride = 0.1f;
 
         spawnEnemies_.push_back(std::move(slot));
     }
@@ -162,21 +170,18 @@ void TutorialDirector::Finalize() {
     }
 
     // 表示要求を消した後、シーン内Objectへの参照と課題の経過状態をすべて破棄します。
+    CloseStepGuide();
     SetPromptVisible(false);
     promptVideoPlayer_.reset();
+    promptVideoCompletionSprite_.reset();
     promptVideoSprite_ = nullptr;
     SetObjectiveMarkerVisible(false);
-    steps_.clear();
-    currentStepIndex_ = -1;
+    promptVideoPaths_.clear();
+    currentStep_ = TutorialStep::kNone;
     scene_ = nullptr;
     player_ = nullptr;
     inputManager_ = nullptr;
     exitGate_ = nullptr;
-    flowPath_.clear();
-    spawnEnemyObjectName_ = "Tutorial_PinkSlime";
-    spawnEnemyObjectNames_.clear();
-    spawnEnemyMaxHpOverrides_.clear();
-    spawnEnemyDetectionRangeOverrides_.clear();
     spawnEnemies_.clear();
     started_ = false;
     loaded_ = false;
@@ -188,9 +193,8 @@ void TutorialDirector::Finalize() {
     conditionSatisfiedTimer_ = 0.0f;
     morphWasActiveOnStepEntry_ = false;
     carriedEnemyOnStepEntryName_.clear();
-    promptPanel_ = {};
     promptLabel_ = {};
-    promptIcons_ = {};
+    promptIcon_ = {};
     promptAlpha_ = 0.0f;
     promptRequestedVisible_ = false;
     promptGamepadMode_ = false;
@@ -224,8 +228,9 @@ void TutorialDirector::Update(float deltaTime) {
     // Play開始まで敵を出さず、最初の有効な更新でステップ0へ入ります。
     BeginFlowIfNeeded();
 
-    // 現在の番号が手順配列の外なら、そのフレームでは条件を評価しない。
-    if (currentStepIndex_ < 0 || currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
+    const Step* step = CurrentStep();
+    // 開始できる課題がないフレームには、条件を評価しない。
+    if (!step) {
         return;
     }
 
@@ -234,42 +239,75 @@ void TutorialDirector::Update(float deltaTime) {
     UpdateCinematic(deltaTime);
 
     // 手順が続いている間も、最後に使用した入力方式へ案内を切り替えます。
-    if (inputManager_ &&
+    if (!stepGuide_.IsOpen() && inputManager_ &&
         (promptGamepadMode_ != inputManager_->IsGamepadMode() ||
          promptBindingSignature_ != GetInputGlyphBindingSignature())) {
         // 達成後のフェード中も説明を揃え、切替によって消した案内を再表示しません。
         const bool wasVisible = promptRequestedVisible_;
-        ApplyStepPrompt(&steps_[static_cast<size_t>(currentStepIndex_)]);
+        ApplyStepPrompt(step);
         SetPromptVisible(wasVisible);
     }
 
     UpdatePrompt(deltaTime);
     UpdateObjectiveMarker(deltaTime);
 
-    // 運搬対象の取り違えを先に回復し、そのフレームは達成判定へ進めません。
-    const Step& step = steps_[static_cast<size_t>(currentStepIndex_)];
-
-    // 時間が進んでいる間は練習敵の消失から復旧する。運搬の誤操作から復旧したフレームも進行判定を見送る。
-    if ((deltaTime > 0.0f && RecoverMissingPracticeEnemy(step)) || RecoverFromWrongCarriedAction(step)) {
-        return;
-    }
-
-    // 達成は一度だけ記録します。表示時間と達成後の待ち時間は独立して満たします。
-    if (!stepConditionSatisfied_ && EvaluateCurrentStep()) {
-        stepConditionSatisfied_ = true;
-        conditionSatisfiedTimer_ = 0.0f;
-        SetPromptVisible(false);
-    }
-
-    // 達成したフレーム以降だけ、次へ移るまでの待ち時間を数える。
-    if (stepConditionSatisfied_) {
-        conditionSatisfiedTimer_ += (std::max)(0.0f, deltaTime);
-    }
-
-    // 達成済みで、手順の最低表示時間と達成後の待ち時間の両方を経過したら次へ進む。
-    if (stepConditionSatisfied_ && stepTimer_ >= step.minimumDisplayTime &&
-        conditionSatisfiedTimer_ >= step.completionDelay) {
-        AdvanceStep();
+    // 達成条件と次の行き先は、現在の課題の担当関数で確定する。
+    switch (currentStep_) {
+    // 開始演出のあとで最初の移動案内へ進む。
+    case TutorialStep::kIntro:
+        return UpdateIntro(deltaTime);
+    // 開始地点からの移動距離を測る。
+    case TutorialStep::kMove:
+        return UpdateMove(deltaTime);
+    // ジャンプ入力のあとで投げ練習の敵を紹介する。
+    case TutorialStep::kJump:
+        return UpdateJump(deltaTime);
+    // 敵紹介の終了後にロックオンを許す。
+    case TutorialStep::kRevealThrowEnemy:
+        return UpdateThrowEnemyReveal(deltaTime);
+    // 投げ練習の相手をロックオンしたか確認する。
+    case TutorialStep::kLockOn:
+        return UpdateLockOn(deltaTime);
+    // 指定の敵を手元まで引き寄せる。
+    case TutorialStep::kPullForThrow:
+        return UpdatePullForThrow(deltaTime);
+    // 運んだ敵を実際に投げたか確認する。
+    case TutorialStep::kThrow:
+        return UpdateThrow(deltaTime);
+    // 投げた敵の撃破を待つ。
+    case TutorialStep::kWaitThrowDefeat:
+        return UpdateWaitThrowDefeat(deltaTime);
+    // 次の練習相手が現れる時間を確保する。
+    case TutorialStep::kSpawnAbsorbEnemy:
+        return UpdateAbsorbEnemySpawn(deltaTime);
+    // 吸収する相手の引き寄せを確認する。
+    case TutorialStep::kPullForAbsorb:
+        return UpdatePullForAbsorb(deltaTime);
+    // 吸収で実際にコピー形態へ入るまで待つ。
+    case TutorialStep::kAbsorb:
+        return UpdateAbsorb(deltaTime);
+    // 操作ガイドを開いた通知を待つ。
+    case TutorialStep::kOpenControlsGuide:
+        return UpdateOpenControlsGuide(deltaTime);
+    // コピー能力の練習相手を紹介する。
+    case TutorialStep::kRevealAbilityTargets:
+        return UpdateAbilityTargetReveal(deltaTime);
+    // コピー能力の練習相手をすべて倒すまで待つ。
+    case TutorialStep::kUseAbility:
+        return UpdateUseAbility(deltaTime);
+    // コピーの解除演出が終わるまで待つ。
+    case TutorialStep::kReleaseMorph:
+        return UpdateReleaseMorph(deltaTime);
+    // 出口の開放演出が終わるまで待つ。
+    case TutorialStep::kRevealExit:
+        return UpdateExitReveal(deltaTime);
+    // 出口への接近を確認して進行を完了する。
+    case TutorialStep::kReachExit:
+        return UpdateReachExit(deltaTime);
+    // 課題が無い番号は上のCurrentStep()で除外する。
+    case TutorialStep::kNone:
+    case TutorialStep::kComplete:
+        break;
     }
 }
 
@@ -283,24 +321,27 @@ void TutorialDirector::NotifyLockOnTarget(const engine::Object3D* target) {
     lockedTargetName_ = target ? target->GetName() : std::string{};
 }
 
+const TutorialDirector::Step* TutorialDirector::CurrentStep() const {
+    const auto index = GetCurrentStepIndex();
+    return index >= 0 && index < static_cast<std::int32_t>(kSteps.size())
+        ? &kSteps[static_cast<std::size_t>(index)]
+        : nullptr;
+}
+
 const std::string& TutorialDirector::GetCurrentStepId() const {
     // 開始前・完了後にも参照可能な固定IDを返す。
     static const std::string kNone = "none";
-
-    if (currentStepIndex_ < 0 || currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
-        return kNone;
-    }
-
-    return steps_[static_cast<size_t>(currentStepIndex_)].id;
+    const Step* step = CurrentStep();
+    return step ? step->id : kNone;
 }
 
 // 出口へ向かう課題の進行中だけ、解放済みで入場演出のないゲートを方向表示の対象として借用する。
 engine::Object3D* TutorialDirector::GetDirectionGuideTarget() const {
     if (!loaded_ || completed_ || cinematicActive_ || stepConditionSatisfied_ ||
-        GetCurrentStepId() != "reach_exit_gate")
+        currentStep_ != TutorialStep::kReachExit)
         return nullptr;
     // Editorで削除・差し替えられたゲートへの古いポインターを持ち越さない。
-    auto* gate = dynamic_cast<GimmickStageGate*>(FindObjectByName(exitGateObjectName_));
+    auto* gate = dynamic_cast<GimmickStageGate*>(FindObjectByName(kExitGateName));
     return gate && gate->IsUnlocked() && !gate->IsEntryPresentationActive() ? gate : nullptr;
 }
 
@@ -315,7 +356,10 @@ void TutorialDirector::CaptureReplayState(json& state) const {
     // 出現状態が有効の練習敵だけ、名前を記録する。
     json activeEnemies = json::array();
     for (const auto& slot : spawnEnemies_) if (slot.active) activeEnemies.push_back(slot.objectName);
-    state = {{"currentStepIndex", currentStepIndex_},
+    // 実行順は連続番号で持ち、保存するときだけ廃止した課題番号を飛ばす。
+    const auto index = GetCurrentStepIndex();
+    const auto replayIndex = index >= kRemovedLookReplayIndex ? index + 1 : index;
+    state = {{"currentStepIndex", replayIndex},
              {"activeSpawnEnemies", std::move(activeEnemies)},
              {"stepTimer", stepTimer_},
              {"conditionSatisfiedTimer", conditionSatisfiedTimer_},
@@ -354,11 +398,15 @@ void TutorialDirector::RestoreReplayState(const json& state) {
         player_->EndCinematicLock(true);
     }
 
-    // 手順番号を有効範囲へ収め、開始前と完了後も区別したまま経過時間を読み戻します。
-    const std::int32_t maxStepIndex = static_cast<std::int32_t>(steps_.size());
-    currentStepIndex_ = (std::clamp)(state.value("currentStepIndex", -1), -1, maxStepIndex);
-    stepTimer_ = (std::max)(0.0f, state.value("stepTimer", 0.0f));
-    conditionSatisfiedTimer_ = (std::max)(0.0f, state.value("conditionSatisfiedTimer", 0.0f));
+    // 視点操作の記録はジャンプの開始へ移し、それ以降の保存番号は現在の並びに変換する。
+    const auto maxStepIndex = static_cast<std::int32_t>(TutorialStep::kComplete);
+    const auto replayIndex = std::clamp(state.value("currentStepIndex", -1), -1, maxStepIndex + 1);
+    const bool restoredRemovedLookStep = replayIndex == kRemovedLookReplayIndex;
+    currentStep_ = static_cast<TutorialStep>(replayIndex > kRemovedLookReplayIndex ? replayIndex - 1 : replayIndex);
+
+    // 旧視点操作の経過や達成はジャンプの判定に持ち込まない。
+    stepTimer_ = restoredRemovedLookStep ? 0.0f : (std::max)(0.0f, state.value("stepTimer", 0.0f));
+    conditionSatisfiedTimer_ = restoredRemovedLookStep ? 0.0f : (std::max)(0.0f, state.value("conditionSatisfiedTimer", 0.0f));
 
     // 開始位置を記録した項目がある場合だけ、座標を復元する。
     if (const auto found = state.find("stepStartPosition"); found != state.end()) {
@@ -374,19 +422,21 @@ void TutorialDirector::RestoreReplayState(const json& state) {
     started_ = state.value("started", false);
     completed_ = state.value("completed", false);
     controlsGuideOpened_ = state.value("controlsGuideOpened", false);
-    stepConditionSatisfied_ = state.value("stepConditionSatisfied", false);
+    stepConditionSatisfied_ = !restoredRemovedLookStep && state.value("stepConditionSatisfied", false);
     morphWasActiveOnStepEntry_ = state.value("morphWasActiveOnStepEntry", false);
     carriedEnemyOnStepEntryName_ = state.value("carriedEnemyOnStepEntry", std::string{});
 
-    const Step* currentStep = currentStepIndex_ >= 0 && currentStepIndex_ < maxStepIndex
-                                  ? &steps_[static_cast<size_t>(currentStepIndex_)]
-                                  : nullptr;
+    const Step* currentStep = CurrentStep();
     // 現在の手順から表示の内容を作り、その後で記録時点の透明度や表示要求を戻します。
-    ApplyStepPrompt(currentStep);
+    BeginStepPrompt(currentStep);
     ApplyStepObjective(currentStep);
 
-    promptAlpha_ = (std::clamp)(state.value("promptAlpha", 0.0f), 0.0f, 1.0f);
-    promptRequestedVisible_ = state.value("promptRequestedVisible", false);
+    // 旧視点操作の記録だけは、ジャンプ用に作った表示要求を使う。
+    promptAlpha_ = restoredRemovedLookStep ? 0.0f : std::clamp(state.value("promptAlpha", 0.0f), 0.0f, 1.0f);
+    if (!restoredRemovedLookStep) {
+        promptRequestedVisible_ = state.value("promptRequestedVisible", false);
+    }
+    stepGuide_.SetCompletionShown(stepConditionSatisfied_);
     objectiveOffsetY_ = state.value("objectiveOffsetY", objectiveOffsetY_);
     objectiveAnimationTime_ = (std::max)(0.0f, state.value("objectiveAnimationTime", 0.0f));
     objectiveRequestedVisible_ = state.value("objectiveRequestedVisible", false);
@@ -464,7 +514,7 @@ void TutorialDirector::Restart() {
     player_->SetTutorialCarryActionPermissions(true, true);
     completed_ = false;
     started_ = false;
-    currentStepIndex_ = -1;
+    currentStep_ = TutorialStep::kNone;
     stepTimer_ = 0.0f;
     stepStartPosition_ = player_->GetWorldPosition();
     controlsGuideOpened_ = false;
@@ -481,216 +531,33 @@ void TutorialDirector::Restart() {
 }
 
 bool TutorialDirector::JumpToStep(const std::string& stepId) {
-    // 途中再開時は先行手順の敵状態を再適用してから目標ステップへ入る。
-    for (size_t index = 0; index < steps_.size(); ++index) {
-        if (steps_[index].id != stepId) {
-            continue;
-        }
-
-        LeaveCurrentStep();
-        started_ = true;
-        completed_ = false;
-        RestoreSpawnEnemyStateBeforeStep(static_cast<std::int32_t>(index));
-        EnterStep(static_cast<std::int32_t>(index));
-        return true;
-    }
-
-    return false;
-}
-
-bool TutorialDirector::LoadFlow(const std::string& flowPath) {
-    // 手順本体は一時配列で読み、空や不正な手順を実行リストへ入れない。
-    std::ifstream file(flowPath);
-
-    // フローのファイルを開けなければ設定の読み込みを行わない。
-    if (!file.is_open()) {
+    // 初期化されていないシーンへの操作から、Playerの借用参照を守る。
+    if (!loaded_) {
         return false;
     }
 
-    json root;
-    try {
-        file >> root;
-    } catch (...) {
-        // ファイルをJSONとして解析できなければ、進行を開始できない。
+    const auto it = std::find_if(kSteps.begin(), kSteps.end(),
+                                [&stepId](const Step& step) { return step.id == stepId; });
+
+    // 過去のIDや値の取り違えがあれば、進行と表示を現在のまま保つ。
+    if (it == kSteps.end()) {
         return false;
     }
 
-    // 進行にはステップ配列が必須。形式が違うファイルは開始前に弾く。
-    if (!root.contains("steps") || !root["steps"].is_array()) {
-        return false;
-    }
-
-    // 旧形式で省略可能なゲートと練習敵の名前を、場面の既定名で補う。
-    exitGateObjectName_ = root.value("exitGateObject", "Gimmick_StageGate");
-    spawnEnemyObjectName_ = root.value("spawnEnemyObject", "Tutorial_PinkSlime");
-    spawnEnemyObjectNames_.clear();
-
-    // 複数指定がない旧フローでも単体指定の敵を使用できるようにする。
-    if (root.contains("spawnEnemyObjects") && root["spawnEnemyObjects"].is_array()) {
-        for (const auto& value : root["spawnEnemyObjects"]) {
-            // 配列中の文字列だけを練習敵の名前として採用する。
-            if (value.is_string()) {
-                spawnEnemyObjectNames_.push_back(value.get<std::string>());
-            }
-        }
-    }
-
-    // 有効な複数指定がなければ、従来の単体指定を使う。
-    if (spawnEnemyObjectNames_.empty()) {
-        spawnEnemyObjectNames_.push_back(spawnEnemyObjectName_);
-    }
-
-    // 敵のHP上書きはオブジェクト名で保持し、練習敵が生存して開始できる下限を設ける。
-    spawnEnemyMaxHpOverrides_.clear();
-
-    // HPの指定がオブジェクトなら、数値の項目だけを下限1で保存する。
-    if (root.contains("spawnEnemyMaxHp") && root["spawnEnemyMaxHp"].is_object()) {
-        for (const auto& [objectName, value] : root["spawnEnemyMaxHp"].items()) {
-            if (value.is_number()) {
-                spawnEnemyMaxHpOverrides_[objectName] = (std::max)(1.0f, value.get<float>());
-            }
-        }
-    }
-
-    // 敵の検知距離もオブジェクトごとに読み、負値は0へ補正する。
-    spawnEnemyDetectionRangeOverrides_.clear();
-
-    // 検知距離がオブジェクトなら、数値の項目だけを下限0で保存する。
-    if (root.contains("spawnEnemyDetectionRange") && root["spawnEnemyDetectionRange"].is_object()) {
-        for (const auto& [objectName, value] : root["spawnEnemyDetectionRange"].items()) {
-            if (value.is_number()) {
-                spawnEnemyDetectionRangeOverrides_[objectName] = (std::max)(0.0f, value.get<float>());
-            }
-        }
-    }
-
-    std::vector<Step> loadedSteps;
-    try {
-        // 個別ステップでは省略可能な項目に従来値を補い、最後にまとめて公開する。
-        for (const auto& item : root["steps"]) {
-            // オブジェクト以外の配列要素はステップに変換しない。
-            if (!item.is_object()) {
-                continue;
-            }
-
-            Step step;
-            step.id = item.value("id", "step_" + std::to_string(loadedSteps.size()));
-            step.condition = ParseCondition(item.value("condition", "timer"));
-            step.action = item.value("action", "");
-            step.cinematicPath = item.value("cinematic", "");
-            step.promptLabel = item.value("promptLabel", "");
-            step.promptLabelGamepad = item.value("promptLabelGamepad", "");
-            // 動画は任意のため、未指定や文字列以外でもほかの操作案内は読込を続ける。
-            if (const auto video = item.find("promptVideo"); video != item.end() && video->is_string()) {
-                step.promptVideo = video->get<std::string>();
-            }
-            step.objectiveTarget = item.value("objectiveTarget", "");
-            // 達成条件のしきい値と、目標マーカーの半径・表示高さを取得する。
-            step.threshold = item.value("threshold", 0.0f);
-            step.radius = (std::max)(0.1f, item.value("radius", 3.0f));
-            step.objectiveOffsetY = item.value("objectiveOffsetY", 0.75f);
-            // 案内を出す最低時間と、条件を満たしてから次へ移る待ち時間を別々に読む。
-            step.minimumDisplayTime = (std::max)(0.0f, item.value("minimumDisplayTime", 0.12f));
-            step.completionDelay = (std::max)(0.0f, item.value("completionDelay", 0.0f));
-            step.showPrompt = item.value("showPrompt", true);
-            step.requireMorph = item.value("requireMorph", false);
-            // ゲートの見せ方、練習敵の出現、運搬中の許可操作をステップ単位で指定する。
-            step.previewGateUnlock = item.value("previewGateUnlock", false);
-            step.unlockGateOnComplete = item.value("unlockGateOnComplete", false);
-            step.spawnEnemy = item.value("spawnEnemy", false);
-            step.spawnEnemiesDormant = item.value("spawnEnemiesDormant", false);
-            step.allowCarriedThrow = item.value("allowCarriedThrow", true);
-            step.allowCarriedAbsorb = item.value("allowCarriedAbsorb", true);
-            step.spawnEnemyObject = item.value("spawnEnemyObject", "");
-            step.despawnEnemyObject = item.value("despawnEnemyObject", "");
-            step.wrongActionRetryStep = item.value("wrongActionRetryStep", "");
-            // 固定の目標座標と復帰地点は、座標を正しく読めた場合だけ有効にする。
-            step.hasTargetPosition = ReadVector3(item.value("targetPosition", json::array()), step.targetPosition);
-            step.hasCheckpoint = ReadVector3(item.value("checkpoint", json::array()), step.checkpointPosition);
-
-            // キーボード用とパッド用のアイコンを別々に読み、文字列のパスだけを保存する。
-            for (const auto& icon : item.value("promptIcons", json::array())) {
-                if (icon.is_string()) {
-                    step.promptIcons.push_back(icon.get<std::string>());
-                }
-            }
-
-            for (const auto& icon : item.value("promptIconsGamepad", json::array())) {
-                if (icon.is_string()) {
-                    step.promptIconsGamepad.push_back(icon.get<std::string>());
-                }
-            }
-
-            // 目標表示、撃破判定、生成と退場の各リストは、有効な文字列だけをオブジェクト名として保存する。
-            for (const auto& objectName : item.value("objectiveTargets", json::array())) {
-                if (objectName.is_string()) {
-                    step.objectiveTargets.push_back(objectName.get<std::string>());
-                }
-            }
-
-            for (const auto& objectName : item.value("targetEnemyObjects", json::array())) {
-                if (objectName.is_string()) {
-                    step.targetEnemyObjects.push_back(objectName.get<std::string>());
-                }
-            }
-
-            for (const auto& objectName : item.value("spawnEnemyObjects", json::array())) {
-                if (objectName.is_string()) {
-                    step.spawnEnemyObjects.push_back(objectName.get<std::string>());
-                }
-            }
-
-            for (const auto& objectName : item.value("despawnEnemyObjects", json::array())) {
-                if (objectName.is_string()) {
-                    step.despawnEnemyObjects.push_back(objectName.get<std::string>());
-                }
-            }
-
-            loadedSteps.push_back(std::move(step));
-        }
-    } catch (...) {
-        // 型違いなどで手順の途中までしか読めない場合に、実行リストへ反映しない。
-        return false;
-    }
-
-    // 有効な手順が一つもないフローは開始できない。
-    if (loadedSteps.empty()) {
-        return false;
-    }
-
-    // ステップが一件以上読めた時点で進行用の配列に反映する。
-    steps_ = std::move(loadedSteps);
+    JumpToStep(static_cast<TutorialStep>(std::distance(kSteps.begin(), it)));
     return true;
 }
 
-TutorialDirector::CompletionCondition TutorialDirector::ParseCondition(const std::string& conditionName) {
-    // 未知の条件は時間待ちへフォールバックし、読込時に無効な列挙値を作らない。
-    if (conditionName == "cinematic_finished")
-        return CompletionCondition::kCinematicFinished;
-    if (conditionName == "move_distance")
-        return CompletionCondition::kMoveDistance;
-    if (conditionName == "action_triggered")
-        return CompletionCondition::kActionTriggered;
-    if (conditionName == "target_locked")
-        return CompletionCondition::kTargetLocked;
-    if (conditionName == "reach_position")
-        return CompletionCondition::kReachPosition;
-    if (conditionName == "carry_enemy")
-        return CompletionCondition::kCarryEnemy;
-    if (conditionName == "enemy_thrown")
-        return CompletionCondition::kEnemyThrown;
-    // 単数形と複数形の旧キーを同じ撃破条件として受け付ける。
-    if (conditionName == "enemy_defeated" || conditionName == "enemies_defeated") {
-        return CompletionCondition::kEnemiesDefeated;
+void TutorialDirector::JumpToStep(TutorialStep step) {
+    // 途中再開と練習のやり直しでは、先行手順の敵の出現を再現してから開く。
+    if (!loaded_) {
+        return;
     }
-
-    if (conditionName == "morph_active")
-        return CompletionCondition::kMorphActive;
-    if (conditionName == "morph_released")
-        return CompletionCondition::kMorphReleased;
-    if (conditionName == "controls_guide_opened")
-        return CompletionCondition::kControlsGuideOpened;
-    return CompletionCondition::kTimer;
+    LeaveCurrentStep();
+    started_ = true;
+    completed_ = false;
+    RestoreSpawnEnemyStateBeforeStep(static_cast<std::int32_t>(step));
+    EnterStep(step);
 }
 
 bool TutorialDirector::ReadVector3(const json& value, engine::Vector3& destination) {
@@ -705,26 +572,26 @@ bool TutorialDirector::ReadVector3(const json& value, engine::Vector3& destinati
 
 void TutorialDirector::BeginFlowIfNeeded() {
     // 最初の更新までは敵を隠し、Play開始時だけ手順0へ入る。
-    // 開始済みかステップが空なら、最初の手順を二重に開かない。
-    if (started_ || steps_.empty()) {
+    // 開始済みなら最初の手順を二重に開かない。
+    if (started_) {
         return;
     }
 
     SetAllSpawnEnemiesActive(false);
     started_ = true;
-    EnterStep(0);
+    EnterStep(TutorialStep::kIntro);
 }
 
 // 手順開始時の状態を記録し、敵・ゲート・案内・カメラ演出をこの手順の設定へ切り替えます。
-void TutorialDirector::EnterStep(std::int32_t stepIndex) {
-    // 有効な次のステップや操作対象がなければ、案内を続けず終了処理へ進みます。
-    if (stepIndex < 0 || stepIndex >= static_cast<std::int32_t>(steps_.size()) || !player_) {
+void TutorialDirector::EnterStep(TutorialStep stepId) {
+    // 最後の課題を終えた場合や操作対象を失った場合は、次の手順に入れない。
+    if (stepId == TutorialStep::kComplete || !player_) {
         CompleteFlow();
         return;
     }
 
-    // 達成条件に使う「開始時」の姿勢と運搬対象は、敵の出現を切り替える前に保存します。
-    currentStepIndex_ = stepIndex;
+    // 達成条件に使う「開始時」の姿勢と運搬対象は、敵の出現を切り替える前に保存する。
+    currentStep_ = stepId;
     stepTimer_ = 0.0f;
     conditionSatisfiedTimer_ = 0.0f;
     stepConditionSatisfied_ = false;
@@ -734,10 +601,10 @@ void TutorialDirector::EnterStep(std::int32_t stepIndex) {
     for (const auto& object : scene_->GetObjects())
         if (object && object.get() == player_->GetCarriedEnemy()) carriedEnemyOnStepEntryName_ = object->GetName();
 
-    Step& step = steps_[static_cast<size_t>(currentStepIndex_)];
+    const Step& step = kSteps[static_cast<std::size_t>(stepId)];
 
     // ガイドを開く課題へ入った場合は、手順前の開閉通知を達成に数えない。
-    if (step.condition == CompletionCondition::kControlsGuideOpened) {
+    if (stepId == TutorialStep::kOpenControlsGuide) {
         controlsGuideOpened_ = false;
     }
 
@@ -745,39 +612,15 @@ void TutorialDirector::EnterStep(std::int32_t stepIndex) {
     player_->SetTutorialCarryActionPermissions(step.allowCarriedThrow, step.allowCarriedAbsorb);
 
     // 新しい復活座標が指定された場合だけ、今後の落下復帰地点を上書きする。
-    if (step.hasCheckpoint) {
-        player_->SetRespawnPosition(step.checkpointPosition);
+    if (step.checkpointPosition) {
+        player_->SetRespawnPosition(*step.checkpointPosition);
     }
 
-    UpdateGateStateForStep(step);
-
-    // 退場指定があれば先に対象を隠し、今回の練習敵を有効にした後で行動可否を設定する。
-    if (!step.despawnEnemyObject.empty()) {
-        SetSpawnEnemyActive(step.despawnEnemyObject, false);
-    }
-
-    for (const std::string& objectName : step.despawnEnemyObjects) {
-        SetSpawnEnemyActive(objectName, false);
-    }
-
-    // 個別の出現名を優先し、未指定で単体出現が有効な場合はフローの既定名を使う。
-    if (!step.spawnEnemyObject.empty()) {
-        SetSpawnEnemyActive(step.spawnEnemyObject, true);
-    } else if (step.spawnEnemy) {
-        SetSpawnEnemyActive(spawnEnemyObjectName_, true);
-    }
-
-    for (const std::string& objectName : step.spawnEnemyObjects) {
-        SetSpawnEnemyActive(objectName, true);
-    }
-
-    // 練習相手を配置してから、指定された手順では行動を止めた状態へそろえます。
-    if (step.spawnEnemiesDormant) {
-        SetStepSpawnEnemiesDormant(step, true);
-    }
+    UpdateGateStateForStep();
+    ApplyStepEnemyChanges(step, true);
 
     // 案内文と目標を更新し、演出が指定された手順だけカメラ再生を開始します。
-    ApplyStepPrompt(&step);
+    BeginStepPrompt(&step);
     ApplyStepObjective(&step);
 
     if (!step.cinematicPath.empty()) {
@@ -794,215 +637,272 @@ void TutorialDirector::LeaveCurrentStep() {
         EndStepCinematic(true);
     }
 
+    CloseStepGuide();
     SetPromptVisible(false);
     ApplyStepObjective(nullptr);
 }
 
-void TutorialDirector::AdvanceStep() {
-    // 達成時のゲート解放を先に反映し、最後の手順ならFlowを完了する。
-    if (currentStepIndex_ < 0 || currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
+void TutorialDirector::CompleteStepThenEnter(bool conditionMet, TutorialStep next, float deltaTime) {
+    // まだ条件を満たしていないフレームでは、案内を表示したまま待つ。
+    if (!stepConditionSatisfied_ && !conditionMet) {
         return;
     }
 
-    const Step completedStep = steps_[static_cast<size_t>(currentStepIndex_)];
+    const Step& step = *CurrentStep();
+    const bool showVideoCompletion = promptRequestedVisible_ &&
+        (stepGuide_.IsOpen() ? stepGuide_.HasCompletionLayer()
+                             : (promptVideoSprite_ && FindPromptVideoPath()));
+    const bool completedThisFrame = !stepConditionSatisfied_;
 
-    // 完了で出口を解放する指定がある場合だけ、その場でゲートを切り替える。
-    if (completedStep.unlockGateOnComplete) {
+    // 達成を一度だけ記録し、動画付きの課題は静止した動画にチェックを重ねる。
+    if (completedThisFrame) {
+        stepConditionSatisfied_ = true;
+        conditionSatisfiedTimer_ = 0.0f;
+        stepGuide_.ShowCompletion();
+
+        // 動画のない案内は、条件を満たした時点で閉じて通常の待機時間だけ数える。
+        if (!showVideoCompletion) {
+            SetPromptVisible(false);
+        }
+    }
+
+    // チェック付きの課題は、最初に表示した次のフレームから待機時間を数える。
+    if (!showVideoCompletion || !completedThisFrame) {
+        conditionSatisfiedTimer_ += (std::max)(0.0f, deltaTime);
+    }
+    const float holdSeconds = showVideoCompletion
+        ? (std::max)(step.completionDelay, kPromptVideoCompletionSeconds)
+        : step.completionDelay;
+
+    // 課題の最低表示時間と達成後の待機時間を両方経過してから、次の手順を開く。
+    if (stepTimer_ < step.minimumDisplayTime || conditionSatisfiedTimer_ < holdSeconds) {
+        return;
+    }
+
+    // 開放予告から出口案内に移る際、案内の矢印が使えるよう開放済みの見た目にする。
+    if (currentStep_ == TutorialStep::kRevealExit) {
         SetGateTransitionEnabled(true);
     }
-
     LeaveCurrentStep();
+    EnterStep(next);
+}
 
-    const std::int32_t nextStep = currentStepIndex_ + 1;
+void TutorialDirector::UpdateIntro(float deltaTime) {
+    // 演出の完走・スキップが済んだら移動案内へ。
+    CompleteStepThenEnter(!cinematicActive_, TutorialStep::kMove, deltaTime);
+}
 
-    // 次の番号が末尾を超えたら新しい課題を開始せず、完了処理を行う。
-    if (nextStep >= static_cast<std::int32_t>(steps_.size())) {
-        CompleteFlow();
+void TutorialDirector::UpdateMove(float deltaTime) {
+    // ジャンプの高さを含めず、課題開始地点から8ワールド単位の水平移動を確認する。
+    const bool moved = stepConditionSatisfied_ ||
+        HorizontalDistance(player_->GetWorldPosition(), stepStartPosition_) >= 8.0f;
+    CompleteStepThenEnter(moved, TutorialStep::kJump, deltaTime);
+}
+
+bool TutorialDirector::IsNearJumpLanding() const {
+    // 足場の位置はシーンで調整できる。代替レイアウトに足場がなければ、案内を待たせない。
+    const auto* landing = FindObjectByName(kJumpLandingName);
+    return !landing || HorizontalDistance(player_->GetWorldPosition(), landing->GetWorldPosition()) <= kJumpHintDistance;
+}
+
+void TutorialDirector::UpdateJump(float deltaTime) {
+    const bool jumped = inputManager_->IsActionTriggered("Jump");
+
+    // 足場が見える距離で案内を出す。先にジャンプした場合も操作を受け付け、手順を待たせない。
+    if (!promptRequestedVisible_ && !stepConditionSatisfied_ && (jumped || IsNearJumpLanding())) {
+        SetPromptVisible(true);
+    }
+
+    // ジャンプの達成条件は入力のままとし、次に練習相手を紹介する。
+    CompleteStepThenEnter(jumped, TutorialStep::kRevealThrowEnemy, deltaTime);
+}
+
+void TutorialDirector::UpdateThrowEnemyReveal(float deltaTime) {
+    // 敵の操作を再開し、ロックオンでその相手を選べる状態にしてから進む。
+    CompleteStepThenEnter(!cinematicActive_, TutorialStep::kLockOn, deltaTime);
+}
+
+void TutorialDirector::UpdateLockOn(float deltaTime) {
+    // 練習相手がいなくなったら、同じ相手を戻してロックオンをやり直す。
+    if (RecoverPracticeStep(deltaTime, TutorialStep::kLockOn)) {
+        return;
+    }
+    CompleteStepThenEnter(lockedTargetName_ == kThrowEnemy.front(), TutorialStep::kPullForThrow, deltaTime);
+}
+
+void TutorialDirector::UpdatePullForThrow(float deltaTime) {
+    UpdatePullPractice(kThrowEnemy.front(), TutorialStep::kThrow, deltaTime);
+}
+
+void TutorialDirector::UpdateThrow(float deltaTime) {
+    // 投げる前に相手を失った場合は、引き寄せに戻してやり直す。
+    if (RecoverPracticeStep(deltaTime, TutorialStep::kPullForThrow)) {
         return;
     }
 
-    EnterStep(nextStep);
+    // 達成済みなら、新たに敵を探さず終了待ちだけを更新する。
+    if (stepConditionSatisfied_) {
+        CompleteStepThenEnter(true, TutorialStep::kWaitThrowDefeat, deltaTime);
+        return;
+    }
+
+    // はじめに運んでいた相手が手元を離れ、投擲中の実体になったことを確認する。
+    const std::string& name = carriedEnemyOnStepEntryName_.empty() ? kThrowEnemy.front() : carriedEnemyOnStepEntryName_;
+    CompleteStepThenEnter(DidThrowPracticeEnemy(dynamic_cast<BaseEnemy*>(FindObjectByName(name))),
+                          TutorialStep::kWaitThrowDefeat, deltaTime);
 }
 
-bool TutorialDirector::EvaluateCurrentStep() const {
-    // 開始前や終了後は対象ステップを参照できないため、達成扱いにしない。
-    if (!player_ || currentStepIndex_ < 0 || currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
-        return false;
-    }
-
-    const Step& step = steps_[static_cast<size_t>(currentStepIndex_)];
-
-    // 手順ごとの条件より先に、コピー形態という共通の前提を確認します。
-    if (step.requireMorph && !player_->IsEnemyMorphed()) {
-        return false;
-    }
-
-    switch (step.condition) {
-    // 演出の更新側が再生中フラグを落とした時点で、操作手順へ進める。
-    case CompletionCondition::kCinematicFinished:
-        return !cinematicActive_;
-
-    // ステップ開始位置からの水平距離を測る。ジャンプによる高さは移動距離に含めない。
-    case CompletionCondition::kMoveDistance:
-        return HorizontalDistance(player_->GetWorldPosition(), stepStartPosition_) >= step.threshold;
-
-    // ステップで指定されたアクションの押下を、このフレームの入力から確認する。
-    case CompletionCondition::kActionTriggered:
-        return IsActionTriggered(step.action);
-
-    // ロックオン通知で記録した名前が、課題で指定された対象と一致するか確認する。
-    case CompletionCondition::kTargetLocked:
-        return !step.objectiveTarget.empty() && lockedTargetName_ == step.objectiveTarget;
-
-    case CompletionCondition::kReachPosition: {
-        // 目標Objectがある課題ではEditorで移動した実体を追う。固定座標だけの課題は従来どおり。
-        const auto* target = FindObjectByName(step.objectiveTarget);
-        if (target)
-            return HorizontalDistance(player_->GetWorldPosition(), target->GetWorldPosition()) <= step.radius;
-        return step.hasTargetPosition &&
-               HorizontalDistance(player_->GetWorldPosition(), step.targetPosition) <= step.radius;
-    }
-
-    // 対象の指定がある課題では、運搬中の敵が指定された実体かを確認する。
-    case CompletionCondition::kCarryEnemy:
-        return player_->GetCarriedEnemy() != nullptr &&
-               (step.objectiveTarget.empty() || player_->GetCarriedEnemy() == FindObjectByName(step.objectiveTarget));
-
-    case CompletionCondition::kEnemyThrown: {
-        // 開始時に運んでいた敵を優先して追い、手元を離れた後に投擲状態へ入ったことを確認する。
-        auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(carriedEnemyOnStepEntryName_.empty() ? step.objectiveTarget : carriedEnemyOnStepEntryName_));
-        return enemy && player_->GetCarriedEnemy() == nullptr && !player_->IsEnemyMorphed() && enemy->IsThrownPhysics();
-    }
-
-    // 複数の練習敵を対象にできるため、登録した全対象の撃破確認を共通関数へ渡す。
-    case CompletionCondition::kEnemiesDefeated:
-        return AreTargetEnemiesDefeated(step);
-
-    // コピーの入力だけで進めず、実際にコピー形態へ入ったことを確認する。
-    case CompletionCondition::kMorphActive:
-        return player_->IsEnemyMorphed();
-
-    // 解除の入力だけで進めず、解除演出が終わって通常形態に戻るまで待つ。
-    case CompletionCondition::kMorphReleased:
-        return !player_->IsEnemyMorphed() && !player_->IsEnemyMorphReleasing();
-
-    // ガイドを開いた通知を記録しておき、判定の時点で表示されているかには依存しない。
-    case CompletionCondition::kControlsGuideOpened:
-        return controlsGuideOpened_;
-
-    case CompletionCondition::kTimer:
-    // 時間条件では、このステップに入ってからの経過時間を基準にする。
-    default:
-        return stepTimer_ >= step.threshold;
-    }
+void TutorialDirector::UpdateWaitThrowDefeat(float deltaTime) {
+    // 投げた相手の撃破を確認してから吸収練習へ進む。
+    CompleteStepThenEnter(stepConditionSatisfied_ || AreTargetEnemiesDefeated(kThrowEnemy),
+                          TutorialStep::kSpawnAbsorbEnemy, deltaTime);
 }
 
-bool TutorialDirector::AreTargetEnemiesDefeated(const Step& step) const {
+void TutorialDirector::UpdateAbsorbEnemySpawn(float deltaTime) {
+    // 吸収相手の出現を見せるため、手順開始から0.9秒間は引き寄せ案内を待つ。
+    CompleteStepThenEnter(stepTimer_ >= 0.9f, TutorialStep::kPullForAbsorb, deltaTime);
+}
+
+void TutorialDirector::UpdatePullForAbsorb(float deltaTime) {
+    UpdatePullPractice(kAbsorbEnemy, TutorialStep::kAbsorb, deltaTime);
+}
+
+void TutorialDirector::UpdatePullPractice(std::string_view target, TutorialStep next, float deltaTime) {
+    // 練習相手を失ったり操作を取り違えたりしたら、同じ引き寄せ課題を開始し直す。
+    if (RecoverPracticeStep(deltaTime, currentStep_)) {
+        return;
+    }
+
+    // 他の敵を運んでいる場合は、指定の相手を引き寄せるまで次に進めない。
+    const auto* carried = player_->GetCarriedEnemy();
+    CompleteStepThenEnter(stepConditionSatisfied_ || (carried && carried == FindObjectByName(target)), next, deltaTime);
+}
+
+void TutorialDirector::UpdateAbsorb(float deltaTime) {
+    // 吸収前に相手がいなくなったら、引き寄せに戻す。
+    if (RecoverPracticeStep(deltaTime, TutorialStep::kPullForAbsorb)) {
+        return;
+    }
+    // 入力だけでは進めず、コピー形態に変わったのを確認して操作ガイドへ。
+    CompleteStepThenEnter(player_->IsEnemyMorphed(), TutorialStep::kOpenControlsGuide, deltaTime);
+}
+
+void TutorialDirector::UpdateOpenControlsGuide(float deltaTime) {
+    // ガイドを閉じてシーン更新に戻ったら、開いた通知を使って達成を表示する。
+    CompleteStepThenEnter(controlsGuideOpened_, TutorialStep::kRevealAbilityTargets, deltaTime);
+}
+
+void TutorialDirector::UpdateAbilityTargetReveal(float deltaTime) {
+    // 登場演出が解け、練習用の敵が行動できるようになってから能力案内へ。
+    CompleteStepThenEnter(!cinematicActive_, TutorialStep::kUseAbility, deltaTime);
+}
+
+void TutorialDirector::UpdateUseAbility(float deltaTime) {
+    // コピー能力の練習対象３体がすべて倒されたら、解除の案内へ進む。
+    CompleteStepThenEnter(stepConditionSatisfied_ || AreTargetEnemiesDefeated(kAbilityEnemies),
+                          TutorialStep::kReleaseMorph, deltaTime);
+}
+
+void TutorialDirector::UpdateReleaseMorph(float deltaTime) {
+    // 解除演出も終えて通常形態に戻ったら、出口の開放演出を見せる。
+    const bool released = !player_->IsEnemyMorphed() && !player_->IsEnemyMorphReleasing();
+    CompleteStepThenEnter(released, TutorialStep::kRevealExit, deltaTime);
+}
+
+void TutorialDirector::UpdateExitReveal(float deltaTime) {
+    // 開放演出を見終えたら、実際の出口まで歩く案内へ。
+    CompleteStepThenEnter(!cinematicActive_, TutorialStep::kReachExit, deltaTime);
+}
+
+void TutorialDirector::UpdateReachExit(float deltaTime) {
+    // 達成後は出口から離れても成功を取り消さず、チェックの表示を終えてから保存する。
+    if (stepConditionSatisfied_) {
+        CompleteStepThenEnter(true, TutorialStep::kComplete, deltaTime);
+        return;
+    }
+
+    // 配置変更に追従してゲートの世界座標を使う。実体がない場合は元の配置座標で判定する。
+    const auto* gate = FindObjectByName(kExitGateName);
+    const auto target = gate ? gate->GetWorldPosition() : engine::Vector3{44.0f, -0.54f, 15.0f};
+    const bool reached = HorizontalDistance(player_->GetWorldPosition(), target) <= 4.0f;
+    CompleteStepThenEnter(reached, TutorialStep::kComplete, deltaTime);
+}
+
+bool TutorialDirector::AreTargetEnemiesDefeated(std::span<const std::string> objectNames) const {
     // 出現済みの対象について、HP切れ・吸収・消去を倒し方によらず達成へ数える。
-    // 対象名の指定がなければ、撃破の条件は成立しない。
-    if (step.targetEnemyObjects.empty()) {
-        return false;
-    }
-
-    for (const std::string& objectName : step.targetEnemyObjects) {
-        // まだ出現していない対象を、名前がないだけで撃破済みにしない。
+    for (const std::string& objectName : objectNames) {
         const auto slot = std::find_if(spawnEnemies_.begin(), spawnEnemies_.end(),
                                       [&](const SpawnEnemySlot& value) { return value.objectName == objectName; });
-        if (slot == spawnEnemies_.end() || !slot->active) return false;
-        engine::Object3D* object = FindObjectByName(objectName);
+        // まだ出現していない対象を、名前がないだけで撃破済みにしない。
+        if (slot == spawnEnemies_.end() || !slot->active) {
+            return false;
+        }
 
+        const auto* object = FindObjectByName(objectName);
         // すでに出現済みと分かっている対象がシーンから消えていれば、残りの対象を確認する。
         if (!object) {
             continue;
         }
 
         const auto* enemy = dynamic_cast<const BaseEnemy*>(object);
-
         // 同名の対象が敵型でないか、生存した実体なら全体の達成を待つ。
         if (!enemy || (!enemy->IsDead() && !enemy->IsReplayRemoved() &&
                        (!enemy->GetParameters() || enemy->GetParameters()->hp > 0.0f))) {
             return false;
         }
     }
-
     return true;
 }
 
-// 練習対象を失った課題を再開し、再試行ステップへ移れた場合にtrueを返す。
-bool TutorialDirector::RecoverMissingPracticeEnemy(const Step& step) {
-    // 達成済み、演出中、名前指定なしの場合は敵の不足を再評価しない。
-    if (stepConditionSatisfied_ || cinematicActive_ || step.objectiveTarget.empty()) return false;
-    // 自由移動などのステップでは敵を作り直さず、指定の敵による操作が必要な課題だけを対象にします。
-    const bool practice = step.condition == CompletionCondition::kTargetLocked ||
-                          step.condition == CompletionCondition::kCarryEnemy ||
-                          step.condition == CompletionCondition::kEnemyThrown ||
-                          step.condition == CompletionCondition::kMorphActive;
-    // 対象必須の練習でない場合と、コピーが既に成立した場合は再作成しない。
-    if (!practice || (step.condition == CompletionCondition::kMorphActive && player_->IsEnemyMorphed())) return false;
-    auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(step.objectiveTarget));
-    // 正しく投げた直後に手元から離れていても、対象の消失と扱わず達成判定へ進みます。
-    if (step.condition == CompletionCondition::kEnemyThrown && enemy && enemy->IsThrownPhysics() &&
-        !player_->GetCarriedEnemy() && !player_->IsEnemyMorphed()) return false;
-    // 削除や撃破だけでなく、投げる前の運搬状態が失われた場合もやり直しの対象です。
-    const bool lost = !enemy || enemy->IsReplayRemoved() || enemy->IsDead() ||
-                      (enemy->GetParameters() && enemy->GetParameters()->hp <= 0.0f);
-    const bool lostCarry = step.condition == CompletionCondition::kEnemyThrown &&
-                           player_->GetCarriedEnemy() != enemy;
-    // 実体も必要な運搬状態も残っていれば、ステップをやり直さない。
-    if (!lost && !lostCarry) return false;
-    // 参照先がなくなった運搬・吸収演出も解放してから、必要な操作だけをやり直す。
-    player_->ResetTutorialCarryActionState();
-    lockedTargetName_.clear();
-    return JumpToStep(step.wrongActionRetryStep.empty() ? step.id : step.wrongActionRetryStep);
+bool TutorialDirector::DidThrowPracticeEnemy(const BaseEnemy* enemy) const {
+    return enemy && enemy->IsThrownPhysics() && !player_->GetCarriedEnemy() && !player_->IsEnemyMorphed();
 }
 
-bool TutorialDirector::RecoverFromWrongCarriedAction(const Step& step) {
-    // 投擲と吸収を取り違えた場合に、保持状態を戻して再試行へ移れるか確認する。
-    if (!player_ || step.wrongActionRetryStep.empty()) {
-        return false;
+bool TutorialDirector::RecoverPracticeStep(float deltaTime, TutorialStep retryStep) {
+    const Step& step = *CurrentStep();
+    const std::string& targetName = step.objectiveTargets.front();
+    const bool absorbed = player_->IsEnemyMorphed();
+
+    // 達成する前の課題だけ、対象を消失した場合の復帰を判定する。
+    // コピー成立済みの吸収は、対象が消えていてもそのまま達成として扱う。
+    if (deltaTime > 0.0f && !stepConditionSatisfied_ && !cinematicActive_ &&
+        !(currentStep_ == TutorialStep::kAbsorb && absorbed)) {
+        const auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(targetName));
+        const bool lost = !enemy || enemy->IsReplayRemoved() || enemy->IsDead() ||
+            (enemy->GetParameters() && enemy->GetParameters()->hp <= 0.0f);
+        const bool throwingStep = currentStep_ == TutorialStep::kThrow;
+        const bool thrown = throwingStep && DidThrowPracticeEnemy(enemy);
+        const bool lostCarry = throwingStep && player_->GetCarriedEnemy() != enemy;
+
+        // 正しく投げて手元を離れた場合は、復帰ではなく投擲の達成判定へ渡す。
+        if (!thrown && (lost || lostCarry)) {
+            player_->ResetTutorialCarryActionState();
+            lockedTargetName_.clear();
+            JumpToStep(retryStep);
+            return true;
+        }
     }
 
-    const bool absorbedDuringThrowPractice = !step.allowCarriedAbsorb && player_->IsEnemyMorphed();
-
+    const bool absorbedDuringThrowPractice = !step.allowCarriedAbsorb && absorbed;
     bool thrownDuringAbsorbPractice = false;
 
-    // 投擲を許可していない手順では、開始時の相手が手を離れて実際に投擲状態になったかも調べる。
+    // 投げ禁止の吸収練習でだけ、はじめにいた相手の投擲状態を照合する。
     if (!step.allowCarriedThrow) {
-        auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(carriedEnemyOnStepEntryName_.empty() ? step.objectiveTarget : carriedEnemyOnStepEntryName_));
-        thrownDuringAbsorbPractice =
-            enemy && player_->GetCarriedEnemy() == nullptr && !player_->IsEnemyMorphed() && enemy->IsThrownPhysics();
+        const auto& name = carriedEnemyOnStepEntryName_.empty() ? targetName : carriedEnemyOnStepEntryName_;
+        const auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(name));
+        thrownDuringAbsorbPractice = DidThrowPracticeEnemy(enemy);
     }
 
-    // 禁止した吸収も投擲も成立していなければ、再試行せず通常の判定へ戻る。
+    // 許可されていない操作が成立した時だけ、運搬とコピーを片付けてやり直す。
     if (!absorbedDuringThrowPractice && !thrownDuringAbsorbPractice) {
         return false;
     }
-
     player_->ResetTutorialCarryActionState();
     DebugConsole::GetInstance()->AddLog("[Tutorial] 異なる操作を検出したため工程を再試行します: " + step.id);
-    return JumpToStep(step.wrongActionRetryStep);
+    JumpToStep(retryStep);
+    return true;
 }
 
-bool TutorialDirector::IsActionTriggered(const std::string& action) const {
-    // マウス操作の課題名を共通Actionへ変換し、パッド操作でも達成可能にする。
-    if (!inputManager_) {
-        return false;
-    }
-
-    // 旧フローのマウス左右の名前は、割り当て可能な通常攻撃と副操作の押下として扱う。
-    if (action == "MouseLeft")
-        return inputManager_->IsActionTriggered("PrimaryAttack");
-    if (action == "MouseRight")
-        return inputManager_->IsActionTriggered("SecondaryAction");
-    // 視点移動の課題は、マウスか右スティックのどちらかが閾値を超えたら達成とする。
-    if (action == "MouseMove") {
-        const engine::Vector2 delta = inputManager_->GetMouseMoveDelta();
-        const engine::Vector2 stick = inputManager_->GetRightStick();
-        return std::abs(delta.x) + std::abs(delta.y) > 0.5f || std::abs(stick.x) + std::abs(stick.y) > 0.25f;
-    }
-
-    return !action.empty() && inputManager_->IsActionTriggered(action);
-}
 
 void TutorialDirector::CompleteFlow() {
     // 完了通知と出口解放を一度だけ行い、操作制限を解除する。
@@ -1011,7 +911,7 @@ void TutorialDirector::CompleteFlow() {
     }
 
     completed_ = true;
-    currentStepIndex_ = static_cast<std::int32_t>(steps_.size());
+    currentStep_ = TutorialStep::kComplete;
 
     // Playerがいて練習用の許可状態を持つ場合は、投げと吸収を通常どおり許可する。
     if (player_) {
@@ -1063,14 +963,9 @@ void TutorialDirector::EndStepCinematic(bool skipped) {
         player_->EndCinematicLock(true);
     }
 
-    // まだ有効なステップがあり休眠指定があれば、登場していた練習敵のAIを戻す。
-    if (currentStepIndex_ >= 0 && currentStepIndex_ < static_cast<std::int32_t>(steps_.size())) {
-        const Step& step = steps_[static_cast<size_t>(currentStepIndex_)];
-
-        if (step.spawnEnemiesDormant) {
-            // 登場演出中だけ休眠させ、操作開始後の投擲速度を毎フレーム消さないようにします。
-            SetStepSpawnEnemiesDormant(step, false);
-        }
+    // 登場演出中だけ休眠していた練習敵を、通常の操作に戻る前に起こす。
+    if (const auto* step = CurrentStep(); step && step->spawnEnemiesDormant) {
+        SetStepSpawnEnemiesDormant(*step, false);
     }
 
     // 入力スキップや強制終了として呼ばれた場合だけログを残す。
@@ -1101,9 +996,19 @@ void TutorialDirector::UpdateCinematic(float deltaTime) {
     }
 }
 
-void TutorialDirector::UpdateGateStateForStep(const Step& step) {
-    // 予告表示は可能にしても、課題完了前のステージ遷移は許可しない。
-    if (!exitGate_ || !step.previewGateUnlock) {
+void TutorialDirector::UpdateGateStateForStep() {
+    // ゲートを借用できない手順では、入場許可も見た目も更新しない。
+    if (!exitGate_) {
+        return;
+    }
+
+    // 最後の案内では扉の開いた見た目を保ち、チェック表示と進行保存が済むまで入場演出を止める。
+    if (currentStep_ == TutorialStep::kReachExit) {
+        exitGate_->SetTransitionEnabled(false);
+    }
+
+    // 照明や開放率を切り替えるのは、開放を予告するシネマティックに入るときだけ。
+    if (currentStep_ != TutorialStep::kRevealExit) {
         return;
     }
 
@@ -1207,13 +1112,7 @@ void TutorialDirector::SetSpawnEnemyDormant(const std::string& objectName, bool 
 }
 
 void TutorialDirector::SetStepSpawnEnemiesDormant(const Step& step, bool dormant) {
-    // 単体の明示名を優先し、未指定なら有効な旧単体設定の名前を使う。複数指定にも同じ休眠状態を渡す。
-    if (!step.spawnEnemyObject.empty()) {
-        SetSpawnEnemyDormant(step.spawnEnemyObject, dormant);
-    } else if (step.spawnEnemy) {
-        SetSpawnEnemyDormant(spawnEnemyObjectName_, dormant);
-    }
-
+    // 登場演出で出した対象だけに休眠状態を適用する。
     for (const std::string& objectName : step.spawnEnemyObjects) {
         SetSpawnEnemyDormant(objectName, dormant);
     }
@@ -1226,42 +1125,30 @@ void TutorialDirector::SetAllSpawnEnemiesActive(bool active) {
     }
 }
 
-void TutorialDirector::RestoreSpawnEnemyStateBeforeStep(std::int32_t stepIndex) {
-    // 指定ステップまでの出現・消去履歴を再適用し、途中再開でも敵の状態を一致させる。
-    SetAllSpawnEnemiesActive(false);
-    const std::int32_t endIndex = (std::clamp)(stepIndex, 0, static_cast<std::int32_t>(steps_.size()));
+void TutorialDirector::ApplyStepEnemyChanges(const Step& step, bool playReveal) {
+    // 同じ場所を使う次の練習敵と重ならないよう、退場を先に適用する。
+    for (const std::string& objectName : step.despawnEnemyObjects) {
+        SetSpawnEnemyActive(objectName, false);
+    }
+    for (const std::string& objectName : step.spawnEnemyObjects) {
+        SetSpawnEnemyActive(objectName, true);
+    }
 
-    for (std::int32_t index = 0; index < endIndex; ++index) {
-        const Step& step = steps_[static_cast<size_t>(index)];
-
-        // 通過済みの手順にある退場指定を先に適用し、続けて出現指定を戻す。
-        if (!step.despawnEnemyObject.empty()) {
-            SetSpawnEnemyActive(step.despawnEnemyObject, false);
-        }
-
-        for (const std::string& objectName : step.despawnEnemyObjects) {
-            SetSpawnEnemyActive(objectName, false);
-        }
-
-        // 単体は明示名を優先し、未指定で出現が有効ならフローの既定名を使う。
-        if (!step.spawnEnemyObject.empty()) {
-            SetSpawnEnemyActive(step.spawnEnemyObject, true);
-        } else if (step.spawnEnemy) {
-            SetSpawnEnemyActive(spawnEnemyObjectName_, true);
-        }
-
-        for (const std::string& objectName : step.spawnEnemyObjects) {
-            SetSpawnEnemyActive(objectName, true);
-        }
-
-        // 再現するのは通過済みの手順なので、登場演出中だけの休眠は残しません。
-        if (step.spawnEnemiesDormant) {
-            SetStepSpawnEnemiesDormant(step, false);
-        }
+    // 途中再開で通過済みの手順を再現する場合は、登場演出の休眠を残さない。
+    if (step.spawnEnemiesDormant) {
+        SetStepSpawnEnemiesDormant(step, playReveal);
     }
 }
 
-engine::Object3D* TutorialDirector::FindObjectByName(const std::string& name) const {
+void TutorialDirector::RestoreSpawnEnemyStateBeforeStep(std::int32_t stepIndex) {
+    // 指定手順の直前までを再適用し、エディターから途中開始した場合も敵を同じ状態に揃える。
+    SetAllSpawnEnemiesActive(false);
+    for (std::int32_t index = 0; index < stepIndex; ++index) {
+        ApplyStepEnemyChanges(kSteps[static_cast<std::size_t>(index)], false);
+    }
+}
+
+engine::Object3D* TutorialDirector::FindObjectByName(std::string_view name) const {
     // シーンと検索名が揃う場合に、実在する最初の同名Objectを借用して返す。
     if (!scene_ || name.empty()) {
         return nullptr;
@@ -1290,7 +1177,8 @@ void TutorialDirector::BindPromptSprites() {
         // 指定の画像が配置されていれば、基準値を控えてから手順開始まで隠す。
         if (visual.sprite) {
             visual.basePosition = visual.sprite->GetPosition();
-            visual.baseSize = visual.sprite->GetSize();
+            visual.layoutSize = visual.sprite->GetSize();
+            visual.baseSize = visual.layoutSize;
             visual.baseColor = visual.sprite->GetColor();
             visual.sprite->SetVisible(false);
         }
@@ -1298,14 +1186,23 @@ void TutorialDirector::BindPromptSprites() {
         return visual;
     };
 
-    promptPanel_ = bind("tutorial_prompt_panel");
-    promptPanel_.requestedVisible = true;
     promptLabel_ = bind("tutorial_prompt_label");
     promptVideoSprite_ = bind("tutorial_prompt_video").sprite;
 
-    for (size_t index = 0; index < promptIcons_.size(); ++index) {
-        promptIcons_[index] = bind("tutorial_prompt_icon_" + std::to_string(index));
+    // チェックの配置は描画時に動画枠から求める。動画枠とSpriteの描画環境がある場合だけ画像を準備する。
+    auto* spriteCommon = scene_->GetSpriteCommon();
+    if (promptVideoSprite_ && spriteCommon) {
+        const auto handle = engine::Sprite::LoadTexture(kPromptVideoCompletionTexture);
+
+        // 画像を読めなかった場合は、代替画像が動画を覆わないようチェックを作らない。
+        if (handle != 0) {
+            promptVideoCompletionSprite_ = std::make_unique<engine::Sprite>();
+            promptVideoCompletionSprite_->Initialize(spriteCommon, handle);
+            promptVideoCompletionSprite_->SetAnchorPoint({0.5f, 0.5f});
+        }
     }
+
+    promptIcon_ = bind("tutorial_prompt_icon_0");
 
     objectiveMarkers_[0] = bind("tutorial_objective_marker");
 
@@ -1314,103 +1211,98 @@ void TutorialDirector::BindPromptSprites() {
     }
 }
 
-void TutorialDirector::ApplyStepPrompt(const Step* step) {
-    // 固定操作表から入力機器に合う画像を選び、ゲーム内操作と案内を一致させる。
-    promptGamepadMode_ = inputManager_ && inputManager_->IsGamepadMode();
-    promptBindingSignature_ = GetInputGlyphBindingSignature();
-    std::vector<InputGlyphSpec> glyphs;
+void TutorialDirector::BeginStepPrompt(const Step* step) {
+    // 同じ手順を記録から繰り返し復元する場合は、編集中のレイアウトを毎フレーム読み直さない。
+    if (guideStep_ != currentStep_) {
+        CloseStepGuide();
+        guideStep_ = currentStep_;
 
-    // 共通画像を現在の入力方式へ変換します。対応表にない画像だけ、パッド専用の個別指定を使います。
-    if (step && !step->promptIcons.empty()) {
-        // 移動のWASD画像はパッドのときだけ左スティック画像に置き換える。
-        if (step->promptIcons[0] == "ui/input/combo/combo_wasd.png") {
-            if (promptGamepadMode_)
-                glyphs.push_back({"ui/input/controller/pad_l_stick.png"});
-            else glyphs.push_back({"ui/input/combo/combo_wasd.png"});
-        } else {
-            // その他の画像は現在の割り当てを引き、パッド用に変換できない場合は手順の個別画像を使う。
-            for (size_t i = 0; i < step->promptIcons.size(); ++i) {
-                InputGlyphSpec glyph = ResolveInputGlyph(step->promptIcons[i], promptGamepadMode_);
-                if (promptGamepadMode_ && glyph.path == step->promptIcons[i] &&
-                    i < step->promptIconsGamepad.size()) {
-                    glyph = {step->promptIconsGamepad[i]};
-                }
-
-                glyphs.push_back(std::move(glyph));
-            }
+        // 独立レイアウトがある手順だけ、JSONの配置を使って従来の案内を差し替える。
+        if (step && step->guideLayout) {
+            const bool gamepadMode = inputManager_ && inputManager_->IsGamepadMode();
+            guideDrawAllowed_ = stepGuide_.Show(scene_->GetSpriteCommon(), step->guideLayout, gamepadMode);
         }
-    } else if (step && promptGamepadMode_) {
-        // 共通の画像指定がなくパッドの場合は、手順のパッド用画像をそのまま使う。
-        for (const std::string& path : step->promptIconsGamepad)
-            glyphs.push_back({path});
     }
 
-    // アイコンと説明を同じ入力モードで選びます。共通説明だけの手順は従来の画像を使います。
-    std::string labelPath;
-    if (step) {
-        labelPath = promptGamepadMode_ && !step->promptLabelGamepad.empty()
-            ? step->promptLabelGamepad : step->promptLabel;
-    }
-    const bool show = step && step->showPrompt && (!glyphs.empty() || !labelPath.empty());
-    SetPromptVisible(show);
-    promptLabel_.requestedVisible = false;
-
-    for (PromptVisual& visual : promptIcons_) {
-        visual.requestedVisible = false;
-    }
-
-    // 表示設定が無効か案内の素材がない場合は、全要素の要求を解除した状態で戻る。
-    if (!show) {
+    // 読込に失敗した手順と、従来方式の手順では既存の案内を使う。
+    if (!stepGuide_.IsOpen()) {
+        ApplyStepPrompt(step);
+        // ジャンプの案内を出す最初のタイミングは足場で決める。入力機器の切り替えでは判定し直さない。
+        if (currentStep_ == TutorialStep::kJump && !IsNearJumpLanding()) {
+            SetPromptVisible(false);
+        }
         return;
     }
 
-    // 説明のパスと表示部品が両方ある場合だけ、アイコン数に合わせて説明の大きさと横位置を決める。
-    const bool hasLabel = !labelPath.empty() && promptLabel_.sprite;
+    // 前の手順の動画とSpriteを残さず、独立レイアウトだけを表示する。
+    ClosePromptVideo();
+    for (auto* visual : {&promptLabel_, &promptIcon_}) {
+        // 元のレイアウトで省略されている画像の参照には触れない。
+        if (visual->sprite) {
+            visual->sprite->SetVisible(false);
+        }
+    }
+    SetPromptVisible(true);
+}
 
+void TutorialDirector::CloseStepGuide() {
+    stepGuide_.Close();
+    guideStep_ = TutorialStep::kNone;
+    guideDrawAllowed_ = false;
+}
+
+void TutorialDirector::ApplyStepPrompt(const Step* step) {
+    // キーの割り当てや入力機器が変わったときだけ、案内画像を選び直す。
+    promptGamepadMode_ = inputManager_ && inputManager_->IsGamepadMode();
+    promptBindingSignature_ = GetInputGlyphBindingSignature();
+    promptLabel_.requestedVisible = false;
+    promptIcon_.requestedVisible = false;
+
+    // 開始前や完了後のリプレイ状態では、課題固有の案内を出さない。
+    if (!step) {
+        SetPromptVisible(false);
+        return;
+    }
+
+    // キー割り当てに合う画像を優先し、変換先がない画像は課題のパッド画像に差し替える。
+    InputGlyphSpec glyph = step->promptIcon == "ui/input/combo/combo_wasd.png"
+        ? InputGlyphSpec{step->promptIcon}
+        : ResolveInputGlyph(step->promptIcon, promptGamepadMode_);
+    // WASDのまとまりなど、入力対応表で変換できない場合だけ個別指定を使う。
+    if (promptGamepadMode_ && glyph.path == step->promptIcon && !step->promptIconGamepad.empty()) {
+        glyph = {step->promptIconGamepad};
+    }
+
+    // 動作名は入力機器で共用し、変わるボタンだけ差し替える。
+    const auto& labelPath = step->promptLabel;
+    const bool usesGlyph = !glyph.path.empty();
+    const bool hasLabel = !labelPath.empty() && promptLabel_.sprite;
+    const bool hasIcon = usesGlyph && promptIcon_.sprite;
+    SetPromptVisible(usesGlyph || !labelPath.empty());
+
+    // 短い操作名を、エディターで設定した表示枠に縦横比を保って収める。
     if (hasLabel) {
         promptLabel_.requestedVisible = true;
-        promptLabel_.sprite->SetVisible(true);
-        const bool fourKeys = glyphs.size() >= 4;
-        SetFullTextureRect(promptLabel_.sprite, labelPath, {fourKeys ? 360.0f : 470.0f, 76.0f});
-        promptLabel_.basePosition.x = glyphs.empty() ? 960.0f : (fourKeys ? 1140.0f : 1070.0f);
+        SetFullTextureRect(promptLabel_.sprite, labelPath, promptLabel_.layoutSize);
         promptLabel_.baseSize = promptLabel_.sprite->GetSize();
     }
 
-    // 用意済みの表示枠を上限とし、画像が多い手順では幅と間隔を縮めます。
-    const size_t iconCount = (std::min)(glyphs.size(), promptIcons_.size());
-    const float kPromptIconSpacing = iconCount >= 4 ? 90.0f : 132.0f;
-    const float iconGroupCenterX = iconCount >= 4 ? 745.0f : (hasLabel ? 690.0f : 960.0f);
-    const float firstIconX = iconGroupCenterX - kPromptIconSpacing * static_cast<float>(iconCount - 1) * 0.5f;
-
-    for (size_t index = 0; index < promptIcons_.size(); ++index) {
-        PromptVisual& visual = promptIcons_[index];
-
-        // アイコンの配置部品がない枠は描画の更新を行わない。
-        if (!visual.sprite) {
-            continue;
-        }
-
-        const bool hasIcon = index < iconCount;
-        visual.requestedVisible = hasIcon;
-        visual.sprite->SetVisible(hasIcon);
-
-        // 使用画像がある枠だけ、新しい画像範囲と基準位置を計算する。
-        if (hasIcon) {
-            const InputGlyphSpec& glyph = glyphs[index];
-            SetFullTextureRect(visual.sprite, glyph.path, {iconCount >= 4 ? 90.0f : 190.0f, 118.0f});
-
-            // アトラスから一部を使う画像は、切り出した範囲の縦横比で表示サイズを調整します。
-            if (glyph.useCrop) {
-                visual.sprite->SetTextureRect({glyph.cropX, glyph.cropY}, {glyph.width, glyph.height});
-                const float fit = (std::min)(visual.sprite->GetSize().x / glyph.width,
-                                            visual.sprite->GetSize().y / glyph.height);
-                visual.sprite->SetSize({glyph.width * fit, glyph.height * fit});
-            }
-
-            visual.basePosition.x = firstIconX + kPromptIconSpacing * static_cast<float>(index);
-            visual.baseSize = visual.sprite->GetSize();
-        }
+    // 能力を使う課題など、アイコンを持たない手順では以前の画像をすぐに外す。
+    // 表示先と画像が揃うときだけ、使用するテクスチャ範囲を更新する。
+    if (!hasIcon) {
+        return;
     }
+    promptIcon_.requestedVisible = true;
+    SetFullTextureRect(promptIcon_.sprite, glyph.path, promptIcon_.layoutSize);
+
+    // コントローラーのアトラスから一部を使う場合も、表示枠内に切り出しの比率を保つ。
+    if (glyph.useCrop) {
+        promptIcon_.sprite->SetTextureRect({glyph.cropX, glyph.cropY}, {glyph.width, glyph.height});
+        const auto size = promptIcon_.layoutSize;
+        const float fit = (std::min)(size.x / glyph.width, size.y / glyph.height);
+        promptIcon_.sprite->SetSize({glyph.width * fit, glyph.height * fit});
+    }
+    promptIcon_.baseSize = promptIcon_.sprite->GetSize();
 }
 
 void TutorialDirector::UpdatePrompt(float deltaTime) {
@@ -1425,7 +1317,12 @@ void TutorialDirector::UpdatePrompt(float deltaTime) {
         promptAlpha_ = targetAlpha;
     }
 
-    // 十分に透明になってから非表示にする。表示中は透明度と一緒に最大18ピクセルのずれを戻す。
+    // 次の旧式案内への切り替えに備えて透明度は更新したが、独立レイアウトの座標には触れない。
+    if (stepGuide_.IsOpen()) {
+        return;
+    }
+
+    // 動画と説明の間隔を保つため、保存された位置を使い、表示の切り替えは透明度だけで行う。
     const bool visible = promptAlpha_ > 0.002f;
     auto updateVisual = [this, visible](PromptVisual& visual) {
         // 配置されなかった案内部品はフェードや位置の更新を省く。
@@ -1437,76 +1334,106 @@ void TutorialDirector::UpdatePrompt(float deltaTime) {
         engine::Vector4 color = visual.baseColor;
         color.w *= promptAlpha_;
         visual.sprite->SetColor(color);
-        visual.sprite->SetPosition({visual.basePosition.x, visual.basePosition.y + (1.0f - promptAlpha_) * 18.0f});
+        visual.sprite->SetPosition(visual.basePosition);
         visual.sprite->SetSize(visual.baseSize);
     };
 
-    updateVisual(promptPanel_);
     updateVisual(promptLabel_);
+    updateVisual(promptIcon_);
+}
 
-    for (size_t index = 0; index < promptIcons_.size(); ++index) {
-        PromptVisual& icon = promptIcons_[index];
-        updateVisual(icon);
+void TutorialDirector::ReloadPromptVideoLayout() {
+    // 再生中の動画を閉じ、変更済みの同じ手順でも次回の更新で開き直せるようにする。
+    ClosePromptVideo();
+    promptVideoPaths_.clear();
+
+    std::ifstream file("Resources/json/sprite/tutorialPromptVideos.json");
+    // 動画レイアウトが無ければ、文字と操作アイコンの案内だけで続行する。
+    if (!file) {
+        return;
+    }
+
+    const auto layout = json::parse(file, nullptr, false);
+    const auto sprites = layout.find("sprites");
+    // レイアウトが壊れている場合は動画設定の取得を見送る。
+    if (sprites == layout.end() || !sprites->is_array()) {
+        return;
+    }
+
+    // Spriteエディターが保存した名前と動画だけを使い、ゲーム内の動画枠は既存配置を使う。
+    for (const auto& sprite : *sprites) {
+        auto stepId = spriteLayoutScaler::ReadString(sprite, "name", "");
+        auto videoPath = spriteLayoutScaler::ReadString(sprite, "video", "");
+        // どちらかが空欄なら課題への動画割り当てを作らない。
+        if (!stepId.empty() && !videoPath.empty()) {
+            promptVideoPaths_.try_emplace(std::move(stepId), std::move(videoPath));
+        }
     }
 }
 
+const std::string* TutorialDirector::FindPromptVideoPath() const {
+    const auto it = promptVideoPaths_.find(GetCurrentStepId());
+    return it == promptVideoPaths_.end() ? nullptr : &it->second;
+}
+
 void TutorialDirector::UpdatePromptVideo(float deltaTime, bool allowed) {
-    // 案内を抑制する区間や操作対象のない手順では、旧映像のデコードと表示を停止する。
-    if (!allowed || !started_ || completed_ || cinematicActive_ || !promptRequestedVisible_ ||
-        !promptVideoSprite_ || currentStepIndex_ < 0 ||
-        currentStepIndex_ >= static_cast<std::int32_t>(steps_.size())) {
+    const bool showGuide =
+        allowed && started_ && !completed_ && !cinematicActive_ && promptRequestedVisible_ && CurrentStep();
+
+    // 独立レイアウトは入力機器の切替と動画再生を自身で更新する。
+    if (stepGuide_.IsOpen()) {
+        guideDrawAllowed_ = showGuide;
+        // スキップ確認などで隠している間は動画の取得を止め、課題の配置は再開時まで持つ。
+        if (showGuide) {
+            stepGuide_.Update(deltaTime, inputManager_ && inputManager_->IsGamepadMode());
+        } else {
+            stepGuide_.SuspendVideo();
+        }
+        return;
+    }
+
+    // 案内を抑制する区間は、旧映像のデコードと表示を停止する。
+    if (!showGuide || !promptVideoSprite_) {
         ClosePromptVideo();
         return;
     }
 
-    const std::string& relativePath = steps_[static_cast<std::size_t>(currentStepIndex_)].promptVideo;
-    // この手順に映像指定がなければ、従来の操作案内だけを表示する。
-    if (relativePath.empty()) {
-        ClosePromptVideo();
-        return;
-    }
-
-    // 手順切替時だけパスを解決し、読込失敗でも同じ手順を表示する間は毎フレーム再試行しない。
-    if (activePromptVideoStep_ != currentStepIndex_) {
-        const auto path = spriteLayoutVideo::Resolve(relativePath);
-        // 開けるMP4がなければ、以前の動画だけを閉じる。
+    // 動画は手順が変わったときだけ開く。読めない素材の毎フレーム再試行も避ける。
+    if (activePromptVideoStep_ != currentStep_) {
+        const auto* relativePath = FindPromptVideoPath();
+        const auto path = relativePath ? spriteLayoutVideo::Resolve(*relativePath) : std::filesystem::path{};
+        // 有効な新動画がない場合は前の手順の動画だけを閉じる。
         if (path.empty()) {
             ClosePromptVideo();
         } else {
             // 有効な次の動画を開く際、再生器が旧要求も同時に取り消す。
             if (!promptVideoPlayer_) {
-                // 動画に初めて到達するまでは、デコード用の状態やスレッドを作成しない。
                 promptVideoPlayer_ = std::make_unique<VideoSpritePlayer>();
             }
             promptVideoPlayer_->RequestOpen(path);
         }
-        activePromptVideoStep_ = currentStepIndex_;
+        activePromptVideoStep_ = currentStep_;
     }
 
-    // 読み込めなかった動画も同じ再生器を使い回す。停止状態や失敗時は再生側で何も選ばない。
+    // 達成後は再生時刻を止める。ガイドを閉じた直後でも先頭フレームは受け取れる。
     if (promptVideoPlayer_) {
-        promptVideoPlayer_->Update(deltaTime);
+        promptVideoPlayer_->Update(stepConditionSatisfied_ ? 0.0f : deltaTime);
     }
 }
 
 void TutorialDirector::DrawPromptVideo() {
+    // 独立レイアウトは動画、説明、チェックを登録順に重ねる。
+    if (stepGuide_.IsOpen()) {
+        // メニューやリプレイで隠している案内は描画しない。
+        if (guideDrawAllowed_ && promptRequestedVisible_ && !cinematicActive_) {
+            stepGuide_.Draw();
+        }
+        return;
+    }
+
     // 手順切替直後や編集中の復元直後も、旧映像を次の課題に重ねない。
     if (!promptVideoSprite_ || !promptVideoPlayer_ || !promptRequestedVisible_ ||
-        activePromptVideoStep_ < 0 || activePromptVideoStep_ != currentStepIndex_) {
-        return;
-    }
-
-    auto* spriteCommon = scene_ ? scene_->GetSpriteCommon() : nullptr;
-    auto* directX = spriteCommon ? spriteCommon->GetDxCommon() : nullptr;
-    auto* commands = directX ? directX->GetCommandList() : nullptr;
-    // UI用のコマンドリストがない間は動画のGPU転送を行わない。
-    if (!commands) {
-        return;
-    }
-
-    const auto handle = promptVideoPlayer_->PrepareTextureForDraw(*commands);
-    // 先頭フレームの準備中やデコード失敗時は、空の枠を描かず操作案内だけを表示する。
-    if (!handle) {
+        activePromptVideoStep_ == TutorialStep::kNone || activePromptVideoStep_ != currentStep_) {
         return;
     }
 
@@ -1523,8 +1450,13 @@ void TutorialDirector::DrawPromptVideo() {
     // 配置したアンカーと位置を使い、画面サイズや枠編集によって映像が縦横に伸びないよう収める。
     const auto authoredTexture = sprite.GetTextureHandle();
     const bool authoredVisibility = sprite.IsVisible();
-    spriteLayoutVideo::SetTexture(sprite, *handle);
-    sprite.SetSize({videoWidth * scale, videoHeight * scale});
+    const engine::Vector2 videoSize{videoWidth * scale, videoHeight * scale};
+    // 先頭フレームの準備中は動画も達成表示も描かず、操作案内を残す。
+    if (!promptVideoPlayer_->ApplyFrameTo(sprite)) {
+        return;
+    }
+
+    sprite.SetSize(videoSize);
     sprite.SetVisible(true);
     sprite.Update();
     sprite.Draw();
@@ -1534,39 +1466,53 @@ void TutorialDirector::DrawPromptVideo() {
     sprite.SetTextureHandle(authoredTexture);
     spriteLayoutVideo::SetTexture(sprite, authoredTexture);
     sprite.SetSize(frameSize);
+
+    // 達成した動画の上だけにチェックを重ねる。中心は編集枠の左上ではなく、実際に描いた映像の範囲から求める。
+    if (stepConditionSatisfied_ && promptVideoCompletionSprite_) {
+        const auto& position = sprite.GetPosition();
+        const auto& anchor = sprite.GetAnchorPoint();
+        const float checkSize = videoSize.y * kPromptVideoCheckHeightRatio;
+        auto& check = *promptVideoCompletionSprite_;
+        check.SetPosition({position.x + (0.5f - anchor.x) * videoSize.x,
+                           position.y + (0.5f - anchor.y) * videoSize.y});
+        check.SetSize({checkSize, checkSize});
+        check.Update();
+        check.Draw();
+    }
 }
 
 void TutorialDirector::ClosePromptVideo() {
     // 動画を開かなかった手順でも手順番号は持つ。Closeは再生器がある場合だけ発行する。
-    if (activePromptVideoStep_ >= 0 && promptVideoPlayer_) {
+    if (activePromptVideoStep_ != TutorialStep::kNone && promptVideoPlayer_) {
         promptVideoPlayer_->Close();
     }
-    activePromptVideoStep_ = -1;
+    activePromptVideoStep_ = TutorialStep::kNone;
 }
 
 void TutorialDirector::SetPromptVisible(bool visible) {
     // フェードアウト中は即座に非表示にせず、透明になってからSpriteを隠す。
     promptRequestedVisible_ = visible;
 
+    // 独立レイアウトの表示要求だけを切り替え、旧Spriteの位置と色には触れない。
+    if (stepGuide_.IsOpen()) {
+        // 案内を消す場合は、再生要求も取り消して動画を描かない。
+        if (!visible) {
+            stepGuide_.SuspendVideo();
+        }
+        return;
+    }
+
     // 次の手順や演出へ切り替わったときは、説明がフェードで残る間も旧動画を描かない。
     if (!visible) {
         ClosePromptVideo();
     }
 
-    // 案内の表示を要求され背景があれば、次のフェード更新を待たず表示可能にする。
-    if (visible && promptPanel_.sprite) {
-        promptPanel_.sprite->SetVisible(true);
-    }
-
-    // 消す指定で透明度が閾値以下なら、生成済みの背景・説明・アイコンをまとめて隠す。
+    // 消す指定で透明度が閾値以下なら、説明と入力アイコンを隠す。
     if (!visible && promptAlpha_ <= 0.002f) {
-        if (promptPanel_.sprite)
-            promptPanel_.sprite->SetVisible(false);
         if (promptLabel_.sprite)
             promptLabel_.sprite->SetVisible(false);
-        for (PromptVisual& icon : promptIcons_) {
-            if (icon.sprite)
-                icon.sprite->SetVisible(false);
+        if (promptIcon_.sprite) {
+            promptIcon_.sprite->SetVisible(false);
         }
     }
 }
@@ -1581,17 +1527,7 @@ void TutorialDirector::ApplyStepObjective(const Step* step) {
     // 現手順がある場合は目標の高さと名前を読み直す。
     if (step) {
         objectiveOffsetY_ = step->objectiveOffsetY;
-
-        // 複数指定がある場合に優先して枠を割り当て、単一指定しかなければ先頭枠へ入れる。
-        if (!step->objectiveTargets.empty()) {
-            const size_t targetCount = (std::min)(step->objectiveTargets.size(), objectiveTargetNames_.size());
-
-            for (size_t index = 0; index < targetCount; ++index) {
-                objectiveTargetNames_[index] = step->objectiveTargets[index];
-            }
-        } else if (!step->objectiveTarget.empty()) {
-            objectiveTargetNames_[0] = step->objectiveTarget;
-        }
+        objectiveTargetNames_ = step->objectiveTargets;
     }
 
     const bool hasTarget =
@@ -1710,6 +1646,161 @@ void TutorialDirector::SetObjectiveMarkerVisible(bool visible) {
     }
 }
 
+// 動画以外の素材と課題中の配置。実行順のTutorialStepに対応し、リプレイ番号は保存・復元時に変換する。
+const std::array<TutorialDirector::Step, static_cast<std::size_t>(TutorialDirector::TutorialStep::kComplete)>
+    TutorialDirector::kSteps{{
+    Step{
+        .id = "spawn_checkpoint",
+        .cinematicPath = "Resources/json/scenario/tutorial/tutorial_intro_crown.json",
+        .checkpointPosition = engine::Vector3{-80.0f, -0.54f, -23.0f},
+        .minimumDisplayTime = 0.0f,
+        .completionDelay = 0.0f,
+    },
+    Step{
+        .id = "move",
+        .guideLayout = "Resources/json/sprite/tutorial/move.json",
+        .promptLabel = "ui/tutorial/tutorial_move.png",
+        .promptIcon = "ui/input/combo/combo_wasd.png",
+        .promptIconGamepad = "ui/input/controller/pad_l_stick.png",
+        .minimumDisplayTime = 0.8f,
+        .completionDelay = 0.45f,
+    },
+    Step{
+        .id = "jump",
+        .promptLabel = "ui/tutorial/tutorial_jump.png",
+        .promptIcon = "ui/input/keyboard/key_space.png",
+        .promptIconGamepad = "ui/input/controller/pad_a.png",
+        .minimumDisplayTime = 0.65f,
+        .completionDelay = 0.55f,
+    },
+    Step{
+        .id = "throw_enemy_spawn",
+        .cinematicPath = "Resources/json/scenario/tutorial/tutorial_throw_enemy_reveal.json",
+        .spawnEnemyObjects = {kThrowEnemy.front()},
+        .checkpointPosition = engine::Vector3{-17.0f, -0.54f, -5.0f},
+        .minimumDisplayTime = 0.6f,
+        .completionDelay = 0.25f,
+        .spawnEnemiesDormant = true,
+    },
+    Step{
+        .id = "lock_on_throw_slime",
+        .promptLabel = "ui/tutorial/tutorial_lock_on.png",
+        .promptIcon = "ui/input/keyboard/key_q.png",
+        .promptIconGamepad = "ui/input/controller/pad_r3.png",
+        .objectiveTargets = {kThrowEnemy.front()},
+        .objectiveOffsetY = 0.85f,
+        .minimumDisplayTime = 0.6f,
+        .completionDelay = 0.45f,
+    },
+    Step{
+        .id = "pull_throw_slime",
+        .promptLabel = "ui/tutorial/tutorial_pull.png",
+        .promptIcon = "ui/input/mouse/mouse_right.png",
+        .promptIconGamepad = "ui/input/controller/pad_lb.png",
+        .objectiveTargets = {kThrowEnemy.front()},
+        .objectiveOffsetY = 0.85f,
+        .minimumDisplayTime = 0.5f,
+        .completionDelay = 0.45f,
+        .allowCarriedAbsorb = false,
+    },
+    Step{
+        .id = "throw_slime",
+        .promptLabel = "ui/tutorial/tutorial_throw.png",
+        .promptIcon = "ui/input/mouse/mouse_left.png",
+        .promptIconGamepad = "ui/input/controller/pad_x.png",
+        .objectiveTargets = {kThrowEnemy.front()},
+        .objectiveOffsetY = 0.85f,
+        .minimumDisplayTime = 0.5f,
+        .completionDelay = 0.3f,
+        .allowCarriedAbsorb = false,
+    },
+    Step{
+        .id = "wait_throw_defeat",
+        .minimumDisplayTime = 0.5f,
+        .completionDelay = 0.55f,
+    },
+    Step{
+        .id = "absorb_enemy_spawn",
+        .spawnEnemyObjects = {kAbsorbEnemy},
+        .despawnEnemyObjects = {kThrowEnemy.front()},
+        .checkpointPosition = engine::Vector3{10.0f, -0.54f, 1.0f},
+        .minimumDisplayTime = 0.9f,
+        .completionDelay = 0.25f,
+    },
+    Step{
+        .id = "pull_absorb_slime",
+        .promptLabel = "ui/tutorial/tutorial_pull.png",
+        .promptIcon = "ui/input/mouse/mouse_right.png",
+        .promptIconGamepad = "ui/input/controller/pad_lb.png",
+        .objectiveTargets = {kAbsorbEnemy},
+        .objectiveOffsetY = 0.85f,
+        .minimumDisplayTime = 0.5f,
+        .completionDelay = 0.45f,
+        .allowCarriedThrow = false,
+    },
+    Step{
+        .id = "absorb_slime",
+        .promptLabel = "ui/tutorial/tutorial_absorb.png",
+        .promptIcon = "ui/input/keyboard/key_e.png",
+        .promptIconGamepad = "ui/input/controller/pad_y.png",
+        .objectiveTargets = {kAbsorbEnemy},
+        .objectiveOffsetY = 0.85f,
+        .minimumDisplayTime = 0.55f,
+        .completionDelay = 0.55f,
+        .allowCarriedThrow = false,
+    },
+    Step{
+        .id = "open_controls_guide",
+        .promptLabel = "ui/tutorial/tutorial_controls.png",
+        .promptIcon = "ui/input/keyboard/key_tab.png",
+        .promptIconGamepad = "ui/input/controller/pad_view.png",
+        .minimumDisplayTime = 0.6f,
+        .completionDelay = 0.45f,
+    },
+    Step{
+        .id = "ability_targets_spawn",
+        .cinematicPath = "Resources/json/scenario/tutorial/tutorial_ability_targets_reveal.json",
+        .spawnEnemyObjects = {kAbilityEnemies[0], kAbilityEnemies[1], kAbilityEnemies[2]},
+        .checkpointPosition = engine::Vector3{23.0f, -0.54f, 7.0f},
+        .minimumDisplayTime = 0.75f,
+        .completionDelay = 0.3f,
+        .spawnEnemiesDormant = true,
+    },
+    Step{
+        .id = "use_ability",
+        .promptLabel = "ui/tutorial/tutorial_ability.png",
+        .objectiveTargets = {kAbilityEnemies[0], kAbilityEnemies[1], kAbilityEnemies[2]},
+        .minimumDisplayTime = 0.8f,
+        .completionDelay = 0.65f,
+    },
+    Step{
+        .id = "release_morph",
+        .promptLabel = "ui/tutorial/tutorial_release.png",
+        .promptIcon = "ui/input/keyboard/key_r.png",
+        .promptIconGamepad = "ui/input/controller/pad_b.png",
+        .minimumDisplayTime = 0.65f,
+        .completionDelay = 0.55f,
+    },
+    Step{
+        .id = "gate_unlock_cinematic",
+        .cinematicPath = "Resources/json/scenario/tutorial/tutorial_gate_unlock.json",
+        .checkpointPosition = engine::Vector3{34.0f, -0.54f, 13.0f},
+        .minimumDisplayTime = 0.75f,
+        .completionDelay = 0.3f,
+    },
+    Step{
+        .id = "reach_exit_gate",
+        .promptLabel = "ui/tutorial/tutorial_exit.png",
+        .promptIcon = "ui/input/combo/combo_wasd.png",
+        .promptIconGamepad = "ui/input/controller/pad_l_stick.png",
+        .objectiveTargets = {"Gimmick_StageGate"},
+        .checkpointPosition = engine::Vector3{34.0f, -0.54f, 13.0f},
+        .objectiveOffsetY = 0.9f,
+        .minimumDisplayTime = 0.6f,
+        .completionDelay = 0.35f,
+    },
+    }};
+
 #ifdef USE_IMGUI
 void TutorialDirector::DrawImGui() {
     // 実行中の手順と演出を確認し、開発時は任意の手順へ移動できる。
@@ -1722,7 +1813,7 @@ void TutorialDirector::DrawImGui() {
     }
 
     ImGui::Text("Flow: %s", loaded_ ? "Ready" : "Load Failed");
-    ImGui::Text("Step: %d / %d", currentStepIndex_ + 1, static_cast<std::int32_t>(steps_.size()));
+    ImGui::Text("Step: %d / %d", GetCurrentStepIndex() + 1, static_cast<std::int32_t>(kSteps.size()));
     ImGui::Text("ID: %s", GetCurrentStepId().c_str());
     ImGui::Text("Time: %.2f sec", stepTimer_);
     ImGui::Text("Cinematic: %s", cinematicActive_ ? "Playing" : "Stopped");
@@ -1735,32 +1826,37 @@ void TutorialDirector::DrawImGui() {
 
     ImGui::SameLine();
 
-    // 前後ボタンを押し手順一覧がある場合は、端を超えない範囲で移動先を選ぶ。
-    if (ImGui::Button("前のStep") && !steps_.empty()) {
-        JumpToStep(steps_[static_cast<size_t>((std::max)(0, currentStepIndex_ - 1))].id);
+    // 前後ボタンでは開始前・完了後でも有効な手順番号を選ぶ。
+    if (ImGui::Button("前のStep")) {
+        const auto previous = (std::max)(0, GetCurrentStepIndex() - 1);
+        JumpToStep(static_cast<TutorialStep>(previous));
     }
 
     ImGui::SameLine();
 
-    if (ImGui::Button("次のStep") && !steps_.empty()) {
-        const std::int32_t next = (std::min)(static_cast<std::int32_t>(steps_.size()) - 1, currentStepIndex_ + 1);
-        JumpToStep(steps_[static_cast<size_t>(next)].id);
+    // 最後の課題で次へ進もうとした場合は、最後の課題を開き直す。
+    if (ImGui::Button("次のStep")) {
+        const auto next = (std::min)(static_cast<std::int32_t>(kSteps.size()) - 1, GetCurrentStepIndex() + 1);
+        JumpToStep(static_cast<TutorialStep>(next));
     }
 
-    // 再初期化すると借用参照と完了通知が消えるため、再読込前に控えて渡し直します。
-    if (ImGui::Button("Flow JSONを再読み込み")) {
-        const std::string path = flowPath_;
-        const CompletionCallback callback = completionCallback_;
-        BaseScene* scene = scene_;
-        Player* player = player_;
-        engine::InputManager* inputManager = inputManager_;
-        Initialize(scene, player, inputManager, path);
-        completionCallback_ = callback;
+    // Spriteエディターで保存した動画を、現在の進行を保ったまま取り込む。
+    if (ImGui::Button("案内レイアウトを再読み込み")) {
+        ReloadPromptVideoLayout();
+        // 表示中の独立レイアウトも作り直し、手順や達成表示の状態は引き継ぐ。
+        const Step* step = CurrentStep();
+        if (step && step->guideLayout) {
+            const bool wasVisible = promptRequestedVisible_;
+            CloseStepGuide();
+            BeginStepPrompt(step);
+            SetPromptVisible(wasVisible);
+            stepGuide_.SetCompletionShown(stepConditionSatisfied_);
+        }
     }
 
     // 直接移動の一覧を開いた場合だけIDを列挙し、選択された手順へ移る。
     if (ImGui::BeginCombo("Stepへ移動", GetCurrentStepId().c_str())) {
-        for (const Step& step : steps_) {
+        for (const Step& step : kSteps) {
             if (ImGui::Selectable(step.id.c_str(), step.id == GetCurrentStepId())) {
                 JumpToStep(step.id);
             }

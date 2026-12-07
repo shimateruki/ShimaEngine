@@ -18,7 +18,7 @@
 #include "Fade.h"
 #include "GpuParticleManager.h"
 #include "game/system/progress/GameDataManager.h"
-#include "game/system/settings/GameSettingsManager.h"
+#include "game/scene/PlayerCameraLook.h"
 #include "game/system/rules/GameRule.h"
 #include "InputManager.h"
 #include "KeyConfig.h"
@@ -1005,22 +1005,8 @@ void GamePlayScene::UpdateLockOnAndCamera(float deltaTime) {
     }
     CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn(), framingBoss);
 
-    // カメラをエディターで操作していないときだけ、ゲーム入力をカメラへ送る。
-    if (!CameraEditor::GetInstance()->IsEditorMode()) {
-        engine::Camera::FollowMode currentMode = camera->GetFollowMode();
-
-        // 照準操作と一人称視点だけ、マウスの回転操作とユーザー設定の感度を反映する。
-        if (currentMode == engine::Camera::FollowMode::kAimable || currentMode == engine::Camera::FollowMode::kFirstPerson) {
-            const auto* settings = GameSettingsManager::GetInstance();
-            camera->SetRotationSensitivity(settings->GetCameraSensitivity());
-            const engine::Vector2 lookDelta = inputManager_->GetCameraLookDelta(deltaTime);
-
-            // 視点入力のどちらかの軸が動いたときだけ、そのフレームの回転を加える。
-            if (lookDelta.x != 0.0f || lookDelta.y != 0.0f) {
-                camera->AddRotation(settings->ApplyCameraLookInversion(lookDelta));
-            }
-        }
-    }
+    // ボスの自動構図や通常追従が確定してから、操作できる間だけ横見回しを渡す。
+    playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
 }
 
 void GamePlayScene::UpdateLockOnSprite(engine::Camera* camera, engine::Object3D* target, float deltaTime) {
