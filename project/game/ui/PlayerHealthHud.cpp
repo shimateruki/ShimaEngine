@@ -3,7 +3,7 @@
 #include "Player.h"
 #include "Sprite.h"
 #include "TextureManager.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 #include <algorithm>
 #include <cmath>
 

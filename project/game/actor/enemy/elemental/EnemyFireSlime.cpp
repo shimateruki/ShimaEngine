@@ -1258,19 +1258,12 @@ void EnemyFireSlime::ApplySlimeAnimation(float deltaTime) {
                  currentRotation.z + (targetRotation.z - currentRotation.z) * poseRate});
 }
 
-void EnemyFireSlime::SyncWorldCollisionRadius(float worldRadius) {
-    // 見た目の伸縮でワールド空間の当たり半径が変わらないよう逆スケールする。
-    const engine::Vector3 scale = GetScale();
-    const float maxScale = (std::max)({0.001f, std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
-    SetCollisionRadius(worldRadius / maxScale);
-}
-
 void EnemyFireSlime::SyncGroundCollisionRadius() {
     // 地上では小さめの本体判定へ戻す。
-    SyncWorldCollisionRadius(kGroundCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kGroundCollisionWorldRadius);
 }
 
 void EnemyFireSlime::SyncThrownCollisionRadius() {
     // 投擲時は接触を拾いやすい広い判定を使う。
-    SyncWorldCollisionRadius(kThrownCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kThrownCollisionWorldRadius);
 }

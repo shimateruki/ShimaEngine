@@ -6,7 +6,6 @@
 #include <memory>
 #include <vector>
 
-namespace engine { class DirectXCommon; }
 namespace engine { class InputManager; }
 class LevelLoader;
 namespace engine { class Object3DCommon; }
@@ -81,7 +80,6 @@ class SceneAssetEditorScene : public BaseScene, public ISceneGameplayAccess {
   private:
     std::vector<std::unique_ptr<engine::Sprite>>* GetMutableSprites() override { return &sprites_; }
 
-    engine::DirectXCommon* dxCommon_ = nullptr;
     engine::InputManager* inputManager_ = nullptr;
 
     std::unique_ptr<ObjectManager> objectManager_;

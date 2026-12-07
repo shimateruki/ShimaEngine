@@ -4,8 +4,8 @@
 #include "engine/graphics/2d/Sprite.h"
 #include "engine/graphics/2d/SpriteCommon.h"
 #include "engine/graphics/2d/VideoSpritePlayer.h"
-#include "engine/graphics/core/DirectXCommon.h"
 #include "engine/graphics/core/TextureManager.h"
+#include "engine/utility/AtomicFile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +16,7 @@
 
 #ifdef USE_IMGUI
 #include "imgui.h"
+#include <Windows.h>
 #endif
 
 namespace {
@@ -128,22 +129,11 @@ void SaveMoveAssets(const std::filesystem::path& path, const std::string& key, s
     target["previewVideo"] = video;
     target["previewPoster"] = poster;
     target["previewCrop"] = ReadPreviewCrop(&selected);
-    // 同じディレクトリの一時ファイルに出し、書き込み中にも元のJSONを残す。
-    auto temporary = path;
-    temporary += L".video-preview-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
-    try {
-        std::ofstream output(temporary, std::ios::binary);
-        output << latest.dump(2) << '\n';
-        output.close();
-        // 出力が成功し、その間に元ファイルが変わっていない時だけ置き換える。
-        if (!output || ReadJsonBytes(path) != original ||
-            !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            throw std::runtime_error("replace failed");
-    // 書き込み・比較・置換に失敗した場合は、一時ファイルを消して呼び出し側へ失敗を伝える。
-    } catch (...) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        throw;
+    // 一時ファイルの書き込み後に最新の内容を照合し、他の編集と競合した場合は置換しない。
+    if (!atomicFile::Write(path, latest.dump(2) + '\n', [&] {
+            return ReadJsonBytes(path) == original;
+        })) {
+        throw std::runtime_error("replace failed");
     }
 }
 #endif
@@ -221,11 +211,9 @@ void ControlsGuideOverlay::DrawMovePreview() {
     // 攻略本が非表示、ページ遷移中、技が未選択、または描画基盤が未準備なら描かない。
     if (!bookVisible_ || isSliding_ || previewMoveKey_.empty() || !spriteCommon_)
         return;
-    // 描画用コマンドを使える場合だけ動画フレームを取り出し、取得前や無効時は静止画を使います。
-    auto* directX = spriteCommon_->GetDxCommon();
-    auto* commands = directX ? directX->GetCommandList() : nullptr;
-    const auto handle = videoPlayer_ && previewPlaybackEnabled_ && commands
-        ? videoPlayer_->PrepareTextureForDraw(*commands) : std::nullopt;
+    // 動画が無効、または先頭フレームの転送前なら静止画のハンドルを使う。
+    const auto handle = videoPlayer_ && previewPlaybackEnabled_
+        ? videoPlayer_->PrepareTextureForDraw() : std::nullopt;
     const auto textureHandle = handle.value_or(previewPosterHandle_);
     // 表示可能な動画も代替の静止画もなければ、このフレームの描画を見送る。
     if (!textureHandle)

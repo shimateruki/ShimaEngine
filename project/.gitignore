@@ -45,3 +45,7 @@ externals/assimp/lib/Release/assimp-vc143-md.lib
 # Bundled local tools that are too large for normal Git pushes
 Resources/tools/Blender 4.4/
 
+# Blenderの制作元と自動バックアップはローカルで管理する。
+Resources/**/*.blend
+Resources/**/*.blend.meta
+Resources/**/*.blend[0-9]*

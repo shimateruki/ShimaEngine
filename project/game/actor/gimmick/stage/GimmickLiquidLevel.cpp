@@ -14,6 +14,15 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+// 保存済みのactionModeとエディターの並びをそのまま使う。
+enum class LiquidLevelMode : std::int32_t {
+    kSwitchHeight = 0,
+    kEscapeRise = 1,
+};
+
+} // namespace
+
 // 液面の描画と昇降用パラメーターを初期化し、モードごとの編集項目を公開する。
 void GimmickLiquidLevel::Initialize(engine::Object3DCommon* common, const std::string& modelName) {
     BaseGimmick::Initialize(common, modelName);
@@ -45,7 +54,7 @@ void GimmickLiquidLevel::Initialize(engine::Object3DCommon* common, const std::s
     properties.Parameter("液面の動作", "actionMode", &Parameter::actionMode, 0.0f, 1.0f,
         nullptr, {"従来のスイッチ上下", "マグマ脱出：一定速度で上昇"});
     properties.Parameter("開始前の予告時間", "shakeDuration", &Parameter::shakeDuration, 0.0f, 10.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 1); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<LiquidLevelMode>(object.GetParameters()->actionMode) == LiquidLevelMode::kEscapeRise); });
     properties.Parameter("液体の種類", "colorType", &Parameter::colorType, 0.0f, 1.0f,
         nullptr, {"水", "マグマ"});
     properties.Parameter("上下量", "moveAmount", &Parameter::moveAmount, -500.0f, 500.0f);
@@ -61,7 +70,7 @@ void GimmickLiquidLevel::Update(float deltaTime) {
         ResetParameters();
 
     // 脱出モードでは領域によって開始・停止する。通常のスイッチ昇降は行わない。
-    if (GetParameters()->actionMode == 1) {
+    if (static_cast<LiquidLevelMode>(GetParameters()->actionMode) == LiquidLevelMode::kEscapeRise) {
         UpdateEscape(deltaTime);
         return;
     }
@@ -105,7 +114,7 @@ void GimmickLiquidLevel::Update(float deltaTime) {
 
 void GimmickLiquidLevel::OnTrigger() {
     // 脱出用液面はエリア進行で動くため、通常のトリガー入力を無視します。
-    if (GetParameters() && GetParameters()->actionMode == 1)
+    if (GetParameters() && static_cast<LiquidLevelMode>(GetParameters()->actionMode) == LiquidLevelMode::kEscapeRise)
         return;
     OnSwitchEvent(true);
 }
@@ -116,7 +125,7 @@ void GimmickLiquidLevel::OnSwitchEvent(bool active) {
     if (!GetParameters().has_value())
         ResetParameters();
     // 脱出の上下動は開始マーカーから進めるため、スイッチ通知を使わない。
-    if (GetParameters()->actionMode == 1)
+    if (static_cast<LiquidLevelMode>(GetParameters()->actionMode) == LiquidLevelMode::kEscapeRise)
         return;
     // オフで戻す設定が無効なら、解除通知でも今の目標を維持する。
     if (!active && !GetParameters()->returnOnOff)

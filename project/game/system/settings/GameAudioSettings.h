@@ -80,6 +80,10 @@ class GameAudioSettings {
 
     GameAudioSettings& operator=(const GameAudioSettings&) = delete;
 
+    // 同じ解析・ロード結果をSE/BGMそれぞれの再生口へ渡す。
+    void PlayRegisteredSound(const std::string& id, float volumeScale, bool loopOverride,
+                             void (AudioPlayer::*play)(AudioPlayer::AudioHandle, bool, float));
+
     // 有限値を0〜1に収め、NaNまたは無限大では1.0を返す。
     static float ClampVolume(float value);
 

@@ -137,7 +137,8 @@ class AttackSequence {
 
     const EnemyAttackDefinition& GetDefinition() const { return definition_; }
 
-    const char* GetStateLabel() const { return label_.c_str(); }
+    // 表示されたときだけ現在の診断表示を組み立てる。次の診断更新まで有効。
+    const char* GetStateLabel() const;
 
     float GetElapsed() const { return clock_.GetElapsed(); }
 
@@ -176,5 +177,6 @@ class AttackSequence {
 
     EnemyAttackDefinition definition_;
     AttackSequenceClock clock_;
-    std::string label_ = "待機";
+    mutable std::string label_ = "待機";
+    mutable bool labelDirty_ = false; // 時間と接触件数が進み、画面用の文字列がまだ前回値か。
 };

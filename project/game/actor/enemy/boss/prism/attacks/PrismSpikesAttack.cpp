@@ -25,11 +25,7 @@ void PrismSpikesAttack::UpdateWindup(const EnemyAttackDefinition& attack, float 
 
 // 時刻を複数跨いだフレームでも、準備済みの棘を順に出す。
 void PrismSpikesAttack::UpdateActive(const EnemyAttackDefinition&, float) {
-    while (actionIndex_ < static_cast<std::int32_t>(boss_.prismSpikePositions_.size()) && actionTimer_ <= 0.0f) {
-        SpawnNextPrismSpike();
-        ++actionIndex_;
-        actionTimer_ += kPrismSpikeInterval;
-    }
+    EmitDueActions(boss_.prismSpikePositions_, kPrismSpikeInterval, [this] { SpawnNextPrismSpike(); });
 }
 
 // 射程と標的位置から、扇形の各列と最後の主棘を配置する。

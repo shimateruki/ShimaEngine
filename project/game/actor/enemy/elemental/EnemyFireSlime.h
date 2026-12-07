@@ -145,9 +145,6 @@ class EnemyFireSlime : public BaseEnemy, public ISequencePreviewEnemy {
 
     void ApplySlimeAnimation(float deltaTime);
 
-    // 見た目の伸縮でワールド空間の当たり半径が変わらないよう逆スケールする。
-    void SyncWorldCollisionRadius(float worldRadius);
-
     // 地上では小さめの本体判定へ戻す。
     void SyncGroundCollisionRadius();
 

@@ -281,6 +281,12 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
         stageEntryGate_->Update(deltaTime);
     }
 
+    // 黒帯とカメラは同じ復帰区間・イージングを使う。0は演出用、1は通常表示。
+    const float restoreRate = animationInterpolation::ApplyEasing(
+        animationInterpolation::SegmentRate(stageEntryPresentationTimer_, kStageEntryCameraRestoreStartTime,
+                                            kStageEntryPresentationDuration),
+        animationInterpolation::EasingType::kSmootherStep);
+
     // 黒帯は導入で開き、通常視点への復帰と同じ区間で元の高さに戻します。
     if (stageEntryCinemaBarOverrideActive_) {
         // ポストエフェクトの書き込み先が使えるフレームだけ、帯の進行率を反映する。
@@ -289,12 +295,8 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
                 animationInterpolation::SegmentRate(stageEntryPresentationTimer_, 0.0f,
                                                     kStageEntryCinemaBarOpenDuration),
                 animationInterpolation::EasingType::kSmootherStep);
-            const float closeRate = animationInterpolation::ApplyEasing(
-                animationInterpolation::SegmentRate(stageEntryPresentationTimer_, kStageEntryCameraRestoreStartTime,
-                                                    kStageEntryPresentationDuration),
-                animationInterpolation::EasingType::kSmootherStep);
             // 開く側の進行率に閉じる側の残り率を掛け、開始と終了の両方で元の帯の高さに一致させる。
-            const float blend = openRate * (1.0f - closeRate);
+            const float blend = openRate * (1.0f - restoreRate);
             const float targetHeight = std::max(stageEntryCinemaBarBaseHeight_, kStageEntryCinemaBarHeight);
             params->cinemaBarHeight =
                 stageEntryCinemaBarBaseHeight_ + (targetHeight - stageEntryCinemaBarBaseHeight_) * blend;
@@ -320,10 +322,6 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
                 animationInterpolation::Lerp(stageEntryCameraStartTarget_, stageEntryCameraFocusTarget_, introRate);
         } else {
             // 復帰区間だけを0〜1に換算し、目の位置・注視点・画角を同じ割合で通常視点へ戻す。
-            const float restoreRate = animationInterpolation::ApplyEasing(
-                animationInterpolation::SegmentRate(stageEntryPresentationTimer_, kStageEntryCameraRestoreStartTime,
-                                                    kStageEntryPresentationDuration),
-                animationInterpolation::EasingType::kSmootherStep);
             eye = animationInterpolation::Lerp(stageEntryCameraFocusEye_, stageEntryCameraRestoreEye_, restoreRate);
             target =
                 animationInterpolation::Lerp(stageEntryCameraFocusTarget_, stageEntryCameraRestoreTarget_, restoreRate);

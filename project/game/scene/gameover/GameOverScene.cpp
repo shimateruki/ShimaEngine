@@ -5,7 +5,7 @@
 #include "engine/graphics/3d/light/SceneLighting.h"
 #include "game/scene/GameSceneDrawing.h"
 #include "ScenePreloader.h"
-#include "DirectXCommon.h"
+#include "engine/graphics/scene/SceneRenderCommands.h"
 #include "InputManager.h"
 #include "AudioPlayer.h"
 #include "Object3DCommon.h"
@@ -44,7 +44,8 @@ namespace {
 constexpr float kTitleLetterInterval = 0.11f;
 constexpr float kTitleLetterPopDuration = 0.28f;
 constexpr float kMenuRevealDelay = 0.62f;
-constexpr const char* kFallingCrownSpritePrefix = "gameover_falling_crown_";
+constexpr const char* kGameOverObjectLayout = "Resources/json/3Dobject/gameOverScene.json";
+constexpr const char* kGameOverSpriteLayout = "Resources/json/sprite/gameOverScene.json";
 constexpr const char* kDizzyStarSpritePrefix = "gameover_dizzy_star_";
 constexpr const char* kGameOverImpactCue = "shared/game_over_impact_cue";
 
@@ -108,10 +109,10 @@ SceneLoadManifest GameOverScene::BuildAsyncLoadManifest() const {
     SceneLoadManifest manifest;
     manifest.AddObjectLayout(HasSceneAssetContext() && !GetSceneLoadContext().objectLayoutPath.empty()
                                  ? GetSceneLoadContext().objectLayoutPath
-                                 : "Resources/json/3Dobject/gameOverScene.json");
+                                 : kGameOverObjectLayout);
     manifest.AddSpriteLayout(HasSceneAssetContext() && !GetSceneLoadContext().spriteLayoutPath.empty()
                                  ? GetSceneLoadContext().spriteLayoutPath
-                                 : "Resources/json/sprite/gameOverScene.json");
+                                 : kGameOverSpriteLayout);
     manifest.AddModel("Characters/player");
     manifest.AddTexture("Resources/sprite/common/white.png");
     return manifest;
@@ -119,7 +120,6 @@ SceneLoadManifest GameOverScene::BuildAsyncLoadManifest() const {
 
 void GameOverScene::Initialize() {
     // このシーン専用の描画・粒子・カメラを構築し、配置 JSON を読み込む。
-    dxCommon_ = engine::DirectXCommon::GetInstance();
     inputManager_ = engine::InputManager::GetInstance();
 
     ModelManager::GetInstance()->LoadModel("Characters/player");
@@ -149,8 +149,8 @@ void GameOverScene::Initialize() {
     gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
 
     // 配置とUIを展開した後で、名前を使ってタイトル文字とメニュー行を結び付けます。
-    levelLoader_->LoadObjectLayout(this, "Resources/json/3Dobject/gameOverScene.json");
-    levelLoader_->LoadSpriteLayout(this, "Resources/json/sprite/gameOverScene.json");
+    levelLoader_->LoadObjectLayout(this, kGameOverObjectLayout);
+    levelLoader_->LoadSpriteLayout(this, kGameOverSpriteLayout);
     BindLayoutSprites();
 
     // 背景の王冠に落下装飾は重ねないため、追加する装飾は頭上の星だけにする。
@@ -193,7 +193,10 @@ void GameOverScene::OnActivated() {
         object->RefreshRenderCameraData();
     for (auto& sprite : sprites_)
         sprite->Update();
-    dxCommon_->SetRenderClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    // 描画基盤を持つシーンだけ、演出背景を黒に切り替える。
+    if (auto* commands = GetRenderCommands()) {
+        commands->SetSceneClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    }
 }
 
 void GameOverScene::Finalize() {
@@ -211,7 +214,6 @@ void GameOverScene::Finalize() {
     titleLetterBasePositions_.fill(engine::Vector2::kZero);
     titleLetterBaseSizes_.fill(engine::Vector2::kZero);
     menuRows_ = {};
-    fallingCrowns_.clear();
     dizzyStars_.clear();
     sprites_.clear();
     particleSystem_.reset();
@@ -231,7 +233,6 @@ void GameOverScene::Update(float deltaTime) {
     }
 
     UpdateMenuSprites(introDeltaTime);
-    UpdateFallingCrowns(introDeltaTime);
 
     // 配置物を通常の経過時間で進めた後に、演出用の時計で倒れたモデルの姿勢を重ねます。
     objectManager_->Update(deltaTime);
@@ -302,15 +303,8 @@ void GameOverScene::Draw() {
 }
 
 void GameOverScene::DrawUi() {
-    // 動的な王冠・星は専用リストで先に描き、通常 Sprite 側からの二重描画を避ける。
+    // 頭上の星は専用リストで先に描き、通常Sprite側からの二重描画を避ける。
     BeginSpriteDrawing();
-
-    for (const FallingCrown& crown : fallingCrowns_) {
-        // シーンの所有配列に残っている王冠だけ、他の装飾より先に描く。
-        if (crown.sprite && IsAlive(crown.sprite)) {
-            crown.sprite->Draw();
-        }
-    }
 
     for (const DizzyStar& star : dizzyStars_) {
         // シーンに残っている星だけ、背景より前でメニューより奥に描く。
@@ -334,7 +328,7 @@ void GameOverScene::DrawUi() {
         }
 
         // 落下装飾の王冠は専用パスで描画済みのため省く。
-        if (spriteName.rfind(kFallingCrownSpritePrefix, 0) == 0) {
+        if (spriteName.starts_with("gameover_falling_crown_")) {
             continue;
         }
 
@@ -462,97 +456,6 @@ engine::Sprite* GameOverScene::FindSprite(const std::string& name) const {
     }
 
     return nullptr;
-}
-
-void GameOverScene::InitializeFallingCrowns() {
-    // 周期と位相をずらした装飾 Sprite を作り、画面全体に同時落下しない配置にする。
-    fallingCrowns_.clear();
-
-    // スプライトの共通描画資源がなければ王冠を生成できない。
-    if (!GetSpriteCommon()) {
-        return;
-    }
-
-    // 背景を落下する王冠の初期レイアウトと周期差。個々の開始時刻をずらして同時に落ちるのを避ける。
-    struct CrownSetup {
-        float x;
-        float y;
-        float width;
-        float timeOffset;
-        float cycleDuration;
-        float driftAmplitude;
-        float driftSpeed;
-        float rotationSpeed;
-        float phase;
-        float alpha;
-    };
-
-    constexpr std::array<CrownSetup, 10> kSetups = {
-        CrownSetup{170.0f, -170.0f, 122.0f, 1.5f, 24.0f, 26.0f, 0.55f, 0.10f, 0.1f, 0.68f},
-        CrownSetup{380.0f, -220.0f, 86.0f, 9.2f, 27.0f, 18.0f, 0.62f, -0.08f, 1.4f, 0.48f},
-        CrownSetup{650.0f, -185.0f, 104.0f, 14.0f, 29.0f, 22.0f, 0.48f, 0.07f, 2.1f, 0.52f},
-        CrownSetup{950.0f, -260.0f, 76.0f, 4.4f, 25.0f, 16.0f, 0.68f, -0.06f, 2.9f, 0.40f},
-        CrownSetup{1250.0f, -190.0f, 112.0f, 12.5f, 28.0f, 24.0f, 0.52f, 0.08f, 3.8f, 0.58f},
-        CrownSetup{1535.0f, -235.0f, 92.0f, 6.8f, 26.0f, 20.0f, 0.58f, -0.09f, 4.4f, 0.46f},
-        CrownSetup{1745.0f, -155.0f, 132.0f, 18.3f, 31.0f, 28.0f, 0.44f, 0.06f, 5.2f, 0.60f},
-        CrownSetup{290.0f, -360.0f, 72.0f, 20.5f, 30.0f, 16.0f, 0.70f, 0.11f, 5.9f, 0.30f},
-        CrownSetup{1380.0f, -325.0f, 70.0f, 22.0f, 32.0f, 14.0f, 0.66f, -0.10f, 6.6f, 0.34f},
-        CrownSetup{1110.0f, -300.0f, 82.0f, 24.0f, 33.0f, 18.0f, 0.50f, 0.07f, 7.4f, 0.36f},
-    };
-
-    const uint32_t textureHandle = engine::Sprite::LoadTexture("ui/gameover/gameover_crown_falling.png");
-
-    for (size_t i = 0; i < kSetups.size(); ++i) {
-        const CrownSetup& setup = kSetups[i];
-        auto* spritePtr = AddDecorationSprite(GetSpriteCommon(), sprites_, textureHandle,
-                                              std::string(kFallingCrownSpritePrefix) + std::to_string(i),
-                                              {setup.width, setup.width * 0.75f});
-        fallingCrowns_.push_back(FallingCrown{spritePtr, engine::Vector2{setup.x, setup.y},
-                                              engine::Vector2{setup.width, setup.width * 0.75f}, setup.timeOffset,
-                                              setup.cycleDuration, 1420.0f, setup.driftAmplitude, setup.driftSpeed,
-                                              setup.rotationSpeed, setup.phase, setup.alpha});
-    }
-
-    UpdateFallingCrowns(0.0f);
-}
-
-void GameOverScene::UpdateFallingCrowns(float deltaTime) {
-    // シーン時計から位置を決め、停止・再開後も周期がずれないようにする。
-    (void)deltaTime;
-    const float presentationAlpha = Easing::OutCubic01((sceneTime_ - 0.48f) / 0.82f);
-
-    for (FallingCrown& crown : fallingCrowns_) {
-        // 編集で王冠が消えた場合は古い参照を残さず、この要素を飛ばす。
-        if (!crown.sprite || !IsAlive(crown.sprite)) {
-            crown.sprite = nullptr;
-            continue;
-        }
-
-        // 王冠ごとの秒オフセットを周期の剰余で折り返し、全てが同時に画面へ戻らないようにする。
-        float localTime = std::fmod(sceneTime_ + crown.timeOffset, crown.cycleDuration);
-
-        // 剰余が負なら一周期を足し、周期内の正の時刻へ補正する。
-        if (localTime < 0.0f) {
-            localTime += crown.cycleDuration;
-        }
-
-        // 一周の時刻から落下量を求め、画面への入り際と出際では透明度を落とします。
-        const float fallRate = localTime / crown.cycleDuration;
-        const float y = crown.basePosition.y + crown.fallDistance * fallRate;
-        const float x =
-            crown.basePosition.x + std::sin(localTime * crown.driftSpeed + crown.phase) * crown.driftAmplitude;
-        // 上下のフェード率の小さい方を使い、入口と出口のどちらかに近付くと薄くする。
-        const float fadeIn = Clamp01((y + 120.0f) / 220.0f);
-        const float fadeOut = Clamp01((1180.0f - y) / 260.0f);
-        const float alpha = std::min(fadeIn, fadeOut) * crown.alpha * presentationAlpha;
-        const float slowTilt = std::sin(localTime * 0.42f + crown.phase) * 0.16f;
-
-        crown.sprite->SetVisible(alpha > 0.02f);
-        crown.sprite->SetPosition({x, y});
-        crown.sprite->SetSize(crown.size);
-        crown.sprite->SetRotation(slowTilt + localTime * crown.rotationSpeed);
-        crown.sprite->SetColor({1.0f, 1.0f, 1.0f, alpha});
-    }
 }
 
 void GameOverScene::InitializeDizzyStars() {

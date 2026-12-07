@@ -23,11 +23,7 @@ void PrismCrystalLanceAttack::UpdateWindup(const EnemyAttackDefinition& attack, 
 
 // 発射時刻を複数跨いだフレームでも、準備済みの槍を順に送り出す。
 void PrismCrystalLanceAttack::UpdateActive(const EnemyAttackDefinition&, float) {
-    while (actionIndex_ < static_cast<std::int32_t>(boss_.crystalLanceVisuals_.size()) && actionTimer_ <= 0.0f) {
-        LaunchNextCrystalLance();
-        ++actionIndex_;
-        actionTimer_ += kCrystalLanceInterval;
-    }
+    EmitDueActions(boss_.crystalLanceVisuals_, kCrystalLanceInterval, [this] { LaunchNextCrystalLance(); });
 }
 
 void PrismCrystalLanceAttack::PrepareCrystalLances() {

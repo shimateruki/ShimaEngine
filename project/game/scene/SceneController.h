@@ -52,6 +52,8 @@ class SceneControllerFactory {
   private:
     SceneControllerFactory();
 
+    // 名前を生成関数へ解決する。再登録では対応する関数だけを差し替える。
     std::unordered_map<std::string, Creator> creators_;
+    // エディターの一覧順。マップの列挙順に依存させない。
     std::vector<std::string> registrationOrder_;
 };

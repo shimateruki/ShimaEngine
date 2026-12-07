@@ -26,7 +26,6 @@
 #include <vector>
 
 // --- 前方宣言 ---
-namespace engine { class DirectXCommon; }
 namespace engine { class InputManager; }
 
 /// <summary>
@@ -110,22 +109,7 @@ class GameOverScene : public BaseScene, public ISceneGameplayAccess {
         engine::Vector2 labelBaseSize = engine::Vector2::kZero;
     };
 
-    // 背景王冠 Sprite の借用参照と落下周期。基準位置から毎回評価し、流れ続ける表示を作る。
-    struct FallingCrown {
-        engine::Sprite* sprite = nullptr;
-        engine::Vector2 basePosition = engine::Vector2::kZero;
-        engine::Vector2 size = engine::Vector2::kZero;
-        float timeOffset = 0.0f;
-        float cycleDuration = 1.0f;
-        float fallDistance = 0.0f;
-        float driftAmplitude = 0.0f;
-        float driftSpeed = 0.0f;
-        float rotationSpeed = 0.0f;
-        float phase = 0.0f;
-        float alpha = 1.0f;
-    };
-
-    // 頭上を回る星の借用 Sprite と位相差。depthOffset は重なりの見せ方に使う。
+    // 頭上を周回する星の借用Sprite、初期角度、寸法、奥行き補正。
     struct DizzyStar {
         engine::Sprite* sprite = nullptr;
         float baseAngle = 0.0f;
@@ -158,10 +142,8 @@ class GameOverScene : public BaseScene, public ISceneGameplayAccess {
     engine::Sprite* FindSprite(const std::string& name) const;
 
     /// 背景で落下する王冠の初期位置と周期を設定する。
-    void InitializeFallingCrowns();
 
     /// 王冠の落下位置と回転を時間から評価する。
-    void UpdateFallingCrowns(float deltaTime);
 
     /// スライムの頭上を回る星の初期位相を設定する。
     void InitializeDizzyStars();
@@ -215,7 +197,6 @@ class GameOverScene : public BaseScene, public ISceneGameplayAccess {
     void DrawBackgroundSprite();
 
     // --- エンジン基盤 ---
-    engine::DirectXCommon* dxCommon_ = nullptr;
     engine::InputManager* inputManager_ = nullptr;
 
     // --- サブシステム (機能を委譲するクラスたち) ---
@@ -245,7 +226,6 @@ class GameOverScene : public BaseScene, public ISceneGameplayAccess {
     std::array<engine::Vector2, 8> titleLetterBasePositions_ = {};
     std::array<engine::Vector2, 8> titleLetterBaseSizes_ = {};
     std::array<MenuRow, static_cast<size_t>(MenuItem::kCount)> menuRows_ = {};
-    std::vector<FallingCrown> fallingCrowns_;
     std::vector<DizzyStar> dizzyStars_;
     std::int32_t selectedIndex_ = 0;
     float sceneTime_ = 0.0f;

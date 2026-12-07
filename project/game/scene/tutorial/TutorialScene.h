@@ -170,6 +170,10 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
 
     /// チュートリアル完了を保存し、成功時に出口ゲートを解放する。
     void HandleTutorialFlowCompleted();
+    // 出口を開く条件の保存を、再試行できる時刻にだけ行う。
+    void RetryTutorialCompletionSave(float deltaTime);
+    // ゴール済みの保存と通知を進め、選択画面への遷移を要求した場合だけtrue。
+    bool UpdateGoalSaveAndReturn(float deltaTime);
 
     void InitializeExitGuide();
     void UpdateExitGuide(float deltaTime);

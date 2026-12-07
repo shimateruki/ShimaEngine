@@ -29,8 +29,6 @@ constexpr const char* kGateUnlockSparkParticlePreset = "shared/gate_entry_pull_s
 constexpr const char* kStageGateLockPrefix = "StageSelect_LockSeal_";
 constexpr const char* kStageGateCrownKeyPrefix = "StageSelect_CrownKey_";
 
-constexpr const char* kCrownAuraEffectPath = "Resources/json/effect/shared/effect_crown_aura_ring.json";
-constexpr const char* kCrownRayEffectPath = "Resources/json/effect/shared/effect_crown_ray_plane.json";
 constexpr const char* kCrownUnlockFlashRingEffectPath = "Resources/json/effect/shared/effect_crown_get_flash_ring.json";
 constexpr const char* kCrownUnlockRayFlashEffectPath = "Resources/json/effect/shared/effect_crown_get_ray_flash.json";
 
@@ -38,9 +36,8 @@ constexpr float kCrownCountPresentationDuration = 2.65f;
 constexpr float kCrownCountImpactTime = 1.05f;
 constexpr float kCrownCountParticleInterval = 0.08f;
 
-// ゲート突入演出は、CameraEditorの保存位置ではなくゲートのTransformから自動生成する。
-// ゲートを移動してもカメラ演出を再調整しなくて済むように、距離・高さ・補間時間だけをここで管理する。
-constexpr float kGateEntryCinematicDuration = 1.55f;
+// ゲート突入の判定・移動経路を配置のTransformから作るための範囲（ワールド単位）。
+// 突入時のカメラと演出秒数はGateEntryPresentationが管理する。
 
 constexpr float kGateEntryMinPlaneThickness = 0.16f;
 constexpr float kGateEntryMaxPlaneThickness = 0.42f;
@@ -51,25 +48,8 @@ constexpr float kGateEntryMaxHalfWidth = 2.45f;
 constexpr float kGateEntryPlayerTouchRadius = 0.24f;
 constexpr float kGateEntrySurfaceOffset = 1.18f;
 constexpr float kGateEntryInsideDepth = 1.38f;
-constexpr float kGateEntryLiftHeight = 0.18f;
 
-constexpr float kGateEntryCenteringDelay = 0.06f;
-constexpr float kGateEntryCenteringDuration = 0.36f;
-
-constexpr float kGateEntryCameraBackDistance = 14.25f;
-constexpr float kGateEntryCameraSideOffset = 0.0f;
-constexpr float kGateEntryCameraHeight = 0.58f;
-constexpr float kGateEntryCameraFocusHeight = 0.92f;
-constexpr float kGateEntryCameraBlendTime = 0.34f;
-
-constexpr float kGateEntryAlignEndTime = 0.28f;
-constexpr float kGateEntryDiveStartTime = 0.18f;
-constexpr float kGateEntryDiveEndTime = 0.88f;
-
-constexpr float kGateEntryDissolveStartTime = 0.10f;
-constexpr float kGateEntryDissolveEndTime = 0.74f;
-
-constexpr float kGateReturnEmergingDuration = 1.68f;
+// 帰還時はゲートから出る構図から、通常追従に戻すまでの経過秒を基準にする。
 constexpr float kGateReturnCameraIntroDuration = 0.24f;
 constexpr float kGateReturnCameraRestoreStartTime = 1.62f;
 constexpr float kGateReturnCameraRestoreDuration = 1.05f;
@@ -80,8 +60,6 @@ constexpr float kGateReturnGroundOffsetFromGateOrigin = 1.50f;
 
 constexpr float kGateReturnGroundProbeHeight = 24.0f;
 constexpr float kGateReturnGroundProbeDistance = 80.0f;
-
-constexpr float kGateReturnHopHeight = 2.10f;
 
 constexpr float kGateReturnCameraBackDistance = 20.0f;
 constexpr float kGateReturnCameraSideOffset = 4.20f;

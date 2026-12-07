@@ -16,6 +16,7 @@ namespace engine { class Object3DCommon; }
 namespace engine { class SpriteCommon; }
 namespace engine { class ParticleCommon; }
 namespace engine { class ParticleSystem; }
+namespace engine { struct MenuInputFrame; }
 class Player;
 class LevelLoader;
 class GameRule;
@@ -124,6 +125,14 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
 
     /// <summary>セーブスロット選択、削除確認、起動待ちを更新する。</summary>
     void UpdateSaveSelect(float deltaTime);
+    // 一覧で入力を受け、削除確認または起動へ進む。
+    void UpdateSaveSlotBrowse(const engine::MenuInputFrame& menu);
+    // 現在の枠を動かさず、削除の肯定・取消だけを処理する。
+    void UpdateDeleteSaveConfirmation(const engine::MenuInputFrame& menu);
+    // 起動画面の経過秒を進め、終端でシーンへの遷移を一度だけ要求する。
+    void UpdateSaveSlotLaunch(float deltaTime);
+    // 一覧の前後入力を循環順に適用する。
+    void MoveSaveSlotFocus(bool backward, bool forward);
 
     /// <summary>ロゴの導入アニメーションを進める。</summary>
     void UpdateTitleLogoIntro(float deltaTime);

@@ -28,6 +28,17 @@ public:
     void AdvanceActionClock(float deltaTime) { actionTimer_ -= deltaTime; }
 
 protected:
+    // 低フレームレートで複数の発生時刻を跨いでも、未処理分を順番に発生させる。
+    template <class Actions, class Emit>
+    void EmitDueActions(const Actions& actions, float interval, Emit emit) {
+        // 発生処理は現在の番号を使うため、呼び出してから番号と次の発生時刻を進める。
+        while (actionIndex_ < static_cast<std::int32_t>(actions.size()) && actionTimer_ <= 0.0f) {
+            emit();
+            ++actionIndex_;
+            actionTimer_ += interval;
+        }
+    }
+
     EnemyPrismSlime& boss_;
     float actionTimer_ = 0.0f; // 次の発生までの秒数。複数発生を処理するため負の値も保持する。
     std::int32_t actionIndex_ = 0; // 次に発生させる弾・着弾点の番号。

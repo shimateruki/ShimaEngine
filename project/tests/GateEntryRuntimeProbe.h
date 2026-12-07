@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <sstream>
 
 // 専用worktreeでの明示起動だけが、実際のGPU描画とゲート遷移を検証します。
 namespace gateEntryRuntimeProbe {
@@ -48,7 +49,21 @@ inline void Start(GimmickStageGate* gate,Player* player) {
     player->SetTranslate(pos);
     player->SetVelocity({0,0,0});
     player->UpdateWorldMatrix(true);
-    Require(gate->OnCollision(player),"gate did not accept player collision");
+    const bool accepted = gate->OnCollision(player);
+    // 最初の進入と、停止解除後の再入場で、失敗した時点の条件を記録する。
+    if (!accepted) {
+        const auto* manager = SceneManager::GetInstance();
+        std::ostringstream reasons;
+        reasons << "gate did not accept player collision (playing=" << manager->IsPlaying()
+                << ", transitioning=" << manager->IsTransitioning()
+                << ", mode=" << gate->GetGateMode()
+                << ", hp=" << player->GetHp()
+                << ", locked=" << player->IsCinematicLocked()
+                << ", returning=" << player->IsGateReturnAnimationActive()
+                << ", attribute=" << player->GetCollisionAttribute()
+                << ", destination=" << gate->GetTargetSceneName() << ")";
+        throw std::runtime_error(reasons.str());
+    }
     Require(gate->IsEntryPresentationActive(),"gate bypassed entry presentation");
     Require(!SceneManager::GetInstance()->IsTransitioning(),"transition started before dissolve");
     Require(!gate->OnCollision(player),"duplicate collision was accepted");
@@ -120,7 +135,12 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             player->SetTranslate(away);player->UpdateWorldMatrix(true);
             phase=4;return;
         }
-        if (phase==4) { Start(FindGate(scene),player);phase=5;return; }
+        if (phase==4) {
+            // 初回プローブ中に待機していたチュートリアルの導入演出が、再開直後に開始する。
+            // その操作ロックが終わったフレームで再入場を試す。
+            if (!player || player->IsCinematicLocked() || player->IsGateReturnAnimationActive()) return;
+            Start(FindGate(scene),player);phase=5;return;
+        }
         if (phase==5 && name=="SELECT") {
             Require(sCapturedEarly && sCapturedLate,"tutorial dissolve was not rendered");
             auto* gate=FindGate(scene,true);Require(gate,"select gate 0 missing");

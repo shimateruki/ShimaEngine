@@ -1386,6 +1386,13 @@ void BaseEnemy::Update(float deltaTime) {
     UpdateDamageFeedbackTimers(deltaTime);
 }
 
+void BaseEnemy::SetWorldCollisionRadiusForLocalScale(float worldRadius) {
+    // 球が最も伸びる軸で割る。負スケールによる反転と、0付近のゼロ除算をここで吸収する。
+    const engine::Vector3 scale = GetScale();
+    const float maximumScale = (std::max)({0.001f, std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
+    SetCollisionRadius(worldRadius / maximumScale);
+}
+
 void BaseEnemy::ApplyNavigationSteering(float deltaTime) {
     // 追従対象がいないときは、個別AIが設定した速度を使う。
     if (!target_) {

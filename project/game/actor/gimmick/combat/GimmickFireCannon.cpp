@@ -18,6 +18,14 @@
 #include <cmath>
 
 namespace {
+// 保存済みのactionModeとエディターの並びをそのまま使う。
+enum class FireCannonMode : std::int32_t {
+    kFixedDirection = 0,
+    kTrackPlayer = 1,
+    kMortar = 2,
+    kBombard = 3,
+};
+
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kDefaultProjectileSpeed = 13.0f;
 constexpr float kDefaultFireInterval = 1.35f;
@@ -67,7 +75,7 @@ void GimmickFireCannon::Initialize(engine::Object3DCommon* common, const std::st
     SetParameter(&engine::EntityParameter::moveSpeed, kDefaultTurnSpeedDegrees);
     SetParameter(&engine::EntityParameter::detectionRange, kDefaultDetectionRange);
     SetParameter(&engine::EntityParameter::projectileLifetime, kDefaultProjectileLifetime);
-    SetParameter(&engine::EntityParameter::actionMode, 1);
+    SetParameter(&engine::EntityParameter::actionMode, static_cast<std::int32_t>(FireCannonMode::kTrackPlayer));
     SetParameter(&engine::EntityParameter::startActive, true);
     SetParameter(&engine::EntityParameter::returnOnOff, true);
 
@@ -83,30 +91,30 @@ void GimmickFireCannon::Initialize(engine::Object3DCommon* common, const std::st
     properties.Parameter("弾の半径", "moveAmount", &Parameter::moveAmount, 0.1f, (std::numeric_limits<float>::max)(),
         nullptr, {}, {.speed = 0.01f});
     properties.Parameter("索敵範囲", "detectionRange", &Parameter::detectionRange, 0.0f, 300.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode != 3); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) != FireCannonMode::kBombard); });
     properties.Parameter("砲撃経路の起動余裕", "bombardActivationMargin", &Parameter::detectionRange, 0.0f, 300.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 3); }, {},
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kBombard); }, {},
         {.parameterId = "detectionRange", .help = +[](const Self&) { return std::string("弾の全経路からこの距離以内にプレイヤーがいると発射します。0で常時発射。周期と飛んでいる弾は止めません。"); }});
     // プレイヤーを追う通常弾では、旋回速度も編集できる。
     properties.Parameter("旋回速度（度/秒）", "moveSpeed", &Parameter::moveSpeed, 1.0f, 720.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 1); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kTrackPlayer); });
     properties.Parameter("開始時に有効", "startActive", &Parameter::startActive);
     properties.Parameter("OFFで元に戻す", "returnOnOff", &Parameter::returnOnOff);
     properties.Parameter("編集停止中に発射をプレビュー", "editorPreviewFiring", &Parameter::editorPreviewFiring);
     properties.Parameter("弾道の上昇高さ", "jumpPower", &Parameter::jumpPower, 3.0f, 20.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 2); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kMortar); });
     properties.Parameter("砲弾の重力", "gravity", &Parameter::gravity, 4.0f, 60.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 2); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kMortar); });
     properties.Parameter("爆風半径", "healAmount", &Parameter::healAmount, 1.0f, 8.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 2); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kMortar); });
     properties.Parameter("発射前の予告時間", "shakeDuration", &Parameter::shakeDuration, 0.35f, 4.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 2); });
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kMortar); });
     // 大型砲弾では持続時間と爆風半径を使い、発射直前と直後の姿勢を別に調整できる。
     properties.Parameter("弾の最大持続時間", "projectileLifetime", &Parameter::projectileLifetime, 0.2f, 20.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 3); }, {}, {.help = +[](const Self& object) { return std::string("最大飛距離の目安: ") + std::to_string(object.GetParameters()->speed * object.GetParameters()->projectileLifetime) + " m"; }});
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kBombard); }, {}, {.help = +[](const Self& object) { return std::string("最大飛距離の目安: ") + std::to_string(object.GetParameters()->speed * object.GetParameters()->projectileLifetime) + " m"; }});
     properties.Parameter("爆風半径", "healAmount_straight", &Parameter::healAmount, 0.5f, 8.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetParameters()->actionMode == 3); }, {}, {.parameterId = "healAmount"});
-    const auto straightOnly = +[](const Self& object) { return object.GetParameters() && object.GetParameters()->actionMode == 3; };
+        +[](const Self& object) { return object.GetParameters() && (static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kBombard); }, {}, {.parameterId = "healAmount"});
+    const auto straightOnly = +[](const Self& object) { return object.GetParameters() && static_cast<FireCannonMode>(object.GetParameters()->actionMode) == FireCannonMode::kBombard; };
     properties.Expose("直進砲台のため時間", ENGINE_PROPERTY(bombardAnticipationTime_), 0.0f, 0.6f, straightOnly);
     properties.Expose("直進砲台の反動の強さ", ENGINE_PROPERTY(bombardRecoilStrength_), 0.0f, 0.45f, straightOnly);
     properties.Expose("直進砲台の戻り時間", ENGINE_PROPERTY(bombardRecoveryTime_), 0.12f, 1.0f, straightOnly);
@@ -122,12 +130,43 @@ void GimmickFireCannon::Update(float deltaTime) {
     // モード変更やプレビュー停止時に、前フレームの描画補正を残しません。
     if (auto* renderer = GetMeshRenderer()) renderer->ResetVisualTransform();
     const bool playing = IsPlaying();
-    suppressBombardTerrainContacts_ = playing && GetParameters()->actionMode == 3;
+    suppressBombardTerrainContacts_ = playing && static_cast<FireCannonMode>(GetParameters()->actionMode) == FireCannonMode::kBombard;
     bool editorPreview = false;
 #ifdef USE_IMGUI
     editorPreview = !playing && GetParameters()->editorPreviewFiring;
 #endif
 
+    UpdatePreviewMode(editorPreview);
+    // 実行も試射も止まったら、配置を復元して通常のオブジェクト更新だけ行う。
+    if (!playing && !editorPreview) {
+        ResetStoppedFiring();
+        BaseGimmick::Update(deltaTime);
+        return;
+    }
+
+    PrepareFiring(editorPreview);
+
+    // 発射方法の違いだけを選び、どの経路でも最後に一度だけ共通更新を行う。
+    switch (static_cast<FireCannonMode>(GetParameters()->actionMode)) {
+    case FireCannonMode::kMortar:
+        // 地面の着弾地点を先に決め、放物線弾を発射する。
+        UpdateMortar(deltaTime);
+        break;
+    case FireCannonMode::kBombard:
+        // 大型砲弾は砲口方向を保ち、発射周期と反動を進める。
+        UpdateBombardFiring(deltaTime);
+        break;
+    case FireCannonMode::kFixedDirection:
+    case FireCannonMode::kTrackPlayer:
+    default:
+        // 未知の保存値も従来どおり、通常弾の照準処理へ渡す。
+        UpdateDirectFiring(deltaTime, editorPreview);
+        break;
+    }
+    BaseGimmick::Update(deltaTime);
+}
+
+void GimmickFireCannon::UpdatePreviewMode(bool editorPreview) {
     // プレビューの入切では退避した配置を必要に応じて戻し、この砲台のプレビュー弾と旧照準を片付けます。
     if (previewActive_ != editorPreview) {
         const bool wasPreview = previewActive_;
@@ -146,26 +185,25 @@ void GimmickFireCannon::Update(float deltaTime) {
         landingWarning_.Hide();
         previewActive_ = editorPreview;
     }
+}
 
-    // プレイもプレビューも停止中なら、発射と照準を初期化して共通更新だけ行う。
-    if (!playing && !editorPreview) {
-        // 直前の発射更新で配置姿勢を保存していれば、停止時に元へ戻す。
-        if (initializedForPlay_) {
-            SetTranslate(basePosition_);
-            SetRotation(baseRotation_);
-            SetScale(baseScale_);
-        }
-
-        landingWarning_.Hide();
-        targetLocked_ = false;
-        flightTimer_ = recoilTimer_ = 0.0f;
-        initializedForPlay_ = false;
-        active_ = GetParameters()->startActive;
-        fireTimer_ = 0.0f;
-        BaseGimmick::Update(deltaTime);
-        return;
+void GimmickFireCannon::ResetStoppedFiring() {
+    // 直前の発射更新で配置姿勢を保存していれば、停止時に元へ戻す。
+    if (initializedForPlay_) {
+        SetTranslate(basePosition_);
+        SetRotation(baseRotation_);
+        SetScale(baseScale_);
     }
 
+    landingWarning_.Hide();
+    targetLocked_ = false;
+    flightTimer_ = recoilTimer_ = 0.0f;
+    initializedForPlay_ = false;
+    active_ = GetParameters()->startActive;
+    fireTimer_ = 0.0f;
+}
+
+void GimmickFireCannon::PrepareFiring(bool editorPreview) {
     // 発射更新へ入る最初のフレームで配置姿勢と初弾の待ち時間を記録する。
     if (!initializedForPlay_) {
         basePosition_ = GetTranslate();
@@ -184,48 +222,41 @@ void GimmickFireCannon::Update(float deltaTime) {
         baseScale_ = GetScale();
         active_ = true;
     }
+}
 
-    // 迫撃と固定砲の弾幕は専用周期を使うため、直射の照準処理へは進みません。
-    // 迫撃モードでは着弾予告と放物線計算を専用更新へ渡す。
-    if (GetParameters()->actionMode == 2) {
-        UpdateMortar(deltaTime);
-        BaseGimmick::Update(deltaTime);
-        return;
-    }
-
-    // 大型直進モードでは、砲口を固定して専用の反動と発射周期を更新する。
-    if (GetParameters()->actionMode == 3) {
-        // 発射周期は維持し、その終わりにため、発射直後に反動を重ねます。
-        const float frameDeltaTime = (std::max)(0.0f, deltaTime);
-        recoilTimer_ = (std::max)(0.0f, recoilTimer_ - frameDeltaTime);
-        landingWarning_.Hide();
-        bool fireNow = false;
-        // 有効な砲台だけ、次弾までの残り秒数を減らす。
-        if (active_) {
-            fireTimer_ -= frameDeltaTime;
-            // 次弾の時刻に達したら発射を予定し、発射周期と反動の時計を設定する。
-            if (fireTimer_ <= 0.0f) {
-                fireNow = true;
-                fireTimer_ = GetFireInterval();
-                recoilTimer_ = GetBombardRecoveryTime();
-            }
-        // 無効の間は発射せず、再開時の待ちを通常の発射間隔の35%以下にする。
-        } else {
-            fireTimer_ = (std::min)(fireTimer_, GetFireInterval() * 0.35f);
+void GimmickFireCannon::UpdateBombardFiring(float deltaTime) {
+    // 発射周期は維持し、その終わりにため、発射直後に反動を重ねます。
+    const float frameDeltaTime = (std::max)(0.0f, deltaTime);
+    recoilTimer_ = (std::max)(0.0f, recoilTimer_ - frameDeltaTime);
+    landingWarning_.Hide();
+    bool fireNow = false;
+    // 有効な砲台だけ、次弾までの残り秒数を減らす。
+    if (active_) {
+        fireTimer_ -= frameDeltaTime;
+        // 次弾の時刻に達したら発射を予定し、発射周期と反動の時計を設定する。
+        if (fireTimer_ <= 0.0f) {
+            fireNow = true;
+            fireTimer_ = GetFireInterval();
+            recoilTimer_ = GetBombardRecoveryTime();
         }
-        UpdateBombardPose();
-        // 発射時刻に達した場合は、補正後の砲口から大型弾の生成を試みる。
-        if (fireNow) FireBombard();
-        BaseGimmick::Update(deltaTime);
-        return;
+    // 無効の間は発射せず、再開時の待ちを通常の発射間隔の35%以下にする。
+    } else {
+        fireTimer_ = (std::min)(fireTimer_, GetFireInterval() * 0.35f);
     }
+    UpdateBombardPose();
+    // 発射時刻に達した場合は、補正後の砲口から大型弾の生成を試みる。
+    if (fireNow) {
+        FireBombard();
+    }
+}
 
+void GimmickFireCannon::UpdateDirectFiring(float deltaTime, bool editorPreview) {
     landingWarning_.Hide();
     engine::Vector3 fireDirection = {};
     const bool canFire = active_ && FindFireDirection(fireDirection);
 
     // 実戦中の追尾砲は回転途中の砲身方向を使って発射し、プレビューでは配置の向きを変更しません。
-    if (canFire && GetParameters()->actionMode == 1) {
+    if (canFire && static_cast<FireCannonMode>(GetParameters()->actionMode) == FireCannonMode::kTrackPlayer) {
         // 実戦では目標方向へ旋回し、そのフレームの砲身方向を発射に使う。
         if (!editorPreview) {
             RotateToward(fireDirection, deltaTime);
@@ -246,8 +277,6 @@ void GimmickFireCannon::Update(float deltaTime) {
     } else {
         fireTimer_ = (std::min)(fireTimer_, GetFireInterval() * 0.35f);
     }
-
-    BaseGimmick::Update(deltaTime);
 }
 
 void GimmickFireCannon::OnTrigger() {
@@ -284,7 +313,7 @@ bool GimmickFireCannon::IsPlaying() const {
 
 bool GimmickFireCannon::FindFireDirection(engine::Vector3& outDirection) const {
     // 固定砲は前方へ、追尾砲は射程内のプレイヤー中心へ照準を向けます。
-    if (!GetParameters().has_value() || GetParameters()->actionMode == 0) {
+    if (!GetParameters().has_value() || static_cast<FireCannonMode>(GetParameters()->actionMode) == FireCannonMode::kFixedDirection) {
         outDirection = GetForwardDirection();
         return true;
     }

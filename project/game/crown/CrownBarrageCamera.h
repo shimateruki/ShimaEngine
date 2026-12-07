@@ -14,7 +14,7 @@
 struct CrownBarrageCameraPose {
     engine::Vector3 eye{};
     engine::Vector3 target{};
-    float fov = 0.7f;
+    float fov = 0.7f; // 縦方向の画角（ラジアン）。
 };
 
 // 召喚カット内の秒数。カメラとボスの詠唱描画は同じ時刻に合わせます。
@@ -28,6 +28,7 @@ inline constexpr float GroundSurge = 6.40f;
 inline constexpr float Duration = 7.75f;
 }
 
+// 開始からの秒数を構図へ変換する。bossとstrikeはワールド座標。
 inline CrownBarrageCameraPose EvaluateCrownBarrageCamera(float seconds, const engine::Vector3& boss,
                                                           const engine::Vector3& strike, const CrownFinaleTuning& tuning) {
     // ボスから着弾地点への水平線を基準とし、ほぼ同じ位置ならワールドの+Zを前向きに使います。

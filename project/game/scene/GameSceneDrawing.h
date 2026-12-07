@@ -10,6 +10,7 @@
 #include "engine/graphics/3d/light/SceneLighting.h"
 
 #include <functional>
+#include <optional>
 
 // カメラ近傍は表示を優先し、遠方だけ視錐台で間引きます。
 inline bool IsSceneObjectVisibleByFrustum(engine::Object3D* object, engine::Camera* camera) {
@@ -81,4 +82,33 @@ inline void DrawEnemyTelegraphs(const BaseScene& scene, const engine::SceneLight
             lighting.Draw(*enemy, &BaseEnemy::DrawAttackTelegraph);
         }
     }
+}
+
+// ワールドを投影した結果。深度の範囲や画面外を許すかは呼び出し元が決める。
+struct SceneHudProjection {
+    engine::Vector2 ndc;
+    float depth;
+    float clipW;
+
+    // NDCから、左上を原点とするビューポート内のピクセル位置へ変換する。
+    engine::Vector2 ToPixels(float width, float height) const {
+        return {(ndc.x + 1.0f) * 0.5f * width, (1.0f - ndc.y) * 0.5f * height};
+    }
+};
+
+// 透視除算に使うWが正で十分な大きさの場合だけ、投影位置を返す。
+inline std::optional<SceneHudProjection> ProjectSceneHudPoint(const engine::Camera& camera,
+                                                             const engine::Vector3& point) {
+    const auto viewProjection = engine::Math::Multiply(camera.GetViewMatrix(), camera.GetProjectionMatrix());
+    const auto component = [&](size_t column) {
+        return point.x * viewProjection.m[0][column] + point.y * viewProjection.m[1][column] +
+               point.z * viewProjection.m[2][column] + viewProjection.m[3][column];
+    };
+    const float w = component(3);
+    // カメラの背面や投影面に重なる点は、位置や距離倍率に使わない。
+    if (!(w > 0.001f)) {
+        return std::nullopt;
+    }
+
+    return SceneHudProjection{{component(0) / w, component(1) / w}, component(2) / w, w};
 }

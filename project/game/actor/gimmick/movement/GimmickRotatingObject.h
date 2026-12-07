@@ -11,6 +11,9 @@ class GimmickRotatingObject : public BaseGimmick {
     static constexpr const char* kTypeId = "RotatingFloor";
     static constexpr const char* kModelPath = "Stages/block";
 
+    // 指定されたIDは回転棘が追従する支持床を示す。
+    static bool UsesContactTargetAsReference(const engine::Object3D& object);
+
     virtual ~GimmickRotatingObject() = default;
 
     // 回転軸と速度の旧既定値を用意し、地形として足場判定を有効にする。

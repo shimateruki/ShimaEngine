@@ -142,9 +142,6 @@ class EnemyThunderSlime : public BaseEnemy {
     // 放電・落雷・反動で異なる目標姿勢を作り、通常時は跳ねる変形へ戻す。
     void ApplySlimeAnimation(float deltaTime);
 
-    // 見た目のスケール変化に左右されないワールド半径になるよう局所半径へ換算する。
-    void SyncWorldCollisionRadius(float worldRadius);
-
     // 地上の通常行動では小さい接触半径を使う。
     void SyncGroundCollisionRadius();
 

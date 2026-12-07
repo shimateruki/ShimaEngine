@@ -214,6 +214,9 @@ class BaseEnemy : public Character {
     /// <summary>被弾色や姿勢の経過時間を更新する。</summary>
     void UpdateDamageFeedbackTimers(float deltaTime);
 
+    /// <summary>伸縮前の球半径を、目標の接触半径と本体のローカル倍率から計算して設定する。</summary>
+    void SetWorldCollisionRadiusForLocalScale(float worldRadius);
+
     // 生存していて休眠・運搬・撃破演出中でもない個体で、被弾リアクションの最初の0.18秒だけ真。プリズムの別描画の目にも使う。
     bool IsHurtFaceActive() const;
 

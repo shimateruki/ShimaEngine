@@ -2,6 +2,8 @@
 #include <cstdint>
 #ifdef USE_IMGUI
 #include "game/editor/RegisterGameActorDebug.h"
+#include "game/actor/enemy/spawn/EnemyFactory.h"
+#include "engine/editor/preview/SelectedActorSession.h"
 #include "engine/editor/preview/EffectPreviewStage.h"
 #include "engine/editor/core/EditorManager.h"
 #include "engine/editor/core/DebugEditor.h"
@@ -46,6 +48,17 @@ struct AttackEditorRuntimeProbe {
             // Scene切替直後の選択リセットが終わってから、ユーザーが開くのと同じ順序にします。
             if (++sFrames < 3)
                 return;
+            // 現行のInspectorと同じく、シーン上の敵を選んでからプレビューセッションを開始する。
+            auto* scene = manager->GetCurrentScene();
+            auto fixture = EnemyFactory::GetInstance()->CreateEnemy("FireSlime", scene->GetObject3DCommon());
+            if (!fixture || !preview.session_) {
+                finish("FAIL: FireSlime or selected actor session missing");
+                return;
+            }
+            auto* enemy = fixture.get();
+            scene->AddObjectImmediate(std::move(fixture));
+            editor->SetSelectedObject(enemy);
+            preview.session_->SetTarget(enemy);
             preview.enemyType_ = "FireSlime";
             preview.LoadSelectedProfile();
             for (std::int32_t i = 0; i < static_cast<std::int32_t>(preview.editableProfile_.attacks.size()); ++i)
@@ -53,7 +66,6 @@ struct AttackEditorRuntimeProbe {
                     preview.profileAttackIndex_ = i;
             preview.ApplyRecommendedSettings();
             preview.loop_ = false;
-            EditorManager::GetInstance()->SetSelectedObject(&preview);
             preview.PreviewDraft(false);
             sStart = preview.elapsedTime_;
             sFrames = 0;
@@ -67,6 +79,9 @@ struct AttackEditorRuntimeProbe {
         if (sPhase == 2 || sPhase == 5 || sPhase == 7) {
             log << "PLAY phase=" << sPhase << " elapsed=" << preview.elapsedTime_ << std::endl;
             if (!preview.IsAuthoringViewportActive()) {
+                log << "armed=" << preview.enabled_
+                    << " scenePlaying=" << manager->IsPlaying()
+                    << " status=" << preview.profileStatus_ << std::endl;
                 finish("FAIL: attack editor selection lost");
                 return;
             }
@@ -74,17 +89,14 @@ struct AttackEditorRuntimeProbe {
                 finish("FAIL: authoring playback clock did not advance");
                 return;
             }
-            std::int32_t gridObjects = 0;
-            for (const auto& object : manager->GetCurrentScene()->GetObjects())
-                if (object && object->GetIsVisible() && object->GetName().find("__Editor_EffectPreviewGrid") == 0)
-                    ++gridObjects;
-            log << "GRID visible=" << gridObjects << std::endl;
-            if (!EffectPreviewStage::GetInstance()->IsEnabled() || gridObjects < 20) {
-                finish("FAIL: isolated preview grid missing");
+            // 実シーン上で選択した敵を残し、そこから隔離した再生用の敵を作る。
+            if (!preview.session_->GetTarget() || !preview.previewEnemy_ ||
+                preview.session_->GetTarget() == preview.previewEnemy_) {
+                finish("FAIL: isolated actor missing or replaced selected actor");
                 return;
             }
             if (sPhase == 7) {
-                finish("PASS: editor auto-play, pause, frame-step, resume, placement-to-play and visible grid");
+                finish("PASS: editor auto-play, pause, frame-step, resume, placement-to-play and isolated actor");
                 return;
             }
             if (sPhase == 5) {

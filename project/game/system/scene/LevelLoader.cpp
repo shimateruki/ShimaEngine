@@ -31,13 +31,12 @@
 #include "game/system/scene/GimmickFactory.h"
 #include "BaseGimmick.h"
 #include "game/system/scene/ItemFactory.h"
-#include "MoveStrategy3D.h"
 #include "GhostRecorder.h"
 // マネージャ系
 #include "ModelManager.h"
 #include "CollisionManager.h"
 #include "InputManager.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutFactory.h"
 
 using json = nlohmann::json;
 
@@ -533,14 +532,21 @@ bool LevelLoader::LoadSingleJson(BaseScene* scene, const std::string& filename, 
                     continue;
                 std::string name = objData["name"].get<std::string>();
 
-                auto* targetObject = FindOrCreateLayoutObject(scene, object3dCommon, objects, objData, name);
-                // 既存実体も新規実体も取得できなければ、設定や親子リンクの処理に進みません。
-                if (!targetObject) {
-                    continue;
-                }
+                try {
+                    auto* targetObject = FindOrCreateLayoutObject(scene, object3dCommon, objects, objData, name);
+                    // 既存実体も新規実体も取得できなければ、設定や親子リンクの処理に進まない。
+                    if (!targetObject) {
+                        continue;
+                    }
 
-                ApplyLayoutSettings(targetObject, objData);
-                QueueLayoutParent(targetObject, objData);
+                    ApplyLayoutSettings(targetObject, objData);
+                    QueueLayoutParent(targetObject, objData);
+                } catch (const json::exception& error) {
+                    // 構文は有効でも項目の型や配列長が不正な場合、対象名を記録し次の配置へ進む。
+                    const std::string message = "Invalid layout object '" + name + "' in " + filename +
+                        ": " + error.what() + "\n";
+                    OutputDebugStringA(message.c_str());
+                }
             }
         }
 
@@ -627,7 +633,6 @@ engine::Object3D* LevelLoader::FindOrCreateLayoutObject(
             auto player = std::make_unique<Player>();
             player->Initialize(object3dCommon, engine::InputManager::GetInstance(), scene->GetParticleSystem(),
                                scene->GetSpriteCommon());
-            player->SetMoveStrategy(std::make_unique<MoveStrategy3D>());
 
             // シーンにプレイヤーを登録
             SetScenePlayer(scene, player.get());
@@ -966,9 +971,9 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
     if (objData.contains("meshDrawIndex"))
         targetObject->SetMeshDrawIndex(objData["meshDrawIndex"].get<std::int32_t>());
 
-    if (objData.contains("color")) {
-        targetObject->SetColor(
-            {objData["color"][0], objData["color"][1], objData["color"][2], objData["color"][3]});
+    // 3D色の保存形式はRGBA。欠損や型違いではモデル初期化後の色を使う。
+    if (const auto color = objData.find("color"); color != objData.end() && color->is_array() && color->size() >= 4) {
+        targetObject->SetColor(spriteLayoutScaler::ReadColor(*color, targetObject->GetColor()));
     }
 
     // PBRの設定と画像パスは、各キーがある場合だけ現在値を上書きします。
@@ -1160,9 +1165,11 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
 
             for (const auto& spriteData : layoutData["sprites"]) {
                 // 名前が省略された項目には更新先と生成名を決められないため飛ばします。
-                if (!spriteData.contains("name"))
+                const auto nameEntry = spriteData.find("name");
+                if (nameEntry == spriteData.end() || !nameEntry->is_string()) {
                     continue;
-                std::string name = spriteData["name"];
+                }
+                const auto name = nameEntry->get<std::string>();
 
                 engine::Sprite* targetSprite = nullptr;
 
@@ -1177,11 +1184,9 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
 
                 // 同名の実体が無く SpriteCommon がある場合に、新規スプライトを生成します。
                 if (!targetSprite && spriteCommon) {
-                    std::string textureFile = "";
-                    // 画像の指定があれば読み取り、空パスでは読み込みを行わずハンドル0を使います。
-                    if (spriteData.contains("texture"))
-                        textureFile = spriteData["texture"];
-                    uint32_t handle = textureFile.empty() ? 0 : engine::Sprite::LoadTexture(textureFile);
+                    // シーン配置の空パスはハンドル0とし、オーバーレイのように白画像で補わない。
+                    const std::string textureFile = spriteLayoutScaler::ReadString(spriteData, "texture", "");
+                    const uint32_t handle = textureFile.empty() ? 0 : engine::Sprite::LoadTexture(textureFile);
 
                     auto newSprite = std::make_unique<engine::Sprite>();
                     newSprite->Initialize(spriteCommon, handle);
@@ -1193,41 +1198,10 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
 
                 // 生成または取得できたスプライトだけに保存された配置値を反映します。
                 if (targetSprite) {
-                    // 位置とサイズは、各項目があれば保存時の基準解像度から現在の Game View に合わせます。
-                    if (spriteData.contains("position")) {
-                        targetSprite->SetPosition(spriteLayoutScaler::ScalePosition(
-                            spriteLayoutScaler::ReadVector2(spriteData["position"], targetSprite->GetPosition()),
-                            layoutScale));
-                    }
-
-                    if (spriteData.contains("size")) {
-                        targetSprite->SetSize(spriteLayoutScaler::ScaleSize(
-                            spriteLayoutScaler::ReadVector2(spriteData["size"], targetSprite->GetSize()), layoutScale));
-                    }
-
-                    // アンカーが指定されていれば、保存された基準点を適用します。
-                    if (spriteData.contains("anchor"))
-                        targetSprite->SetAnchorPoint({spriteData["anchor"][0], spriteData["anchor"][1]});
-                    // 旧レイアウトのRGBだけの指定では、元の透明度を引き継ぎます。
-                    if (spriteData.contains("color")) {
-                        engine::Vector4 currentColor = targetSprite->GetColor();
-                        float alpha = currentColor.w;
-
-                        // RGBAの4成分があるなら保存された透明度も使います。
-                        if (spriteData["color"].is_array() && spriteData["color"].size() >= 4) {
-                            alpha = spriteData["color"][3];
-                        }
-
-                        targetSprite->SetColor({spriteData["color"][0], // R
-                                                spriteData["color"][1], // G
-                                                spriteData["color"][2], // B
-                                                alpha});
-                    }
-
-                    // 発光値が保存されていれば上書きします。
-                    if (spriteData.contains("emissive")) {
-                        targetSprite->SetEmissive(spriteData["emissive"].get<float>());
-                    }
+                    spriteLayoutFactory::ApplyAuthoredGeometry(*targetSprite, spriteData, layoutScale);
+                    // ハンドルを差し替えずに配置だけを復元する。発光が未指定なら現在値を使う。
+                    targetSprite->SetEmissive(
+                        spriteLayoutScaler::ReadFloat(spriteData, "emissive", targetSprite->GetEmissive()));
 
                     // 親が後続の項目にあっても解決できるよう名前を保留し、親指定がないものは以前のリンクを解除します。
                     if (spriteData.contains("parentName") && spriteData["parentName"].is_string()) {

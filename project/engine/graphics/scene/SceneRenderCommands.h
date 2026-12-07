@@ -1,5 +1,7 @@
 #pragma once
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace engine { class DirectXCommon; }
 namespace engine { class Camera; }
@@ -7,6 +9,8 @@ class GpuParticleManager;
 
 namespace engine {
 class SpriteCommon;
+class Object3D;
+class SceneLighting;
 
 // 担当：シーン描画で必要なGPU操作を、初期化済みDirectX基盤へ委譲する。
 // 関連：RenderCommonResourcesが所有し、BaseSceneが描画対象と実行順を決める。
@@ -24,6 +28,11 @@ public:
     bool IsCameraPreviewRendering() const;
     /// <summary>現在までに描いた画面色をコピーする。コピー要否と回数は呼び出し側が決める。</summary>
     void CopySceneColor();
+    /// <summary>シーンのクリア色をRGBA成分で指定する。</summary>
+    void SetSceneClearColor(float r, float g, float b, float a);
+    /// <summary>背景が必要な付属エフェクトを描く。前段で背景を退避した場合は再利用する。</summary>
+    void DrawAttachedEffects(const std::vector<std::unique_ptr<Object3D>>& objects,
+                             const SceneLighting& lighting, bool sceneColorCopied);
     /// <summary>深度を画像参照できる読み取り状態へ切り替える。EndDepthReadと必ず対で呼ぶ。</summary>
     void BeginDepthRead();
     /// <summary>深度の読み取り区間を終え、通常の深度書き込み状態へ戻す。</summary>

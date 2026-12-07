@@ -1019,19 +1019,12 @@ void EnemyThunderSlime::ApplySlimeAnimation(float deltaTime) {
                  currentRotation.z + (targetRotation.z - currentRotation.z) * lerpRate});
 }
 
-void EnemyThunderSlime::SyncWorldCollisionRadius(float worldRadius) {
-    // 見た目のスケール変化に左右されないワールド半径になるよう局所半径へ換算する。
-    const engine::Vector3 scale = GetScale();
-    const float maxScale = (std::max)({0.001f, std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
-    SetCollisionRadius(worldRadius / maxScale);
-}
-
 void EnemyThunderSlime::SyncGroundCollisionRadius() {
     // 地上の通常行動では小さい接触半径を使う。
-    SyncWorldCollisionRadius(kGroundCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kGroundCollisionWorldRadius);
 }
 
 void EnemyThunderSlime::SyncThrownCollisionRadius() {
     // 投擲時は回転しても当たりやすい半径に切り替える。
-    SyncWorldCollisionRadius(kThrownCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kThrownCollisionWorldRadius);
 }

@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "game/scene/editor/SceneAssetEditorScene.h"
 #include "engine/graphics/3d/light/SceneLighting.h"
+#include "engine/graphics/scene/SceneRenderCommands.h"
 #include "game/scene/GameSceneDrawing.h"
 #include "ScenePreloader.h"
 
@@ -9,7 +10,6 @@
 #include "engine/editor/graphics/camera/CameraEditor.h"
 #include "CameraManager.h"
 #include "CollisionManager.h"
-#include "DirectXCommon.h"
 #include "game/system/rules/EventManager.h"
 #include "GpuParticleManager.h"
 #include "InputManager.h"
@@ -59,7 +59,6 @@ SceneLoadManifest SceneAssetEditorScene::BuildAsyncLoadManifest() const {
 
 void SceneAssetEditorScene::Initialize() {
     // シーン資産を単独で編集できるよう、ゲーム本編と同じ表示基盤をこの場で初期化します。
-    dxCommon_ = engine::DirectXCommon::GetInstance();
     inputManager_ = engine::InputManager::GetInstance();
 
     // カメラと粒子の共通管理へシーンの入力・描画基盤を接続します。
@@ -180,29 +179,9 @@ void SceneAssetEditorScene::Draw() {
     bool grabUpdated = DrawSpecialMaterialObjects(objects, BulletManager::GetInstance(), player_, false);
     grabUpdated = DrawGpuParticles(camera, gpuParticleTextureHandle_, grabUpdated);
 
-    bool hasAttachedEffects = false;
-
-    for (const auto& object : objects) {
-        // 付属エフェクトのいずれかが指定されたオブジェクトを一つでも見つけたら走査を終える。
-        if (object && (!object->GetMeshEffect1Name().empty() || !object->GetMeshEffect2Name().empty())) {
-            hasAttachedEffects = true;
-            break;
-        }
-    }
-
-    // カメラのプレビュー外で、付属エフェクトが必要なフレームだけ画面コピーを補います。
-    if (!dxCommon_->IsCameraPreviewRendering() && hasAttachedEffects) {
-        // 前の描画パスで背景コピーを済ませていない場合だけ、ここで取得する。
-        if (!grabUpdated) {
-            dxCommon_->UpdateGrabTexture();
-        }
-
-        for (const auto& object : objects) {
-            // 存在して表示中のオブジェクトだけ、その付属エフェクトに描画を依頼する。
-            if (object && object->GetIsVisible()) {
-                lighting.Draw(*object, &engine::Object3D::DrawAttachedEffects);
-            }
-        }
+    // 前段で用意した背景コピーを付属エフェクトと共有する。
+    if (auto* commands = GetRenderCommands()) {
+        commands->DrawAttachedEffects(objects, lighting, grabUpdated);
     }
 }
 

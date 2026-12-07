@@ -3,6 +3,9 @@
 #include "SpriteCommon.h"
 #include "Camera.h"
 #include "GpuParticleManager.h"
+#include "engine/graphics/3d/object/Object3D.h"
+#include "engine/graphics/3d/light/SceneLighting.h"
+#include <algorithm>
 
 namespace engine {
 // DirectXCommonを借用する。描画コマンドは各呼び出し時に取得したコマンドリストへ記録する。
@@ -21,6 +24,35 @@ bool SceneRenderCommands::IsCameraPreviewRendering() const {
 // 屈折などの後段で読めるよう、描画途中のシーン色を退避用テクスチャへコピーします。
 void SceneRenderCommands::CopySceneColor() {
     dxCommon_.UpdateGrabTexture();
+}
+
+void SceneRenderCommands::SetSceneClearColor(float r, float g, float b, float a) {
+    dxCommon_.SetRenderClearColor(r, g, b, a);
+}
+
+void SceneRenderCommands::DrawAttachedEffects(const std::vector<std::unique_ptr<Object3D>>& objects,
+                                              const SceneLighting& lighting, bool sceneColorCopied) {
+    // プレビューでは本編の背景テクスチャを操作できない。
+    if (IsCameraPreviewRendering()) {
+        return;
+    }
+    const bool needsAttachedEffects = std::any_of(objects.begin(), objects.end(), [](const auto& object) {
+        return object && (!object->GetMeshEffect1Name().empty() || !object->GetMeshEffect2Name().empty());
+    });
+    // 付属エフェクトを使うオブジェクトがなければ、背景を退避する必要もない。
+    if (!needsAttachedEffects) {
+        return;
+    }
+    // 深度参照パスなどで取得済みの場合は、同じフレームの背景を再利用する。
+    if (!sceneColorCopied) {
+        CopySceneColor();
+    }
+    for (const auto& object : objects) {
+        // 親オブジェクトの表示状態に合わせ、付属物も非表示にする。
+        if (object && object->GetIsVisible()) {
+            lighting.Draw(*object, &Object3D::DrawAttachedEffects);
+        }
+    }
 }
 
 // 深度テストとシェーダーからの深度参照を両立する読み取り専用状態へ切り替えます。

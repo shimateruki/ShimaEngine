@@ -945,90 +945,90 @@ void TitleScene::UpdateMainMenu() {
     }
 }
 
+// 保存枠の状態ごとに、入力を受ける先と遷移を分ける。
 void TitleScene::UpdateSaveSelect(float deltaTime) {
-    // 削除確認と起動演出中は通常の枠移動を受け付けない。
-    engine::InputManager* input = engine::InputManager::GetInstance();
+    switch (saveSelectMode_) {
+    case SaveSelectMode::kBrowse: {
+        // 一覧では枠の移動・削除確認・起動を受け付ける。
+        const auto input = menuControls::Read(menuControls::Screen::kSaveSelect, *engine::InputManager::GetInstance());
+        UpdateSaveSlotBrowse(input);
+        break;
+    }
+    case SaveSelectMode::kDeleteConfirm: {
+        // 確認では一覧のフォーカスを動かさない。
+        const auto input = menuControls::Read(menuControls::Screen::kSaveSelect, *engine::InputManager::GetInstance());
+        UpdateDeleteSaveConfirmation(input);
+        break;
+    }
+    case SaveSelectMode::kLaunching:
+        // 起動演出の間は操作を読む必要がなく、時計だけ進める。
+        UpdateSaveSlotLaunch(deltaTime);
+        break;
+    }
+}
 
-    if (saveSelectMode_ == SaveSelectMode::kLaunching) {
-        // 決定後の演出中は選択を固定し、既存のシーン遷移を一度だけ要求する。
-        saveLaunchTime_ += std::max(deltaTime, 0.0f);
+void TitleScene::UpdateSaveSlotLaunch(float deltaTime) {
+    // 決定後の演出中は選択を固定し、既存のシーン遷移を一度だけ要求する。
+    saveLaunchTime_ += std::max(deltaTime, 0.0f);
 
-        if (saveLaunchTime_ >= presentation_->save.launchSeconds && !saveLaunchTransitionRequested_) {
-            saveLaunchTransitionRequested_ = true;
-            StartSelectedSaveSlot();
-        }
+    // 演出が最後まで進んだら一度だけ遷移を要求する。
+    if (saveLaunchTime_ >= presentation_->save.launchSeconds && !saveLaunchTransitionRequested_) {
+        saveLaunchTransitionRequested_ = true;
+        StartSelectedSaveSlot();
+    }
 
+}
+
+void TitleScene::UpdateDeleteSaveConfirmation(const engine::MenuInputFrame& menu) {
+    // 左右入力は確認の肯定・戻るだけを切り替える。
+    if (menu.left || menu.right) {
+        deleteConfirmIndex_ = 1 - deleteConfirmIndex_;
+    }
+
+    // 取消入力は削除せず一覧へ戻し、次に確認を開くときの初期位置を「戻る」にする。
+    if (menu.cancel) {
+        saveSelectMode_ = SaveSelectMode::kBrowse;
+        deleteConfirmIndex_ = 1;
+        DebugConsole::GetInstance()->AddLog("[Title] Cancel save delete.");
         return;
     }
 
-    const auto menu = menuControls::Read(menuControls::Screen::kSaveSelect, *input);
-    const bool moveUp = menu.up, moveDown = menu.down;
-    const bool moveLeft = menu.left, moveRight = menu.right;
-
-    // 削除確認の入力は確認画面だけで使い、選択中のセーブ枠は動かさない。
-    if (saveSelectMode_ == SaveSelectMode::kDeleteConfirm) {
-        // 左右入力は確認の肯定・戻るだけを切り替える。
-        if (moveLeft || moveRight) {
-            deleteConfirmIndex_ = 1 - deleteConfirmIndex_;
+    // 決定時は肯定が選ばれている場合だけ削除し、どちらの選択でも確認を閉じる。
+    if (menu.confirm) {
+        // 「はい」のときだけ削除する。「戻る」は状態を閉じるだけ。
+        if (deleteConfirmIndex_ == 0) {
+            DeleteSelectedSaveSlot();
         }
 
-        // 取消入力は削除せず一覧へ戻し、次に確認を開くときの初期位置を「戻る」にする。
-        if (menu.cancel) {
-            saveSelectMode_ = SaveSelectMode::kBrowse;
-            deleteConfirmIndex_ = 1;
-            DebugConsole::GetInstance()->AddLog("[Title] Cancel save delete.");
-            return;
-        }
-
-        // 決定時は肯定が選ばれている場合だけ削除し、どちらの選択でも確認を閉じる。
-        if (menu.confirm) {
-            if (deleteConfirmIndex_ == 0) {
-                DeleteSelectedSaveSlot();
-            }
-
-            saveSelectMode_ = SaveSelectMode::kBrowse;
-            deleteConfirmIndex_ = 1;
-            return;
-        }
-
-        return;
+        saveSelectMode_ = SaveSelectMode::kBrowse;
+        deleteConfirmIndex_ = 1;
     }
+}
 
-    // 縦の移動は端まで行ったら反対端へ戻し、全枠を循環して選べるようにする。
-    if (moveUp) {
-        saveSelectFocusIndex_--;
-
+void TitleScene::MoveSaveSlotFocus(bool backward, bool forward) {
+    // 左右や上下を同時に押した場合も、後退・前進それぞれの循環を順に適用する。
+    if (backward) {
+        --saveSelectFocusIndex_;
+        // 先頭より前に進んだら末尾へ戻す。
         if (saveSelectFocusIndex_ < 0) {
             saveSelectFocusIndex_ = GameDataManager::kSaveSlotCount - 1;
         }
     }
-
-    if (moveDown) {
-        saveSelectFocusIndex_++;
-
+    // 前進入力があるときだけ、次の枠を選ぶ。
+    if (forward) {
+        ++saveSelectFocusIndex_;
+        // 末尾より後に進んだら先頭へ戻す。
         if (saveSelectFocusIndex_ >= GameDataManager::kSaveSlotCount) {
             saveSelectFocusIndex_ = 0;
         }
     }
+}
 
-    // セーブ枠にフォーカスがあるときだけ、横移動と現在選択している枠を同期する。
+void TitleScene::UpdateSaveSlotBrowse(const engine::MenuInputFrame& menu) {
+    // 縦入力の後で横入力を処理する。縦で枠へ戻った場合も同フレームの横入力を受け付ける。
+    MoveSaveSlotFocus(menu.up, menu.down);
     if (saveSelectFocusIndex_ < GameDataManager::kSaveSlotCount) {
-        if (moveLeft) {
-            saveSelectFocusIndex_--;
-
-            if (saveSelectFocusIndex_ < 0) {
-                saveSelectFocusIndex_ = GameDataManager::kSaveSlotCount - 1;
-            }
-        }
-
-        if (moveRight) {
-            saveSelectFocusIndex_++;
-
-            if (saveSelectFocusIndex_ >= GameDataManager::kSaveSlotCount) {
-                saveSelectFocusIndex_ = 0;
-            }
-        }
-
+        MoveSaveSlotFocus(menu.left, menu.right);
         currentSaveSlotIndex_ = std::clamp(saveSelectFocusIndex_, 0, GameDataManager::kSaveSlotCount - 1);
     }
 

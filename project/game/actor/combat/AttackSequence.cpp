@@ -26,6 +26,7 @@ bool AttackSequence::Start(const EnemyAttackDefinition& definition, const Attack
         if (track.enabled && track.type == "body_animation" &&
             !prepared[i].bodyClip.Load(BodyAnimationClip::ResolveAssetPath(track.preset))) {
             label_ = "本体アニメーションを読み込めません: " + track.preset;
+            labelDirty_ = false;
             return false; // 一部分だけを実行せず、開始前に失敗させます。
         }
     }
@@ -64,7 +65,17 @@ void AttackSequence::Update(float deltaTime, const AttackSequenceContext& contex
     // 最後の判定を処理した後、継続中の姿勢やエフェクトを次の攻撃へ持ち越さないようにする。
     if (!IsRunning())
         ReleaseTrackEffects();
-    // Editorのプレビューでも実行・省略・接触の内訳を同じ時計から読めるよう集計する。
+    // 本編の攻撃更新では文字列を組み立てず、表示側が読むまで遅らせる。
+    labelDirty_ = true;
+}
+
+const char* AttackSequence::GetStateLabel() const {
+    // 待機・失敗・中断時の固定表示と、同じ状態を再読した場合は保持した文字列を返す。
+    if (!labelDirty_) {
+        return label_.c_str();
+    }
+
+    // プレビューでも実行・省略・接触の内訳を再生中と同じ時計から集計する。
     label_ = definition_.displayName + (IsRunning() ? " / 実行中" : " / 終了") +
         " / 発火 " + std::to_string(clock_.GetExecutedCount()) + " / 条件不成立 " + std::to_string(clock_.GetSkippedCount());
     size_t allowed = 0, skipped = 0, contacts = 0;
@@ -83,6 +94,8 @@ void AttackSequence::Update(float deltaTime, const AttackSequenceContext& contex
 
     label_ += " / 部品実行 " + std::to_string(allowed) + " / 部品省略 " + std::to_string(skipped) +
         " / 接触 " + std::to_string(contacts);
+    labelDirty_ = false;
+    return label_.c_str();
 }
 
 // 発火時の接地・標的の水平距離を判定する。定義外の条件は成立扱いにしない。
@@ -128,6 +141,7 @@ void AttackSequence::Cancel() {
     clock_.Reset();
     trackStates_.clear();
     label_ = "中断";
+    labelDirty_ = false;
 }
 
 // previous から時計の現在時刻までを秒で評価し、姿勢・追従・命中通知を更新する。

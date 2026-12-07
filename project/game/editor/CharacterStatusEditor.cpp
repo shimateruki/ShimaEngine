@@ -358,7 +358,8 @@ std::vector<EnemyStatusRow> BuildEnemyRows(const GameplayStatusManager& manager,
 // 同値の場合も順序を安定させ、ソートで選択中の敵が別の行へ切り替わらないようにする。
 void SortEnemyRows(std::vector<EnemyStatusRow>& rows, EnemySortColumn column, bool ascending) {
     std::sort(rows.begin(), rows.end(), [column, ascending](const auto& a, const auto& b) {
-        int order = 0;
+        // 登録リストで明示された並びを優先し、同じ順番では既定の並べ方へ委ねる。
+        std::int32_t order = 0;
         switch (column) {
         case EnemySortColumn::kName:
             order = a.label.compare(b.label);

@@ -1,9 +1,9 @@
 #define NOMINMAX
 #include "game/system/navigation/DestinationGuide.h"
+#include "engine/utility/AtomicFile.h"
 #include "Object3D.h"
 #include "engine/utility/math/AnimationInterpolation.h"
 #include "json.hpp"
-#include <Windows.h>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -152,8 +152,6 @@ bool DestinationGuide::SaveSettings(const std::string& path) const {
         // 親フォルダーが指定されたパスでは、一時ファイルを書き出す前にそのフォルダーを作る。
         if (!destination.parent_path().empty())
             std::filesystem::create_directories(destination.parent_path());
-        auto temporary = destination;
-        temporary += L".tmp";
         nlohmann::json data = {{"schemaVersion", 1}, {"enabled", settings_.enabled}};
         data["distance"] = settings_.distance;
         data["height"] = settings_.height;
@@ -164,16 +162,7 @@ bool DestinationGuide::SaveSettings(const std::string& path) const {
         data["bobSpeed"] = settings_.bobSpeed;
         data["arrivalDistance"] = settings_.arrivalDistance;
         data["arrivalHeight"] = settings_.arrivalHeight;
-        {
-            std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
-            stream << data.dump(2) << '\n';
-            stream.flush();
-            // 一時ファイルへの出力を確定できなければ、既存の設定ファイルを置き換えない。
-            if (!stream)
-                return false;
-        }
-        // 保存途中のファイルを設定として読ませない。
-        return MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+        return atomicFile::Write(destination, data.dump(2) + '\n');
     // パスや書き込みの処理で例外が出た場合は、呼び出し側に失敗を伝える。
     } catch (...) {
         return false;

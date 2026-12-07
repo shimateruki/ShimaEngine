@@ -12,6 +12,9 @@ class PlayerWhipDeformer;
 
 // 形態に依存しない鞭の調整値。発射時に複製し、途中のEditor変更では軌道を変えません。
 struct PlayerWhipSettings {
+    // 次の一振りで使う各種秒数・角度・係数を、項目ごとに許容範囲へ収める。
+    void Sanitize();
+
     float maxDistance = 8.0f;
     float shootSpeed = 450.0f;
     float returnSpeed = 650.0f;

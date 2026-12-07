@@ -312,13 +312,7 @@ void VideoSpritePlayer::Update(double deltaSeconds) {
 }
 
 bool VideoSpritePlayer::ApplyFrameTo(engine::Sprite& sprite) {
-    auto* commands = engine::DirectXCommon::GetInstance()->GetCommandList();
-    // 描画基盤が未準備なら転送できないため、元の画像のまま戻る。
-    if (!commands) {
-        return false;
-    }
-
-    const auto frame = PrepareTextureForDraw(*commands);
+    const auto frame = PrepareTextureForDraw();
     // 先頭フレームの読込中や再生エラー時は、Spriteの画像を差し替えない。
     if (!frame) {
         return false;
@@ -335,6 +329,15 @@ void VideoSpritePlayer::DrawFrame(engine::Sprite& sprite) {
     }
     sprite.Update();
     sprite.Draw();
+}
+
+std::optional<uint32_t> VideoSpritePlayer::PrepareTextureForDraw() {
+    auto* commands = engine::DirectXCommon::GetInstance()->GetCommandList();
+    // 描画基盤がまだ記録できない場合は、呼び出し元が静止画を使用できるようにする。
+    if (!commands) {
+        return std::nullopt;
+    }
+    return PrepareTextureForDraw(*commands);
 }
 
 // 動画用の共有テクスチャに選択フレームを転送し、表示可能ならSRV番号を返します。

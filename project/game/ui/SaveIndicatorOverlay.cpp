@@ -5,7 +5,7 @@
 
 #include "Sprite.h"
 #include "SpriteCommon.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 #include "SpriteLayoutFactory.h"
 #include "TextureManager.h"
 #include "json.hpp"

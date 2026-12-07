@@ -154,7 +154,7 @@ void GamePlayScene::Draw() {
     }
 
     const bool sceneColorCopied = DrawDepthReadingEffects(*commands, objects, *camera, isFirstPerson);
-    DrawAttachedMeshEffects(*commands, objects, sceneColorCopied, lighting);
+    commands->DrawAttachedEffects(objects, lighting, sceneColorCopied);
 }
 
 bool GamePlayScene::DrawDepthReadingEffects(
@@ -227,36 +227,6 @@ bool GamePlayScene::DrawDepthReadingEffects(
     }
 
     return sceneColorCopied;
-}
-
-void GamePlayScene::DrawAttachedMeshEffects(
-    engine::SceneRenderCommands& commands, const std::vector<std::unique_ptr<engine::Object3D>>& objects, bool sceneColorCopied,
-    const engine::SceneLighting& lighting) {
-    bool hasMeshEffects = false;
-
-    for (auto& obj : objects) {
-        // 付属エフェクト欄のいずれかが設定された物を見つけたら、付属描画が必要と判断する。
-        if (!obj->GetMeshEffect1Name().empty() || !obj->GetMeshEffect2Name().empty()) {
-            hasMeshEffects = true;
-            break;
-        }
-    }
-
-    // 付属表示が必要なフレームだけ、背景を準備して各Objectを描く。
-    if (hasMeshEffects) {
-        // 深度を読む描画で背景をコピーしていない場合だけ、付属エフェクトの直前にコピーする。
-        if (!sceneColorCopied) {
-            commands.CopySceneColor();
-        }
-
-        // 各オブジェクトのアタッチ済みエフェクトを描画
-        for (auto& obj : objects) {
-            // 非表示のObjectは、取り付けたエフェクトも描かない。
-            if (!obj->GetIsVisible())
-                continue;
-            lighting.Draw(*obj, &engine::Object3D::DrawAttachedEffects);
-        }
-    }
 }
 
 // ====================================================================

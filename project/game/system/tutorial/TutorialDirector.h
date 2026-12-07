@@ -167,6 +167,12 @@ class TutorialDirector {
         bool requestedVisible = false;
     };
 
+    // Replayの進行、描画、運搬、カメラはこの順に復元する。表示は手順の切替を先に反映する。
+    bool RestoreStepProgress(const nlohmann::json& state);
+    void RestoreStepPresentation(const nlohmann::json& state, const Step* step, bool restoredRemovedLookStep);
+    void RestoreStepControl(const nlohmann::json& state, const Step* step);
+    void RestoreStepCinematic(const nlohmann::json& state, const Step* step);
+
     // 開始前と完了後は nullptr。課題の進行設定は kSteps から借用する。
     const Step* CurrentStep() const;
 

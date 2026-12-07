@@ -104,7 +104,7 @@ void GameSelectScene::Initialize() {
 
 void GameSelectScene::BeginLoadingInitialize() {
     // 進捗表示用の作業数を、InitializeLoadingStep の段階数に合わせる。
-    loadingInitializePhase_ = 0;
+    loadingInitializePhase_ = LoadingPhase::kProgressAndInput;
     loadingInitializeCompletedUnits_ = 0;
     loadingInitializeTotalUnits_ = 9;
 }
@@ -115,7 +115,7 @@ bool GameSelectScene::InitializeLoadingStep() {
 
     switch (loadingInitializePhase_) {
     // 最初の段階で進行データと入力を準備し、前回の演出の状態をリセットします。
-    case 0:
+    case LoadingPhase::kProgressAndInput:
         inputManager_ = engine::InputManager::GetInstance();
         LOG("Game Select Initialized!");
         StageManager::GetInstance()->Initialize();
@@ -159,11 +159,11 @@ bool GameSelectScene::InitializeLoadingStep() {
         gateReturnStageIndex_ = -1;
         gateReturnTargetGate_ = nullptr;
         pendingStageClearRewardPresentation_ = {};
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kSceneSystems;
         completeUnit();
         return false;
 
-    case 1:
+    case LoadingPhase::kSceneSystems:
         // 配置を読む前に、カメラ入力とパーティクル、ステージ選択のルールを準備する。
         CameraManager::GetInstance()->Initialize();
         CameraManager::GetInstance()->SetInputManager(inputManager_);
@@ -173,11 +173,11 @@ bool GameSelectScene::InitializeLoadingStep() {
         gameRule_ = std::make_unique<GameRule>();
         gameRule_->Initialize(this);
         LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kCombatSystems;
         completeUnit();
         return false;
 
-    case 2: {
+    case LoadingPhase::kCombatSystems: {
         // 配置とゲート判定に使う管理クラスを作り、ロックオンと案内の描画部品も確保する。
         objectManager_ = std::make_unique<ObjectManager>();
         lockOnSystem_ = std::make_unique<LockOnSystem>();
@@ -188,34 +188,34 @@ bool GameSelectScene::InitializeLoadingStep() {
         lockOnSprite_->SetAnchorPoint({0.5f, 0.5f});
         lockOnSprite_->SetSize({64.0f, 64.0f});
         BulletManager::GetInstance()->Initialize(GetObject3DCommon(), engine::CollisionManager::GetInstance());
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kGpuParticles;
         completeUnit();
         return false;
     }
 
-    case 3:
+    case LoadingPhase::kGpuParticles:
         // GPU 側を初期化してから、鍵とゲートで使用するプリセットを先読みする。
         PrepareGpuParticles();
         GpuParticleManager::GetInstance()->PreloadPresetSystems(
             {kCrownUnlockParticlePreset, kCrownUnlockAfterglowParticlePreset, kGateUnlockCoreParticlePreset,
              kGateUnlockSparkParticlePreset});
         gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kSkybox;
         completeUnit();
         return false;
 
-    case 4:
+    case LoadingPhase::kSkybox:
         // このシーンの空の設定を優先し、個別指定がなければ既定の DDS を使う。
         skyboxTextureHandle_ =
             engine::TextureManager::GetInstance()->Load(ResolveSceneSkyboxPath("Resources/output_skybox.dds"));
         skybox_ = std::make_unique<Skybox>();
         skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kWorldLayout;
         completeUnit();
         return false;
 
     // 先に3D配置を読み込み、旧シーンで保存されていたエフェクトや静的プレイヤー設定を清掃します。
-    case 5:
+    case LoadingPhase::kWorldLayout:
         levelLoader_ = std::make_unique<LevelLoader>();
         levelLoader_->LoadObjectLayout(this, "Resources/json/3Dobject/stageSelect.json");
 
@@ -230,11 +230,11 @@ bool GameSelectScene::InitializeLoadingStep() {
             player_->SetStatic(false);
         }
 
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kHudAndMenus;
         completeUnit();
         return false;
 
-    case 6:
+    case LoadingPhase::kHudAndMenus:
         // HUD の元になる Sprite 配置を読み込み、実行時に使用する部品を紐づける。
         levelLoader_->LoadSpriteLayout(this, "Resources/json/sprite/stageSelect_sprite.json");
         // 旧レイアウトに保存された固定案内の部品も実行時の一覧から除く。
@@ -250,20 +250,20 @@ bool GameSelectScene::InitializeLoadingStep() {
                                       PauseMenuOverlay::Mode::kStageSelect);
         settingsOverlay_ = std::make_unique<SettingsMenuOverlay>();
         settingsOverlay_->Initialize(GetSpriteCommon());
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kCamera;
         completeUnit();
         return false;
 
-    case 7:
+    case LoadingPhase::kCamera:
         // カメラ編集データを初期化し、配置に対応する保存済みカメラを適用する。
         CameraEditor::GetInstance()->Initialize();
         CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("game_camera.json"));
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kPendingPresentations;
         completeUnit();
         return false;
 
     // 最後に保存データから出迎えと報酬の要求を取り出し、必要なゲート表示を設定します。
-    case 8: {
+    case LoadingPhase::kPendingPresentations: {
         auto* gameData = GameDataManager::GetInstance();
         gameData->MarkStageUnlockSeen(0);
         // クリア報酬を受け取り、帰還演出がなければ続けて報酬演出を始める。
@@ -287,15 +287,16 @@ bool GameSelectScene::InitializeLoadingStep() {
 
         ApplyStageGateStates();
         UpdateStageSelectDecorations(0.0f);
-        ++loadingInitializePhase_;
+        loadingInitializePhase_ = LoadingPhase::kComplete;
         completeUnit();
         return true;
     }
 
     // 全段階を終えた後に呼ばれた場合は、追加ロードをせず完了を返します。
-    default:
+    case LoadingPhase::kComplete:
         return true;
     }
+    return true;
 }
 
 float GameSelectScene::GetLoadingInitializeProgress() const {
@@ -386,7 +387,6 @@ void GameSelectScene::Update(float deltaTime) {
         PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
     }
 
-    static engine::Math sMath;
     LightEditor::GetInstance()->Update();
 
     // 通常カメラを更新する前に、現在のロックオン対象を評価します。
@@ -403,28 +403,15 @@ void GameSelectScene::Update(float deltaTime) {
     // 対象が取得でき、ロックオンが有効な場合に画面上の照準位置を求めます。
     if (target && lockOnSystem_->IsLockingOn()) {
         isDrawLockOn_ = true;
-        engine::Aabb aabb = target->GetAabb();
-        engine::Vector3 targetCenter = (aabb.min + aabb.max) * 0.5f;
-        engine::Matrix4x4 viewProj = sMath.Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
-        float w = targetCenter.x * viewProj.m[0][3] + targetCenter.y * viewProj.m[1][3] +
-                  targetCenter.z * viewProj.m[2][3] + viewProj.m[3][3];
+        const engine::Aabb aabb = target->GetAabb();
+        const engine::Vector3 targetCenter = (aabb.min + aabb.max) * 0.5f;
+        const auto projection = ProjectSceneHudPoint(*camera, targetCenter);
 
-        // カメラの手前にある対象だけ透視除算し、背面や除算できない位置ではアイコンを隠す。
-        if (w > 0.001f) {
-            engine::Vector3 ndc;
-            ndc.x = (targetCenter.x * viewProj.m[0][0] + targetCenter.y * viewProj.m[1][0] +
-                     targetCenter.z * viewProj.m[2][0] + viewProj.m[3][0]) /
-                    w;
-            ndc.y = (targetCenter.x * viewProj.m[0][1] + targetCenter.y * viewProj.m[1][1] +
-                     targetCenter.z * viewProj.m[2][1] + viewProj.m[3][1]) /
-                    w;
-
-            float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
-            float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
-            float screenX = (ndc.x + 1.0f) * 0.5f * screenWidth;
-            float screenY = (1.0f - ndc.y) * 0.5f * screenHeight;
-
-            lockOnSprite_->SetPosition({screenX, screenY});
+        // ステージ選択ではカメラ前方の点を使い、画面端の切り取りは描画に任せる。
+        if (projection) {
+            const float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
+            const float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
+            lockOnSprite_->SetPosition(projection->ToPixels(screenWidth, screenHeight));
 
             // 対象の大きさと奥行きからアイコンを拡縮し、近すぎても遠すぎても視認できる範囲に収める。
             float objSizeX = aabb.max.x - aabb.min.x;
@@ -433,7 +420,7 @@ void GameSelectScene::Update(float deltaTime) {
             float maxObjSize = std::max({objSizeX, objSizeY, objSizeZ});
 
             float baseSize = maxObjSize * 25.0f;
-            float distanceScale = 20.0f / w;
+            float distanceScale = 20.0f / projection->clipW;
             float finalSize = std::max(32.0f, std::min(baseSize * distanceScale, 256.0f));
 
             lockOnSprite_->SetSize({finalSize, finalSize});

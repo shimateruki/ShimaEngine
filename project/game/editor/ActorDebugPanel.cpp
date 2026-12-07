@@ -136,8 +136,10 @@ StopPreview();
 
 // 基本値の保存と監視を行い、隔離プレビューの再構築条件を確認する。時間は秒。
 void ActorDebugPanel::Update(float deltaTime) {
-// 基本値エディターが保存処理を登録していれば、毎フレーム保留分の処理を委ねる。
-if (const auto& save = EnemyAttackPreviewRegistry::GetStatusEditor().savePending) save();
+    // 基本値エディターが保存処理を登録していれば、隔離プレビューが停止中でも保留分を処理する。
+    if (const auto& save = EnemyAttackPreviewRegistry::GetStatusEditor().savePending) {
+        save();
+    }
 #ifdef USE_IMGUI
     // 入力を終えた時点で基本値を反映し、配置の操作権を失った場合はプレビューも停止します。
     if (statusRefreshPending_ && !ImGui::IsAnyItemActive()) RefreshStatusPreview();
@@ -151,7 +153,8 @@ if (const auto& save = EnemyAttackPreviewRegistry::GetStatusEditor().savePending
 
     // シーンが切り替わったフレームは、以前のシーンを前提にしたプレビューを進めません。
     if (previewScene_ != currentScene) {
-        previewScene_ = currentScene; return;
+        previewScene_ = currentScene;
+        return;
     }
 
 
@@ -195,9 +198,13 @@ if (const auto& save = EnemyAttackPreviewRegistry::GetStatusEditor().savePending
 
     // 配置中は再生操作で保存済みの通常確認へ戻り、停止中はギズモ用の姿勢だけを更新する。
     if (placementPreview_) {
-        if (playing_)
+        if (playing_) {
             RestartPreview();
-        else { UpdatePlacementPreview(); return; }
+        // 停止中は保存済みの設定へ戻さず、編集中の姿勢をプレビューへ適用する。
+        } else {
+            UpdatePlacementPreview();
+            return;
+        }
     }
 }
 
@@ -520,26 +527,42 @@ void ActorDebugPanel::ApplyEffectPlaybackState() {
     SetEffectSimulationScale(crownMovieMode_ ? 0.0f : (playing_ ? 1.0f : 0.0f));
 }
 
-void ActorDebugPanel::StepSimulation(float deltaTime) {
-    // 王冠演出はシーンに時間を渡し、隔離された敵やコピー能力の更新を通さない。
-    if (crownMovieMode_) {
-        // ゲーム本編を複製したシーンがある場合にだけ、ムービーと各演出管理系へ指定秒を渡す。
-        if (auto* game = dynamic_cast<GamePlayScene*>(previewScene_)) {
-            SetEffectSimulationScale(1.0f);
-            game->StepCrownMoviePreview(deltaTime);
-            VfxSequencer::UpdateOneShots(deltaTime);
-            // CPU粒子を持つ場合に、ムービーと同じ刻みで更新する。
-            if (auto* particles = game->GetParticleSystem())
-                particles->Update(deltaTime);
-            MeshEffectManager::GetInstance()->UpdateEditorPreviewStep(deltaTime);
-            DebrisEffectManager::GetInstance()->Update(deltaTime);
-            // GPU粒子の準備が済んでいれば、固定刻みで進める。
-            if (auto* gpu = GpuParticleManager::GetInstance(); gpu->IsInitialized())
-                gpu->UpdateEditorPreviewStep(deltaTime);
-            elapsedTime_ += deltaTime;
-            ApplyEffectPlaybackState();
-        }
+void ActorDebugPanel::StepCrownMovie(float deltaSeconds) {
+    auto* game = dynamic_cast<GamePlayScene*>(previewScene_);
+    // ムービー専用の役者を用意するシーンが切り替わった場合は、再生時刻を進めない。
+    if (!game) {
+        return;
+    }
 
+    SetEffectSimulationScale(1.0f);
+    game->StepCrownMoviePreview(deltaSeconds);
+    VfxSequencer::UpdateOneShots(deltaSeconds);
+    // 今回のムービーとVFXで発生した粒子を、同じシミュレーション刻みで進める。
+    if (auto* particles = game->GetParticleSystem()) {
+        particles->Update(deltaSeconds);
+    }
+    StepEffects(deltaSeconds);
+    elapsedTime_ += deltaSeconds;
+    ApplyEffectPlaybackState();
+}
+
+void ActorDebugPanel::StepEffects(float deltaSeconds) {
+    MeshEffectManager::GetInstance()->UpdateEditorPreviewStep(deltaSeconds);
+    DebrisEffectManager::GetInstance()->Update(deltaSeconds);
+    // 初期化前のGPUエミッターには、明示したシミュレーション刻みを渡さない。
+    if (auto* gpu = GpuParticleManager::GetInstance(); gpu->IsInitialized()) {
+        // 通常の技では、攻撃中に変化した時間倍率を固定刻みの直前に戻す。
+        if (!crownMovieMode_) {
+            gpu->SetTimeScale(1.0f);
+        }
+        gpu->UpdateEditorPreviewStep(deltaSeconds);
+    }
+}
+
+void ActorDebugPanel::StepSimulation(float deltaTime) {
+    // 王冠ムービーではシーンが役者を進めるため、技確認のAI・被弾判定は通さない。
+    if (crownMovieMode_) {
+        StepCrownMovie(deltaTime);
         return;
     }
 
@@ -757,17 +780,9 @@ void ActorDebugPanel::StepSimulation(float deltaTime) {
         }
     }
 
-    // GPUパーティクルエディターと同じ固定刻みで、1画面フレーム内の複数ステップも確実に進めます。
+    // 通常の技確認では従来通りCPU粒子の後でVFXを進め、メッシュ・破片・GPU粒子へ同じ刻みを渡す。
     VfxSequencer::UpdateOneShots(deltaTime);
-    MeshEffectManager::GetInstance()->UpdateEditorPreviewStep(deltaTime);
-    DebrisEffectManager::GetInstance()->Update(deltaTime);
-    GpuParticleManager* gpuParticles = GpuParticleManager::GetInstance();
-
-    // GPU粒子が初期化済みなら、外側の時計とは別に明示した刻みだけ進める。
-    if (gpuParticles->IsInitialized()) {
-        gpuParticles->SetTimeScale(1.0f);
-        gpuParticles->UpdateEditorPreviewStep(deltaTime);
-    }
+    StepEffects(deltaTime);
 
     // 更新がすべて終わった時点でプレビュー時刻と視点を確定し、タイムラインに記録する。
     elapsedTime_ += deltaTime;

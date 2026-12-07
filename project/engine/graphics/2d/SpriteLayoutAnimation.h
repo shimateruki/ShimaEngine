@@ -3,7 +3,7 @@
 
 #include "Sprite.h"
 #include "TextureManager.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 
 // スプライトレイアウトのコマ設定を、Editorプレビューとゲームで同じ時刻から再生します。
 namespace spriteLayoutAnimation {

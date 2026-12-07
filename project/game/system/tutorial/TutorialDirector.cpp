@@ -13,7 +13,7 @@
 #include "GimmickStageGate.h"
 #include "InputManager.h"
 #include "game/ui/InputGlyphResolver.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 #include "Player.h"
 #include "SceneManager.h"
 #include "Sprite.h"
@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <optional>
 
 using json = nlohmann::json;
 
@@ -54,6 +55,39 @@ const std::array<std::string, 3> kAbilityEnemies{
 constexpr std::int32_t kRemovedLookReplayIndex = 2;
 constexpr const char* kJumpLandingName = "TutorialCoast_JumpLanding";
 constexpr float kJumpHintDistance = 17.0f; // 着地足場の中心から案内を出す水平距離。
+
+// 旧レイアウトの動画だけを既存枠へ描画する。返す寸法は達成アイコンの配置に使う画面ピクセル。
+std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(VideoSpritePlayer& player, engine::Sprite& sprite) {
+    const engine::Vector2 frameSize = sprite.GetSize();
+    constexpr float videoWidth = static_cast<float>(VideoSpritePlayer::kWidth);
+    constexpr float videoHeight = static_cast<float>(VideoSpritePlayer::kHeight);
+    const float scale = (std::min)(frameSize.x / videoWidth, frameSize.y / videoHeight);
+    // 配置による非表示も尊重し、正の寸法を持つ枠にだけ動画を描く。
+    if (!std::isfinite(scale) || scale <= 0.0f) {
+        return std::nullopt;
+    }
+
+    // 配置したアンカーと位置を使い、画面サイズや枠編集によって映像が縦横に伸びないよう収める。
+    const auto authoredTexture = sprite.GetTextureHandle();
+    const bool authoredVisibility = sprite.IsVisible();
+    const engine::Vector2 videoSize{videoWidth * scale, videoHeight * scale};
+    // 先頭フレームの準備中は動画も達成表示も描かず、操作案内を残す。
+    if (!player.ApplyFrameTo(sprite)) {
+        return std::nullopt;
+    }
+
+    sprite.SetSize(videoSize);
+    sprite.SetVisible(true);
+    sprite.Update();
+    sprite.Draw();
+
+    // 描画コマンドへ記録した後、通常のSprite描画とエディターで使う配置値へ戻す。
+    sprite.SetVisible(authoredVisibility);
+    sprite.SetTextureHandle(authoredTexture);
+    spriteLayoutVideo::SetTexture(sprite, authoredTexture);
+    sprite.SetSize(frameSize);
+    return videoSize;
+}
 
 float HorizontalDistance(const engine::Vector3& a, const engine::Vector3& b) {
     // 移動課題の進捗には段差の高さを含めず、地面上の距離を使う。
@@ -398,7 +432,17 @@ void TutorialDirector::RestoreReplayState(const json& state) {
         player_->EndCinematicLock(true);
     }
 
-    // 視点操作の記録はジャンプの開始へ移し、それ以降の保存番号は現在の並びに変換する。
+    const bool restoredRemovedLookStep = RestoreStepProgress(state);
+
+    // 記録の手順を確定してから案内・運搬相手を戻し、最後に復元した演出で操作を再ロックする。
+    const Step* currentStep = CurrentStep();
+    RestoreStepPresentation(state, currentStep, restoredRemovedLookStep);
+    RestoreStepControl(state, currentStep);
+    RestoreStepCinematic(state, currentStep);
+}
+
+bool TutorialDirector::RestoreStepProgress(const json& state) {
+    // 手順番号を有効範囲へ収め、開始前と完了後も区別したまま経過時間を読み戻します。
     const auto maxStepIndex = static_cast<std::int32_t>(TutorialStep::kComplete);
     const auto replayIndex = std::clamp(state.value("currentStepIndex", -1), -1, maxStepIndex + 1);
     const bool restoredRemovedLookStep = replayIndex == kRemovedLookReplayIndex;
@@ -425,8 +469,10 @@ void TutorialDirector::RestoreReplayState(const json& state) {
     stepConditionSatisfied_ = !restoredRemovedLookStep && state.value("stepConditionSatisfied", false);
     morphWasActiveOnStepEntry_ = state.value("morphWasActiveOnStepEntry", false);
     carriedEnemyOnStepEntryName_ = state.value("carriedEnemyOnStepEntry", std::string{});
+    return restoredRemovedLookStep;
+}
 
-    const Step* currentStep = CurrentStep();
+void TutorialDirector::RestoreStepPresentation(const json& state, const Step* currentStep, bool restoredRemovedLookStep) {
     // 現在の手順から表示の内容を作り、その後で記録時点の透明度や表示要求を戻します。
     BeginStepPrompt(currentStep);
     ApplyStepObjective(currentStep);
@@ -453,50 +499,64 @@ void TutorialDirector::RestoreReplayState(const json& state) {
     // 透明度の配列があれば記録できた枠まで読み、0～1に収める。
     if (const auto found = state.find("objectiveAlphas"); found != state.end() && found->is_array()) {
         for (size_t index = 0; index < objectiveAlphas_.size() && index < found->size(); ++index) {
-            objectiveAlphas_[index] = (std::clamp)((*found)[index].get<float>(), 0.0f, 1.0f);
-        }
-    }
-
-    // Playerの参照が有効な場合は、記録した手順と運搬対象に合わせて操作許可を復元する。
-    if (player_) {
-        if (!started_) {
-            // Play In Editor停止時に、投擲・吸収の参照も編集開始前へ戻します。
-            player_->ResetTutorialCarryActionState();
-            player_->SetTutorialCarryActionPermissions(true, true);
-        // 開始済みの有効な手順では、その手順の許可操作を戻してから運搬相手を名前で解決する。
-        } else if (currentStep) {
-            player_->SetTutorialCarryActionPermissions(currentStep->allowCarriedThrow, currentStep->allowCarriedAbsorb);
-
-            const std::string carriedEnemyName = state.value("playerCarriedEnemy", std::string{});
-            engine::Object3D* savedCarriedEnemy = FindObjectByName(carriedEnemyName);
-
-            // 対象の実体が残る場合は再接続する。記録の相手がいなくなった場合は既存の運搬を解除する。
-            if (savedCarriedEnemy) {
-                player_->SetCarriedEnemy(savedCarriedEnemy);
-            } else if (player_->GetCarriedEnemy()) {
-                player_->ReleaseCarriedEnemy(true);
+            const auto& alpha = (*found)[index];
+            // 壊れた要素では初期化済みの表示を保ち、他の枠の復元を続ける。
+            if (alpha.is_number() && std::isfinite(alpha.get<float>())) {
+                objectiveAlphas_[index] = (std::clamp)(alpha.get<float>(), 0.0f, 1.0f);
             }
-        } else {
-            // 開始済みでも有効な手順がないときは、手順専用の操作制限を解除する。
-            player_->SetTutorialCarryActionPermissions(true, true);
         }
     }
+}
 
+void TutorialDirector::RestoreStepControl(const json& state, const Step* currentStep) {
+    // 対象を借用できない場合は、運搬や操作許可を変更しない。
+    if (!player_) {
+        return;
+    }
+
+    // Play In Editorを停止した場合は、編集前の操作と運搬状態へ戻す。
+    if (!started_) {
+        player_->ResetTutorialCarryActionState();
+        player_->SetTutorialCarryActionPermissions(true, true);
+        return;
+    }
+
+    // 開始済みでも有効な手順がないときは、手順専用の操作制限を解除する。
+    if (!currentStep) {
+        player_->SetTutorialCarryActionPermissions(true, true);
+        return;
+    }
+
+    player_->SetTutorialCarryActionPermissions(currentStep->allowCarriedThrow, currentStep->allowCarriedAbsorb);
+    const std::string carriedEnemyName = state.value("playerCarriedEnemy", std::string{});
+    // 運搬参照は現在のシーンで見つかったObjectだけに接続する。
+    if (auto* savedCarriedEnemy = FindObjectByName(carriedEnemyName)) {
+        player_->SetCarriedEnemy(savedCarriedEnemy);
+    // 記録の相手が消えている場合は、以前の運搬だけを解除する。
+    } else if (player_->GetCarriedEnemy()) {
+        player_->ReleaseCarriedEnemy(true);
+    }
+}
+
+void TutorialDirector::RestoreStepCinematic(const json& state, const Step* currentStep) {
     // 保存時点で演出を再生中だった手順だけ再構築し、同じ秒位置へ移動して操作を再ロックします。
     const bool shouldRestoreCinematic =
         currentStep && !currentStep->cinematicPath.empty() && state.value("cinematicActive", false);
     cinematicSequence_.Clear();
 
-    if (shouldRestoreCinematic && cinematicSequence_.Load(currentStep->cinematicPath)) {
-        cinematicPlayer_.SetSequence(&cinematicSequence_);
-        cinematicPlayer_.Play(false);
-        cinematicPlayer_.SetTime((std::max)(0.0f, state.value("cinematicTime", 0.0f)), false);
-        cinematicActive_ = cinematicPlayer_.IsPlaying();
+    // 記録時点で未再生、または素材を読めない場合は、入口で解除した操作とカメラを維持する。
+    if (!shouldRestoreCinematic || !cinematicSequence_.Load(currentStep->cinematicPath)) {
+        return;
+    }
 
-        // 復元した演出が実際に再生中で、Playerがまだ拘束されていなければ操作を止める。
-        if (cinematicActive_ && player_ && !player_->IsCinematicLocked()) {
-            player_->BeginCinematicLock(true);
-        }
+    cinematicPlayer_.SetSequence(&cinematicSequence_);
+    cinematicPlayer_.Play(false);
+    cinematicPlayer_.SetTime((std::max)(0.0f, state.value("cinematicTime", 0.0f)), false);
+    cinematicActive_ = cinematicPlayer_.IsPlaying();
+
+    // 復元した演出が実際に再生中で、Playerがまだ拘束されていなければ操作を止める。
+    if (cinematicActive_ && player_ && !player_->IsCinematicLocked()) {
+        player_->BeginCinematicLock(true);
     }
 }
 
@@ -1438,43 +1498,20 @@ void TutorialDirector::DrawPromptVideo() {
     }
 
     auto& sprite = *promptVideoSprite_;
-    const engine::Vector2 frameSize = sprite.GetSize();
-    constexpr float videoWidth = static_cast<float>(VideoSpritePlayer::kWidth);
-    constexpr float videoHeight = static_cast<float>(VideoSpritePlayer::kHeight);
-    const float scale = (std::min)(frameSize.x / videoWidth, frameSize.y / videoHeight);
-    // 配置による非表示も尊重し、正の寸法を持つ枠にだけ動画を描く。
-    if (!std::isfinite(scale) || scale <= 0.0f) {
+    const auto videoSize = DrawLegacyPromptVideoFrame(*promptVideoPlayer_, sprite);
+    // 描画した動画がなければ、達成のチェックだけを重ねない。
+    if (!videoSize) {
         return;
     }
-
-    // 配置したアンカーと位置を使い、画面サイズや枠編集によって映像が縦横に伸びないよう収める。
-    const auto authoredTexture = sprite.GetTextureHandle();
-    const bool authoredVisibility = sprite.IsVisible();
-    const engine::Vector2 videoSize{videoWidth * scale, videoHeight * scale};
-    // 先頭フレームの準備中は動画も達成表示も描かず、操作案内を残す。
-    if (!promptVideoPlayer_->ApplyFrameTo(sprite)) {
-        return;
-    }
-
-    sprite.SetSize(videoSize);
-    sprite.SetVisible(true);
-    sprite.Update();
-    sprite.Draw();
-
-    // 描画コマンドへ記録した後、通常のSprite描画とエディターで使う配置値へ戻す。
-    sprite.SetVisible(authoredVisibility);
-    sprite.SetTextureHandle(authoredTexture);
-    spriteLayoutVideo::SetTexture(sprite, authoredTexture);
-    sprite.SetSize(frameSize);
 
     // 達成した動画の上だけにチェックを重ねる。中心は編集枠の左上ではなく、実際に描いた映像の範囲から求める。
     if (stepConditionSatisfied_ && promptVideoCompletionSprite_) {
         const auto& position = sprite.GetPosition();
         const auto& anchor = sprite.GetAnchorPoint();
-        const float checkSize = videoSize.y * kPromptVideoCheckHeightRatio;
+        const float checkSize = videoSize->y * kPromptVideoCheckHeightRatio;
         auto& check = *promptVideoCompletionSprite_;
-        check.SetPosition({position.x + (0.5f - anchor.x) * videoSize.x,
-                           position.y + (0.5f - anchor.y) * videoSize.y});
+        check.SetPosition({position.x + (0.5f - anchor.x) * videoSize->x,
+                           position.y + (0.5f - anchor.y) * videoSize->y});
         check.SetSize({checkSize, checkSize});
         check.Update();
         check.Draw();

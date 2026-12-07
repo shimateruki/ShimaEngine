@@ -18,7 +18,7 @@
 #include <cctype>
 #include <unordered_map>
 #include <unordered_set>
-#include "game/ui/SpriteLayoutFactory.h"
+#include "engine/graphics/2d/SpriteLayoutFactory.h"
 #include "engine/graphics/2d/SpriteLayoutAnimation.h"
 #include "engine/graphics/2d/SpriteLayoutVideo.h"
 #include <chrono>

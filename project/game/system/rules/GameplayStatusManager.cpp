@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "game/system/rules/GameplayStatusManager.h"
+#include "engine/utility/AtomicFile.h"
 #include "game/actor/enemy/core/EnemySettingsPaths.h"
 #include "game/actor/player/PlayerDefaults.h"
 
@@ -10,7 +11,6 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <Windows.h>
 
 namespace {
 namespace fs = std::filesystem;
@@ -164,25 +164,13 @@ bool LoadEnemyParameters(const std::string& path, GameplayStatusManager::Charact
 // 保存中に失敗しても、すでに存在する設定ファイルを途中までの内容で上書きしない。
 // 設定を同じディレクトリの一時ファイルへ書き、保存先の置換まで成功した場合にtrueを返します。
 bool SaveStatusJson(const fs::path& path, const json& settings) {
-    auto temporary = path;
-    temporary += ".tmp." + std::to_string(GetCurrentProcessId());
     try {
         fs::create_directories(path.parent_path());
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file << settings.dump(4);
-        file.close();
-        // 書き込みとクローズに成功したときだけ本ファイルの置換を試し、置換も成功すれば終了する。
-        if (file && MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-            return true;
-        }
+        return atomicFile::Write(path, settings.dump(4));
     } catch (const std::exception&) {
-        // 書き込みに失敗した一時ファイルは下で片付ける。
+        // ディレクトリ作成やJSON変換の失敗時は保存先を変更しない。
+        return false;
     }
-
-    // 作成途中の一時ファイルが残っていれば削除し、保存失敗を返す。
-    std::error_code error;
-    fs::remove(temporary, error);
-    return false;
 }
 
 

@@ -1,3 +1,5 @@
+#include "engine/utility/AtomicFile.h"
+
 #include <cstdint>
 #include "game/ui/MenuControls.h"
 #define NOMINMAX
@@ -7,7 +9,7 @@
 #include "Sprite.h"
 #include "SpriteCommon.h"
 #include "TextureManager.h"
-#include "DirectXCommon.h"
+#include "WinApp.h"
 #include "Log.h"
 #include <algorithm>
 #include <cmath>
@@ -210,36 +212,10 @@ void SettingsMenuOverlay::Commit() {
         j["seVolume"] = draft_.se;
         j["cameraSensitivity"] = draft_.sensitivity;
 
-        auto replace = [](const fs::path& path, const std::string& text) {
-            fs::create_directories(path.parent_path());
-
-            // 既存の設定と一時ファイルを分け、現在のプロセスIDを一時ファイル名に含める。
-            const fs::path temporary = path.wstring() + L".options-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
-            // 同じ名前の一時ファイルが残っていれば、既存の一時データを上書きしない。
-            if (fs::exists(temporary))
-                return false;
-            {
-                std::ofstream f(temporary, std::ios::binary);
-                f << text;
-                f.flush();
-
-                // 出力やフラッシュに失敗した場合は、一時ファイルを閉じて取り除く。
-                if (!f) {
-                    f.close();
-                    fs::remove(temporary);
-                    return false;
-                }
-            }
-
-            // 一時ファイルを閉じた後に置き換え、書き込み途中で失敗したときは元のファイルを使う。
-            if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                return true;
-            fs::remove(temporary);
-            return false;
-        };
+        fs::create_directories(userPath.parent_path());
 
         // 一時ファイルを保存先へ移せなければ、適用済みの基準とカメラ感度は変更せず失敗を示す。
-        if (!replace(userPath, j.dump(4))) {
+        if (!atomicFile::Write(userPath, j.dump(4))) {
             fail();
             return;
         }
@@ -388,171 +364,187 @@ SettingsMenuOverlay::Result SettingsMenuOverlay::Update(float deltaTime) {
 
     const auto menu = menuControls::Read(menuControls::Screen::kSettings, *input_);
     const bool accept = menu.confirm, back = menu.cancel;
-    std::int32_t horizontal = menu.Horizontal();
+    const std::int32_t horizontal = menu.Horizontal();
     const std::int32_t vertical = menu.Vertical();
-    engine::Vector2 p = Pointer();
+    const engine::Vector2 p = Pointer();
     const bool click = input_->IsMouseButtonTriggered(0);
 
-    // 確認画面が入力を受け取る間は、背後の設定値や行選択へ伝えない。
+    // 確認画面が入力を受け取る間は、背後の項目に同じ入力を渡さない。
     if (modal_ != Modal::kNone) {
-        horizontalHeldDirection_ = 0;
-        // モーダルで左右が押されたら、現在の二択を反転する。
-        if (horizontal)
-            modalSelection_ = 1 - modalSelection_;
-        bool choose = accept;
-
-        // クリックが発生した場合だけ、ポインターで選んだ側を確定入力に変換する。
-        if (click) {
-            // 左の確認ボタン内なら、処理を実行する側を選ぶ。
-            if (InsideLayout(p, "settings_modal_button_0")) {
-                modalSelection_ = 0;
-                choose = true;
-            }
-
-            // 右の確認ボタン内なら、処理を取り消す側を選ぶ。
-            if (InsideLayout(p, "settings_modal_button_1")) {
-                modalSelection_ = 1;
-                choose = true;
-            }
-        }
-
-        HandleModal(choose, back);
-    // 確認画面が出ていないときだけ、行とフッターの移動・調整を受け付ける。
+        UpdateModalInput(horizontal, p, click, accept, back);
     } else {
-        // 項目の端から上下へ進むとフッターへ移り、フッターから戻ると移動方向に応じた端の項目を選ぶ。
-        // 上下入力が発生した場合は、現在選んでいる領域を基準に移動先を決める。
-        if (vertical) {
-            // フッター選択中の上下入力で設定行に戻り、移動方向に応じた端を選ぶ。
-            if (footer_ >= 0) {
-                footer_ = -1;
-                row_ = vertical < 0 ? RowCount() - 1 : 0;
-            // 次の行が先頭より前か末尾より後ならフッターの最初へ移る。
-            } else if (row_ + vertical >= RowCount() || row_ + vertical < 0)
-                footer_ = 0;
-            // 行の範囲内に収まる場合は、入力方向に一行動かす。
-            else
-                row_ += vertical;
-        }
-
-        // 項目の値だけは押し続けても動かせるようにする。短押しは1、長押し開始後は一定間隔で1ずつ進める。
-        if (footer_ < 0) {
-            const std::int32_t held = engine::ReadMenuHorizontalHeld(
-                *input_, menuControls::Get(menuControls::Screen::kSettings).bindings);
-            // 長押しはOSの経過ミリ秒で測る。初回は320ms待ち、1.2秒を超えたら繰り返し間隔を65msから35msへ縮める。
-            const uint64_t now = GetTickCount64();
-
-            // 押されている方向がなければ、長押しの状態をリセットする。
-            if (held == 0) {
-                horizontalHeldDirection_ = 0;
-            // 新たに押すか方向を変えたら、その場で一刻み進めて次の繰り返しを待つ。
-            } else if (held != horizontalHeldDirection_) {
-                horizontalHeldDirection_ = held;
-                horizontalHoldStartMs_ = now;
-                horizontalNextRepeatMs_ = now + 320;
-                horizontal = held;
-            // 長押しの次回時刻に達した場合は一刻み進め、継続時間に応じて次の間隔を短くする。
-            } else if (now >= horizontalNextRepeatMs_) {
-                horizontal = held;
-                horizontalNextRepeatMs_ = now + (now - horizontalHoldStartMs_ >= 1200 ? 35 : 65);
-            } else {
-                // スティック側の既存リピート通知と二重に増加しないよう、この画面で一元管理する。
-                horizontal = 0;
-            }
-        // フッターでは同じ方向を押し続けた状態を引き継がない。
-        } else {
-            horizontalHeldDirection_ = 0;
-        }
-
-        // 左右入力がある場合にだけ、現在選択中の領域へ操作を適用する。
-        if (horizontal) {
-            // フッター側では三つのボタンの間を循環する。
-            if (footer_ >= 0)
-                footer_ = (footer_ + horizontal + 3) % 3;
-            // 設定行を選択中なら、値を指定方向に変更する。
-            else
-                Adjust(horizontal);
-        }
-
-        // 戻る入力を受けた場合は、そのフレームの決定入力より先に戻る処理へ進む。
-        if (back)
-            ActivateFooter(0);
-        // 戻る入力がなく決定が押されたら、選んでいる行かボタンを実行する。
-        else if (accept) {
-            // フッターを選択中なら、そのボタンに割り当てた操作を実行する。
-            if (footer_ >= 0)
-                ActivateFooter(footer_);
-            // 行を選択中なら、選択行の値を一刻み増やす。
-            else
-                ActivateRow();
-        }
-
-        // マウスではクリック位置の項目を選び、スライダーをつかんだ場合だけ押下中の調整へ進みます。
-        if (click && modal_ == Modal::kNone) {
-            for (std::int32_t f = 0; f < 3; ++f)
-                // クリック位置がフッターのボタン内に入る場合は、対応する操作をその場で実行する。
-                if (InsideLayout(p, "settings_footer_button_" + std::to_string(f))) {
-                    footer_ = f;
-                    ActivateFooter(f);
-                }
-
-            for (std::int32_t n = 0; n < kVisibleRows && n + scroll_ < RowCount(); ++n)
-                // 設定行内を押した場合はその行を選び、バーの横範囲に触れているか調べる。
-                if (InsideLayout(p, "settings_row_" + std::to_string(n))) {
-                    row_ = scroll_ + n;
-                    footer_ = -1;
-
-                    // つまみはバー端から半幅だけはみ出すため、その部分もつかめるようにする。
-                    const LayoutSprite* track = FindLayoutSprite("settings_slider_track_" + std::to_string(n));
-                    dragging_ = track && p.x >= track->position.x - 6.0f &&
-                                p.x <= track->position.x + track->size.x + 6.0f;
-                }
-        }
-
-        // 押下終了でドラッグを解除し、継続中はバーの端を超えても値を範囲内に収めます。
-        if (!input_->IsMouseButtonPressed(0))
-            dragging_ = false;
-        // ドラッグを継続中で、確認画面がなく行が有効なときだけスライダーの値を更新する。
-        if (dragging_ && modal_ == Modal::kNone && (row_ >= 0 && row_ < 3)) {
-            const LayoutSprite* track = FindLayoutSprite("settings_slider_track_" + std::to_string(row_));
-            // ポインターがバー左端から進んだ比率を求め、感度の行だけ保存範囲0.2〜1.0へ写す。
-            const float t = track && track->size.x > 0.0f
-                                ? std::clamp((p.x - track->position.x) / track->size.x, 0.0f, 1.0f)
-                                : 0.0f;
-
-            // 上二つの行は音量なので、バーの比率を直接使って試聴値も更新する。
-            if (row_ < 2) {
-                // 先頭行はBGMの音量に割り当てる。
-                if (row_ == 0)
-                    draft_.bgm = t;
-                // 二行目は効果音の音量に割り当てる。
-                else
-                    draft_.se = t;
-                PreviewAudio();
-            // 感度の行だけ、バーの比率を0.2～1.0の実値へ変換する。
-            } else
-                draft_.sensitivity = .2f + t * .8f;
-        }
-
-        // ホイール操作は設定行の上に限定し、表示中の選択がスクロール範囲に収まるようにします。
-        const LayoutSprite* firstRow = FindLayoutSprite("settings_row_0");
-        const LayoutSprite* lastRow = FindLayoutSprite("settings_row_2");
-        const bool pointerOverRows = firstRow && lastRow &&
-            Inside(p, firstRow->position.x, firstRow->position.y, firstRow->size.x,
-                   lastRow->position.y + lastRow->size.y - firstRow->position.y);
-        // 設定行の領域にポインターがあり、ホイール入力がある場合だけ行選択を動かす。
-        if (pointerOverRows && input_->GetMouseWheelDelta() != 0) {
-            row_ = std::clamp(row_ + (input_->GetMouseWheelDelta() > 0 ? -1 : 1), 0, RowCount() - 1);
-            footer_ = -1;
-        }
-
-        // 現在行が表示窓の先頭から末尾に収まる範囲へ、先頭の行番号を制限する。
-        scroll_ = std::clamp(scroll_, std::max(0, row_ - kVisibleRows + 1), row_);
+        // 行の確定で確認画面を開くことがある。ポインター処理はその後の状態を参照する。
+        UpdateSelectionInput(horizontal, vertical, accept, back);
+        UpdatePointerInput(p, click);
     }
 
     // 戻る操作などで閉じていない場合だけ、現在の選択と編集値で描画を作り直します。
     if (active_)
         BuildFrame();
     return active_ ? Result::kNone : Result::kClosed;
+}
+
+// 確認画面へ方向・マウス入力をまとめ、選択した操作を確定する。
+void SettingsMenuOverlay::UpdateModalInput(std::int32_t horizontal, const engine::Vector2& p, bool click,
+                                           bool accept, bool back) {
+    horizontalHeldDirection_ = 0;
+    // モーダルで左右が押されたら、現在の二択を反転する。
+    if (horizontal)
+        modalSelection_ = 1 - modalSelection_;
+    bool choose = accept;
+
+    // クリックが発生した場合だけ、ポインターで選んだ側を確定入力に変換する。
+    if (click) {
+        // 左の確認ボタン内なら、処理を実行する側を選ぶ。
+        if (InsideLayout(p, "settings_modal_button_0")) {
+            modalSelection_ = 0;
+            choose = true;
+        }
+
+        // 右の確認ボタン内なら、処理を取り消す側を選ぶ。
+        if (InsideLayout(p, "settings_modal_button_1")) {
+            modalSelection_ = 1;
+            choose = true;
+        }
+    }
+
+    HandleModal(choose, back);
+}
+
+// 項目とフッター間を移動し、現在の選択へ左右・決定・戻る入力を適用する。
+void SettingsMenuOverlay::UpdateSelectionInput(std::int32_t horizontal, std::int32_t vertical,
+                                               bool accept, bool back) {
+    // 項目の端から上下へ進むとフッターへ移り、フッターから戻ると移動方向に応じた端の項目を選ぶ。
+    // 上下入力が発生した場合は、現在選んでいる領域を基準に移動先を決める。
+    if (vertical) {
+        // フッター選択中の上下入力で設定行に戻り、移動方向に応じた端を選ぶ。
+        if (footer_ >= 0) {
+            footer_ = -1;
+            row_ = vertical < 0 ? RowCount() - 1 : 0;
+        // 次の行が先頭より前か末尾より後ならフッターの最初へ移る。
+        } else if (row_ + vertical >= RowCount() || row_ + vertical < 0)
+            footer_ = 0;
+        // 行の範囲内に収まる場合は、入力方向に一行動かす。
+        else
+            row_ += vertical;
+    }
+
+    // 項目の値だけは押し続けても動かせるようにする。短押しは1、長押し開始後は一定間隔で1ずつ進める。
+    if (footer_ < 0) {
+        const std::int32_t held = engine::ReadMenuHorizontalHeld(
+            *input_, menuControls::Get(menuControls::Screen::kSettings).bindings);
+        // 長押しはOSの経過ミリ秒で測る。初回は320ms待ち、1.2秒を超えたら繰り返し間隔を65msから35msへ縮める。
+        const uint64_t now = GetTickCount64();
+
+        // 押されている方向がなければ、長押しの状態をリセットする。
+        if (held == 0) {
+            horizontalHeldDirection_ = 0;
+        // 新たに押すか方向を変えたら、その場で一刻み進めて次の繰り返しを待つ。
+        } else if (held != horizontalHeldDirection_) {
+            horizontalHeldDirection_ = held;
+            horizontalHoldStartMs_ = now;
+            horizontalNextRepeatMs_ = now + 320;
+            horizontal = held;
+        // 長押しの次回時刻に達した場合は一刻み進め、継続時間に応じて次の間隔を短くする。
+        } else if (now >= horizontalNextRepeatMs_) {
+            horizontal = held;
+            horizontalNextRepeatMs_ = now + (now - horizontalHoldStartMs_ >= 1200 ? 35 : 65);
+        } else {
+            // スティック側の既存リピート通知と二重に増加しないよう、この画面で一元管理する。
+            horizontal = 0;
+        }
+    // フッターでは同じ方向を押し続けた状態を引き継がない。
+    } else {
+        horizontalHeldDirection_ = 0;
+    }
+
+    // 左右入力がある場合にだけ、現在選択中の領域へ操作を適用する。
+    if (horizontal) {
+        // フッター側では三つのボタンの間を循環する。
+        if (footer_ >= 0)
+            footer_ = (footer_ + horizontal + 3) % 3;
+        // 設定行を選択中なら、値を指定方向に変更する。
+        else
+            Adjust(horizontal);
+    }
+
+    // 戻る入力を受けた場合は、そのフレームの決定入力より先に戻る処理へ進む。
+    if (back)
+        ActivateFooter(0);
+    // 戻る入力がなく決定が押されたら、選んでいる行かボタンを実行する。
+    else if (accept) {
+        // フッターを選択中なら、そのボタンに割り当てた操作を実行する。
+        if (footer_ >= 0)
+            ActivateFooter(footer_);
+        // 行を選択中なら、選択行の値を一刻み増やす。
+        else
+            ActivateRow();
+    }
+}
+
+// クリックとドラッグを設計座標で処理し、行の表示範囲を選択に追従させる。
+void SettingsMenuOverlay::UpdatePointerInput(const engine::Vector2& p, bool click) {
+    // マウスではクリック位置の項目を選び、スライダーをつかんだ場合だけ押下中の調整へ進みます。
+    if (click && modal_ == Modal::kNone) {
+        for (std::int32_t f = 0; f < 3; ++f)
+            // クリック位置がフッターのボタン内に入る場合は、対応する操作をその場で実行する。
+            if (InsideLayout(p, "settings_footer_button_" + std::to_string(f))) {
+                footer_ = f;
+                ActivateFooter(f);
+            }
+
+        for (std::int32_t n = 0; n < kVisibleRows && n + scroll_ < RowCount(); ++n)
+            // 設定行内を押した場合はその行を選び、バーの横範囲に触れているか調べる。
+            if (InsideLayout(p, "settings_row_" + std::to_string(n))) {
+                row_ = scroll_ + n;
+                footer_ = -1;
+
+                // つまみはバー端から半幅だけはみ出すため、その部分もつかめるようにする。
+                const LayoutSprite* track = FindLayoutSprite("settings_slider_track_" + std::to_string(n));
+                dragging_ = track && p.x >= track->position.x - 6.0f &&
+                            p.x <= track->position.x + track->size.x + 6.0f;
+            }
+    }
+
+    // 押下終了でドラッグを解除し、継続中はバーの端を超えても値を範囲内に収めます。
+    if (!input_->IsMouseButtonPressed(0))
+        dragging_ = false;
+    // ドラッグを継続中で、確認画面がなく行が有効なときだけスライダーの値を更新する。
+    if (dragging_ && modal_ == Modal::kNone && (row_ >= 0 && row_ < 3)) {
+        const LayoutSprite* track = FindLayoutSprite("settings_slider_track_" + std::to_string(row_));
+        // ポインターがバー左端から進んだ比率を求め、感度の行だけ保存範囲0.2〜1.0へ写す。
+        const float t = track && track->size.x > 0.0f
+                            ? std::clamp((p.x - track->position.x) / track->size.x, 0.0f, 1.0f)
+                            : 0.0f;
+
+        // 上二つの行は音量なので、バーの比率を直接使って試聴値も更新する。
+        if (row_ < 2) {
+            // 先頭行はBGMの音量に割り当てる。
+            if (row_ == 0)
+                draft_.bgm = t;
+            // 二行目は効果音の音量に割り当てる。
+            else
+                draft_.se = t;
+            PreviewAudio();
+        // 感度の行だけ、バーの比率を0.2～1.0の実値へ変換する。
+        } else
+            draft_.sensitivity = .2f + t * .8f;
+    }
+
+    // ホイール操作は設定行の上に限定し、表示中の選択がスクロール範囲に収まるようにします。
+    const LayoutSprite* firstRow = FindLayoutSprite("settings_row_0");
+    const LayoutSprite* lastRow = FindLayoutSprite("settings_row_2");
+    const bool pointerOverRows = firstRow && lastRow &&
+        Inside(p, firstRow->position.x, firstRow->position.y, firstRow->size.x,
+               lastRow->position.y + lastRow->size.y - firstRow->position.y);
+    // 設定行の領域にポインターがあり、ホイール入力がある場合だけ行選択を動かす。
+    if (pointerOverRows && input_->GetMouseWheelDelta() != 0) {
+        row_ = std::clamp(row_ + (input_->GetMouseWheelDelta() > 0 ? -1 : 1), 0, RowCount() - 1);
+        footer_ = -1;
+    }
+
+    // 現在行が表示窓の先頭から末尾に収まる範囲へ、先頭の行番号を制限する。
+    scroll_ = std::clamp(scroll_, std::max(0, row_ - kVisibleRows + 1), row_);
 }
 
 void SettingsMenuOverlay::Picture(const std::string& texture, float x, float y, float w, float h,

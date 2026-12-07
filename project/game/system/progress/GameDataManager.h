@@ -116,56 +116,7 @@ class GameDataManager {
     /// <summary>指定スロットの一覧表示用情報を、現在のプレイ状態を変えずに読み取ります。</summary>
     /// <param name="slotIndex">0 始まりのスロット番号。</param>
     /// <returns>読み込めない場合は exists が false の概要。</returns>
-    SaveSlotSummary GetSlotSummary(std::int32_t slotIndex) const {
-        SaveSlotSummary summary;
-        nlohmann::json data;
-        // 本体・バックアップなどを読めない場合は、スロット未作成として既定の概要を返す。
-        if (!ReadSaveJson(slotIndex, data)) {
-            return summary;
-        }
-
-        summary.exists = true;
-        summary.lives = std::clamp(ReadInteger(data, "lives", kStartingLives), 0, kMaxLives);
-        summary.coins = std::clamp(ReadInteger(data, "coins", 0), 0, kMaxCoins);
-        summary.playTimeSeconds = (std::max)(0, ReadInteger(data, "playTimeSeconds", 0));
-
-        // クリアの配列が存在する場合にのみ、チュートリアルと通常ステージの記録を集計する。
-        if (data.contains("clearedStages") && data["clearedStages"].is_array()) {
-            for (const auto& stage : data["clearedStages"]) {
-                std::int32_t stageIndex = 0;
-                // 整数にできない要素はクリアの件数に入れない。
-                if (!TryReadInteger(stage, stageIndex))
-                    continue;
-
-                // -1 はチュートリアルのクリア記録で、通常ステージの件数に含めない。
-                if (stageIndex == -1) {
-                    summary.tutorialCleared = true;
-                // 0以上の番号だけを、通常ステージのクリア件数に加える。
-                } else if (stageIndex >= 0) {
-                    summary.clearedStageCount++;
-                }
-            }
-        }
-
-        // ステージごとの有効な三枠だけを数え、旧ファイルの余分な要素を一覧の件数に含めません。
-        if (data.contains("starCoins") && data["starCoins"].is_object()) {
-            for (auto it = data["starCoins"].begin(); it != data["starCoins"].end(); ++it) {
-                // ステージの値が配列でなければ、そのグループを集計しない。
-                if (!it.value().is_array())
-                    continue;
-                const auto count = (std::min)(it.value().size(), static_cast<size_t>(kStarCoinsPerStage));
-                for (size_t index = 0; index < count; ++index) {
-                    const auto& coin = it.value()[index];
-                    // 真偽値の true だけを取得済みとして数える。
-                    if (coin.is_boolean() && coin.get<bool>()) {
-                        summary.collectedStarCoins++;
-                    }
-                }
-            }
-        }
-
-        return summary;
-    }
+    SaveSlotSummary GetSlotSummary(std::int32_t slotIndex) const;
 
     // 保存ファイルに未管理の項目があれば保持し、管理中の項目だけ更新します。
     bool Save();
@@ -626,6 +577,10 @@ class GameDataManager {
         std::int32_t value = fallback;
         return TryReadInteger(data[key], value) ? value : fallback;
     }
+
+    // 一覧表示と本読込で同じ範囲・型検査を使う。クリア数などの集計は呼び出し側が行う。
+    static SaveSlotSummary ReadSaveCounters(const nlohmann::json& data);
+    static std::vector<std::int32_t> ReadStageIndices(const nlohmann::json& data, const char* key);
 
     std::string GetLegacySaveFilePath() const { return "Resources/json/save/savedata.json"; }
 

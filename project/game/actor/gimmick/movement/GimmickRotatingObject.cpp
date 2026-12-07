@@ -8,6 +8,12 @@
 #include <algorithm>
 #include <cmath>
 
+bool GimmickRotatingObject::UsesContactTargetAsReference(const engine::Object3D& object) {
+    // 保存された種別で照合し、旧データが基底型のまま生成された場合も同じ規則を使う。
+    return object.GetGimmickType() == kTypeId && object.GetTargetId() >= 0;
+}
+
+
 void GimmickRotatingObject::Initialize(engine::Object3DCommon* common, const std::string& modelName) {
     // 回転軸と速度の旧既定値を用意し、地形として足場判定を有効にする。
     BaseGimmick::Initialize(common, modelName);

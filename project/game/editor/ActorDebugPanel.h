@@ -273,6 +273,12 @@ private:
     /// <summary>敵AIとエフェクトを固定フレームだけ進めます。</summary>
     void StepSimulation(float deltaTime);
 
+    // 秒単位の固定刻みでムービーを進め、再生側の実時間更新を停止状態へ戻す。
+    void StepCrownMovie(float deltaSeconds);
+
+    // CPU粒子・VFXの前後関係を各モードで確定したあと、共通の描画エフェクトを固定刻みで進める。
+    void StepEffects(float deltaSeconds);
+
     // 実戦と同じ第二形態のカメラカットを、固定刻みのプレビューへ反映します。
     void ApplySealBarrageMovieCamera();
 

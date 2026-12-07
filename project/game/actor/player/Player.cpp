@@ -127,63 +127,10 @@ engine::Vector3 Player::GetMoveInputDirection() {
 
 // 被弾表示の期限を更新してから入力・状態・移動を進めます。演出中は通常操作へ流しません。
 void Player::Update(float deltaTime) {
-    // 操作を止める状態でも、被弾時の顔表示は先に更新する。
-    UpdateHurtFace(deltaTime);
-    // 接地通知は毎更新で消去する。死亡や演出の早期returnでも乗車が残らないようにする。
-    if (!copyPreviewActive_ && deltaTime > 0.0f) {
-        // 本編の時間が進む場合だけ、現シーンの録画パスに残った前フレームの乗車通知を外す。
-        if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
-            for (const auto& object : scene->GetObjects())
-                if (object && object->GetRecorder()) object->GetRecorder()->SetPlayerRiding(false);
-        }
-    }
-    const auto notifyRiding = [&](engine::Object3D* ground) {
-        // 本編で生存し、時間が進んでいて上昇中でない場合だけ接地を通知する。子に乗った場合も祖先の録画パスまでたどる。
-        if (copyPreviewActive_ || IsDead() || deltaTime <= 0.0f || GetVelocity().y > 0.1f) return;
-        for (auto* object = ground; object; object = object->GetParent())
-            if (object->GetRecorder()) object->GetRecorder()->SetPlayerRiding(true);
-    };
-    // ジャンプ入力は移動より先に記録し、演出や感電などで操作できない状態を入力側にも渡す。
-    // 移動処理があり時間が進む場合だけ、制御制限と一緒にジャンプ入力を採取する。
-    if (mover_ && deltaTime > 0.0f) {
-        mover_->SampleJumpInput(deltaTime, IsDead() || isCinematicLocked_ || gateReturnAnimation_.IsActive() ||
-                                               absorbEffectActive_ ||
-                                               enemyMorphReleaseActive_ || copyPreviewActive_ ||
-                                               electricShockControlLocked_);
-    }
+    ResetRidingNotifications(deltaTime);
 
-    // 隔離プレビューは固定刻み側だけが状態を進めます。Scene側のUpdate(0)で
-    // 接地や保留入力を再評価すると、コマ送り結果が同じフレーム内で壊れます。
-    if (copyPreviewActive_ && deltaTime <= 0.0f) {
-        UpdateWorldMatrix(true);
-        return;
-    }
-
-    // プレビューはエディターから渡した入力で進めるため、通常のプレイヤー操作を切る。
-    if (copyPreviewActive_)
-        SetIsControlActive(false);
-
-    // 最初のフレームだけ、配置値を復活地点と姿勢の復元基準として控える。
-    if (isFirstUpdate_) {
-        respawnPosition_ = GetTranslate();
-        baseRotation_ = ResolveTransformEuler(*GetTransform());
-        SetRotation(baseRotation_);
-        isFirstUpdate_ = false;
-    }
-
-    // ムービーが操作を握る間は速度も消し、通常の状態・物理更新へ進ませません。
-    if (isCinematicLocked_) {
-        CancelWhipReturn();
-        SetIsControlActive(false);
-        SetVelocity({0.0f, 0.0f, 0.0f});
-        return;
-    }
-
-    // ゲート復帰は専用アニメーションが座標を決めるため、通常移動を重ねません。
-    if (gateReturnAnimation_.IsActive()) {
-        CancelWhipReturn();
-        gateReturnAnimation_.Update(this, deltaTime);
-        UpdateEnemyMorph(deltaTime);
+    // 入力の採取後、演出や停止中のプレビューが姿勢を握るフレームは通常操作へ進めない。
+    if (!PrepareControlFrame(deltaTime)) {
         return;
     }
 
@@ -207,6 +154,99 @@ void Player::Update(float deltaTime) {
         aimTargetObject_ = nullptr;
     }
 
+    UpdateControlState(deltaTime, hookTriggered);
+
+    // 変身元への参照は形態が有効な間だけ渡し、解除後の能力処理へ持ち越しません。
+    BaseEnemy* activeMorphSource = isEnemyMorphed_ ? enemyMorphSource_ : nullptr;
+
+    // 接地を確定してから攻撃入力を処理し、地上技と空中技を当フレームの判定で選ぶ。
+    UpdateMovementAndLanding(deltaTime);
+    UpdateFrameDamageVisuals(deltaTime);
+    ProcessCombatInput(deltaTime, dashPanelDriving, hookTriggered, activeMorphSource);
+    UpdateCarriedEnemyAndCopy(deltaTime, activeMorphSource);
+    UpdateFrameAnimation(deltaTime);
+}
+
+void Player::ResetRidingNotifications(float deltaTime) {
+    // 操作を止める状態でも、被弾時の顔表示は先に更新する。
+    UpdateHurtFace(deltaTime);
+    // 接地通知は毎更新で消去する。死亡や演出の早期returnでも乗車が残らないようにする。
+    if (!copyPreviewActive_ && deltaTime > 0.0f) {
+        // 本編の時間が進む場合だけ、現シーンの録画パスに残った前フレームの乗車通知を外す。
+        if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+            for (const auto& object : scene->GetObjects()) {
+                // 今フレームに再度接地した床だけ、移動後に通知を立て直す。
+                if (object && object->GetRecorder()) {
+                    object->GetRecorder()->SetPlayerRiding(false);
+                }
+            }
+        }
+    }
+}
+
+void Player::NotifyRiding(engine::Object3D* ground, float deltaTime) {
+    // プレビュー、停止、死亡、上昇中の接触は本編の乗車通知に使わない。
+    if (copyPreviewActive_ || IsDead() || deltaTime <= 0.0f || GetVelocity().y > 0.1f) {
+        return;
+    }
+
+    // 床の子コライダーに着地しても、動きを記録する親まで乗車状態を伝える。
+    for (auto* object = ground; object; object = object->GetParent()) {
+        // 乗車に応じて再生する経路のあるオブジェクトが通知先。
+        if (object->GetRecorder()) {
+            object->GetRecorder()->SetPlayerRiding(true);
+        }
+    }
+}
+
+bool Player::PrepareControlFrame(float deltaTime) {
+    // ジャンプ入力は移動より先に記録し、演出や感電などで操作できない状態を入力側にも渡す。
+    // 移動処理があり時間が進む場合だけ、制御制限と一緒にジャンプ入力を採取する。
+    if (mover_ && deltaTime > 0.0f) {
+        mover_->SampleJumpInput(deltaTime, IsDead() || isCinematicLocked_ || gateReturnAnimation_.IsActive() ||
+                                               absorbEffectActive_ ||
+                                               enemyMorphReleaseActive_ || copyPreviewActive_ ||
+                                               electricShockControlLocked_);
+    }
+
+    // 隔離プレビューは固定刻み側だけが状態を進めます。Scene側のUpdate(0)で
+    // 接地や保留入力を再評価すると、コマ送り結果が同じフレーム内で壊れます。
+    if (copyPreviewActive_ && deltaTime <= 0.0f) {
+        UpdateWorldMatrix(true);
+        return false;
+    }
+
+    // プレビューはエディターから渡した入力で進めるため、通常のプレイヤー操作を切る。
+    if (copyPreviewActive_)
+        SetIsControlActive(false);
+
+    // 最初のフレームだけ、配置値を復活地点と姿勢の復元基準として控える。
+    if (isFirstUpdate_) {
+        respawnPosition_ = GetTranslate();
+        baseRotation_ = ResolveTransformEuler(*GetTransform());
+        SetRotation(baseRotation_);
+        isFirstUpdate_ = false;
+    }
+
+    // ムービーが操作を握る間は速度も消し、通常の状態・物理更新へ進ませません。
+    if (isCinematicLocked_) {
+        CancelWhipReturn();
+        SetIsControlActive(false);
+        SetVelocity({0.0f, 0.0f, 0.0f});
+        return false;
+    }
+
+    // ゲート復帰は専用アニメーションが座標を決めるため、通常移動を重ねません。
+    if (gateReturnAnimation_.IsActive()) {
+        CancelWhipReturn();
+        gateReturnAnimation_.Update(this, deltaTime);
+        UpdateEnemyMorph(deltaTime);
+        return false;
+    }
+    return true;
+}
+
+void Player::UpdateControlState(float deltaTime, bool hookTriggered) {
     // 停止フレームでは入力・タイマー・状態遷移を進めず、表示用の更新だけを残します。
     if (deltaTime > 0.0f) {
         // 残りが正の間だけ被弾タイマーを進め、期限を超えたフレームで無敵を外す。
@@ -318,10 +358,9 @@ void Player::Update(float deltaTime) {
             PostEffect::GetInstance()->GetParams()->dangerVignette = 0.0f;
         }
     }
+}
 
-    // 変身元への参照は形態が有効な間だけ渡し、解除後の能力処理へ持ち越しません。
-    BaseEnemy* activeMorphSource = isEnemyMorphed_ ? enemyMorphSource_ : nullptr;
-
+void Player::UpdateMovementAndLanding(float deltaTime) {
     // 長押し照準は廃止したため、鞭の入力中も設定済みの重力を維持します。
     const float configuredMaxFallSpeed = GetParameters().has_value() ? GetParameters()->maxFallSpeed : 60.0f;
     const float abilityFallSpeed = GetAttackMovement().maxFallSpeedOverride;
@@ -344,7 +383,7 @@ void Player::Update(float deltaTime) {
 
         // Sweep 移動で着地面の手前に停止すると重なり判定が発生しないため、
         // Motor が確定した接地相手からもキノコの反発を受け取る。
-        const CharacterMotorResult& motorResult = GetCharacterMotor().GetResult();
+        const CharacterMotorResult& motorResult = GetMotorResult();
 
         // 掃引は接触の手前で止まるため、通常のOnCollision()が発生しない場合もここで扱う。
         auto* horizontalHit = motorResult.horizontalHitObject;
@@ -359,7 +398,7 @@ void Player::Update(float deltaTime) {
 
         // プレビューではない更新でモーターが床を特定できたら、その床の録画パスへ乗車を伝える。
         if (!copyPreviewActive_ && motorResult.grounded && motorResult.groundObject) {
-            notifyRiding(motorResult.groundObject);
+            NotifyRiding(motorResult.groundObject, deltaTime);
             // 床がトランポリンなら、重なりイベントがなくても着地法線を使って反発を確認する。
             if (auto* trampoline = dynamic_cast<GimmickTrampoline*>(motorResult.groundObject)) {
                 trampoline->TryBounce(this, motorResult.groundNormal);
@@ -386,7 +425,7 @@ void Player::Update(float deltaTime) {
                 // 実形状で接触していて、傾斜の上限を守る法線の場合だけ床として採用する。
                 if (contact.isColliding && contact.normal.y > minimumGroundNormalY) {
                     SetGrounded(true);
-                    notifyRiding(hit.object);
+                    NotifyRiding(hit.object, deltaTime);
                     break;
                 }
             }
@@ -431,7 +470,9 @@ void Player::Update(float deltaTime) {
         SetVelocity({0.0f, 0.0f, 0.0f});
         SetTranslate(electricShockLockedPosition_);
     }
+}
 
+void Player::UpdateFrameDamageVisuals(float deltaTime) {
     UpdateElectricShockFeedback(deltaTime);
 
     // 被弾、ダッシュ、本体点滅を伴う回避のいずれかが有効で時間が進む場合に点滅時計を進める。
@@ -468,7 +509,9 @@ void Player::Update(float deltaTime) {
         // 点滅対象の無敵が終わったら次の開始に備えて時計を戻す。
         invincibleBlinkTimer_ = 0.0f;
     }
+}
 
+void Player::ProcessCombatInput(float deltaTime, bool dashPanelDriving, bool hookTriggered, BaseEnemy* activeMorphSource) {
     // 物理と接地の確定後に、通常入力かプレビュー入力から能力用のボタン状態を用意する。
     PlayerCopyAbilityInput abilityInput;
     bool morphReleaseTriggered = false;
@@ -536,7 +579,9 @@ void Player::Update(float deltaTime) {
             }
         }
     }
+}
 
+void Player::UpdateCarriedEnemyAndCopy(float deltaTime, BaseEnemy* activeMorphSource) {
     // 吸収中は専用演出を進め、それ以外の運搬中は姿勢を追従させて保持状態を更新する。
     if (absorbEffectActive_) {
         UpdateAbsorbEffect(deltaTime);
@@ -554,21 +599,20 @@ void Player::Update(float deltaTime) {
 
         engine::Vector3 playerPos = GetWorldPosition();
 
-        static float sStruggleTimer = 0.0f;
-        sStruggleTimer += deltaTime;
+        carryStruggleSeconds_ += deltaTime;
 
         // 運搬中の敵だけ小さく揺らし、拘束されていることを見た目で示します。
-        float offsetX = std::sin(sStruggleTimer * 35.0f) * 0.15f;
-        float offsetZ = std::cos(sStruggleTimer * 30.0f) * 0.15f;
-        float offsetY = std::sin(sStruggleTimer * 45.0f) * 0.08f;
+        float offsetX = std::sin(carryStruggleSeconds_ * 35.0f) * 0.15f;
+        float offsetZ = std::cos(carryStruggleSeconds_ * 30.0f) * 0.15f;
+        float offsetY = std::sin(carryStruggleSeconds_ * 45.0f) * 0.08f;
 
         carriedEnemy_->SetTranslate({playerPos.x + offsetX, playerPos.y + 1.55f + offsetY,
                                                     playerPos.z + offsetZ});
 
         engine::Vector3 rot;
-        rot.x = std::sin(sStruggleTimer * 20.0f) * 0.2f;
-        rot.y = GetRotation().y + std::sin(sStruggleTimer * 15.0f) * 0.4f;
-        rot.z = std::cos(sStruggleTimer * 22.0f) * 0.2f;
+        rot.x = std::sin(carryStruggleSeconds_ * 20.0f) * 0.2f;
+        rot.y = GetRotation().y + std::sin(carryStruggleSeconds_ * 15.0f) * 0.4f;
+        rot.z = std::cos(carryStruggleSeconds_ * 22.0f) * 0.2f;
         carriedEnemy_->SetEulerAngles(rot);
         carriedEnemy_->SetQuaternionMaster(false);
 
@@ -578,7 +622,7 @@ void Player::Update(float deltaTime) {
             hasCarriedEnemyBaseScale_ = true;
         }
 
-        float stretch = std::sin(sStruggleTimer * 25.0f) * 0.05f;
+        float stretch = std::sin(carryStruggleSeconds_ * 25.0f) * 0.05f;
         const engine::Vector3 targetScale = {carriedEnemyBaseScale_.x * (1.0f - stretch),
                                      carriedEnemyBaseScale_.y * (1.0f + stretch),
                                      carriedEnemyBaseScale_.z * (1.0f - stretch)};
@@ -616,7 +660,9 @@ void Player::Update(float deltaTime) {
         activeMorphSource->SetCollisionMask(0);
         activeMorphSource->UpdateCarriedAbility(this, deltaTime);
     }
+}
 
+void Player::UpdateFrameAnimation(float deltaTime) {
     // 攻撃側が指定した姿勢を今回の描画へ反映し、次の更新まで同じ要求を残しません。
     if (forcedSlimeAnimationModeActive_) {
         slimeAnimator_.SetMode(forcedSlimeAnimationMode_);
@@ -641,7 +687,6 @@ void Player::Update(float deltaTime) {
         camera->SetFollowTargetGrounded(IsGrounded());
 }
 
-// 運搬中の敵を一時的な投擲へ切り替え、最後にPlayerの保持参照を解放する。
 void Player::ThrowCarriedEnemy() {
     BaseEnemy* enemyBase = dynamic_cast<BaseEnemy*>(carriedEnemy_);
 

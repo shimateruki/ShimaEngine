@@ -96,7 +96,9 @@ inline void Run(BaseScene* scene, std::ostream& log) {
             actor->ChangeState(std::make_unique<PlayerStateIdle>());
             actor->SetVelocity({0, 0, 0}); actor->SetTranslate({0, 1000, 0}); actor->UpdateWorldMatrix(true);
             replay(pad, true, false); actor->Update(kFixedDeltaTime);
-            Require(actor->GetHookMarker()->GetIsVisible(), "press did not launch whip after carry release");
+            // 鞭は専用の表示を使うため、共通マーカーは隠したまま発動時に操作を止める。
+            Require(!actor->IsControlActive() && !actor->GetHookMarker()->GetIsVisible(),
+                    "press did not enter whip state with its dedicated visual");
             replay(pad, false, true); actor->Update(kFixedDeltaTime);
             Require(!actor->IsControlActive(), "button release interrupted whip flight");
             actor->ChangeState(std::make_unique<PlayerStateIdle>());

@@ -5,7 +5,8 @@
 #include <fstream>
 #include <cmath>
 
-// 最終戦の調整値。ボスInspectorから保存でき、次の実行でも同じ値を使用します。
+// 最終戦の攻撃・演出値。偽王のAI、GamePlaySceneの継承演出、ActorDebugPanelの調整で共有する。
+// 主な入口は Get()、Load()、Save()。演出時刻の順序と攻撃値の範囲は Sanitize() が保証する。
 struct CrownFinaleTuning {
     // 封印攻撃の当たり判定と予告・回避タイミング。
     float sealRadius = 14.0f;
@@ -151,58 +152,13 @@ struct CrownFinaleTuning {
         // 解析に失敗するかJSONオブジェクト以外の場合は、個別の項目を適用しない。
         if (!data.is_object())
             return false;
-        auto read = [&](const char* key, float& value) {
-            auto it = data.find(key);
-            // 指定キーが存在し、数値として保存されている場合だけ調整値を置き換える。
-            if (it != data.end() && it->is_number())
-                value = it->get<float>();
-        };
-        read("sealRadius", sealRadius);
-        read("sealHitRadius", sealHitRadius);
-        read("sealAimTime", sealAimTime);
-        read("movieDuration", movieDuration);
-        read("sealDodgeTime", sealDodgeTime);
-        read("sealRecoveryTime", sealRecoveryTime);
-        read("sealArmorDamageRate", sealArmorDamageRate);
-        read("sealBreakDamage", sealBreakDamage);
-        read("sealTargetAssistRadius", sealTargetAssistRadius);
-        read("sealSatelliteSpread", sealSatelliteSpread);
-        read("sealJumpHeight", sealJumpHeight);
-        read("sealRushSpeed", sealRushSpeed);
-        read("sealCenterOffsetZ", sealCenterOffsetZ);
-        read("sealCastTime", sealCastTime);
-        read("sealCrystalHp", sealCrystalHp);
-        read("sealBarrierRadius", sealBarrierRadius);
-        read("sealBarrierHeight", sealBarrierHeight);
-        read("sealBarrageRadius", sealBarrageRadius);
-        read("sealBarrageSkyHeight", sealBarrageSkyHeight);
-        read("sealChantSkyHeight", sealChantSkyHeight);
-        read("sealBarrageSkyRadiusRate", sealBarrageSkyRadiusRate);
-        read("sealBarrageSpearScale", sealBarrageSpearScale);
-        read("sealBarrageMovieDuration", sealBarrageMovieDuration);
-        read("sealBarrageCameraDistance", sealBarrageCameraDistance);
-        read("sealBarrageCameraHeight", sealBarrageCameraHeight);
-        read("sealBarrageDamage", sealBarrageDamage);
-        read("sealBarrageRecovery", sealBarrageRecovery);
-        read("destinationX", destinationX);
-        read("movieShake", movieShake);
-        read("movieWingScale", movieWingScale);
-        read("movieFragmentBreakTime", movieFragmentBreakTime);
-        read("movieFragmentLandTime", movieFragmentLandTime);
-        read("movieFragmentPullTime", movieFragmentPullTime);
-        read("movieFragmentAbsorbTime", movieFragmentAbsorbTime);
-        read("movieFragmentDistance", movieFragmentDistance);
-        read("movieFragmentCameraDistance", movieFragmentCameraDistance);
-        read("movieRageTime", movieRageTime);
-        read("movieBodyTime", movieBodyTime);
-        read("movieCrownTime", movieCrownTime);
-        read("movieWingsTime", movieWingsTime);
-        read("movieEscapeTime", movieEscapeTime);
-        read("movieArriveTime", movieArriveTime);
-        read("lanceDamage", lanceDamage);
-        read("waveDamage", waveDamage);
-        read("dashDamage", dashDamage);
-        read("armorOpenTime", armorOpenTime);
+        for (const auto& field : kJsonFields) {
+            const auto it = data.find(field.key);
+            // 省略・型違いを含む旧設定を読んだ場合は、現在の値を維持する。
+            if (it != data.end() && it->is_number()) {
+                this->*field.value = it->get<float>();
+            }
+        }
         Sanitize();
         return true;
     }
@@ -210,52 +166,10 @@ struct CrownFinaleTuning {
     // 現在の調整値をエディターから再利用できる JSON に保存します。
     bool Save() const {
         // 読み込み側と同じキー名で全項目を書き、エディターでの調整値を再現する。
-        nlohmann::json data = {{"sealRadius", sealRadius},
-                               {"sealHitRadius", sealHitRadius},
-                               {"sealAimTime", sealAimTime},
-                               {"movieDuration", movieDuration},
-                               {"sealDodgeTime", sealDodgeTime},
-                               {"sealRecoveryTime", sealRecoveryTime},
-                               {"sealArmorDamageRate", sealArmorDamageRate},
-                               {"sealBreakDamage", sealBreakDamage},
-                               {"sealTargetAssistRadius", sealTargetAssistRadius},
-                               {"sealSatelliteSpread", sealSatelliteSpread},
-                               {"sealJumpHeight", sealJumpHeight},
-                               {"sealRushSpeed", sealRushSpeed},
-                               {"sealCenterOffsetZ", sealCenterOffsetZ},
-                               {"sealCastTime", sealCastTime},
-                               {"sealCrystalHp", sealCrystalHp},
-                               {"sealBarrierRadius", sealBarrierRadius},
-                               {"sealBarrierHeight", sealBarrierHeight},
-                               {"sealBarrageRadius", sealBarrageRadius},
-                               {"sealBarrageSkyHeight", sealBarrageSkyHeight},
-                               {"sealChantSkyHeight", sealChantSkyHeight},
-                               {"sealBarrageSkyRadiusRate", sealBarrageSkyRadiusRate},
-                               {"sealBarrageSpearScale", sealBarrageSpearScale},
-                               {"sealBarrageMovieDuration", sealBarrageMovieDuration},
-                               {"sealBarrageCameraDistance", sealBarrageCameraDistance},
-                               {"sealBarrageCameraHeight", sealBarrageCameraHeight},
-                               {"sealBarrageDamage", sealBarrageDamage},
-                               {"sealBarrageRecovery", sealBarrageRecovery},
-                               {"destinationX", destinationX},
-                               {"movieShake", movieShake},
-                               {"movieWingScale", movieWingScale},
-                               {"movieFragmentBreakTime", movieFragmentBreakTime},
-                               {"movieFragmentLandTime", movieFragmentLandTime},
-                               {"movieFragmentPullTime", movieFragmentPullTime},
-                               {"movieFragmentAbsorbTime", movieFragmentAbsorbTime},
-                               {"movieFragmentDistance", movieFragmentDistance},
-                               {"movieFragmentCameraDistance", movieFragmentCameraDistance},
-                               {"movieRageTime", movieRageTime},
-                               {"movieBodyTime", movieBodyTime},
-                               {"movieCrownTime", movieCrownTime},
-                               {"movieWingsTime", movieWingsTime},
-                               {"movieEscapeTime", movieEscapeTime},
-                               {"movieArriveTime", movieArriveTime},
-                               {"lanceDamage", lanceDamage},
-                               {"waveDamage", waveDamage},
-                               {"dashDamage", dashDamage},
-                               {"armorOpenTime", armorOpenTime}};
+        auto data = nlohmann::json::object();
+        for (const auto& field : kJsonFields) {
+            data[field.key] = this->*field.value;
+        }
         std::ofstream stream(kConfigPath);
         // 保存ファイルを開けなければ、出力せず失敗を返す。
         if (!stream)
@@ -271,4 +185,60 @@ struct CrownFinaleTuning {
         (void)kLoaded;
         return sTuning;
     }
+
+private:
+    // 旧JSONキーと対応する数値を並べる。項目を追加したときに読み込みと書き込みを揃える。
+    struct JsonField {
+        const char* key;
+        float CrownFinaleTuning::*value;
+    };
+
+    static constexpr JsonField kJsonFields[] = {
+        {"sealRadius", &CrownFinaleTuning::sealRadius},
+        {"sealHitRadius", &CrownFinaleTuning::sealHitRadius},
+        {"sealAimTime", &CrownFinaleTuning::sealAimTime},
+        {"movieDuration", &CrownFinaleTuning::movieDuration},
+        {"sealDodgeTime", &CrownFinaleTuning::sealDodgeTime},
+        {"sealRecoveryTime", &CrownFinaleTuning::sealRecoveryTime},
+        {"sealArmorDamageRate", &CrownFinaleTuning::sealArmorDamageRate},
+        {"sealBreakDamage", &CrownFinaleTuning::sealBreakDamage},
+        {"sealTargetAssistRadius", &CrownFinaleTuning::sealTargetAssistRadius},
+        {"sealSatelliteSpread", &CrownFinaleTuning::sealSatelliteSpread},
+        {"sealJumpHeight", &CrownFinaleTuning::sealJumpHeight},
+        {"sealRushSpeed", &CrownFinaleTuning::sealRushSpeed},
+        {"sealCenterOffsetZ", &CrownFinaleTuning::sealCenterOffsetZ},
+        {"sealCastTime", &CrownFinaleTuning::sealCastTime},
+        {"sealCrystalHp", &CrownFinaleTuning::sealCrystalHp},
+        {"sealBarrierRadius", &CrownFinaleTuning::sealBarrierRadius},
+        {"sealBarrierHeight", &CrownFinaleTuning::sealBarrierHeight},
+        {"sealBarrageRadius", &CrownFinaleTuning::sealBarrageRadius},
+        {"sealBarrageSkyHeight", &CrownFinaleTuning::sealBarrageSkyHeight},
+        {"sealChantSkyHeight", &CrownFinaleTuning::sealChantSkyHeight},
+        {"sealBarrageSkyRadiusRate", &CrownFinaleTuning::sealBarrageSkyRadiusRate},
+        {"sealBarrageSpearScale", &CrownFinaleTuning::sealBarrageSpearScale},
+        {"sealBarrageMovieDuration", &CrownFinaleTuning::sealBarrageMovieDuration},
+        {"sealBarrageCameraDistance", &CrownFinaleTuning::sealBarrageCameraDistance},
+        {"sealBarrageCameraHeight", &CrownFinaleTuning::sealBarrageCameraHeight},
+        {"sealBarrageDamage", &CrownFinaleTuning::sealBarrageDamage},
+        {"sealBarrageRecovery", &CrownFinaleTuning::sealBarrageRecovery},
+        {"destinationX", &CrownFinaleTuning::destinationX},
+        {"movieShake", &CrownFinaleTuning::movieShake},
+        {"movieWingScale", &CrownFinaleTuning::movieWingScale},
+        {"movieFragmentBreakTime", &CrownFinaleTuning::movieFragmentBreakTime},
+        {"movieFragmentLandTime", &CrownFinaleTuning::movieFragmentLandTime},
+        {"movieFragmentPullTime", &CrownFinaleTuning::movieFragmentPullTime},
+        {"movieFragmentAbsorbTime", &CrownFinaleTuning::movieFragmentAbsorbTime},
+        {"movieFragmentDistance", &CrownFinaleTuning::movieFragmentDistance},
+        {"movieFragmentCameraDistance", &CrownFinaleTuning::movieFragmentCameraDistance},
+        {"movieRageTime", &CrownFinaleTuning::movieRageTime},
+        {"movieBodyTime", &CrownFinaleTuning::movieBodyTime},
+        {"movieCrownTime", &CrownFinaleTuning::movieCrownTime},
+        {"movieWingsTime", &CrownFinaleTuning::movieWingsTime},
+        {"movieEscapeTime", &CrownFinaleTuning::movieEscapeTime},
+        {"movieArriveTime", &CrownFinaleTuning::movieArriveTime},
+        {"lanceDamage", &CrownFinaleTuning::lanceDamage},
+        {"waveDamage", &CrownFinaleTuning::waveDamage},
+        {"dashDamage", &CrownFinaleTuning::dashDamage},
+        {"armorOpenTime", &CrownFinaleTuning::armorOpenTime},
+    };
 };

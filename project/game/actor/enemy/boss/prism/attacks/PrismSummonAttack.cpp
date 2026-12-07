@@ -25,11 +25,7 @@ void PrismSummonAttack::UpdateWindup(const EnemyAttackDefinition&, float progres
 
 // 召喚時刻を複数跨いだフレームでも、準備済みのポータルから順に敵を出す。
 void PrismSummonAttack::UpdateActive(const EnemyAttackDefinition&, float) {
-    while (actionIndex_ < static_cast<std::int32_t>(boss_.summonPortalVisuals_.size()) && actionTimer_ <= 0.0f) {
-        SpawnNextSummonedSlime();
-        ++actionIndex_;
-        actionTimer_ += kSummonInterval;
-    }
+    EmitDueActions(boss_.summonPortalVisuals_, kSummonInterval, [this] { SpawnNextSummonedSlime(); });
 }
 
 // 硬直が終わったら詠唱時の転送陣を片付ける。召喚した敵は登録先が引き続き保持する。

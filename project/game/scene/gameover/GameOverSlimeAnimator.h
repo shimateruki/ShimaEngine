@@ -83,8 +83,6 @@ class GameOverSlimeAnimator {
         phase_ = Phase::kExitRight;
     }
 
-    bool IsExiting() const { return phase_ != Phase::kDowned; }
-
     bool IsExitAnimationFinished() const { return phase_ == Phase::kExitFinished; }
 
     float GetDizzyAlpha() const {
@@ -96,8 +94,6 @@ class GameOverSlimeAnimator {
     float GetTimer() const { return timer_; }
 
     static constexpr float GetImpactTime() { return 0.0f; }
-
-    bool HasBaseTransform() const { return hasBaseTransform_; }
 
   private:
     enum class Phase { kDowned, kExitRight, kExitFinished };

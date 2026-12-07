@@ -4,7 +4,6 @@
 #include "game/actor/gimmick/trigger/GimmickArenaEncounter.h"
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.h"
 #include "SceneManager.h"
-#include "DirectXCommon.h"
 #include "Fade.h"
 
 bool GamePlayScene::CanSkipMovie() const {
@@ -14,8 +13,11 @@ bool GamePlayScene::CanSkipMovie() const {
         return false;
     // フェードはUIの後に描くため、画面の覆いが外れてから表示と入力を同時に有効にする。
     const auto fade = Fade::GetInstance()->GetStatus();
-    if (fade != Fade::Status::kNone && fade != Fade::Status::kFinished) return false;
-    // 帰還可能な結果が揃った時点からは既存の帰還操作へ渡す。
+    if (fade != Fade::Status::kNone && fade != Fade::Status::kFinished) {
+        return false;
+    }
+
+    // 結果が出た後はスキップ確認を重ねず、既存の結果UIに入力を渡す。
     const bool goalMovie = isGoal_ && !goalResultRevealed_ &&
         goalPresentationState_ != GoalPresentationState::kReturning && GetGoalPresentationTime() < GetGoalRewardReadyTime();
     return exitGateMovieActive_ || stageEntryPresentationActive_ || arenaBossIntroActive_ || arenaBossRewardActive_ ||
@@ -26,7 +28,10 @@ bool GamePlayScene::UpdateMovieSkip() {
     const bool available = CanSkipMovie();
     // シーンの再生停止などで対象を失ったら、確認画面も閉じる。
     if (!available || !inputManager_) {
-        if (movieSkip_) movieSkip_->Close();
+        // この更新で入力を受け付けなくなったとき、前フレームの確認を残さない。
+        if (movieSkip_) {
+            movieSkip_->Close();
+        }
         return false;
     }
 
@@ -49,6 +54,7 @@ void GamePlayScene::CompleteSkippedMovie() {
     // 帰還ゲートは接触したゲート自身に、通常と同じ行き先を決めてもらう。
     if (exitGateMovieActive_) {
         for (const auto& object : GetObjects()) {
+            // 進行中のゲートだけが遷移先を保持している。
             if (auto* gate = dynamic_cast<GimmickStageGate*>(object.get()); gate && gate->IsEntryPresentationActive()) {
                 gate->SkipSceneEntry();
                 break;
@@ -62,9 +68,12 @@ void GamePlayScene::CompleteSkippedMovie() {
     } else if (arenaBossIntroActive_) {
         const auto* sequence = arenaBossIntroPlayer_.GetSequence();
         for (const auto& marker : sequence->signals) {
+            // 通常再生時の戦闘開始だけを補う。音・粒子の節目は対象外。
             if (marker.enabled && marker.signal == "arena.activate_boss") {
-                if (auto* encounter = dynamic_cast<GimmickArenaEncounter*>(arenaBossIntroPlayer_.ResolveBinding(marker.binding)))
+                // 実際に遭遇エリアを指している時だけ、戦闘を開始する。
+                if (auto* encounter = dynamic_cast<GimmickArenaEncounter*>(arenaBossIntroPlayer_.ResolveBinding(marker.binding))) {
                     encounter->ActivateBossFromTimeline();
+                }
             }
         }
         arenaBossIntroPlayer_.SetTime(arenaBossIntroPlayer_.GetDuration(), false);
@@ -89,7 +98,10 @@ void GamePlayScene::CompleteSkippedMovie() {
         FinishSealBarrageMovie();
     // 保存と帰還は既存のゴール処理へ残し、この入力では結果表示まで進める。
     } else if (isGoal_) {
-        if (goalCinematicPlayer_.IsPlaying()) goalCinematicPlayer_.SetTime(goalCinematicPlayer_.GetDuration(), false);
+        // 再生中の素材だけ終端へ送る。間の通知を再実行せず、結果を出す。
+        if (goalCinematicPlayer_.IsPlaying()) {
+            goalCinematicPlayer_.SetTime(goalCinematicPlayer_.GetDuration(), false);
+        }
         goalResultRevealed_ = true;
         goalPresentationState_ = GoalPresentationState::kReadyToReturn;
         UpdateGoalPresentationOverlay();

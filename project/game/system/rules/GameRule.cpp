@@ -14,6 +14,8 @@
 #include "VfxSequencer.h"
 #include "game/system/combat/HitEffectDirector.h"
 #include "BaseEnemy.h"
+#include "game/actor/gimmick/movement/GimmickMovingFloor.h"
+#include "game/actor/gimmick/movement/GimmickRotatingObject.h"
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.h"
 #include "Math.h"
 #include <game/actor/player/state/PlayerState.h>
@@ -27,6 +29,15 @@ constexpr const char* kCheckpointRaisedModel = "Gimmicks/checkpoint_beacon_activ
 constexpr float kCheckpointFlagRaiseDelay = 0.14f;
 constexpr float kPinkGuardDamageRate = 0.5f;
 constexpr float kPinkGuardKnockbackRate = 0.3f;
+
+// パラメーターがない攻撃元にも、イベントに記録されたダメージをそのまま適用できる。
+float ReadAttackPower(const engine::Object3D* attacker) {
+    // 攻撃元がない環境ダメージや既定の攻撃では、倍率を掛けずに扱う。
+    if (!attacker || !attacker->GetParameters()) {
+        return 1.0f;
+    }
+    return (std::max)(0.0f, attacker->GetParameters()->attackPower);
+}
 
 // 物理属性で攻撃者が分かるイベントは、旧攻撃との互換のため敵タイプから属性を補う。
 DamageType ResolveDamageType(const DamageEvent& event) {
@@ -258,14 +269,9 @@ void GameRule::OnPlayerContact(const PlayerHitEvent& event) {
         if (dynamic_cast<BaseEnemy*>(objectHit)) {
             break;
         }
-        // マグマ連動床のTarget IDは駆動元の参照であり、接触スイッチではない。
-        // 着地で噴出口を反転すると、乗った瞬間に上昇が停止してしまう。
-        if (objectHit->GetGimmickType() == "MovingFloor" && objectHit->GetParameters() &&
-            objectHit->GetParameters()->actionMode == 5) {
-            break;
-        }
-        // 回転棘のTarget IDは追従する床の参照であり、接触イベントではない。
-        if (objectHit->GetGimmickType() == "RotatingFloor" && objectHit->GetTargetId() >= 0) {
+        // 駆動元・支持床を参照するIDは、プレイヤーの接触では起動しない。
+        if (GimmickMovingFloor::UsesContactTargetAsReference(*objectHit) ||
+            GimmickRotatingObject::UsesContactTargetAsReference(*objectHit)) {
             break;
         }
         std::int32_t tId = objectHit->GetTargetId();
@@ -292,11 +298,10 @@ void GameRule::OnDamage(const DamageEvent& event) {
     const DamageType damageType = ResolveDamageType(event);
     const bool isElectricPlayerHit = playerTarget && damageType == DamageType::kElectric;
 
-    float finalDamage = event.damageAmount;
-    // 攻撃者のパラメーターがある場合は、その攻撃力を非負の倍率として掛ける。
-    if (event.attacker && event.attacker->GetParameters().has_value()) {
-        finalDamage *= (std::max)(0.0f, event.attacker->GetParameters()->attackPower);
-    }
+    const auto& knockback = event.knockbackVelocity;
+    const bool hasKnockback =
+        std::abs(knockback.x) > 0.001f || std::abs(knockback.y) > 0.001f || std::abs(knockback.z) > 0.001f;
+    float finalDamage = event.damageAmount * ReadAttackPower(event.attacker);
 
     // 即死指定は通常倍率の計算後に適用し、攻撃力0でもHPを確実に0へ落とします。
     if (event.lethalPlayerDamage && playerTarget)
@@ -337,10 +342,8 @@ void GameRule::OnDamage(const DamageEvent& event) {
 
     // 有効な状態異常を伴う命中なら、最終ダメージ量とは独立した攻撃力倍率を継続効果へ渡す。
     if (event.statusEffect.IsValid()) {
-        ApplyStatusEffect(event.target, event.statusEffect,
-                          event.attacker && event.attacker->GetParameters().has_value()
-                              ? (std::max)(0.0f, event.attacker->GetParameters()->attackPower)
-                              : 1.0f);
+        // 被弾反応の後に従来と同じ順序で倍率を読み、継続効果の独立した強度に使う。
+        ApplyStatusEffect(event.target, event.statusEffect, ReadAttackPower(event.attacker));
     }
 
     // 感電は専用の反応へ任せ、通常の被弾反応と二重に開始しないようにします。
@@ -348,9 +351,6 @@ void GameRule::OnDamage(const DamageEvent& event) {
         playerTarget->StartElectricShockFeedback(0.78f, 1.0f);
     // 感電以外の命中でガードしていないプレイヤーには、通常の被弾反応を検討する。
     } else if (playerTarget && !guarded) {
-        const bool hasKnockback = std::abs(event.knockbackVelocity.x) > 0.001f ||
-                                  std::abs(event.knockbackVelocity.y) > 0.001f ||
-                                  std::abs(event.knockbackVelocity.z) > 0.001f;
         // 吹き飛ばしが指定されたか物理以外の攻撃なら、被弾反応に渡す向きを作る。
         if (hasKnockback || damageType != DamageType::kPhysical) {
             engine::Vector3 reactionDirection = event.knockbackVelocity;
@@ -370,9 +370,7 @@ void GameRule::OnDamage(const DamageEvent& event) {
     }
 
     // 感電による専用移動制御を使わず、いずれかの軸に有効な吹き飛ばしがある場合は適用先を探す。
-    if (!isElectricPlayerHit &&
-        (std::abs(event.knockbackVelocity.x) > 0.001f || std::abs(event.knockbackVelocity.y) > 0.001f ||
-         std::abs(event.knockbackVelocity.z) > 0.001f)) {
+    if (!isElectricPlayerHit && hasKnockback) {
         // 対象がノックバックを扱えるCharacterなら、ガード時の倍率も反映して吹き飛ばす。
         if (Character* character = dynamic_cast<Character*>(event.target)) {
             // ガード成功では押し出しも弱める。感電時の移動制御は上で始めた専用反応に任せる。

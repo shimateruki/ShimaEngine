@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace {
 constexpr float kArrivalSeconds = 1.35f;
@@ -134,19 +135,9 @@ void EndingScene::Update(float deltaTime) {
     time_ += deltaTime;
     UpdateStage4Arrival();
 
-    // 同じ決定入力をジャンプと奉納・帰還の両方に渡さないよう、操作処理より先に判定する。
-    if ((phase_ == Phase::kWalk || (phase_ == Phase::kCelebrate && time_ >= kCelebrateSeconds)) && confirm &&
-        (!exit_ || IsNear(exit_->GetWorldPosition(), 2.9f))) {
-        phase_ = Phase::kExit;
-        LockPlayer();
-        sceneManager->ChangeScene("TITLE");
-    } else if (phase_ == Phase::kWalk && confirm && crown_ && IsNear(crownHome_, 3.1f)) {
-        phase_ = Phase::kPlacement;
-        time_ = 0.0f;
-        crownFrom_ = GetPlayer()->GetWorldPosition() + engine::Vector3{0.0f, 1.7f, 0.0f};
-        crown_->SetTranslate(crownFrom_);
-        crown_->SetIsVisible(true);
-        LockPlayer();
+    // 決定入力を先に消費して、奉納や帰還をジャンプ操作と重ねない。
+    if (confirm) {
+        HandleIslandConfirm(*sceneManager);
     }
 
     // 先に空島の視点を確定し、移動方向や物理更新も同じカメラを参照させる。
@@ -156,26 +147,73 @@ void EndingScene::Update(float deltaTime) {
     TryCelebrateStage4();
     UpdateStage4ExitLight();
 
-    if (phase_ == Phase::kArrival && time_ >= kArrivalSeconds) {
-        phase_ = Phase::kWalk;
+    UpdateIslandPhase();
+}
+
+void EndingScene::HandleIslandConfirm(SceneManager& sceneManager) {
+    // 同じ決定入力をジャンプと奉納・帰還の両方に渡さないよう、操作処理より先に判定する。
+    if ((phase_ == Phase::kWalk || (phase_ == Phase::kCelebrate && time_ >= kCelebrateSeconds)) &&
+        (!exit_ || IsNear(exit_->GetWorldPosition(), 2.9f))) {
+        phase_ = Phase::kExit;
+        LockPlayer();
+        sceneManager.ChangeScene("TITLE");
+    } else if (phase_ == Phase::kWalk && crown_ && IsNear(crownHome_, 3.1f)) {
+        phase_ = Phase::kPlacement;
         time_ = 0.0f;
-        UnlockPlayer();
-    } else if (phase_ == Phase::kPlacement && crown_) {
-        // 台座に向かう弧を描き、到着したフレームだけ祝福を出す。
-        const float progress = SmoothProgress(time_, kPlaceSeconds);
-        auto point = engine::Math::Lerp(crownFrom_, crownHome_, progress);
-        point.y += 1.15f * std::sin(progress * 3.14159265f);
-        crown_->SetTranslate(point);
-        crown_->UpdateWorldMatrix(true);
-        if (time_ >= kPlaceSeconds) {
-            placed_ = true;
-            phase_ = Phase::kCelebrate;
+        crownFrom_ = GetPlayer()->GetWorldPosition() + engine::Vector3{0.0f, 1.7f, 0.0f};
+        crown_->SetTranslate(crownFrom_);
+        crown_->SetIsVisible(true);
+        LockPlayer();
+    }
+}
+
+void EndingScene::UpdateIslandPhase() {
+    switch (phase_) {
+    case Phase::kArrival:
+        // 降下と着地後の静止を終えたら、操作を返す。
+        if (time_ >= kArrivalSeconds) {
+            phase_ = Phase::kWalk;
             time_ = 0.0f;
-            GameAudioSettings::GetInstance()->PlaySE("ending.fanfare");
-            VfxSequencer::PlayOneShot("ending/celebration", crownHome_);
+            UnlockPlayer();
         }
-    } else if (phase_ == Phase::kCelebrate && time_ >= kCelebrateSeconds) {
-        UnlockPlayer();
+        break;
+
+    case Phase::kPlacement:
+        // 奉納中に王冠を外した場合は、移動や到着時の処理を進めない。
+        if (crown_) {
+            UpdateCrownPlacement();
+        }
+        break;
+
+    case Phase::kCelebrate:
+        // 祝福を最後まで見せてから、出口へ向かう操作を戻す。
+        if (time_ >= kCelebrateSeconds) {
+            UnlockPlayer();
+        }
+        break;
+
+    case Phase::kWalk:
+    case Phase::kExit:
+        // 歩行と帰還は決定入力で切り替わるため、時間で進行させない。
+        break;
+    }
+}
+
+void EndingScene::UpdateCrownPlacement() {
+    // 現在位置を台座へ補間し、真ん中で弧が最も高くなるようにする。
+    const float progress = SmoothProgress(time_, kPlaceSeconds);
+    auto point = engine::Math::Lerp(crownFrom_, crownHome_, progress);
+    point.y += 1.15f * std::sin(progress * std::numbers::pi_v<float>);
+    crown_->SetTranslate(point);
+    crown_->UpdateWorldMatrix(true);
+
+    // 到着フレームだけ祝福が出る。段階と時刻を更新してから音とVFXを起動する。
+    if (time_ >= kPlaceSeconds) {
+        placed_ = true;
+        phase_ = Phase::kCelebrate;
+        time_ = 0.0f;
+        GameAudioSettings::GetInstance()->PlaySE("ending.fanfare");
+        VfxSequencer::PlayOneShot("ending/celebration", crownHome_);
     }
 }
 

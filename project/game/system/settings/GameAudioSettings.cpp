@@ -191,45 +191,30 @@ AudioPlayer::AudioHandle GameAudioSettings::LoadHandle(const SoundEntry& entry) 
 }
 
 void GameAudioSettings::PlaySE(const std::string& id, float volumeScale, bool loopOverride) {
-    // 登録音量と呼び出し側の倍率を掛けてSEを再生する。どちらかがループを要求すれば繰り返す。
-    Initialize();
-
-    SoundEntry* entry = FindEntry(id);
-
-    // IDが登録表に存在しなければ、ロード先を特定できないため再生を見送る。
-    if (!entry) {
-        return;
-    }
-
-    AudioPlayer::AudioHandle handle = LoadHandle(*entry);
-
-    // SEのロード結果が無効なら、AudioPlayerへ再生を要求しない。
-    if (handle == AudioPlayer::kInvalidAudioHandle) {
-        return;
-    }
-
-    AudioPlayer::GetInstance()->PlaySE(handle, entry->loop || loopOverride, ClampVolume(entry->volume * volumeScale));
+    PlayRegisteredSound(id, volumeScale, loopOverride, &AudioPlayer::PlaySE);
 }
 
 void GameAudioSettings::PlayBGM(const std::string& id, float volumeScale, bool loopOverride) {
-    // 登録音量と呼び出し側の倍率を掛けてBGMを再生する。どちらかがループを要求すれば繰り返す。
+    PlayRegisteredSound(id, volumeScale, loopOverride, &AudioPlayer::PlayBGM);
+}
+
+void GameAudioSettings::PlayRegisteredSound(const std::string& id, float volumeScale, bool loopOverride,
+                                            void (AudioPlayer::*play)(AudioPlayer::AudioHandle, bool, float)) {
     Initialize();
 
-    SoundEntry* entry = FindEntry(id);
-
-    // IDが登録表に存在しなければ、新しいBGMへの切り替えを要求しない。
+    const auto* entry = FindEntry(id);
+    // 未登録ならファイルを開かず、再生中のBGMも切り替えない。
     if (!entry) {
         return;
     }
 
-    AudioPlayer::AudioHandle handle = LoadHandle(*entry);
-
-    // BGMのロード結果が無効なら、AudioPlayerへ再生を要求しない。
+    const auto handle = LoadHandle(*entry);
+    // ロードに失敗した音は、どちらの出力先にも渡さない。
     if (handle == AudioPlayer::kInvalidAudioHandle) {
         return;
     }
 
-    AudioPlayer::GetInstance()->PlayBGM(handle, entry->loop || loopOverride, ClampVolume(entry->volume * volumeScale));
+    (AudioPlayer::GetInstance()->*play)(handle, entry->loop || loopOverride, ClampVolume(entry->volume * volumeScale));
 }
 
 void GameAudioSettings::Stop(const std::string& id) {

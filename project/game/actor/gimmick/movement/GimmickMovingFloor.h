@@ -11,6 +11,9 @@ class GimmickMovingFloor : public BaseGimmick {
     static constexpr const char* kTypeId = "MovingFloor";
     static constexpr const char* kModelPath = "Stages/block";
 
+    // マグマ連動モードのIDは駆動元を示す。着地で駆動元を反転させると乗った瞬間に上昇が止まる。
+    static bool UsesContactTargetAsReference(const engine::Object3D& object);
+
     GimmickMovingFloor();
 
     ~GimmickMovingFloor() override;

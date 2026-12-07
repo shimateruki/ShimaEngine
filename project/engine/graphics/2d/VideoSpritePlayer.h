@@ -32,6 +32,7 @@ public:
     // 表示中の動画専用Spriteに選択フレームを反映して描画する。準備中は何も描かない。
     void DrawFrame(engine::Sprite& sprite);
     // 描画コマンド記録中に呼び、転送済みの画像を参照するSRV番号を返す。準備中や失敗時は空。
+    std::optional<uint32_t> PrepareTextureForDraw();
     std::optional<uint32_t> PrepareTextureForDraw(ID3D12GraphicsCommandList& commands);
     // 現在のデコード要求が失敗した場合にtrueを返す。
     bool HasError() const;

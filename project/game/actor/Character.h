@@ -42,10 +42,8 @@ class Character : public engine::Object3D {
 
     void SetGrounded(bool grounded) { isGrounded_ = grounded; }
 
-    /// <summary>衝突と移動を計算するCharacterMotorを可変または読み取り専用で返す。</summary>
-    CharacterMotor& GetCharacterMotor() { return characterMotor_; }
-
-    const CharacterMotor& GetCharacterMotor() const { return characterMotor_; }
+    /// <summary>最後の物理更新で確定した接地面と移動中の衝突を読み取る。</summary>
+    const CharacterMotorResult& GetMotorResult() const { return characterMotor_.GetResult(); }
 
     /// <summary>
     /// このキャラクターに適用する重力を設定する。
@@ -71,6 +69,10 @@ class Character : public engine::Object3D {
     /// <summary>CharacterMotorの設定を現在のキャラクターパラメータへ同期する。</summary>
     void SyncCharacterMotorSettings();
 
+    /// <summary>派生の専用移動で、共通設定を基に次の物理ステップの衝突条件だけ調整する。</summary>
+    const CharacterMotorSettings& GetMotorSettings() const { return characterMotor_.GetSettings(); }
+    void SetMotorSettings(const CharacterMotorSettings& settings) { characterMotor_.SetSettings(settings); }
+
     /// <summary>速度・接地状態を所有したまま、一回分の重力と衝突移動を進める。</summary>
     void SimulateMotorStep(engine::Vector3& position, float gravity, float maxFallSpeed, float deltaTime);
 
@@ -85,10 +87,10 @@ private:
     bool isGrounded_ = false;               // 最後の更新で接地しているか。
     bool motorSuspended_ = false;            // 演出が座標を直接決めるフレームだけ有効。
 
-private:
+    // 外力を与えた瞬間のワールド速度。水平速度はこれへ向けて残り秒数に応じて補間する。
     engine::Vector3 externalImpulseVelocity_ = engine::Vector3::kZero;
-    float externalImpulseTimer_ = 0.0f;
-    float externalImpulseDuration_ = 0.0f;
-    CharacterMotor characterMotor_;
-    bool externalImpulseVerticalPending_ = false;
+    float externalImpulseTimer_ = 0.0f;       // 水平外力の残り秒。0で加算しない。
+    float externalImpulseDuration_ = 0.0f;    // 減衰率の計算に使う外力全体の秒数。
+    CharacterMotor characterMotor_;           // 最後の移動結果も保持する接地・掃引の実行器。
+    bool externalImpulseVerticalPending_ = false; // 鉛直成分を次の物理更新で一度だけ加える。
 };

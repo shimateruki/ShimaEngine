@@ -639,53 +639,16 @@ void TutorialScene::Update(float deltaTime) {
         UpdateUi();
         return;
     }
-    // 手順完了後に保存できなければ出口を閉じたまま、一定間隔で再試行する。
-    if (!isGoal_ && tutorialDirector_ && tutorialDirector_->IsCompleted() && !goalSavePerformed_) {
-        goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
-        // 再試行の残り時間がゼロに達したとき、それまで閉じていた出口の保存を試す。
-        if (goalSaveRetryTimer_ <= 0.0f)
-            HandleTutorialFlowCompleted();
-    }
+    RetryTutorialCompletionSave(deltaTime);
 
-    // ゴール後はクリアを一度だけ保存し、保存演出が終わるまで選択画面へ進めない。
+    // ゴール後は保存通知の時計だけ進め、シーン側の時間を止める。
     if (isGoal_) {
         closePromptVideo();
-        goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
-
-        // ゴール済みで保存が未完了なら、再試行の待ちが終わった時点で書き込む。
-        if (!goalSavePerformed_ && goalSaveRetryTimer_ <= 0.0f) {
-            // ステージ番号-1で保存が成功した場合だけ、保存完了の状態にする。
-            if (GameDataManager::GetInstance()->CommitStageClear(-1, {})) {
-                // 通知の表示物があれば保存のアイコンを1.35秒表示する。
-                if (saveIndicatorOverlay_)
-                    saveIndicatorOverlay_->Play(1.35f);
-                goalSavePerformed_ = true;
-            // 保存に失敗したときは進行を保留し、5秒後へ再試行を予約する。
-            } else {
-                goalSaveRetryTimer_ = 5.0f;
-
-                // 同じ失敗で毎回通知しないよう、まだ表示していない場合だけダイアログを開く。
-                if (!goalSaveErrorShown_) {
-                    ::MessageBoxW(nullptr, L"セーブに失敗しました。保存先を確認してください。5秒後に再試行します。",
-                                  L"セーブエラー", MB_OK | MB_ICONERROR);
-                    goalSaveErrorShown_ = true;
-                }
-            }
-        }
-
-        // 通知が設定されている間は、ゲーム側の時間を止める前に表示を進める。
-        if (saveIndicatorOverlay_) {
-            saveIndicatorOverlay_->Update(deltaTime);
-        }
-
-        deltaTime = 0.0f;
-
-        // 保存と通知が終わった状態で確定が入力された場合だけ、ステージ選択へ進む。
-        if (goalSavePerformed_ && (inputManager_->IsKeyTriggered(DIK_SPACE) || inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_A)) &&
-            (!saveIndicatorOverlay_ || !saveIndicatorOverlay_->IsPlaying())) {
-            SceneManager::GetInstance()->ChangeScene("SELECT");
+        // 保存完了後に確認入力が成立したフレームはステージ選択へ移る。
+        if (UpdateGoalSaveAndReturn(deltaTime)) {
             return;
         }
+        deltaTime = 0.0f;
     }
 
     // 操作ガイドが入力を受け持ったフレームは、保存通知の表示だけを進めます。
@@ -819,26 +782,61 @@ void TutorialScene::Update(float deltaTime) {
     UpdateUi();
 }
 
+// 出口の手前に留まり、チュートリアル完了の保存が通るまで待つ。
+void TutorialScene::RetryTutorialCompletionSave(float deltaTime) {
+    // 手順完了後に保存できなければ出口を閉じたまま、一定間隔で再試行する。
+    if (!isGoal_ && tutorialDirector_ && tutorialDirector_->IsCompleted() && !goalSavePerformed_) {
+        goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
+        // 再試行の残り時間がゼロに達したとき、それまで閉じていた出口の保存を試す。
+        if (goalSaveRetryTimer_ <= 0.0f)
+            HandleTutorialFlowCompleted();
+    }
+}
+
+// 保存通知を通常の経過秒で進め、ステージ選択への遷移を要求した場合はtrueを返す。
+bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
+    goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
+
+    // ゴール済みで保存が未完了なら、再試行の待ちが終わった時点で書き込む。
+    if (!goalSavePerformed_ && goalSaveRetryTimer_ <= 0.0f) {
+        // ステージ番号-1で保存が成功した場合だけ、保存完了の状態にする。
+        if (GameDataManager::GetInstance()->CommitStageClear(-1, {})) {
+            // 通知の表示物があれば保存のアイコンを1.35秒表示する。
+            if (saveIndicatorOverlay_)
+                saveIndicatorOverlay_->Play(1.35f);
+            goalSavePerformed_ = true;
+        // 保存に失敗したときは進行を保留し、5秒後へ再試行を予約する。
+        } else {
+            goalSaveRetryTimer_ = 5.0f;
+
+            // 同じ失敗で毎回通知しないよう、まだ表示していない場合だけダイアログを開く。
+            if (!goalSaveErrorShown_) {
+                ::MessageBoxW(nullptr, L"セーブに失敗しました。保存先を確認してください。5秒後に再試行します。",
+                              L"セーブエラー", MB_OK | MB_ICONERROR);
+                goalSaveErrorShown_ = true;
+            }
+        }
+    }
+
+    // 通知が設定されている間は、ゲーム側の時間を止める前に表示を進める。
+    if (saveIndicatorOverlay_) {
+        saveIndicatorOverlay_->Update(deltaTime);
+    }
+
+    // 保存と通知が終わった状態で確定が入力された場合だけ、ステージ選択へ進む。
+    if (goalSavePerformed_ && (inputManager_->IsKeyTriggered(DIK_SPACE) || inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_A)) &&
+        (!saveIndicatorOverlay_ || !saveIndicatorOverlay_->IsPlaying())) {
+        SceneManager::GetInstance()->ChangeScene("SELECT");
+        return true;
+    }
+    return false;
+}
+
 void TutorialScene::Draw() {
     // カメラがプレイヤーに接近したら身体と子パーツを各3Dパスから除き、視界を確保します。
     // チュートリアルは専用の演出パスを持たず、通常モデル→半透明→深度参照表現の順です。
-    bool isFirstPerson = false;
     engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
-
-    // 本体と視点の両方を得られた場合に限り、身体を描くか距離で判定する。
-    if (player_ && camera) {
-        engine::Vector3 pPos = player_->GetWorldPosition();
-        pPos.y += 1.0f;
-        engine::Vector3 cPos = camera->GetEye();
-        engine::Vector3 toCam = cPos - pPos;
-        // 足元から1ワールド単位上を頭側の目安とし、視点が3ワールド単位より近いときに本体を描画から外す。
-        float distance = engine::Math::Length(toCam);
-
-        // 視点から基準点まで3ワールド単位未満の場合は、一人称と同じように身体を非表示にする。
-        if (distance < 3.0f) {
-            isFirstPerson = true;
-        }
-    }
+    const bool isFirstPerson = IsCameraNearViewActor(camera, player_);
 
     // この描画で使う点光源とスポットライトを一度借り、後続の描画に渡す。
     const auto lighting = engine::SceneLighting::Capture();

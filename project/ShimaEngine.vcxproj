@@ -320,6 +320,7 @@
     <ClCompile Include="engine\editor\properties\EditorPropertyDrawer.cpp" />
     <ClCompile Include="engine\editor\properties\EditorPropertyRegistry.cpp" />
     <ClCompile Include="engine\utility\JsonFile.cpp" />
+    <ClCompile Include="engine\utility\AtomicFile.cpp" />
     <ClCompile Include="engine\editor\assets\EditorObjectDefaults.cpp" />
     <ClCompile Include="engine\editor\core\EditorWindowsText.cpp" />
     <ClCompile Include="engine\editor\properties\EditorPropertyRegistry.Components.cpp" />
@@ -475,8 +476,6 @@
     <ClCompile Include="game\actor\player\state\PlayerState.Whip.cpp" />
     <ClCompile Include="game\actor\player\state\PlayerState.PullEnemy.cpp" />
     <ClCompile Include="game\actor\player\state\PlayerState.PullObject.cpp" />
-    <ClCompile Include="game\actor\player\state\PlayerState.Carry.cpp" />
-    <ClCompile Include="game\actor\player\clone\PlayerClone.cpp" />
     <ClCompile Include="engine\graphics\postprocess\Fade.cpp" />
     <ClCompile Include="engine\graphics\postprocess\PostEffect.cpp" />
     <ClCompile Include="engine\editor\graphics\PostEffectEditor.cpp" />
@@ -718,6 +717,7 @@
     <ClInclude Include="engine\editor\properties\ObjectPropertyDefinition.h" />
     <ClInclude Include="engine\editor\properties\EditorPropertyJsonBinding.h" />
     <ClInclude Include="engine\utility\JsonFile.h" />
+    <ClInclude Include="engine\utility\AtomicFile.h" />
     <ClInclude Include="engine\editor\assets\EditorObjectDefaults.h" />
     <ClInclude Include="engine\editor\core\EditorWindowsText.h" />
     <ClInclude Include="engine\editor\properties\EditorPropertyRegistry.BuiltIn.h" />
@@ -1080,7 +1080,8 @@
     <ClInclude Include="game\scene\title\TitlePresentationSettings.h" />
     <ClInclude Include="game\system\settings\GameAudioSettings.h" />
     <ClInclude Include="game\system\settings\GameSettingsManager.h" />
-    <ClInclude Include="game\ui\SpriteLayoutScaler.h" />
+    <ClInclude Include="engine\graphics\2d\SpriteLayoutScaler.h" />
+    <ClInclude Include="engine\graphics\2d\SpriteLayoutFactory.h" />
     <ClInclude Include="engine\utility\SystemDebug\Log.h" />
     <ClInclude Include="game\component\IMoveStrategy.h" />
     <ClInclude Include="game\component\MoveStrategy2D.h" />
@@ -1120,13 +1121,11 @@
     <ClInclude Include="game\actor\player\animation\PlayerDeathAnimation.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.Basic.h" />
-    <ClInclude Include="game\actor\player\state\PlayerState.Carry.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.Damage.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.Life.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.Whip.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.PullEnemy.h" />
     <ClInclude Include="game\actor\player\state\PlayerState.PullObject.h" />
-    <ClInclude Include="game\actor\player\clone\PlayerClone.h" />
     <ClInclude Include="engine\graphics\postprocess\Fade.h" />
     <ClInclude Include="engine\graphics\postprocess\PostEffect.h" />
     <ClInclude Include="engine\editor\graphics\PostEffectEditor.h" />
@@ -1223,6 +1222,7 @@
     <ClCompile Include="game\actor\player\copy\Player.Morph.cpp" />
     <ClCompile Include="game\actor\player\copy\Player.MorphRelease.cpp" />
     <ClCompile Include="game\actor\player\combat\Player.Feedback.cpp" />
+    <ClCompile Include="game\actor\player\combat\Player.WhipSettings.cpp" />
     <ClInclude Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Internal.h" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Attacks.cpp" />
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Encounter.cpp" />

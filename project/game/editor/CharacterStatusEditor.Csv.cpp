@@ -4,14 +4,15 @@
 #ifdef USE_IMGUI
 #include "game/editor/CharacterStatusEditor.h"
 #include "game/system/rules/GameplayStatusManager.h"
-#include "DirectXCommon.h"
-#include "WinApp.h"
+#include "engine/utility/AtomicFile.h"
+#include <Windows.h>
 #include "imgui.h"
 #include <commdlg.h>
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -180,27 +181,22 @@ std::string FormatValue(float value) {
 
 // 敵タイプ順に書き出し、調整前後のファイルを比較しやすくする。
 bool WriteCsv(const fs::path& path, const GameplayStatusManager& manager) {
-    auto temporary = path;
-    temporary += L".tmp." + std::to_wstring(GetCurrentProcessId());
-    std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-    out << "\xEF\xBB\xBF" "enemyType,maxHp,attackPower,speed\r\n";
+    std::string bytes = "\xEF\xBB\xBF" "enemyType,maxHp,attackPower,speed\r\n";
     for (const auto& type : manager.GetEnemyTypes()) {
         const auto* status = manager.FindEnemyStatus(type);
         // 列挙元と同じ管理器から引く。未登録の行を書き出さない。
-        if (!status) continue;
-        out << type;
-        for (const auto& column : kColumns) out << ',' << FormatValue(status->*(column.member));
-        out << "\r\n";
+        if (!status) {
+            continue;
+        }
+        bytes += type;
+        for (const auto& column : kColumns) {
+            bytes += ',';
+            bytes += FormatValue(status->*(column.member));
+        }
+        bytes += "\r\n";
     }
 
-    // 元のCSVは書き出しとクローズが成功した時だけ置き換える。
-    out.close();
-    if (out && MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        return true;
-    }
-    std::error_code error;
-    fs::remove(temporary, error);
-    return false;
+    return atomicFile::Write(path, bytes);
 }
 
 // 現在値を記録し、値が一致する敵タイプを確認対象から除く。
@@ -218,8 +214,8 @@ std::vector<StatusChange> BuildChanges(const std::vector<CsvEnemy>& rows, const 
 }
 
 // 適用直前に照合した差分だけを書き戻す。モデル、技設定、現在HPはCSVに含めない。
-int ApplyChanges(BaseScene* scene, GameplayStatusManager& manager, const std::vector<StatusChange>& changes) {
-    int appliedObjects = 0;
+std::int32_t ApplyChanges(BaseScene* scene, GameplayStatusManager& manager, const std::vector<StatusChange>& changes) {
+    std::int32_t appliedObjects = 0;
     for (const auto& change : changes) {
         auto* status = manager.FindMutableEnemyStatus(change.row.type);
         // 新しい敵を登録する操作ではないため、対応する設定があるときだけ反映する。
@@ -239,7 +235,10 @@ fs::path ChooseCsv(bool save, std::string& message) {
     if (save) std::copy(std::begin(defaultName), std::end(defaultName), filename.begin());
     OPENFILENAMEW dialog{};
     dialog.lStructSize = sizeof(dialog);
-    if (const auto* window = engine::DirectXCommon::GetInstance()->GetWinApp()) dialog.hwndOwner = window->GetHwnd();
+    // Win32バックエンドが保持するメインビューポートを、モーダルダイアログの親にする。
+    if (const auto* viewport = ImGui::GetMainViewport()) {
+        dialog.hwndOwner = static_cast<HWND>(viewport->PlatformHandleRaw);
+    }
     dialog.lpstrFilter = L"CSV (*.csv)\0*.csv\0";
     dialog.lpstrFile = filename.data();
     dialog.nMaxFile = static_cast<DWORD>(filename.size());
@@ -342,7 +341,7 @@ bool characterStatusEditor::DrawEnemyStatusCsv(BaseScene* scene, GameplayStatusM
                 message = changes.empty() ? "現在の設定と一致しています。" : "現在値が変わったため、差分を更新しました。";
             // 表示済みの内容と一致するときだけ、配置済みの敵と永続データを更新する。
             } else {
-                const int objectCount = ApplyChanges(scene, manager, changes);
+                const std::int32_t objectCount = ApplyChanges(scene, manager, changes);
                 savePending = !manager.SaveIfDirty();
                 message = std::to_string(changes.size()) + " 種類を適用（配置済み " + std::to_string(objectCount) + " 体）。";
                 if (!savePending) message += "保存しました。";

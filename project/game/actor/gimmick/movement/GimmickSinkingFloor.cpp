@@ -186,7 +186,7 @@ void GimmickSinkingFloor::UpdateSubmerging(float deltaTime) {
             if (auto* player = dynamic_cast<Player*>(actor); player && !standing && player->IsGrounded() &&
                 player->GetVelocity().y <= 0.1f) {
                 // Motorが子の斜面を接地相手と確定した場合は、その親まで乗車を伝える。
-                const auto& ground = player->GetCharacterMotor().GetResult();
+                const auto& ground = player->GetMotorResult();
                 // モーターが実際に接地を確定していれば、接地先から親をたどる。
                 if (ground.grounded) {
                     for (auto* support = ground.groundObject; support; support = support->GetParent()) {

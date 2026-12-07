@@ -17,7 +17,7 @@
 #include "SceneManager.h"
 #include "VfxSequencer.h"
 #include "GpuParticleManager.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 #include "TextureManager.h"
 #include "game/crown/CrownFinaleTuning.h"
 #include "game/crown/CrownBarrageCamera.h"

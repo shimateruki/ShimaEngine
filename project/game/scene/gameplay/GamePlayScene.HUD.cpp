@@ -17,7 +17,7 @@
 #include "game/system/scene/LevelLoader.h"
 #include "Log.h"
 #include "Sprite.h"
-#include "game/ui/SpriteLayoutScaler.h"
+#include "engine/graphics/2d/SpriteLayoutScaler.h"
 #include "game/system/progress/StageManager.h"
 #include "TextureManager.h"
 #include "WinApp.h"

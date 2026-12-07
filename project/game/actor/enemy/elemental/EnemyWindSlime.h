@@ -144,9 +144,6 @@ class EnemyWindSlime : public BaseEnemy {
     void EmitDirectedWindPreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                 float speedScale);
 
-    // 見た目の伸縮を打ち消す局所半径へ換算し、ワールド上の当たり幅を維持する。
-    void SyncWorldCollisionRadius(float worldRadius);
-
     // 地上行動中は通常の接触半径を使う。
     void SyncGroundCollisionRadius();
 

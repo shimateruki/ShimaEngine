@@ -1,7 +1,7 @@
 #include "game/ui/SpriteGuideLayout.h"
 
 #include "engine/graphics/2d/SpriteLayoutVideo.h"
-#include "game/ui/SpriteLayoutFactory.h"
+#include "engine/graphics/2d/SpriteLayoutFactory.h"
 
 #include <algorithm>
 #include <exception>
@@ -33,7 +33,9 @@ LayerRole GetLayerRole(std::string_view name) {
 }
 }
 
+// 1枚の案内を組み立てた結果。表示中のSpriteと動画・達成表示の状態を同じ寿命で保持する。
 struct SpriteGuideLayout::Layout {
+    // 配置順の1段。親子接続が済んだ後も、入力機器の切替に使う表示区分を保持する。
     struct Layer {
         std::unique_ptr<engine::Sprite> sprite;
         std::string parentName;
@@ -41,7 +43,9 @@ struct SpriteGuideLayout::Layout {
     };
 
     std::vector<Layer> layers; // JSONの順序で描画。チェックだけは最後に重ねる。
+    // layers内の要素を借用し、動画だけ別の描画入口へ渡す。
     engine::Sprite* videoSprite = nullptr;
+    // 最前面へ重ねる達成マーク。layout解放時にはlayersと一緒に参照を失う。
     engine::Sprite* check = nullptr;
     std::filesystem::path videoPath;
     bool gamepadMode = false;
@@ -76,6 +80,7 @@ void SpriteGuideLayout::SetCompletionShown(bool completed) {
     }
 }
 
+// 動画の要求を無効にしてから、フレームの反映先を含む全Spriteを破棄する。
 void SpriteGuideLayout::Close() {
     SuspendVideo();
     layout_.reset();

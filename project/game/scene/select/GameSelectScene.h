@@ -419,7 +419,19 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
     float gateNameHeightOffset_ = 1.5f; // ゲート上端から名札までの高さ（m）。
 
     // ロード画面中の段階初期化フェーズと完了/総作業単位。
-    std::int32_t loadingInitializePhase_ = 0;
+    enum class LoadingPhase {
+        kProgressAndInput,
+        kSceneSystems,
+        kCombatSystems,
+        kGpuParticles,
+        kSkybox,
+        kWorldLayout,
+        kHudAndMenus,
+        kCamera,
+        kPendingPresentations,
+        kComplete
+    };
+    LoadingPhase loadingInitializePhase_ = LoadingPhase::kProgressAndInput;
     size_t loadingInitializeCompletedUnits_ = 0;
     size_t loadingInitializeTotalUnits_ = 9;
 };

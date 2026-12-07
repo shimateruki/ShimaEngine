@@ -21,6 +21,13 @@
 #include <cmath>
 
 namespace {
+// 保存済みのactionModeとエディターの並びをそのまま使う。
+enum class MagmaGeyserMode : std::int32_t {
+    kContactDamage = 0,
+    kVolcanicShot = 1,
+    kLiftPlatform = 2,
+};
+
 constexpr float kDefaultWarningDuration = 1.35f;
 constexpr float kDefaultEruptionDuration = 1.15f;
 constexpr float kDefaultCooldownDuration = 2.6f;
@@ -177,7 +184,7 @@ void GimmickMagmaGeyser::Initialize(engine::Object3DCommon* common, const std::s
     properties.Parameter("噴出口の動作", "actionMode", &Parameter::actionMode, 0.0f, 2.0f,
         +[](const Self& object) { return object.GetGimmickType() != "WaterGeyser"; }, {"噴射ダメージ", "火山弾", "岩盤を持ち上げる"});
     properties.Parameter("火山弾の半径", "healAmount", &Parameter::healAmount, 0.25f, 2.0f,
-        +[](const Self& object) { return object.GetParameters() && (object.GetGimmickType() != "WaterGeyser" && object.GetParameters()->actionMode == 1); });
+        +[](const Self& object) { return object.GetParameters() && (object.GetGimmickType() != "WaterGeyser" && static_cast<MagmaGeyserMode>(object.GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot); });
     properties.Parameter("警告時間", "shakeDuration", &Parameter::shakeDuration, 0.2f, 10.0f,
         +[](const Self& object) { return object.GetGimmickType() != "WaterGeyser"; });
     properties.Parameter("噴出時間", "fallDuration", &Parameter::fallDuration, 0.2f, 10.0f,
@@ -362,7 +369,7 @@ bool GimmickMagmaGeyser::OnCollision(engine::Object3D* other) {
     // 水柱は接触でダメージを発生させない。
     if (GetGimmickType() == "WaterGeyser") return true;
     // 噴射柱モードの稼働中だけ接触ダメージを送り、連続接触には短い再発間隔を設ける。
-    if (!IsPlaying() || !active_ || (GetParameters() && GetParameters()->actionMode != 0) || phase_ != Phase::kErupting ||
+    if (!IsPlaying() || !active_ || (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) != MagmaGeyserMode::kContactDamage) || phase_ != Phase::kErupting ||
         damageCooldownTimer_ > 0.0f) {
         return true;
     }
@@ -475,7 +482,7 @@ void GimmickMagmaGeyser::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandle
     // 噴出口と柱の両方が表示中の場合にだけ、柱の位置を確認して描く。
     if (GetIsVisible() && eruptionVisual_ && eruptionVisual_->GetIsVisible()) {
         // 岩盤を持ち上げるモードだけ、周期で求めた高さを床の底まで伸ばす。
-        if (GetParameters() && GetParameters()->actionMode == 2) {
+        if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kLiftPlatform) {
             // シーンを取得できた場合は床の現在位置を探索する。
             if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
                 for (const auto& object : scene->GetObjects()) {
@@ -623,7 +630,7 @@ void GimmickMagmaGeyser::BeginEruption() {
     particleBandIndex_ = 0;
     warningTelegraph_.Hide();
     // 火山弾モードだけ、噴出開始に合わせて砲弾を生成する。
-    if (GetParameters() && GetParameters()->actionMode == 1)
+    if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot)
         FireMagmaProjectiles();
     // 火山弾モード以外では、柱の開始を知らせる噴出エフェクトを出す。
     else
@@ -682,7 +689,7 @@ void GimmickMagmaGeyser::UpdateWarningVisual() {
 // 現在の圧力から柱の高さと衝突を更新し、噴出粒子を間隔ごとに出す。
 void GimmickMagmaGeyser::UpdateEruptionVisual(float deltaTime) {
     // 火の玉は独立して往復するため、同じ場所に噴射柱を重ねない。
-    if (GetParameters() && GetParameters()->actionMode == 1) {
+    if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot) {
         // 火山弾モードで柱が生成済みなら隠し、弾とは別の攻撃判定を残さない。
         if (eruptionVisual_)
             eruptionVisual_->SetIsVisible(false);
@@ -699,7 +706,7 @@ void GimmickMagmaGeyser::UpdateEruptionVisual(float deltaTime) {
     SetEmissive(baseEmissive_ + 1.25f + envelope * 1.35f);
 
     // 噴射ダメージモードで圧力が0.08を超えている間だけ、柱の接触でダメージを与える。
-    ApplyCollisionState(GetParameters()->actionMode == 0 && envelope > 0.08f, activeHeight);
+    ApplyCollisionState(static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kContactDamage && envelope > 0.08f, activeHeight);
 
     // 表示用の柱が生成済みの場合に、現在の高さと半径を反映する。
     if (eruptionVisual_) {
@@ -709,7 +716,7 @@ void GimmickMagmaGeyser::UpdateEruptionVisual(float deltaTime) {
         float columnHeight = activeHeight;
 
         // 岩盤を動かすモードだけ、連動する移動床の位置から表示高を補正する。
-        if (GetParameters()->actionMode == 2) {
+        if (static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kLiftPlatform) {
             // 現在のシーンを取得できる場合に、対応する移動床を探す。
             if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
                 for (const auto& object : scene->GetObjects()) {
@@ -863,7 +870,7 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
 
         // 球の下半分を液面で切り、浮遊する球ではなく膨らんだ液面にする。
         position.y -= safeHeight * 0.12f;
-        const bool slimeHead = i == 0 && GetParameters() && GetParameters()->actionMode == 1;
+        const bool slimeHead = i == 0 && GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot;
         const char* desiredModel = slimeHead ? "Characters/magma_hopper" : "Primitives/sphere";
         // 今のモードに対応したモデルと違う場合にだけ差し替える。
         if (bubble->GetModelName() != desiredModel)
@@ -950,7 +957,7 @@ void GimmickMagmaGeyser::EmitEruptionParticles() {
     }
 
     // 岩盤用は実際の液柱全体へ飛沫を配置し、根元だけの炎に見せない。
-    const float height = (GetParameters() && GetParameters()->actionMode == 2 && eruptionVisual_)
+    const float height = (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kLiftPlatform && eruptionVisual_)
                              ? eruptionVisual_->GetScale().y
                              : GetGeyserHeight() * GetPressureEnvelope();
     const float bandRate = 0.10f + static_cast<float>(particleBandIndex_) * 0.28f;
@@ -972,7 +979,7 @@ engine::Vector3 GimmickMagmaGeyser::GetMouthPosition() const {
     engine::Vector3 mouth = GetWorldPosition() + engine::Vector3{0.0f, kVentMouthLocalHeight * modelScaleY, 0.0f};
 
     // 上昇液面へリンクしたスライムは、泡と発射位置の両方を現在の液面へ合わせる。
-    if (GetParameters() && GetParameters()->actionMode == 1 && GetTargetId() >= 0) {
+    if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot && GetTargetId() >= 0) {
         auto* manager = SceneManager::GetInstance();
         auto* scene = manager ? manager->GetCurrentScene() : nullptr;
         auto* liquid = scene ? scene->FindObjectByEventId(GetTargetId()) : nullptr;

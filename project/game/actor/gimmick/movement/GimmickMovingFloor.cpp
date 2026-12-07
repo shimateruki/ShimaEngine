@@ -14,6 +14,13 @@
 #include "Math.h"
 #include "game/actor/gimmick/combat/GimmickMagmaGeyser.h"
 
+bool GimmickMovingFloor::UsesContactTargetAsReference(const engine::Object3D& object) {
+    // 保存された種別で照合し、旧データが基底型のまま生成された場合も同じ規則を使う。
+    return object.GetGimmickType() == kTypeId && object.GetParameters() &&
+           object.GetParameters()->actionMode == 5;
+}
+
+
 GimmickMovingFloor::GimmickMovingFloor() = default;
 GimmickMovingFloor::~GimmickMovingFloor() = default;
 
@@ -157,7 +164,7 @@ void GimmickMovingFloor::Update(float deltaTime) {
             auto* player = dynamic_cast<Player*>(actor);
             // 生存したプレイヤーが接地し上昇していない場合は、経路への乗車も調べる。
             if (player && !player->IsDead() && player->IsGrounded() && player->GetVelocity().y <= 0.1f) {
-                const auto& ground = player->GetCharacterMotor().GetResult();
+                const auto& ground = player->GetMotorResult();
                 // モーターが接地と判定している場合だけ、接地相手から親を確認する。
                 if (ground.grounded) {
                     for (auto* support = ground.groundObject; support; support = support->GetParent())

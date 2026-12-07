@@ -5,6 +5,7 @@
 #include <numbers>
 #include "game/ui/ControlsGuideOverlay.h"
 #include "game/ui/PauseMenuOverlay.h"
+#include "game/scene/GameSceneDrawing.h"
 #include "game/ui/SettingsMenuOverlay.h"
 #include "game/ui/SaveIndicatorOverlay.h"
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.h"
@@ -205,35 +206,9 @@ void GamePlayScene::StartGoalPresentation(engine::Object3D* crownObject) {
 
 // 演出モードは互いに排他的です。早期終了で通常入力と敵更新の二重実行を防ぎます。
 void GamePlayScene::Update(float deltaTime) {
-    // 確認操作のフレームは演出時計、戦闘、ポーズに同じ入力を渡さない。
-    if (UpdateMovieSkip()) return;
-    exitGateMovieActive_ = false;
-    // ゲートの入場処理がフレームを使う間は、HUDだけ進めて通常更新を待つ。
-    if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime)) {
-        exitGateMovieActive_ = true;
-        UpdateUi(deltaTime);
+    // 先行演出がフレームを使った場合、ステージの時計や通常入力には進まない。
+    if (UpdateCrownAndGateOpening(deltaTime)) {
         return;
-    }
-    // ムービープレビューはEditorが時間とエフェクトを所有し、通常AI・衝突を進めません。
-    if (crownMoviePreview_.active) {
-        // エディターが停止中なら静止プレビューだけを反映し、このフレームの通常更新を終える。
-        if (!SceneManager::GetInstance()->IsPlaying()) {
-            StepCrownMoviePreview(0.0f);
-            return;
-        }
-
-        // プレビューを開いた状態で本番の再生へ入ったら、プレビューを閉じて専用演出の優先判定へ進む。
-        EndCrownMoviePreview();
-    }
-
-    // 偽王の撃破演出がフレームを使った場合は、継承や通常の進行へ進まない。
-    if (UpdateCrownDefeatIfActive(deltaTime)) {
-        return;
-    }
-
-    // 継承用に組み替えたシーンの状態は、エディターへ戻った時点で復元する。
-    if (crownFinale_.prepared && !SceneManager::GetInstance()->IsPlaying()) {
-        ResetCrownFinaleWorld();
     }
 
     // 継承・闘技場の演出で使う共通順序。ポスト効果、演出、シーン内の物体、UIの順に進める。
@@ -302,6 +277,48 @@ void GamePlayScene::Update(float deltaTime) {
         return;
     }
 
+    UpdateStandardGameplay(deltaTime, runtimePlaying);
+}
+
+bool GamePlayScene::UpdateCrownAndGateOpening(float deltaTime) {
+    // 確認操作のフレームは演出時計、戦闘、ポーズに同じ入力を渡さない。
+    if (UpdateMovieSkip()) {
+        return true;
+    }
+
+    exitGateMovieActive_ = false;
+    // ゲートの入場処理がフレームを使う間は、HUDだけ進めて通常更新を待つ。
+    if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime)) {
+        exitGateMovieActive_ = true;
+        UpdateUi(deltaTime);
+        return true;
+    }
+    // ムービープレビューはEditorが時間とエフェクトを所有し、通常AI・衝突を進めません。
+    if (crownMoviePreview_.active) {
+        // エディターが停止中なら静止プレビューだけを反映し、このフレームの通常更新を終える。
+        if (!SceneManager::GetInstance()->IsPlaying()) {
+            StepCrownMoviePreview(0.0f);
+            return true;
+        }
+
+        // プレビューを開いた状態で本番の再生へ入ったら、プレビューを閉じて専用演出の優先判定へ進む。
+        EndCrownMoviePreview();
+    }
+
+    // 偽王の撃破演出がフレームを使った場合は、継承や通常の進行へ進まない。
+    if (UpdateCrownDefeatIfActive(deltaTime)) {
+        return true;
+    }
+
+    // 継承用に組み替えたシーンの状態は、エディターへ戻った時点で復元する。
+    if (crownFinale_.prepared && !SceneManager::GetInstance()->IsPlaying()) {
+        ResetCrownFinaleWorld();
+    }
+
+    return false;
+}
+
+void GamePlayScene::UpdateStandardGameplay(float deltaTime, bool runtimePlaying) {
     // ここまで到達したフレームを全体のプレイ時間へ加算する。今回のステージ記録には下の条件を別に適用する。
     GameDataManager::GetInstance()->AdvancePlayTime(deltaTime);
 
@@ -511,7 +528,7 @@ void GamePlayScene::UpdatePausePageSlide(float deltaTime) {
 
     // 二つのページを0.34秒で同時に動かす。完了フレームで移動元だけを閉じる。
     pausePageSlideTime_ += std::max(0.0f, deltaTime);
-    const float t = std::clamp(pausePageSlideTime_ / 0.34f, 0.0f, 1.0f);
+    const float t = std::clamp(pausePageSlideTime_ / kPausePageSlideDuration, 0.0f, 1.0f);
     const float eased = Easing::SmoothStep(t);
     const float distance = static_cast<float>(WinApp::GetClientWidth()) * 0.86f;
     controlsGuideOverlay_->Update(deltaTime, false);
@@ -1031,50 +1048,26 @@ void GamePlayScene::UpdateLockOnSprite(engine::Camera* camera, engine::Object3D*
 
     // 敵の配置原点ではなく、描画対象に対応する境界箱の中心をマーカーの基準にする。
     const engine::Aabb aabb = target->GetAabb();
-    engine::Vector3 targetCenter;
-    targetCenter.x = (aabb.min.x + aabb.max.x) * 0.5f;
-    targetCenter.y = (aabb.min.y + aabb.max.y) * 0.5f;
-    targetCenter.z = (aabb.min.z + aabb.max.z) * 0.5f;
-
-    engine::Math math;
-    const engine::Matrix4x4 viewProj = math.Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
-    const float w = targetCenter.x * viewProj.m[0][3] + targetCenter.y * viewProj.m[1][3] +
-                    targetCenter.z * viewProj.m[2][3] + viewProj.m[3][3];
-
-    // 視点の後ろや射影できない位置では除算する前に表示を中止する。
-    if (w <= 0.001f) {
-        isDrawLockOn_ = false;
+    const engine::Vector3 targetCenter = (aabb.min + aabb.max) * 0.5f;
+    const auto projection = ProjectSceneHudPoint(*camera, targetCenter);
+    // 本編では背面だけでなく、投影範囲の外や有限でない位置でもマーカーを隠す。
+    if (!projection || !std::isfinite(projection->ndc.x) || !std::isfinite(projection->ndc.y) ||
+        !std::isfinite(projection->depth) || projection->depth < 0.0f || projection->depth > 1.0f ||
+        std::abs(projection->ndc.x) > 1.0f || std::abs(projection->ndc.y) > 1.0f) {
         return;
     }
 
-    engine::Vector3 ndc;
-    ndc.x = (targetCenter.x * viewProj.m[0][0] + targetCenter.y * viewProj.m[1][0] + targetCenter.z * viewProj.m[2][0] +
-             viewProj.m[3][0]) /
-            w;
-    ndc.y = (targetCenter.x * viewProj.m[0][1] + targetCenter.y * viewProj.m[1][1] + targetCenter.z * viewProj.m[2][1] +
-             viewProj.m[3][1]) /
-            w;
-    const float depth = (targetCenter.x * viewProj.m[0][2] + targetCenter.y * viewProj.m[1][2] +
-                         targetCenter.z * viewProj.m[2][2] + viewProj.m[3][2]) /
-                        w;
-    // 投影値が有限かつ描画範囲内に入った場合だけ、画面座標へ変換して表示する。
-    if (!std::isfinite(ndc.x) || !std::isfinite(ndc.y) || !std::isfinite(depth) || depth < 0.0f || depth > 1.0f ||
-        std::abs(ndc.x) > 1.0f || std::abs(ndc.y) > 1.0f)
-        return;
-
-    // NDCをクライアント座標に戻し、Y軸の向きを画面用に反転する。
+    // NDCを左上基準のクライアント領域へ変換する。
     const float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
     const float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
-    const float screenX = (ndc.x + 1.0f) * 0.5f * screenWidth;
-    const float screenY = (1.0f - ndc.y) * 0.5f * screenHeight;
-    lockOnSprite_->SetPosition({screenX, screenY});
+    lockOnSprite_->SetPosition(projection->ToPixels(screenWidth, screenHeight));
 
     const float objSizeX = aabb.max.x - aabb.min.x;
     const float objSizeY = aabb.max.y - aabb.min.y;
     const float objSizeZ = aabb.max.z - aabb.min.z;
     const float maxObjSize = std::max({objSizeX, objSizeY, objSizeZ});
     const float baseSize = maxObjSize * 25.0f;
-    const float distanceScale = 20.0f / w;
+    const float distanceScale = 20.0f / projection->clipW;
 
     // 元画像は64px。遠距離でも細い赤線が潰れず、近距離でも敵を覆いすぎないサイズ。
     const float finalSize = std::clamp(baseSize * distanceScale, 72.0f, 112.0f);

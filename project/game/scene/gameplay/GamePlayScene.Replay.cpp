@@ -226,7 +226,8 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
         goalLandingCuePlayed_ = goal.value("landingCuePlayed", goalLandingCuePlayed_);
         goalResultCuePlayed_ = goal.value("resultCuePlayed", goalResultCuePlayed_);
 
-        // 通常取得の記録は再生器へ、それ以外の結果表示は独立した時計へ接続し直す。
+        // 背景演出と通知済みフラグを先に戻してから、表示用の時計を接続する。
+        // ゲームの取得ペアを必要とする記録は再生器、それ以外はリザルト用の独立した時計を使う。
         const bool cinematic = isGoal_ && goal.value("cinematicPlaying", false);
         const bool worldResult = isGoal_ && goalPresentationState_ != GoalPresentationState::kInactive &&
             goalPresentationState_ != GoalPresentationState::kReturning && goalCrownSnapshotValid_;
@@ -246,6 +247,7 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
             } else if (!shouldPlay && goalCinematicPlayer_.IsPlaying()) {
                 goalCinematicPlayer_.Pause();
             }
+        // 演出トラックで再現しない記録では、結果表示の時計だけを進めて復元する。
         } else {
             goalPresentationTimer_.Seek(recordedTime);
             goalTimelineClock_ = goalPresentationTimer_.GetView();
@@ -271,6 +273,7 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
             }
         }
 
+        // 直前の数と点滅時間を対で復元し、次の更新で増加と誤判定しない。
         hudLifeGainPulseTimer_ = hud.value("lifeGainPulseTimer", hudLifeGainPulseTimer_);
         hudCoinPulseTimer_ = hud.value("coinPulseTimer", hudCoinPulseTimer_);
         hudPreviousLives_ = hud.value("previousLives", hudPreviousLives_);
@@ -308,7 +311,7 @@ void GamePlayScene::RestoreReplaySceneState(const json& state) {
         // 両画面の開閉を先に戻した後、スライドの向きと0〜0.34秒の位置を再現する。
         pausePageSliding_ = overlays.value("pausePageSliding", false);
         pausePageToMenu_ = overlays.value("pausePageToMenu", true);
-        pausePageSlideTime_ = std::clamp(overlays.value("pausePageSlideTime", 0.0f), 0.0f, 0.34f);
+        pausePageSlideTime_ = std::clamp(overlays.value("pausePageSlideTime", 0.0f), 0.0f, kPausePageSlideDuration);
         // 途中のスライドを記録していた場合は、時間を進めずその時点の座標を反映する。
         if (pausePageSliding_)
             UpdatePausePageSlide(0.0f);

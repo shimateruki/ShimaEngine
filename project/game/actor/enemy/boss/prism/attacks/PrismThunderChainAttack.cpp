@@ -20,11 +20,7 @@ void PrismThunderChainAttack::UpdateWindup(const EnemyAttackDefinition&, float p
 
 // 落雷時刻を複数跨いだフレームでも、予告済みの雷を順に落とす。
 void PrismThunderChainAttack::UpdateActive(const EnemyAttackDefinition&, float) {
-    while (actionIndex_ < static_cast<std::int32_t>(thunderStrikePositions_.size()) && actionTimer_ <= 0.0f) {
-        StrikeNextThunderPoint();
-        ++actionIndex_;
-        actionTimer_ += kThunderStrikeInterval;
-    }
+    EmitDueActions(thunderStrikePositions_, kThunderStrikeInterval, [this] { StrikeNextThunderPoint(); });
 }
 
 void PrismThunderChainAttack::PrepareThunderPoints() {

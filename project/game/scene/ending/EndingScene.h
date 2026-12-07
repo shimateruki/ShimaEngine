@@ -34,6 +34,12 @@ private:
     std::unique_ptr<engine::Sprite> placeConfirm_;
     std::unique_ptr<engine::Sprite> exitPrompt_;
 
+    // 物理更新前に決定入力で奉納か帰還を開始する。
+    void HandleIslandConfirm(SceneManager& sceneManager);
+    // 物理更新後に、経過秒に応じて現在の段階を進める。
+    void UpdateIslandPhase();
+    // 台座へ王冠を運び、到着時に一度だけ祝福へ移る。
+    void UpdateCrownPlacement();
     void UpdateStage4Arrival();
     void TryCelebrateStage4();
     void UpdateStage4ExitLight();

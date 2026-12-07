@@ -564,6 +564,25 @@ class Player : public Character {
     void PrepareHurtFaceModel();
     // 秒単位の経過時間で被弾顔を更新する。0秒では表示状態だけを同期する。
     void UpdateHurtFace(float deltaTime);
+
+    // フレーム冒頭で被弾顔を進め、前フレームの接地通知を解除する。deltaTimeは秒。
+    void ResetRidingNotifications(float deltaTime);
+    // 接地した床から親へたどり、録画経路へ乗車状態を通知する。
+    void NotifyRiding(engine::Object3D* ground, float deltaTime);
+    // ジャンプを採取し、演出や停止中のプレビューが通常制御を代行する場合はfalse。
+    bool PrepareControlFrame(float deltaTime);
+    // 移動・鞭入力と状態を進め、HPと落下条件で状態を切り替える。
+    void UpdateControlState(float deltaTime, bool hookTriggered);
+    // このフレームの重力と接地を確定し、落下上限の一時変更を戻す。
+    void UpdateMovementAndLanding(float deltaTime);
+    // 感電・被弾・回避で表示する色や点滅を決める。
+    void UpdateFrameDamageVisuals(float deltaTime);
+    // 接地確定後の入力を通常攻撃・コピー能力・運搬中の技へ振り分ける。
+    void ProcessCombatInput(float deltaTime, bool dashPanelDriving, bool hookTriggered, BaseEnemy* activeMorphSource);
+    // 運搬中の敵と変身元の表示・能力を現在の状態に合わせる。
+    void UpdateCarriedEnemyAndCopy(float deltaTime, BaseEnemy* activeMorphSource);
+    // 本体姿勢を確定してから鞭とカメラに結果を反映する。
+    void UpdateFrameAnimation(float deltaTime);
     // この演出が所有する描画差し替えだけを解除する。
     void ClearHurtFace();
 
@@ -677,6 +696,8 @@ class Player : public Character {
 
     // 保持中の敵と照準先は非所有参照。保持前の姿勢は解放時の復元値。
     engine::Object3D* carriedEnemy_ = nullptr;
+    // 運搬中の揺れの経過秒。同じPlayerの再取得では位相を引き継ぐ。
+    float carryStruggleSeconds_ = 0.0f;
     engine::Vector3 carriedEnemyBaseScale_ = {1.0f, 1.0f, 1.0f};
     engine::Vector3 carriedEnemyBaseRotation_ = engine::Vector3::kZero;
     engine::Quaternion carriedEnemyBaseQuaternion_ = {0.0f, 0.0f, 0.0f, 1.0f};

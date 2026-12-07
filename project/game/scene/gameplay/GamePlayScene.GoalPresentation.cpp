@@ -34,6 +34,8 @@ constexpr float kRewardPanelWidth = 548.0f;
 constexpr float kRewardPanelStarHeight = 234.0f;
 constexpr float kRewardPanelCompactHeight = 124.0f;
 constexpr float kRewardSettleSeconds = 0.20f;
+// 戻る案内が表示され切るまでの秒。結果を即時表示するときも同じ長さだけ先を評価する。
+constexpr float kReturnPromptRevealSeconds = 0.34f;
 constexpr float kReturnPromptWidth = 332.0f; // 入力画像の枠を含めた帯の設計幅。
 constexpr float kReturnPromptHeight = 51.0f;
 constexpr const char* kGoalPresentationTuningPath = "Resources/json/cinematic/goal_clear.json";
@@ -65,6 +67,7 @@ constexpr GoalResultUiField<Tuning> kGoalResultUiFields[] = {
     {"coinCountDuration", &Tuning::resultCoinCountDuration, 0.20f, 1.80f},
 };
 
+// 着地後の結果見出しを構成する一文字の基準位置と角度。落下・反発はこの姿勢へ収束する。
 struct ClearLetterPose {
     float x; // 見出し中央からの横位置、設計px。
     float y; // 見出しの基準の高さからのずれ、設計px。
@@ -76,6 +79,7 @@ constexpr std::array<ClearLetterPose, 7> kClearLetterPoses{{
     {304.0f, 9.0f, 0.083f},
 }};
 
+// 見出しの着地を起点に、各きらめきの位置と寿命を決める。
 struct ClearTwinkle {
     engine::Vector2 offset; // 基準点からの開始位置、設計px。
     engine::Vector2 drift; // 消えるまでに移動する距離、設計px。
@@ -507,7 +511,7 @@ void GamePlayScene::UpdateGoalPresentationOverlay() {
     const float screenH = static_cast<float>(WinApp::GetClientHeight());
     const float returnStartTime = GetGoalRewardReadyTime();
     // 早送りは表示用の時刻に限定し、カメラやプレイヤーの演出時計には触れない。
-    const float t = goalResultRevealed_ ? std::max(GetGoalPresentationTime(), returnStartTime + 0.34f)
+    const float t = goalResultRevealed_ ? std::max(GetGoalPresentationTime(), returnStartTime + kReturnPromptRevealSeconds)
                                        : GetGoalPresentationTime();
     const float titleStart = GetGoalResultTitleStartTime();
     const GoalPresentationTuning& presentation = goalPresentationTuning_;
@@ -583,7 +587,7 @@ void GamePlayScene::UpdateGoalPresentationOverlay() {
     const bool returnReady = visible && goalSavePerformed_ &&
                              goalPresentationState_ != GoalPresentationState::kReturning &&
                              (goalResultRevealed_ || t >= returnStartTime);
-    const float reveal = GoalClamp01((t - returnStartTime) / 0.34f);
+    const float reveal = GoalClamp01((t - returnStartTime) / kReturnPromptRevealSeconds);
     const float fade = Easing::OutCubic01(reveal);
     const float pop = std::sin(std::numbers::pi_v<float> * reveal);
     const float promptScale = uiScale * (1.0f + 0.031f * pop);
@@ -696,19 +700,8 @@ void GamePlayScene::LoadGoalPresentationTuning() {
             animation.readyTime = j.value("readyTime", animation.readyTime);
         }
 
-        // playerがオブジェクトなら、着地から祝福までのプレイヤーの移動と変形を読み込む。
-        if (const auto it = root.find("player"); it != root.end() && it->is_object()) {
-            const auto& j = *it;
-            animation.settleDuration = j.value("settleDuration", animation.settleDuration);
-        }
-
-        // crownがオブジェクトなら、降り始める高さ、頭への沈み込み、体幅に対する大きさを読み込む。
-        if (const auto it = root.find("crown"); it != root.end() && it->is_object()) {
-            const auto& j = *it;
-            goalPresentationTuning_.crownDropHeight = j.value("dropHeight", goalPresentationTuning_.crownDropHeight);
-            goalPresentationTuning_.crownSeatDepth = j.value("seatDepth", goalPresentationTuning_.crownSeatDepth);
-            goalPresentationTuning_.crownWearWidthRatio = j.value("wearWidthRatio", goalPresentationTuning_.crownWearWidthRatio);
-        }
+        // 着地と装着の姿勢はDirectorのトラックが担当する。
+        // 旧JSONに残るplayerのsettleDurationとcrown欄は、現在の表示には使わない。
 
         // cameraがオブジェクトなら、カットごとの距離・位置・画角を読み込む。
         if (const auto it = root.find("camera"); it != root.end() && it->is_object()) {
@@ -752,12 +745,8 @@ void GamePlayScene::SanitizeGoalPresentationTuning() {
     a.resultUiTime = std::max(a.resultUiTime, a.apexTime + 0.02f);
     a.victoryLandTime = std::max(a.victoryLandTime, a.apexTime + 0.36f);
     a.readyTime = std::max(a.readyTime, a.victoryLandTime + 0.55f);
-    // イベントの順序を決めた後、姿勢・画角・UIの値を描画可能な範囲へ制限します。
-    a.settleDuration = std::clamp(a.settleDuration, 0.05f, 0.65f);
-    g.crownWearWidthRatio = std::clamp(g.crownWearWidthRatio, 0.35f, 1.10f);
+    // イベントの順序を決めた後、カメラとUIの値を描画可能な範囲へ制限する。
     g.cameraSafeMargin = std::clamp(g.cameraSafeMargin, 0.04f, 0.20f);
-    g.crownDropHeight = std::clamp(g.crownDropHeight, 0.30f, 4.0f);
-    g.crownSeatDepth = std::clamp(g.crownSeatDepth, 0.0f, 0.45f);
     g.resultFov = std::clamp(g.resultFov, 0.30f, 1.10f);
     for (const auto& field : kGoalResultUiFields<GoalPresentationTuning>) {
         float& value = g.*field.value;

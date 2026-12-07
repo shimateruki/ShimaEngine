@@ -4,6 +4,7 @@
 
 // タイトル専用の演出設定。Load が JSON を読み、TitleScene は毎フレーム数値だけを参照する。
 struct TitlePresentationSettings {
+    // 接続案内を出してから消すまでの各境界を秒で持つ。
     struct Notice {
         float fadeInSeconds = 0.3f;
         float holdEndSeconds = 1.8f;
@@ -11,6 +12,7 @@ struct TitlePresentationSettings {
         float endSeconds = 2.4f;
     } notice;
 
+    // タイトル文字の段階表示とバウンド。遅延は文字ごとのミリ秒、移動量はピクセル。
     struct Logo {
         float glyphSeconds = 0.45f;
         float menuFadeSeconds = 0.35f;
@@ -26,6 +28,7 @@ struct TitlePresentationSettings {
         float fadeSeconds = 0.18f;
     } logo;
 
+    // セーブ選択画面の登場、選択の追従、起動時の拡縮と移動。
     struct Save {
         float launchSeconds = 0.7f;
         float launchFocusSeconds = 0.32f;
@@ -53,6 +56,7 @@ struct TitlePresentationSettings {
         float glowHeightGainPixels = 12.0f;
     } save;
 
+    // 背景のスライムが待機・巡回する区間と、弾みながら移動する際の補正。
     struct Hero {
         float cycleSeconds = 22.0f;
         float patrolStartSeconds = 4.8f;
@@ -88,6 +92,7 @@ struct TitlePresentationSettings {
         float settleSquash = 0.15f;
     } hero;
 
+    // タイトルメニューの選択状態と操作案内の表示を調整する。
     struct Menu {
         float pulseRate = 6.0f;
         float selectedScaleGain = 0.018f;

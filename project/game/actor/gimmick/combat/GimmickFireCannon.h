@@ -36,6 +36,17 @@ class GimmickFireCannon : public BaseGimmick {
     uint32_t GetContactCollisionMask() const override;
 
   private:
+    // 試射の開始・終了時だけ所有弾や一時照準を片付け、必要に応じて配置姿勢へ戻す。
+    void UpdatePreviewMode(bool editorPreview);
+    // プレイと試射が止まった間は、姿勢と時計を次回発射前の設定へ戻す。
+    void ResetStoppedFiring();
+    // 初弾の時計を設定し、試射中はエディターの配置を発射基準へ同期する。
+    void PrepareFiring(bool editorPreview);
+    // 大型直進弾の時計を進め、反動を反映した砲口から発射する。
+    void UpdateBombardFiring(float deltaTime);
+    // 通常弾の照準と時計を進め、実戦の追尾砲だけ向きを変える。
+    void UpdateDirectFiring(float deltaTime, bool editorPreview);
+
     // 迫撃モードの狙いを地面に固定し、予告後に放物線弾を生成する。飛行中は次の照準を待つ。
     void UpdateMortar(float deltaTime);
 

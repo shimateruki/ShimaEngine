@@ -157,6 +157,17 @@ void BulletManager::Fire(const engine::Vector3& pos, const engine::Vector3& vel,
     bullets_.push_back(std::move(bullet));
 }
 
+namespace {
+
+// 弾の座標を動かしたあと、描画と接触判定が参照する行列をこの順で更新する。
+void AdvanceBullet(Bullet& bullet, float deltaSeconds) {
+    bullet.Update(deltaSeconds);
+    bullet.UpdateLocalMatrix();
+    bullet.UpdateWorldMatrix();
+}
+
+} // namespace
+
 // 全弾の位置と寿命を先に進め、終了した弾の衝突登録と所有を後から解除します。
 void BulletManager::Update(float deltaTime) {
     // 当たり判定マネージャーがない間は弾の更新と登録を行わない。
@@ -165,9 +176,7 @@ void BulletManager::Update(float deltaTime) {
     }
 
     for (auto& bullet : bullets_) {
-        bullet->Update(deltaTime);
-        bullet->UpdateLocalMatrix();
-        bullet->UpdateWorldMatrix();
+        AdvanceBullet(*bullet, deltaTime);
     }
 
     // 全弾の位置を更新した後で、回収する弾を判定する。
@@ -193,9 +202,7 @@ void BulletManager::UpdatePreview(float deltaTime) {
     for (auto& bullet : bullets_) {
         // 実体がありプレビュー専用に設定された弾だけ、編集時の時間で位置と寿命を進める。
         if (bullet && bullet->IsPreviewOnly()) {
-            bullet->Update(deltaTime);
-            bullet->UpdateLocalMatrix();
-            bullet->UpdateWorldMatrix();
+            AdvanceBullet(*bullet, deltaTime);
         }
     }
 

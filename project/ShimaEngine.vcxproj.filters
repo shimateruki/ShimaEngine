@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Engine">
@@ -798,6 +798,9 @@
     <ClCompile Include="engine\utility\JsonFile.cpp">
       <Filter>Engine\Utility</Filter>
     </ClCompile>
+    <ClCompile Include="engine\utility\AtomicFile.cpp">
+      <Filter>Engine\Utility</Filter>
+    </ClCompile>
     <ClCompile Include="engine\editor\assets\EditorObjectDefaults.cpp">
       <Filter>Engine\Editor\assets</Filter>
     </ClCompile>
@@ -1242,12 +1245,6 @@
     <ClCompile Include="game\actor\player\state\PlayerState.PullObject.cpp">
       <Filter>Game\Actor\Player\state</Filter>
     </ClCompile>
-    <ClCompile Include="game\actor\player\state\PlayerState.Carry.cpp">
-      <Filter>Game\Actor\Player\state</Filter>
-    </ClCompile>
-    <ClCompile Include="game\actor\player\clone\PlayerClone.cpp">
-      <Filter>Game\Actor\Player\clone</Filter>
-    </ClCompile>
     <ClCompile Include="engine\graphics\postprocess\Fade.cpp">
       <Filter>Engine\Graphics\postprocess</Filter>
     </ClCompile>
@@ -1434,6 +1431,9 @@
     <ClCompile Include="game\actor\player\combat\Player.Feedback.cpp">
       <Filter>Game\Actor\Player\Combat</Filter>
     </ClCompile>
+    <ClCompile Include="game\actor\player\combat\Player.WhipSettings.cpp">
+      <Filter>Game\Actor\Player\Combat</Filter>
+    </ClCompile>
     <ClCompile Include="game\actor\enemy\boss\false_king\EnemyFalseKingSlime.Attacks.cpp">
       <Filter>Game\Actor\Enemy\boss\false_king</Filter>
     </ClCompile>
@@ -1563,6 +1563,9 @@
       <Filter>Engine\Editor\properties</Filter>
     </ClInclude>
     <ClInclude Include="engine\utility\JsonFile.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\utility\AtomicFile.h">
       <Filter>Engine\Utility</Filter>
     </ClInclude>
     <ClInclude Include="engine\editor\assets\EditorObjectDefaults.h">
@@ -2642,8 +2645,11 @@
     <ClInclude Include="game\system\settings\GameSettingsManager.h">
       <Filter>Game\System\settings</Filter>
     </ClInclude>
-    <ClInclude Include="game\ui\SpriteLayoutScaler.h">
-      <Filter>Game\UI</Filter>
+    <ClInclude Include="engine\graphics\2d\SpriteLayoutScaler.h">
+      <Filter>Engine\Graphics\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\graphics\2d\SpriteLayoutFactory.h">
+      <Filter>Engine\Graphics\2D</Filter>
     </ClInclude>
     <ClInclude Include="engine\utility\SystemDebug\Log.h">
       <Filter>Engine\Utility\SystemDebug</Filter>
@@ -2762,9 +2768,6 @@
     <ClInclude Include="game\actor\player\state\PlayerState.Basic.h">
       <Filter>Game\Actor\Player\state</Filter>
     </ClInclude>
-    <ClInclude Include="game\actor\player\state\PlayerState.Carry.h">
-      <Filter>Game\Actor\Player\state</Filter>
-    </ClInclude>
     <ClInclude Include="game\actor\player\state\PlayerState.Damage.h">
       <Filter>Game\Actor\Player\state</Filter>
     </ClInclude>
@@ -2779,9 +2782,6 @@
     </ClInclude>
     <ClInclude Include="game\actor\player\state\PlayerState.PullObject.h">
       <Filter>Game\Actor\Player\state</Filter>
-    </ClInclude>
-    <ClInclude Include="game\actor\player\clone\PlayerClone.h">
-      <Filter>Game\Actor\Player\clone</Filter>
     </ClInclude>
     <ClInclude Include="engine\graphics\postprocess\Fade.h">
       <Filter>Engine\Graphics\postprocess</Filter>

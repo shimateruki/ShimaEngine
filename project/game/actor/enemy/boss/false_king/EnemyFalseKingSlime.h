@@ -194,7 +194,7 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     friend class FalseKingNightfallLances;
 
     /// <summary>通常材質で描く所有表示物を一箇所で列挙する。</summary>
-    void ForEachOwnedStandardVisual(const std::function<void(engine::Object3D*)>& visit) const;
+    void ForEachOwnedStandardVisual(bool transparent, const std::function<void(engine::Object3D*)>& draw) const;
     bool finalDefeatHeld_ = false; // シーンの撃破演出が終わるまで敵の最終解放を保留する。
     bool finalDefeatCompleted_ = false;
 

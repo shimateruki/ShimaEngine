@@ -98,6 +98,9 @@ class SettingsMenuOverlay {
 
     /// 破棄・初期化の確認ダイアログを処理する。
     void HandleModal(bool accept, bool back);
+    void UpdateModalInput(std::int32_t horizontal, const engine::Vector2& pointer, bool click, bool accept, bool back);
+    void UpdateSelectionInput(std::int32_t horizontal, std::int32_t vertical, bool accept, bool back);
+    void UpdatePointerInput(const engine::Vector2& pointer, bool click);
 
     /// 現在の値と選択状態から描画用 Sprite を構築する。
     void BuildFrame();
@@ -151,11 +154,14 @@ class SettingsMenuOverlay {
     bool active_ = false, suppressInput_ = false; // 画面の開閉状態と、開いた直後の持ち越し入力の抑止状態。
     bool replayOnly_ = false; // 復元表示用の状態。通常の操作・適用と区別する。
 
+    // 左が実行、右が取消。確認を開いた直後は取消を選ぶ。
     std::int32_t modalSelection_ = 1;
 
+    // スライダーをつかんだ状態。押下が終わるまでバー範囲外でも更新する。
     bool dragging_ = false;
     engine::Vector2 previousPointer_{-1000, -1000};
 
+    // カーソル表示の周期を進める経過秒。長押しに使うOS時刻とは別。
     float animationTime_ = 0.f;
 
     std::int32_t horizontalHeldDirection_ = 0; // 左右の長押し方向。-1が左、0がなし、1が右。
@@ -164,6 +170,7 @@ class SettingsMenuOverlay {
     uint64_t horizontalNextRepeatMs_ = 0; // 次の左右リピートを受け付ける時刻（ミリ秒）。
 
     inline static std::int32_t sActiveCount = 0;
+    // 画面座標で渡されたGame Viewの境界。ポインターを設計座標へ戻す際に使う。
     inline static RECT sEditorViewport{};
     inline static bool sHasEditorViewport = false;
 };

@@ -1,7 +1,6 @@
 #include "GimmickGuideSign.h"
 
 #include "Camera.h"
-#include "DirectXCommon.h"
 #include "ObjectPropertyDefinition.h"
 #include "Player.h"
 #include "SceneManager.h"
@@ -10,7 +9,7 @@
 #include "engine/graphics/2d/SpriteLayoutVideo.h"
 #include "engine/graphics/2d/SpriteCommon.h"
 #include "game/system/scene/SceneGameplayAccess.h"
-#include "game/ui/SpriteLayoutFactory.h"
+#include "engine/graphics/2d/SpriteLayoutFactory.h"
 
 #include <filesystem>
 #include <fstream>
@@ -270,10 +269,8 @@ void GimmickGuideSign::DrawGuide(engine::Camera* camera) {
         }
         // 動画を開く要求が発行済みの場合は、描画用の現在フレームを取得する。
         if (layout_->videoOpen) {
-            auto* commands = layout_->common->GetDxCommon()->GetCommandList();
-            // 表示できるフレームが準備できた場合にだけ、動画スプライトの画像を差し替える。
-            if (const auto frame = layout_->video->PrepareTextureForDraw(*commands))
-                spriteLayoutVideo::SetTexture(*layout_->videoSprite, *frame);
+            // 先頭フレームの準備前は、レイアウトに設定された静止画が表示される。
+            layout_->video->ApplyFrameTo(*layout_->videoSprite);
         }
     }
 

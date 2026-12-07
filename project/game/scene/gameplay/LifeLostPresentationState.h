@@ -84,12 +84,15 @@ class LifeLostPresentationState {
     }
 
   private:
+    // 再生中・演出完了・暗転保持は、完了からシーン遷移までの状態もリプレイに残す。
     bool active_ = false;
     bool finished_ = true;
     bool blackHold_ = false;
+
+    // 数字の差し替え時に一度だけ立てる。巻き戻すと表示も記録した状態に戻る。
     bool numberDropped_ = false;
-    float timer_ = 0.0f;
+    float timer_ = 0.0f; // 残機演出の開始からの経過秒。
     std::int32_t beforeLives_ = 0;
     std::int32_t afterLives_ = 0;
-    bool revive_ = false;
+    bool revive_ = false; // 残機が残り、ゲームオーバーに移らず復帰するときtrue。
 };

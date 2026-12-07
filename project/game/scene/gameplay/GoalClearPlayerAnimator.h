@@ -12,7 +12,7 @@
 // 王冠取得時のプレイヤー勝利モーションを管理します。
 // 取得時の接地と復元を担当し、王冠装着後の姿勢は相対トラックへ引き継ぎます。
 // 関連：ゴール演出の進行と基準姿勢を受け取り、Playerの見た目と動作を更新する。
-// 主な入口：Start / Update / Reset
+// 主な入口：Start / RestoreInitialPose / RestoreControl / Reset
 class GoalClearPlayerAnimator {
   public:
     // 王冠取得から勝利着地までの演出時刻と姿勢調整値。Time 系は演出開始からの秒。
@@ -24,10 +24,6 @@ class GoalClearPlayerAnimator {
         float resultUiTime = 3.10f;
         float victoryLandTime = 3.46f;
         float readyTime = 5.55f;
-
-        float settleDuration = 0.45f;
-
-
     };
 
     // プレイヤーの操作権と開始姿勢を保存し、王冠または指定方向へ向けて勝利演出を開始します。
@@ -115,9 +111,6 @@ class GoalClearPlayerAnimator {
     void SetTuning(const Tuning& tuning) { tuning_ = tuning; }
 
     const Tuning& GetTuning() const { return tuning_; }
-
-    // エディターなどから設定をその場で更新できるよう、変更可能な参照を返す。
-    Tuning& EditTuning() { return tuning_; }
 
     bool IsActive() const { return isActive_; }
 

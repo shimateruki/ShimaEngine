@@ -221,7 +221,15 @@ void EnemyFalseKingSlime::UpdateNormalCombat(float deltaTime) {
     UpdateSpellChant(deltaTime);
 }
 
-void EnemyFalseKingSlime::ForEachOwnedStandardVisual(const std::function<void(engine::Object3D*)>& visit) const {
+void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std::function<void(engine::Object3D*)>& draw) const {
+    const auto visit = [&](engine::Object3D* visual) {
+        // 通常材質の部品は両方のカメラで同じ可視性・合成条件を使う。
+        if (visual && visual->GetIsVisible() &&
+            (GetOwnedVisualBlendMode(visual) != BlendMode::kNone) == transparent) {
+            draw(visual);
+        }
+    };
+
     // 所有物の列挙を共通化し、不透明パスと半透明パスで描き漏れを作らない。
     for (const auto& seal : crownSeals_) {
         for (engine::Object3D* visual : {static_cast<engine::Object3D*>(seal.crystal.get()), seal.ring.get(),
@@ -317,11 +325,9 @@ void EnemyFalseKingSlime::Draw(ID3D12Resource* pointLightResource, ID3D12Resourc
     }
 
     BaseEnemy::Draw(pointLightResource, spotLightResource);
-    ForEachOwnedStandardVisual([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedVisualBlendMode(visual) == BlendMode::kNone) {
-            visual->RefreshRenderCameraData();
-            visual->Draw(pointLightResource, spotLightResource);
-        }
+    ForEachOwnedStandardVisual(false, [&](engine::Object3D* visual) {
+        visual->RefreshRenderCameraData();
+        visual->Draw(pointLightResource, spotLightResource);
     });
 }
 
@@ -333,11 +339,9 @@ void EnemyFalseKingSlime::DrawOwnedTransparentVisuals(ID3D12Resource* pointLight
     }
 
     // 地形の描画後に、深度を書かない加算・半透明の攻撃表示を重ねる。
-    ForEachOwnedStandardVisual([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedVisualBlendMode(visual) != BlendMode::kNone) {
-            visual->RefreshRenderCameraData();
-            visual->Draw(pointLightResource, spotLightResource);
-        }
+    ForEachOwnedStandardVisual(true, [&](engine::Object3D* visual) {
+        visual->RefreshRenderCameraData();
+        visual->Draw(pointLightResource, spotLightResource);
     });
 
     // 詠唱が存在するときだけ、合成付き部品の後に重ねる。
@@ -354,10 +358,8 @@ void EnemyFalseKingSlime::DrawForCamera(engine::Camera* camera, ID3D12Resource* 
     }
 
     engine::Object3D::DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-    ForEachOwnedStandardVisual([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedVisualBlendMode(visual) == BlendMode::kNone) {
-            visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-        }
+    ForEachOwnedStandardVisual(false, [&](engine::Object3D* visual) {
+        visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
     });
 }
 
@@ -370,10 +372,8 @@ void EnemyFalseKingSlime::DrawOwnedTransparentVisualsForCamera(engine::Camera* c
         return;
     }
 
-    ForEachOwnedStandardVisual([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedVisualBlendMode(visual) != BlendMode::kNone) {
-            visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
-        }
+    ForEachOwnedStandardVisual(true, [&](engine::Object3D* visual) {
+        visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
     });
 }
 

@@ -1109,19 +1109,12 @@ void EnemyWindSlime::EmitDirectedWindPreset(const char* presetName, const engine
     }
 }
 
-void EnemyWindSlime::SyncWorldCollisionRadius(float worldRadius) {
-    // 見た目の伸縮を打ち消す局所半径へ換算し、ワールド上の当たり幅を維持する。
-    const engine::Vector3 scale = GetScale();
-    const float maxScale = (std::max)({0.001f, std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
-    SetCollisionRadius(worldRadius / maxScale);
-}
-
 void EnemyWindSlime::SyncGroundCollisionRadius() {
     // 地上行動中は通常の接触半径を使う。
-    SyncWorldCollisionRadius(kGroundCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kGroundCollisionWorldRadius);
 }
 
 void EnemyWindSlime::SyncThrownCollisionRadius() {
     // 投擲中は、地上の待機・攻撃時より大きいワールド半径を使います。
-    SyncWorldCollisionRadius(kThrownCollisionWorldRadius);
+    SetWorldCollisionRadiusForLocalScale(kThrownCollisionWorldRadius);
 }

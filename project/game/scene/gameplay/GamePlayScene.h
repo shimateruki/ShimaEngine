@@ -279,11 +279,6 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
                                  const std::vector<std::unique_ptr<engine::Object3D>>& objects,
                                  const engine::Camera& camera, bool isFirstPerson);
 
-    /// <summary>深度参照区間を閉じた後に付属エフェクトを描画し、先にコピーした背景色を再利用する。</summary>
-    void DrawAttachedMeshEffects(engine::SceneRenderCommands& commands,
-                                 const std::vector<std::unique_ptr<engine::Object3D>>& objects, bool sceneColorCopied,
-                                 const engine::SceneLighting& lighting);
-
     // Game/Frameworkが所有する描画・入力基盤を借用する。
     engine::InputManager* inputManager_ = nullptr;
 
@@ -460,6 +455,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
 #ifdef USE_IMGUI
 
+    // ImGuiで選んだ移動先を保持し、次のフレームでプレイヤーとカメラに反映する。
     struct DebugTeleportRequest {
         engine::Vector3 position;
         float yawRadians;
@@ -501,20 +497,13 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     // デバッグ用アニメーションプレビューの表示Object。
     std::unique_ptr<engine::Object3D> animatedCube_;
 
-    /// <summary>ゴール時の王冠・カメラ・結果UIの演出パラメータをまとめる。</summary>
+    /// <summary>ゴールの旧時刻設定と、リザルト用カメラ・UIの調整値。</summary>
     // 演出の時刻は秒、視点と王冠の距離はワールド単位、FOVはラジアンで保持する。
     struct GoalPresentationTuning {
         float crownFocusEndTime = 0.72f;
         float crownMoveStartTime = 0.98f;
 
-        float crownDropHeight = 2.00f;
-        float crownSeatDepth = 0.10f;
-        float crownWearWidthRatio = 0.78f;
-        float cameraSafeMargin = 0.10f;
-
-
-
-
+        float cameraSafeMargin = 0.10f; // カメラが確保する画面比率の余白。
         float resultCameraDistance = 8.60f;
         float resultCameraHeight = 1.85f;
         float resultTargetSide = 0.55f;
@@ -829,6 +818,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     // ポーズメニューと操作ガイドを横移動で切り替える進行状態。
     bool pausePageSliding_ = false;
     bool pausePageToMenu_ = true;
+    // ページ移動の秒数。通常更新とリプレイ復元の終端を合わせる。
+    static constexpr float kPausePageSlideDuration = 0.34f;
     float pausePageSlideTime_ = 0.0f; // ポーズと操作ガイドのページ移動の経過秒数。
     std::unique_ptr<SettingsMenuOverlay> settingsOverlay_;
     std::unique_ptr<SaveIndicatorOverlay> saveIndicatorOverlay_;
@@ -1047,6 +1038,13 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     /// <summary>ステージ内のゲームシステムと演出管理器を更新する。</summary>
     void UpdateSceneSystems(float deltaTime);
+
+    // スキップ、ゲート、撃破、継承の初期復元を優先順に処理する。
+    // 入力や時間を専用演出が使った場合はtrueを返す。
+    bool UpdateCrownAndGateOpening(float deltaTime);
+
+    // 専用演出とオーバーレイの処理後に、プレイ時計・視点・ワールド・HUDを進める。
+    void UpdateStandardGameplay(float deltaTime, bool runtimePlaying);
 
     /// <summary>残機、コインなど通常プレイ中のHUDを更新する。</summary>
     void UpdateGameplayHUD(float deltaTime);

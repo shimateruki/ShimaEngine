@@ -189,14 +189,13 @@ void EnemyBomb::UpdateBombPhysics(float deltaTime) {
         return;
     // 通常の敵設定を読みつつ、転がる爆弾には段差登りを適用せず、経路に沿った衝突と接地を有効にします。
     SyncCharacterMotorSettings();
-    auto& motor = GetCharacterMotor();
-    auto settings = motor.GetSettings();
+    auto settings = GetMotorSettings();
     settings.continuousCollision = true;
     settings.snapToGround = true;
     settings.stepHeight = 0.0f;
     settings.groundProbeDistance = 0.06f;
     settings.skinWidth = 0.012f;
-    motor.SetSettings(settings);
+    SetMotorSettings(settings);
 
     // 大きなフレームでも同じ軌道と減速になるよう、計算量を制限して分割する。
     const std::int32_t steps = std::clamp(static_cast<std::int32_t>(std::ceil(std::min(deltaTime, 0.25f) * 120.0f)), 1, 32);
