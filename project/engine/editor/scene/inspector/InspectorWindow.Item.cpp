@@ -6,6 +6,8 @@
 
 #include <string>
 
+namespace engine {
+
 // JSONのカテゴリ一覧で既知ビットを編集し、未登録ビットは変更せず保持します。
 void InspectorWindow::DrawAttributeSelector(const char* label, uint32_t* attribute) {
 #ifdef USE_IMGUI
@@ -36,7 +38,7 @@ void InspectorWindow::DrawAttributeSelector(const char* label, uint32_t* attribu
             static std::string sError;
             ImGui::InputText("ID (英小文字)", sIdBuffer, sizeof(sIdBuffer));
             ImGui::InputText("表示名", sNameBuffer, sizeof(sNameBuffer));
-            const bool isPlaying = SceneManager::GetInstance() && SceneManager::GetInstance()->IsPlaying();
+            const bool isPlaying = engine::SceneManager::GetInstance() && engine::SceneManager::GetInstance()->IsPlaying();
 
             // Play中はJSONを書き換えず、停止後に新しいカテゴリを登録させる。
             ImGui::BeginDisabled(isPlaying);
@@ -64,3 +66,5 @@ void InspectorWindow::DrawAttributeSelector(const char* label, uint32_t* attribu
     }
 #endif
 }
+
+} // namespace engine

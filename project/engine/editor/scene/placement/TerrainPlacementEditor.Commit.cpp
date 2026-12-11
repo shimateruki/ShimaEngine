@@ -156,7 +156,7 @@ struct RoadClearance {
 };
 
 // 既存の親空間を保持せず、ワールド位置で姿勢を更新してから同じ位置のまま下地に結び付ける。
-void ParentAtWorldPosition(Object3D& object, Object3D& parent, const Transform& worldTransform) {
+void ParentAtWorldPosition(Object3D& object, Object3D& parent, const engine::Transform& worldTransform) {
     object.SetParent(nullptr);
     object.SetLocalTransform(worldTransform);
     object.UpdateLocalMatrix();
@@ -170,14 +170,16 @@ void ParentAtWorldPosition(Object3D& object, Object3D& parent, const Transform& 
 class PlacementUndoGroup {
 public:
     explicit PlacementUndoGroup(const char* label) {
-        EditorTransactionManager::GetInstance()->BeginGroup(label);
+        engine::EditorTransactionManager::GetInstance()->BeginGroup(label);
     }
-    ~PlacementUndoGroup() { EditorTransactionManager::GetInstance()->EndGroup(); }
+    ~PlacementUndoGroup() { engine::EditorTransactionManager::GetInstance()->EndGroup(); }
     PlacementUndoGroup(const PlacementUndoGroup&) = delete;
     PlacementUndoGroup& operator=(const PlacementUndoGroup&) = delete;
 };
 
 } // namespace
+
+namespace engine {
 
 bool TerrainPlacementEditor::PreviewScatter(DebugEditor& editor) {
     // 毎回候補を作り直し、古い点列を確定ボタンに渡さない。
@@ -555,6 +557,8 @@ bool TerrainPlacementEditor::LoadSelected(DebugEditor& editor) {
     status_ = "保存した設定を読み込みました。";
     return true;
 }
+
+} // namespace engine
 
 #endif
 

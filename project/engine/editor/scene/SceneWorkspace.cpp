@@ -45,7 +45,9 @@ bool ReadVector3(const json& value, engine::Vector3& outValue) {
 }
 }
 
-void SceneWorkspace::Initialize(SceneManager* sceneManager, DebugEditor* editor) {
+namespace engine {
+
+void SceneWorkspace::Initialize(engine::SceneManager* sceneManager, DebugEditor* editor) {
     // Scene世代を記録し、保存済みカメラブックマークだけを引き継ぎます。
     sceneManager_ = sceneManager;
     editor_ = editor;
@@ -368,7 +370,7 @@ std::string SceneWorkspace::GetCurrentSceneKey() const {
         return "scene:unknown";
     }
 
-    const SceneLoadContext& context = sceneManager_->GetActiveSceneLoadContext();
+    const engine::SceneLoadContext& context = sceneManager_->GetActiveSceneLoadContext();
 
     // アセットとして開いたシーンでは、ランタイム名の代わりに Asset ID で記録を分ける。
     if (context.IsSceneAsset()) {
@@ -608,5 +610,7 @@ void SceneWorkspace::ResetSceneRuntimeState() {
         }
     }
 }
+
+} // namespace engine
 
 #endif

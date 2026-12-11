@@ -18,7 +18,7 @@ float SelectClamp01(float value) {
 // ゲート演出の終点で減速する補間率を返します。
 float SelectEaseOutCubic(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::OutCubic01(value);
+    return engine::Easing::OutCubic01(value);
 }
 
 engine::Vector3 SelectLookAtRotation(const engine::Vector3& eye, const engine::Vector3& target) {
@@ -109,7 +109,7 @@ engine::Vector3 SelectGateEntryDirection(engine::Object3D* gateObject, const eng
         return fallback;
     }
 
-    const Transform* transform = gateObject->GetTransform();
+    const engine::Transform* transform = gateObject->GetTransform();
 
     // ゲートに変換情報を取得できない場合も、代替方向を使う。
     if (!transform) {
@@ -162,7 +162,7 @@ SelectGateEntryRoute SelectBuildGateEntryRoute(const engine::Vector3& gatePos, c
 // ゲート演出の始点と終点を滑らかにつなぎます。
 float SelectEaseInOutCubic(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::InOutCubic01(value);
+    return engine::Easing::InOutCubic01(value);
 }
 
 engine::Vector3 SelectLerpVector3(const engine::Vector3& a, const engine::Vector3& b, float t) {
@@ -199,7 +199,7 @@ engine::Vector3 SelectNormalizeXZ(const engine::Vector3& value, const engine::Ve
 // 報酬の王冠を少し大きく弾ませてから通常サイズへ戻す。
 float SelectEaseOutBack(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::OutBack01(value);
+    return engine::Easing::OutBack01(value);
 }
 
 engine::Vector3 SelectLerp(const engine::Vector3& a, const engine::Vector3& b, float t) {

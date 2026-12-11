@@ -23,13 +23,13 @@ class ISceneGameplayAccess {
     virtual GameRule* GetGameRule() { return nullptr; }
 };
 
-inline Player* GetScenePlayer(const BaseScene* scene) {
+inline Player* GetScenePlayer(const engine::BaseScene* scene) {
     const auto* gameplay = dynamic_cast<const ISceneGameplayAccess*>(scene);
     // ゲーム用インターフェースを持たないシーンには、この入口から返せるプレイヤーがいない。
     return gameplay ? gameplay->GetPlayer() : nullptr;
 }
 
-inline void SetScenePlayer(BaseScene* scene, Player* player) {
+inline void SetScenePlayer(engine::BaseScene* scene, Player* player) {
     auto* gameplay = dynamic_cast<ISceneGameplayAccess*>(scene);
     assert(gameplay && "Playerを読み込むSceneにはISceneGameplayAccessが必要です。");
     // 実行シーンがゲーム用インターフェースを実装している場合だけ、プレイヤー参照を渡す。
@@ -37,7 +37,7 @@ inline void SetScenePlayer(BaseScene* scene, Player* player) {
         gameplay->SetPlayer(player);
 }
 
-inline GameRule* GetSceneGameRule(BaseScene* scene) {
+inline GameRule* GetSceneGameRule(engine::BaseScene* scene) {
     auto* gameplay = dynamic_cast<ISceneGameplayAccess*>(scene);
     // 汎用シーンや未指定のシーンでは、借用できるゲームルールはない。
     return gameplay ? gameplay->GetGameRule() : nullptr;

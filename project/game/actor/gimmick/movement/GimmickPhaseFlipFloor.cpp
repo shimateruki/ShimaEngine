@@ -66,7 +66,7 @@ void GimmickPhaseFlipFloor::Update(float deltaTime) {
     bool isPlaying = false;
 
     // シーン管理が利用できる場合は、プレイ中かを調べる。
-    if (SceneManager* sceneManager = SceneManager::GetInstance()) {
+    if (engine::SceneManager* sceneManager = engine::SceneManager::GetInstance()) {
         isPlaying = sceneManager->IsPlaying();
     }
 
@@ -197,7 +197,7 @@ float GimmickPhaseFlipFloor::GetPhaseDuration() const {
 
 float GimmickPhaseFlipFloor::SmoothStep(float t) const {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::SmoothStep01(t);
+    return engine::Easing::SmoothStep01(t);
 }
 
 std::unique_ptr<engine::Object3D> GimmickPhaseFlipFloor::Clone() const {

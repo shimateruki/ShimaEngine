@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <string>
 
+namespace engine {
+
 namespace executablePackageInternal {
 // UI で選べるビルド構成と、配布時に残すテクスチャの組み合わせ。
 constexpr std::array<const char*, 3> kConfigurations = {
@@ -42,3 +44,5 @@ std::filesystem::path PreviewPathFromUtf8(const std::string& text);
 std::string PreviewPathToUtf8(const std::filesystem::path& path);
 
 } // namespace executablePackageInternal
+
+} // namespace engine

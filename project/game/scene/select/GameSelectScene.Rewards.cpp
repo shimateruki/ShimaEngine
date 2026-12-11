@@ -248,7 +248,7 @@ void GameSelectScene::StartStageClearRewardPresentation(const GameDataManager::S
     crownCountPresentationParticleTimer_ = 0.0f;
     selectedStageIndex_ = crownCountPresentationStageIndex_;
 
-    DebugConsole::GetInstance()->AddLog("Stage Select: crown count presentation start.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage Select: crown count presentation start.");
 }
 
 // 王冠の着地を境に粒子と音を切り替え、終了後に次のステージ解放演出へつなぎます。
@@ -271,25 +271,25 @@ void GameSelectScene::UpdateStageClearRewardPresentation(float deltaTime) {
     // 着地前は移動中の王冠、着地後は据え付け位置から一定間隔で粒子を出します。
     if (crownCountPresentationParticleTimer_ <= 0.0f) {
         crownCountPresentationParticleTimer_ = kCrownCountParticleInterval;
-        GpuParticleManager::GetInstance()->Emit(kCrownRewardFountainParticlePreset, burstPos);
+        engine::GpuParticleManager::GetInstance()->Emit(kCrownRewardFountainParticlePreset, burstPos);
 
         // 着地時刻に到達した後は、噴き上がる粒子へ余韻の粒子を重ねる。
         if (crownCountPresentationTimer_ >= kCrownCountImpactTime) {
-            GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
+            engine::GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
         }
     }
 
     // 着地の瞬間を一度だけ確定し、数字が変わるのと同じタイミングで衝撃を出します。
     if (!crownCountPresentationImpactDone_ && crownCountPresentationTimer_ >= kCrownCountImpactTime) {
         crownCountPresentationImpactDone_ = true;
-        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardFlashRingEffectPath,
+        engine::MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardFlashRingEffectPath,
                                                         targetPos + engine::Vector3{0.0f, 0.45f, 0.0f}, {0.0f, 0.0f, 0.0f},
                                                         {1.15f, 1.0f, 1.15f});
-        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardRayFlashEffectPath, burstPos, {0.0f, 0.0f, 0.0f},
+        engine::MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardRayFlashEffectPath, burstPos, {0.0f, 0.0f, 0.0f},
                                                         {1.05f, 1.05f, 1.05f});
-        GpuParticleManager::GetInstance()->Emit(kCrownRewardParticlePreset, burstPos);
-        GpuParticleManager::GetInstance()->Emit(kCrownRewardRayParticlePreset, burstPos);
-        GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
+        engine::GpuParticleManager::GetInstance()->Emit(kCrownRewardParticlePreset, burstPos);
+        engine::GpuParticleManager::GetInstance()->Emit(kCrownRewardRayParticlePreset, burstPos);
+        engine::GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
 
         // CPU 粒子が使える場合に、着地の GPU 演出へ飛沫を加える。
         if (particleSystem_) {

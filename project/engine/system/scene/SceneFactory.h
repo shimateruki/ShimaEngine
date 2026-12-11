@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace engine {
+
 // 担当：シーン名と生成関数を登録し、指定されたBaseScene派生型を作る。
 // 関連：AbstractSceneFactory（契約）、SceneManager（生成要求）
 // 主な入口：RegisterScene / CreateScene / GetRegisteredSceneNames
@@ -30,3 +32,5 @@ private:
     std::unordered_map<std::string, SceneCreator> creators_;
     std::vector<std::string> registrationOrder_;
 };
+
+} // namespace engine

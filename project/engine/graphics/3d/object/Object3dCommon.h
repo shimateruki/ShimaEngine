@@ -9,6 +9,8 @@
 #include <string>
 #include <wrl.h>
 
+namespace engine {
+
 // BlendModeは、3D描画で使う合成方式を表します。
 enum class BlendMode {
     kNone,             // ブレンドなし
@@ -19,6 +21,8 @@ enum class BlendMode {
     kScreen,           // スクリーン
     kCount, // ブレンドモード数
 };
+
+} // namespace engine
 
 /// <summary>3Dモデル、影、特殊マテリアル、スカイボックスの共通描画パイプラインを管理する。</summary>
 namespace engine {

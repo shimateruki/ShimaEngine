@@ -7,6 +7,8 @@
 #include <string>
 #include <utility>
 
+namespace engine {
+
 // 16ms以上かかったロード処理だけを記録する。環境変数で出力先を指定した場合はファイルにも残す。
 inline void LogSlowLoadingOperation(const std::string& operation, double elapsedMs) {
     // 16ms未満の処理は頻度が高いため、デバッガーとファイルの両方で記録を省く。
@@ -67,3 +69,5 @@ private:
     std::string operation_;
     std::chrono::steady_clock::time_point start_;
 };
+
+} // namespace engine

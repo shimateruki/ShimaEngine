@@ -8,6 +8,8 @@
 #include <memory>
 #include <vector>
 
+namespace engine {
+
 // 担当：シーン切替中の進捗・アニメーション・ヒントをSpriteで表示する。
 // 関連：BaseScene（共通契約）、SceneManager（進捗通知）、Sprite（表示）
 // 主な入口：Initialize / SetProgress / Update / Draw / Finalize
@@ -83,3 +85,5 @@ private:
     float displayedProgress_ = 0.0f;
     std::int32_t slimeFrame_ = -1;
 };
+
+} // namespace engine

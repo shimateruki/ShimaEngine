@@ -9,7 +9,9 @@
 #include <string>
 #include <vector>
 
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：破片のモデル・飛散・衝突設定を編集し、保存・プレビューする。
 // 関連：DebrisEffectManager（実行）、DebrisEffectConfig（設定）、EffectPreviewStage（確認環境）
@@ -17,7 +19,7 @@ class SceneManager;
 class DebrisEffectEditor : public IEditable {
 public:
     // プリセットとモデル候補を揃え、最初の編集状態に岩の破片設定を用意します。
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
         // プレビュー中の破片エフェクトを更新します。
 void Update(float deltaTime);
@@ -58,7 +60,7 @@ void SyncModelBuffersFromConfig();
     // 小石向けに小粒の破片を多めに散らす設定へ戻します。
     void ApplyQuickPresetPebble();
 
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
 
     DebrisEffectConfig config_;
 
@@ -83,3 +85,5 @@ void SyncModelBuffersFromConfig();
 
     float previewDistance_ = 8.0f;
 };
+
+} // namespace engine

@@ -92,8 +92,10 @@ std::string MakeObjectDetail(engine::Object3D* object) {
 }
 }
 
+namespace engine {
+
 void EditorQuickSearch::Initialize(
-    SceneManager* sceneManager,
+    engine::SceneManager* sceneManager,
     DebugEditor* editor,
     std::function<void()> ensureEditorPanelsVisible) {
     // 検索対象のシーンとEditorは借用し、永続化したお気に入りと履歴だけ読み戻します。
@@ -385,7 +387,7 @@ void EditorQuickSearch::CollectCommands(std::vector<SearchItem>& items) const {
 
 void EditorQuickSearch::CollectObjects(std::vector<SearchItem>& items) const {
     // Scene内のObjectは永続GUIDを優先して識別し、Editor内部の補助Objectは除きます。
-    BaseScene* scene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // 表示対象のシーンと選択操作を受け取るエディターが揃う場合だけ候補を作る。
     if (!scene || !editor_) {
@@ -414,7 +416,7 @@ void EditorQuickSearch::CollectObjects(std::vector<SearchItem>& items) const {
         item.enabled = !sceneManager_->IsPlaying();
         item.execute = [this, raw]() {
             // 候補作成から実行までに選択対象が消える場合があるため、現在のシーンで生存を確認してから渡す。
-            BaseScene* current = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+            engine::BaseScene* current = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
             if (!current || !current->IsAlive(raw) || !editor_)
                 return;
             // パネル表示用の処理が登録されていれば、選択を渡す前に開く。
@@ -754,5 +756,7 @@ void EditorQuickSearch::SaveState() const {
         }.dump(2);
     }
 }
+
+} // namespace engine
 
 #endif

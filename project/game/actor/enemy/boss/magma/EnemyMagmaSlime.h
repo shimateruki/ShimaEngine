@@ -443,7 +443,7 @@ class EnemyMagmaSlime final : public BaseEnemy {
     std::unique_ptr<BossChantVisual> chantVisual_;
 
     // 火山プレス中に本体へ適用するボディアニメーション。
-    BodyAnimationClip slamBodyClip_;
+    engine::BodyAnimationClip slamBodyClip_;
     // 火山プレスのボディアニメーションで表示に渡す姿勢行列。
     std::shared_ptr<engine::Matrix4x4> slamVisualPose_;
     bool scriptedMovementThisFrame_ = false; // 技の処理で座標を直接動かしたフレームはCharacterMotorの移動を止める。

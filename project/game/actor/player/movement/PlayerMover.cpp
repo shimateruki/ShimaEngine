@@ -132,14 +132,14 @@ void PlayerMover::SampleJumpInput(float deltaTime, bool discard) {
 #ifdef USE_IMGUI
     // ジャンプ入力が押されたフレームだけ、接地と操作許可の状態を記録する。
     if (jumpPressed) {
-        DebugConsole::GetInstance()->AddLog(std::string("[Jump] 入力受付 / ") +
+        engine::DebugConsole::GetInstance()->AddLog(std::string("[Jump] 入力受付 / ") +
                                             (player_->IsGrounded() ? "接地" : "空中") +
                                             (player_->IsControlActive() ? " / 操作有効" : " / 操作制限中"));
     }
 
     // 進める前は予約があり、更新後に残り時間がなくなった場合は期限切れを記録する。
     if (hadRequest && jumpRequest_.BufferRemaining() <= 0.0f) {
-        DebugConsole::GetInstance()->AddLog("[Jump] 予約期限切れ：接地または操作復帰が間に合いませんでした");
+        engine::DebugConsole::GetInstance()->AddLog("[Jump] 予約期限切れ：接地または操作復帰が間に合いませんでした");
     }
 #endif
 }
@@ -195,7 +195,7 @@ void PlayerMover::Update(float deltaTime) {
             // 逆入力では現在の進行を保つ。横入力は最大で約30度まで寄せる。
             if (std::abs(relativeYaw) <= kFullTurnRadians * 0.25f) {
                 const float steerYaw = dashPanelEntryYaw_ + std::clamp(relativeYaw, -kMaxSteeringRadians, kMaxSteeringRadians);
-                dashPanelYaw_ = animationInterpolation::DampAngle(dashPanelYaw_, steerYaw, 6.5f * turnMultiplier, deltaTime);
+                dashPanelYaw_ = engine::animationInterpolation::DampAngle(dashPanelYaw_, steerYaw, 6.5f * turnMultiplier, deltaTime);
             }
         }
         const float speed = player_->GetMoveSpeed() * moveSpeedMultiplier;
@@ -242,13 +242,13 @@ void PlayerMover::Update(float deltaTime) {
         const engine::Vector3 facing = player_->GetLockOnAttackDirection();
         const float targetAngle = std::atan2(facing.x, facing.z);
         const float currentY = player_->GetMoveYaw();
-        player_->SetMoveYaw(animationInterpolation::DampAngle(currentY, targetAngle, 18.0f, deltaTime));
+        player_->SetMoveYaw(engine::animationInterpolation::DampAngle(currentY, targetAngle, 18.0f, deltaTime));
     // ロックオンが無く水平速度が十分なら、ダッシュパネルの旋回倍率込みで進行方向へ向く。
     } else if (std::abs(velocity.x) > 0.001f || std::abs(velocity.z) > 0.001f) {
         const float targetAngle = std::atan2(velocity.x, velocity.z);
         const float currentY = player_->GetMoveYaw();
         const float turnResponse = 6.5f * turnMultiplier;
-        player_->SetMoveYaw(animationInterpolation::DampAngle(currentY, targetAngle, turnResponse, deltaTime));
+        player_->SetMoveYaw(engine::animationInterpolation::DampAngle(currentY, targetAngle, turnResponse, deltaTime));
     }
 
     bool isGrounded = player_->IsGrounded();
@@ -274,7 +274,7 @@ void PlayerMover::Update(float deltaTime) {
         EventManager::GetInstance()->Dispatch(jumpEvent);
         jumpStatus_ = "ジャンプ実行";
 #ifdef USE_IMGUI
-        DebugConsole::GetInstance()->AddLog("[Jump] ジャンプ実行");
+        engine::DebugConsole::GetInstance()->AddLog("[Jump] ジャンプ実行");
 #endif
         // ジャンプの見た目も形態によらず共通の踏み切りを使う。
         EmitGroundDust("player/base/player_jump_dust", 0.035f);
@@ -357,7 +357,7 @@ void PlayerMover::EmitGroundDust(const char* presetName, float yOffset) const {
     if (!player_ || !presetName)
         return;
 
-    GpuParticleManager* particleManager = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particleManager = engine::GpuParticleManager::GetInstance();
     // GPU粒子の管理が未初期化なら、砂煙の発生要求を送らない。
     if (!particleManager || !particleManager->IsInitialized())
         return;

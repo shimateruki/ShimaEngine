@@ -11,7 +11,7 @@ namespace engine { class Object3D; }
 /// <summary>吸い込み対象の敵をフックで引き寄せ、元の変形情報を保持します。</summary>
 // 関連：PlayerStateWhipで捕捉した敵を引き寄せ、保持状態へ受け渡す。
 // 主な入口：Enter / Update / Exit
-class PlayerStatePullEnemy : public IAnimationState {
+class PlayerStatePullEnemy : public engine::IAnimationState {
   public:
     PlayerStatePullEnemy(engine::Object3D* targetEnemy, const engine::Vector3& targetPos, bool alreadyHit = false,
                          std::shared_ptr<PlayerWhipVisual> whipVisual = {})

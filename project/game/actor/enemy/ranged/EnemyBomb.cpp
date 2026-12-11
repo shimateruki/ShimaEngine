@@ -389,7 +389,7 @@ void EnemyBomb::Explode() {
 
     // 命中演出とメッシュエフェクトは同じ爆発位置から発生させます。
     engine::Vector3 myPos = GetWorldPosition();
-    auto* effects = MeshEffectManager::GetInstance();
+    auto* effects = engine::MeshEffectManager::GetInstance();
     const size_t firstNewEffect = effects ? effects->GetActiveEffects().size() : 0;
     HitEffectDirector::SpawnBombExplosionHit(myPos);
 
@@ -405,7 +405,7 @@ void EnemyBomb::Explode() {
                 // 表示用エフェクトが衝突管理に登録される設定なら、無効化に先立って管理から外す。
                 if (visual->GetMeshSettings().hasCollision)
                     engine::CollisionManager::GetInstance()->RemoveObject(visual);
-                visual->SetMeshSetting(&EffectObject3D::MeshSettings::hasCollision, false);
+                visual->SetMeshSetting(&engine::EffectObject3D::MeshSettings::hasCollision, false);
                 visual->SetCollisionAttribute(0);
                 visual->SetCollisionMask(0);
             }

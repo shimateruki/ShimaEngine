@@ -131,7 +131,7 @@ void GimmickMagmaGeyser::Initialize(engine::Object3DCommon* common, const std::s
     eruptionVisual_->SetColliderType(engine::ColliderType::kNone);
     eruptionVisual_->SetCollisionAttribute(0);
     eruptionVisual_->SetCollisionMask(0);
-    eruptionVisual_->SetBlendMode(BlendMode::kNormal);
+    eruptionVisual_->SetBlendMode(engine::BlendMode::kNormal);
     eruptionVisual_->SetMaterialType(engine::MaterialType::kMagma);
     eruptionVisual_->SetSelectedLighting(0);
     eruptionVisual_->SetEnableLighting(false);
@@ -484,7 +484,7 @@ void GimmickMagmaGeyser::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandle
         // 岩盤を持ち上げるモードだけ、周期で求めた高さを床の底まで伸ばす。
         if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kLiftPlatform) {
             // シーンを取得できた場合は床の現在位置を探索する。
-            if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+            if (auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
                 for (const auto& object : scene->GetObjects()) {
                     // 移動床のTarget IDがこの噴出口の有効なイベントIDに一致していたら、その床を使う。
                     if (object && object->GetGimmickType() == "MovingFloor" && GetEventId() >= 0 &&
@@ -533,14 +533,14 @@ std::unique_ptr<engine::Object3D> GimmickMagmaGeyser::Clone() const {
 
 bool GimmickMagmaGeyser::IsPlaying() const {
     // シーンの再生状態を基準にし、編集中は噴出周期と当たり判定を進めない。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     return sceneManager && sceneManager->IsPlaying();
 }
 
 // プレイヤーと噴出口の水平距離がシミュレーション範囲内か返す。
 bool GimmickMagmaGeyser::IsPlayerWithinSimulationRange() const {
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
     Player* player = GetScenePlayer(scene);
 
     if (!player) {
@@ -718,7 +718,7 @@ void GimmickMagmaGeyser::UpdateEruptionVisual(float deltaTime) {
         // 岩盤を動かすモードだけ、連動する移動床の位置から表示高を補正する。
         if (static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kLiftPlatform) {
             // 現在のシーンを取得できる場合に、対応する移動床を探す。
-            if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+            if (auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
                 for (const auto& object : scene->GetObjects()) {
                     // この噴出口に有効なイベントIDがあり、そのIDを参照する移動床を選ぶ。
                     if (object && object->GetGimmickType() == "MovingFloor" && object->GetTargetId() == GetEventId() &&
@@ -789,7 +789,7 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
     engine::Vector3 surface = GetMouthPosition();
     ventInLiquid_ = false;
     const float radius = GetGeyserRadius();
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* scene = manager ? manager->GetCurrentScene() : nullptr;
 
     // シーンを取得できる場合だけ、泡を出す液面を探す。
@@ -841,8 +841,8 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
             continue;
         const float index = static_cast<float>(i);
         const float cycle = std::fmod(boilingClock_ + index * 0.27f, 1.0f);
-        const float growth = Easing::SmoothStep01(cycle / 0.72f);
-        float pop = Easing::SmoothStep01((cycle - 0.72f) / 0.28f);
+        const float growth = engine::Easing::SmoothStep01(cycle / 0.72f);
+        float pop = engine::Easing::SmoothStep01((cycle - 0.72f) / 0.28f);
         float bulge = growth * (1.0f - pop);
         const float angle = index * 2.399963f + GetRotation().y;
         engine::Vector3 position = surface;
@@ -859,7 +859,7 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
 
         // 中央の泡だけ、圧力が0.65を超えると破裂の周期を止めて、噴出直前の膨らみを見せる。
         if (i == 0 && pressure > 0.65f) {
-            const float swell = Easing::SmoothStep01((pressure - 0.65f) / 0.35f);
+            const float swell = engine::Easing::SmoothStep01((pressure - 0.65f) / 0.35f);
             bubbleRadius = radius * width * (0.38f + swell * 0.18f);
             bubbleHeight = radius * height * (0.14f + swell * 0.36f);
             pop = 0.0f;
@@ -884,7 +884,7 @@ void GimmickMagmaGeyser::UpdateBoilingVisual(float deltaTime, float pressure, bo
             bubble->SetScale({base, base * (0.62f + pressure * 0.24f), base});
 
             // 表示するカメラが見つかった場合に、頭を視点へ向ける。
-            if (auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+            if (auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera()) {
                 const engine::Vector3 towardCamera = camera->GetEye() - position;
                 // カメラとの水平距離がほぼ0なら角度を決められないため、向きは変更しない。
                 if (towardCamera.x * towardCamera.x + towardCamera.z * towardCamera.z > 0.001f)
@@ -930,12 +930,12 @@ void GimmickMagmaGeyser::SpawnEruptionBurst() {
     const float radius = GetGeyserRadius();
 
     // メッシュ効果の管理機能が利用できる場合は、噴出半径に応じた開始効果を出す。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
         const float scale = std::clamp(radius * 0.42f, 0.55f, 1.55f);
         effects->SpawnEffectAt(kEruptionBurstEffect, mouth, {0.0f, 0.0f, 0.0f}, {scale, scale, scale});
     }
 
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が未初期化なら、生成できるメッシュ効果までで止める。
     if (!particles || !particles->IsInitialized()) {
@@ -949,7 +949,7 @@ void GimmickMagmaGeyser::SpawnEruptionBurst() {
 
 // 柱の根元・中段・上段の順に粒子を置き、その時点の噴出高に合わせて速さも変える。
 void GimmickMagmaGeyser::EmitEruptionParticles() {
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子の管理機能が使えなければ、粒子も次の発生位置も更新しない。
     if (!particles || !particles->IsInitialized()) {
@@ -980,7 +980,7 @@ engine::Vector3 GimmickMagmaGeyser::GetMouthPosition() const {
 
     // 上昇液面へリンクしたスライムは、泡と発射位置の両方を現在の液面へ合わせる。
     if (GetParameters() && static_cast<MagmaGeyserMode>(GetParameters()->actionMode) == MagmaGeyserMode::kVolcanicShot && GetTargetId() >= 0) {
-        auto* manager = SceneManager::GetInstance();
+        auto* manager = engine::SceneManager::GetInstance();
         auto* scene = manager ? manager->GetCurrentScene() : nullptr;
         auto* liquid = scene ? scene->FindObjectByEventId(GetTargetId()) : nullptr;
 
@@ -1052,7 +1052,7 @@ float GimmickMagmaGeyser::GetPressureEnvelope() const {
     if (!initializedForPlay_ || !active_ || simulationSleeping_ || phase_ != Phase::kErupting)
         return 0.0f;
     const float progress = std::clamp(phaseTimer_ / (std::max)(0.2f, phaseDuration_), 0.0f, 1.0f);
-    return (std::min)(Easing::SmoothStep01(progress / 0.25f), Easing::SmoothStep01((1.0f - progress) / 0.25f));
+    return (std::min)(engine::Easing::SmoothStep01(progress / 0.25f), engine::Easing::SmoothStep01((1.0f - progress) / 0.25f));
 }
 
 float GimmickMagmaGeyser::GetLiftOffset() const {
@@ -1099,7 +1099,7 @@ void GimmickMagmaGeyser::FireMagmaProjectiles() {
                                        engine::collisionCategories::Get("player") | engine::collisionCategories::Get("ground"), "Characters/magma_hopper", radius,
                                        GetFireballFlightDuration(), visual, GetDamage(), {}, DamageType::kFire, 20.0f);
     // GPU粒子が初期化済みの場合に、発射口へ飛沫を出す。
-    if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
+    if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
         particles->Emit("shared/magma_slime_rush_splash", mouth);
     }
 }
@@ -1166,7 +1166,7 @@ void GimmickMagmaGeyser::UpdateWaterJet(float deltaTime) {
     visualTimer_ = std::fmod(visualTimer_ + frameDeltaTime, 1000.0f);
     const auto mouth = GetMouthPosition();
     // Target ID で床を探し、移動床のバウンディングボックス下端に合わせて水柱の高さを決めます。
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* scene = manager ? manager->GetCurrentScene() : nullptr;
     auto* floor = scene && GetTargetId() >= 0 ? scene->FindObjectByEventId(GetTargetId()) : nullptr;
     const bool emitting = playing && active_ && floor && floor->GetGimmickType() == "MovingFloor";
@@ -1207,7 +1207,7 @@ void GimmickMagmaGeyser::UpdateWaterJet(float deltaTime) {
     // 稼働中で柱が1単位を超え、発生間隔を過ぎたときだけ飛沫を試みる。
     if (emitting && height > 1.0f && particleTimer_ <= 0.0f) {
         // GPU粒子を使える場合に、水柱上部から飛沫を発生させる。
-        if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
+        if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
             particles->Emit("shared/raft_water_spray", mouth + engine::Vector3{0, height*.9f, 0});
         particleTimer_ = .12f;
     }

@@ -16,6 +16,8 @@
 #include <filesystem>
 #include <utility>
 
+namespace engine {
+
 void PresetEditor::ClearPropertyEditors() {
     // 前のシーンで使った一時Objectを破棄し、次回の編集時に現シーンの描画基盤で作り直せるようにする。
     propertyEditors_.clear();
@@ -32,7 +34,11 @@ std::string PresetEditor::GetName() {
     return "プリセットエディタ (Preset Editor)";
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+
+namespace engine {
 
 // このシーンで使う選択一覧を最新にして、以前の編集用インスタンスを破棄する。
 void PresetEditor::Initialize() {
@@ -1104,7 +1110,11 @@ void PresetEditor::DrawSettingsPane() {
     }
 }
 
+} // namespace engine
+
 #else
+
+namespace engine {
 
 // ImGuiを使わない構成では接続用の入口だけを用意し、表示や保存操作は行わない。
 void PresetEditor::Initialize() {}
@@ -1123,5 +1133,7 @@ void PresetEditor::SetThumbnailInvalidator(std::function<void(const std::string&
 void PresetEditor::SelectPreset(const std::string&, bool) {}
 void PresetEditor::NotifyPresetUsed(const std::string&) {}
 std::string PresetEditor::GetDisplayName(const std::string& key, const json& data) const { return data.value("presetDisplayName", data.value("name", key)); }
+
+} // namespace engine
 
 #endif

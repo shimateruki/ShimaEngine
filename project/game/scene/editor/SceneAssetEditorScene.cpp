@@ -36,9 +36,9 @@
 namespace fs = std::filesystem;
 
 // SceneAssetが指定した配置JSONと表示用の共通画像を非同期先読み対象に登録します。
-SceneLoadManifest SceneAssetEditorScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest SceneAssetEditorScene::BuildAsyncLoadManifest() const {
     // シーン資産が指定した配置と描画に使う画像を先読み一覧へ登録する。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
 
     // オブジェクト配置の指定がある場合だけ、そのJSONを先読みする。
     if (!GetSceneLoadContext().objectLayoutPath.empty()) {
@@ -62,14 +62,14 @@ void SceneAssetEditorScene::Initialize() {
     inputManager_ = engine::InputManager::GetInstance();
 
     // カメラと粒子の共通管理へシーンの入力・描画基盤を接続します。
-    CameraManager::GetInstance()->Initialize();
-    CameraManager::GetInstance()->SetInputManager(inputManager_);
+    engine::CameraManager::GetInstance()->Initialize();
+    engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
 
     particleSystem_ = std::make_unique<engine::ParticleSystem>();
     particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/white.png");
 
-    ParticleManager::GetInstance()->Initialize(particleSystem_.get());
-    LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+    engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+    engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
 
     // オブジェクトと配置ファイルの管理を用意し、編集シーンで使う弾の衝突管理も接続します。
     objectManager_ = std::make_unique<ObjectManager>();
@@ -81,7 +81,7 @@ void SceneAssetEditorScene::Initialize() {
 
     const uint32_t skyboxTexture =
         engine::TextureManager::GetInstance()->Load(ResolveSceneSkyboxPath("Resources/output_skybox.dds"));
-    skybox_ = std::make_unique<Skybox>();
+    skybox_ = std::make_unique<engine::Skybox>();
     skybox_->Initialize(GetObject3DCommon(), skyboxTexture);
 
     const std::string objectLayoutPath = GetSceneManager() ? GetSceneManager()->GetEditorSceneAssetObjectPath() : std::string();
@@ -102,9 +102,9 @@ void SceneAssetEditorScene::Initialize() {
 
     // 配置を展開した後でライトとカメラの設定を読み、ゲーム用操作から編集用カメラへ切り替えます。
     engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/light_layout.json"));
-    CameraEditor::GetInstance()->Initialize();
-    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("game_camera.json"));
-    CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+    engine::CameraEditor::GetInstance()->Initialize();
+    engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("game_camera.json"));
+    engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
 }
 
 void SceneAssetEditorScene::Finalize() {
@@ -121,10 +121,10 @@ void SceneAssetEditorScene::Finalize() {
 
 void SceneAssetEditorScene::Update(float deltaTime) {
     // 編集用カメラとライトを更新し、オブジェクトの見え方を現在設定へ追従させる。
-    PostEffect::GetInstance()->Update(deltaTime);
-    LightEditor::GetInstance()->Update();
-    CameraEditor::GetInstance()->Update(player_, false);
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::PostEffect::GetInstance()->Update(deltaTime);
+    engine::LightEditor::GetInstance()->Update();
+    engine::CameraEditor::GetInstance()->Update(player_, false);
+    engine::CameraManager::GetInstance()->Update(deltaTime);
 
     // 配置管理が準備できている間だけ、配置オブジェクトの状態を進める。
     if (objectManager_) {
@@ -136,7 +136,7 @@ void SceneAssetEditorScene::Update(float deltaTime) {
         particleSystem_->Update(deltaTime);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
 
     for (auto& sprite : sprites_) {
         // 実体を保持しているスプライトだけ、新しいフレームの姿勢へ更新する。
@@ -156,7 +156,7 @@ void SceneAssetEditorScene::Draw() {
         return;
     }
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     BeginWorldObjectDrawing(skybox_.get(), camera);
 
@@ -166,7 +166,7 @@ void SceneAssetEditorScene::Draw() {
     lighting.Draw(*objectManager_, &ObjectManager::Draw);
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // シーンのCPU粒子システムが用意されていれば、設置物と一緒に描く。
     if (particleSystem_) {

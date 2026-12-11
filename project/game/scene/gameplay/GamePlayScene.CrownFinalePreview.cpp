@@ -34,19 +34,19 @@ bool GamePlayScene::BeginCrownMoviePreview(bool defeat) {
     }
 
     // 複製元の役者と床を確認し、見つかった場合だけ元の編集カメラを退避します。
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // 偽王、闘技場の床、メインカメラのどれかが無ければ、元の配置を変更せず開始を見送る。
     if (!sourceBoss || !hasFloor || !camera)
         return false;
     auto& p = crownMoviePreview_;
     p.defeat = defeat;
     p.originalPlayer = player_;
-    p.previousCameraOverride = CameraManager::GetInstance()->GetActiveCameraOverride();
+    p.previousCameraOverride = engine::CameraManager::GetInstance()->GetActiveCameraOverride();
     p.camera = std::make_unique<engine::Camera>();
     p.camera->Initialize();
     p.camera->SetClipRange(camera->GetNearClip(), camera->GetFarClip());
     p.camera->SetInputEnabled(false);
-    CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, true);
+    engine::CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, true);
     p.eye = camera->GetEye();
     p.target = camera->GetTargetPoint();
     p.rotation = camera->GetRotation();
@@ -93,7 +93,7 @@ bool GamePlayScene::BeginCrownMoviePreview(bool defeat) {
 
     // ボスの複製に失敗した場合は、配置を隠す前にカメラの保存制限を解除します。
     if (!previewBoss) {
-        CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, false);
+        engine::CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, false);
         p = CrownMoviePreviewState{};
         return false;
     }
@@ -130,7 +130,7 @@ bool GamePlayScene::BeginCrownMoviePreview(bool defeat) {
     p.objects.push_back(player.get());
     copies.push_back(std::move(player));
     p.active = true;
-    CameraManager::GetInstance()->SetActiveCamera(p.camera.get());
+    engine::CameraManager::GetInstance()->SetActiveCamera(p.camera.get());
 
     for (engine::Object3D* object : p.hiddenObjects)
         object->SetEditorHiddenReason(kCrownMovieHiddenReason, true);
@@ -150,7 +150,7 @@ bool GamePlayScene::BeginCrownMoviePreview(bool defeat) {
         // 継承完了時の実際の闘技場を用意し、同じ配置・能力で撃破を確認します。
         UpdateCrownFinale(0, crownFinale_.duration);
         FinishCrownFinale(true);
-        CameraManager::GetInstance()->SetActiveCamera(p.camera.get());
+        engine::CameraManager::GetInstance()->SetActiveCamera(p.camera.get());
 
         // 撃破演出を開始できないときは、プレビュー全体を終了して編集状態へ戻す。
         if (!StartCrownDefeat(previewBoss)) {
@@ -257,7 +257,7 @@ void GamePlayScene::EndCrownMoviePreview() {
     }
 
     // 元の追従先・姿勢・画角を戻してから、編集時のカメラ選択と保存を再開します。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->SetFollowTarget(p.follow);
         camera->SetFollowMode(p.followMode);
         camera->SetEye(p.eye);
@@ -271,8 +271,8 @@ void GamePlayScene::EndCrownMoviePreview() {
         camera->Update();
     }
 
-    CameraManager::GetInstance()->SetActiveCamera(p.previousCameraOverride);
-    CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, false);
+    engine::CameraManager::GetInstance()->SetActiveCamera(p.previousCameraOverride);
+    engine::CameraEditor::GetInstance()->SetEditorStateSaveBlocker(1u << 3, false);
     objectManager_->ApplyPendingChanges();
     p = CrownMoviePreviewState{};
 }

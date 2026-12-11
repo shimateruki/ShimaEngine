@@ -47,7 +47,7 @@ struct SpriteGuideLayout::Layout {
     };
 
     std::vector<Layer> layers; // JSONの順序で描画。チェックだけは最後に重ねる。
-    spriteLayoutScaler::LayoutScale layoutScale; // 設計キャンバスとロード時の画面倍率。
+    engine::spriteLayoutScaler::LayoutScale layoutScale; // 設計キャンバスとロード時の画面倍率。
     // layers内の要素を借用し、動画だけ別の描画入口へ渡す。
     engine::Sprite* videoSprite = nullptr;
     // 最前面へ重ねる達成マーク。layout解放時にはlayersと一緒に参照を失う。
@@ -117,7 +117,7 @@ void SpriteGuideLayout::Update(float deltaTime, bool gamepadMode) {
     if (!videoRequested_) {
         // 動画のないレイアウトだけを使う場合はデコーダーを作らない。
         if (!videoPlayer_) {
-            videoPlayer_ = std::make_unique<VideoSpritePlayer>();
+            videoPlayer_ = std::make_unique<engine::VideoSpritePlayer>();
         }
         videoPlayer_->RequestOpen(layout.videoPath);
         videoRequested_ = true;
@@ -169,8 +169,8 @@ void SpriteGuideLayout::Draw() {
 // ワールド座標にキャンバスの下辺中央を合わせ、Spriteは保存時の比率で描画する。
 void SpriteGuideLayout::DrawAtWorldPosition(engine::Camera* camera, const engine::Vector3& anchor, float widthRatio) {
     // レイアウトや画面寸法が揃っていない間は、追従位置を決められない。
-    const float width = static_cast<float>(WinApp::GetClientWidth());
-    const float height = static_cast<float>(WinApp::GetClientHeight());
+    const float width = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float height = static_cast<float>(engine::WinApp::GetClientHeight());
     if (!layout_ || !camera || width < 1.0f || height < 1.0f || !std::isfinite(widthRatio) || widthRatio <= 0.0f) {
         return;
     }
@@ -248,19 +248,19 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
         }
 
         auto layout = std::make_unique<Layout>();
-        layout->layoutScale = spriteLayoutScaler::Make(data);
+        layout->layoutScale = engine::spriteLayoutScaler::Make(data);
         std::unordered_map<std::string, engine::Sprite*> byName;
 
         // 先にすべてのSpriteを生成し、JSONに保存した配置・角度・切り抜きを取り込む。
         for (const auto& row : data["sprites"]) {
-            const auto name = spriteLayoutScaler::ReadString(row, "name", "");
+            const auto name = engine::spriteLayoutScaler::ReadString(row, "name", "");
             // 親子を名前で結ぶため、名前無しや重複を含む文書は採用しない。
             if (name.empty() || byName.contains(name)) {
                 return {};
             }
-            auto sprite = spriteLayoutFactory::Create(common, row, layout->layoutScale, "sprite");
-            sprite->SetRotation(spriteLayoutScaler::ReadFloat(row, "rotation", 0.0f));
-            sprite->SetVisible(spriteLayoutScaler::ReadBool(row, "visible", true));
+            auto sprite = engine::spriteLayoutFactory::Create(common, row, layout->layoutScale, "sprite");
+            sprite->SetRotation(engine::spriteLayoutScaler::ReadFloat(row, "rotation", 0.0f));
+            sprite->SetVisible(engine::spriteLayoutScaler::ReadBool(row, "visible", true));
             const auto crop = row.find("textureCrop");
             // エディターの切り抜き範囲は、値が4個揃った時だけ使う。
             if (crop != row.end() && crop->is_array() && crop->size() == 4 &&
@@ -269,16 +269,16 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
                                        {(*crop)[2].get<float>(), (*crop)[3].get<float>()});
             }
 
-            const auto video = spriteLayoutScaler::ReadString(row, "video", "");
+            const auto video = engine::spriteLayoutScaler::ReadString(row, "video", "");
             // 1案内につき映像は1枚。指定の動画が読めない場合は画像だけを表示する。
             if (!video.empty() && !layout->videoSprite) {
-                layout->videoPath = spriteLayoutVideo::Resolve(video);
+                layout->videoPath = engine::spriteLayoutVideo::Resolve(video);
                 layout->videoSprite = sprite.get();
 
                 // 異なる画面比率でも、JSONの枠に収めつつ映像自体の縦横比を保つ。
                 const auto size = sprite->GetSize();
-                const auto fit = (std::min)(size.x / VideoSpritePlayer::kWidth, size.y / VideoSpritePlayer::kHeight);
-                sprite->SetSize({VideoSpritePlayer::kWidth * fit, VideoSpritePlayer::kHeight * fit});
+                const auto fit = (std::min)(size.x / engine::VideoSpritePlayer::kWidth, size.y / engine::VideoSpritePlayer::kHeight);
+                sprite->SetSize({engine::VideoSpritePlayer::kWidth * fit, engine::VideoSpritePlayer::kHeight * fit});
             }
             const LayerRole role = GetLayerRole(name);
             // 特殊レイヤーを控え、達成や入力機器の切替時に名前を検索せず参照する。
@@ -287,7 +287,7 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
             byName.emplace(name, sprite.get());
             const auto position = sprite->GetPosition();
             const auto size = sprite->GetSize();
-            layout->layers.push_back({std::move(sprite), spriteLayoutScaler::ReadString(row, "parentName", ""),
+            layout->layers.push_back({std::move(sprite), engine::spriteLayoutScaler::ReadString(row, "parentName", ""),
                                       role, position, size});
         }
 

@@ -34,7 +34,7 @@ void PrismThunderChainAttack::PrepareThunderPoints() {
         thunderStrikePositions_[index] = boss_.FindGroundPoint(origin + boss_.lockedDirection_ * distance);
 
         // 表示用メッシュが使える場合だけ、命中半径に合わせた予告を地面へ出す。
-        if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+        if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
             effects->SpawnEffectAt(kThunderWarningEffect, thunderStrikePositions_[index] + engine::Vector3{0.0f, 0.045f, 0.0f},
                                    {0.0f, std::atan2(boss_.lockedDirection_.x, boss_.lockedDirection_.z), 0.0f},
                                    {attack.radius, 1.0f, attack.radius});
@@ -56,7 +56,7 @@ void PrismThunderChainAttack::StrikeNextThunderPoint() {
     strikeCenter.y += kStrikeHeight * 0.5f;
 
     // メッシュ演出が使える場合は、交差する雷柱と地面の着弾跡を重ねる。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
         effects->SpawnEffectAt(kThunderBoltEffect, strikeCenter, {kHalfPi, yaw, 0.0f}, {1.15f, 1.18f, 1.15f});
         effects->SpawnEffectAt(kThunderBoltEffect, strikeCenter, {kHalfPi, yaw + kHalfPi, 0.0f}, {0.76f, 1.18f, 0.90f});
         effects->SpawnEffectAt(kThunderCoreEffect, strikeCenter, {0.0f, 0.0f, 0.0f}, {1.18f, 1.18f, 1.18f});

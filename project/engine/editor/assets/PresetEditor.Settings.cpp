@@ -18,6 +18,8 @@
 
 #ifdef USE_IMGUI
 
+namespace engine {
+
 // 敵の種類を編集する。基礎ステータスの入力欄は、敵の調整・攻撃プレビューが担当する。
 bool PresetEditor::DrawEnemySettings(json& data) {
     // 敵の共通ステータスは別画面で管理し、ここでは種類の選択だけ扱います。
@@ -64,7 +66,7 @@ PresetEditor::PropertyEditorContext* PresetEditor::GetPropertyEditor(const std::
     const auto found = propertyEditors_.find(cacheKey);
     // 同じ型の編集個体があれば、生成時の初期値とともに再利用する。
     if (found != propertyEditors_.end()) return &found->second;
-    auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+    auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
     // 現在のシーンや共通描画基盤が使えない場合は、一時個体を生成できない。
     if (!scene || !scene->GetObject3DCommon()) return nullptr;
     std::unique_ptr<engine::Object3D> object;
@@ -538,5 +540,7 @@ json PresetEditor::BuildBlankPreset(const std::string& name, Category category) 
     const_cast<PresetEditor*>(this)->ApplyTypeDefaults(data, category, type);
     return data;
 }
+
+} // namespace engine
 
 #endif

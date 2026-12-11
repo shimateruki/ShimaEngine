@@ -16,7 +16,7 @@ inline bool Enabled() {
     return GetEnvironmentVariableA("CG2_FLIP_PAIR_TEST", nullptr, 0) > 0;
 }
 
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     // 実シーンの３組で高速落下と青→赤→青→赤の着地を行い、通常の衝突更新で確認する。
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase = 0, sFrames = 0, sPair = 0, sJump = 0, sStableFrames = 0;
@@ -27,7 +27,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     const auto finish = [&](const char* result) {
         log << result << std::endl;
         sPhase = 4;
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
     };
     if (GetTickCount64() - sBegan > 180000) {
         finish("FAIL: flip-pair test timeout");
@@ -109,7 +109,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     }
 
     // 板のない反対側へ箱を広げて問題を隠していないことも、実Colliderで検証する。
-    Transform emptyTransform;
+    engine::Transform emptyTransform;
     emptyTransform.translate = engine::Math::Transform(
         {0.0f, 0.47f, sJump % 2 == 0 ? -5.0f : 5.0f}, floor->GetTransform()->matWorld);
     emptyTransform.UpdateMatrix();

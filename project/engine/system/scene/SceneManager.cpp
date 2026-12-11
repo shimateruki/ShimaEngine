@@ -26,6 +26,8 @@
 #include <utility>
 #include <Windows.h>
 
+namespace engine {
+
 using json = nlohmann::json;
 
 namespace {
@@ -1177,3 +1179,5 @@ bool SceneManager::PrepareRenderCommons(BaseScene* scene, bool incremental) {
     if (auto* common = scene->GetObject3DCommon()) MeshEffectManager::GetInstance()->Initialize(common);
     return true;
 }
+
+} // namespace engine

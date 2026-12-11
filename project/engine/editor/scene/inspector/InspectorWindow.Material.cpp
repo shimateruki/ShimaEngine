@@ -9,6 +9,8 @@
 #include "IconsFontAwesome5.h"
 #endif
 
+namespace engine {
+
 // 特殊材質の共有定数を、材質ごとの設定UIから編集する。先行パネルの変更フラグも保持する。
 void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObject, engine::MaterialType material, bool& isGraphicsChanged) {
 #ifdef USE_IMGUI
@@ -566,3 +568,5 @@ void InspectorWindow::DrawEffectMaterialSettings(engine::Object3D* selectedObjec
     (void)isGraphicsChanged;
 #endif
 }
+
+} // namespace engine

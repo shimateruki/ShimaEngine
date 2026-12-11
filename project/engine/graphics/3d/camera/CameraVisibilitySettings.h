@@ -4,6 +4,8 @@
 #include <cmath>
 #include <array>
 
+namespace engine {
+
 // 視界確保の共通設定。材質の保存色や衝突設定は変更しない。
 // 関連：Camera / CameraManager（視界確保）、MeshRenderer（描画反映）
 struct CameraVisibilitySettings {
@@ -67,3 +69,5 @@ struct CameraVisibilitySettings {
         Validate();
     }
 };
+
+} // namespace engine

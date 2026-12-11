@@ -10,6 +10,8 @@
 namespace engine { class Sprite; }
 namespace engine { class SpriteCommon; }
 
+namespace engine {
+
 // 担当は連番画像を使った画面全体のフェードとアイリス演出。
 // 関連：Sprite（被覆描画）、PostEffect（画面効果）、SceneManager（遷移）
 // 主な入口：Initialize / StartFadeIn / StartFadeOut / Update / Draw
@@ -126,3 +128,5 @@ private:
     // ノイズのSRVをPostEffectへ渡したかを保持する。
     bool noiseTextureResolved_ = false;
 };
+
+} // namespace engine

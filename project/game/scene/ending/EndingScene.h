@@ -8,9 +8,9 @@
 class EndingScene final : public GamePlayScene {
 public:
     // Scene Assetをエディターで開いた場合は、その配置を使う。通常遷移ではステージ4の会場を読み込む。
-    void SetSceneLoadContext(const SceneLoadContext& context) override;
+    void SetSceneLoadContext(const engine::SceneLoadContext& context) override;
     // 帰還確認に使う配置と選択用の画像をロード中に準備する。
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
     void OnActivated() override;
     void Update(float deltaTime) override;
     // 確認中は島の物理を止め、マウスを確認ボタンの操作に使う。

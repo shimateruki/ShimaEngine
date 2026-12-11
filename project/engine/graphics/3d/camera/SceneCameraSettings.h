@@ -8,6 +8,8 @@
 #include <cmath>
 #include <string>
 
+namespace engine {
+
 // シーンへ保存するCamera Object専用の設定です。
 // CameraManagerは描画用カメラを所有し、この設定は編集・保存・再生の入力データとして扱います。
 /// <summary>シーンカメラを通常視点と演出視点のどちらに使うか。</summary>
@@ -44,6 +46,7 @@ enum class SceneCameraEasing {
     kEaseInOut = 3,
     kSmootherStep = 4,
 };
+
 
 /// <summary>Camera Objectが自動適用される範囲と編集用の表示色。</summary>
 // 適用範囲はワールド座標。視点のTransformや親の回転・拡縮とは独立して編集する。
@@ -89,6 +92,7 @@ struct SceneCameraRegionSettings {
     }
 };
 
+
 /// <summary>シーンに保存するカメラ設定。描画カメラそのものは所有しない。</summary>
 // 関連：CameraEditor（編集）、CameraManager（領域選択）、Object3D（保存）
 struct SceneCameraSettings {
@@ -129,6 +133,7 @@ struct SceneCameraSettings {
     // 切替時間は秒。0は補間なしの即時切替を表す。
     SceneCameraEasing easing = SceneCameraEasing::kSmootherStep;
 };
+
 
 /// <summary>シーンカメラの設定を保存用JSONへ変換する。</summary>
 inline nlohmann::json SerializeSceneCameraSettings(const SceneCameraSettings& settings) {
@@ -324,3 +329,5 @@ inline void DeserializeSceneCameraSettings(const nlohmann::json& camera, SceneCa
     settings.blendInDuration = (std::max)(settings.blendInDuration, 0.0f);
     settings.blendOutDuration = (std::max)(settings.blendOutDuration, 0.0f);
 }
+
+} // namespace engine

@@ -18,6 +18,8 @@ const char* GetCategoryLabel(const std::string& category) {
 }
 }
 
+namespace engine {
+
 void AudioSettingsWindow::Initialize(DebugEditor* editor) {
     editor_ = editor;
     GameAudioSettings::GetInstance()->Initialize();
@@ -449,3 +451,5 @@ bool AudioSettingsWindow::MatchesSearch(const std::string& text) const {
     std::transform(needle.begin(), needle.end(), needle.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return haystack.find(needle) != std::string::npos;
 }
+
+} // namespace engine

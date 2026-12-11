@@ -7,6 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace engine {
+
 // メニュー・ショートカット・Quick Searchが共有するEditor操作の登録データ。
 // 関連：EditorCommandRegistry（この型を使う機能の本体）
 struct EditorCommand {
@@ -21,6 +23,7 @@ struct EditorCommand {
     // 登録者を識別する値で、解放や寿命管理はしない。終了時はコールバックの捕捉先も含め解除する。
     const void* owner = nullptr;
 };
+
 
 // 担当：Editor操作を登録し、実行可否・所有元・表示順を管理する。
 // 関連：EditorCommand（操作定義）、GameEditorController / EditorQuickSearch（実行）
@@ -66,6 +69,7 @@ private:
     uint64_t revision_ = 0;
 };
 
+
 // 主要Command IDを共有し、文字列の打ち間違いを防ぎます。
 namespace editorCommandId {
 inline constexpr const char* kPlay = "game.play";
@@ -97,3 +101,5 @@ inline constexpr const char* kWorkspaceAnimation = "workspace.animation";
 inline constexpr const char* kHelpManual = "help.manual";
 inline constexpr const char* kHelpProfiler = "help.profiler";
 }
+
+} // namespace engine

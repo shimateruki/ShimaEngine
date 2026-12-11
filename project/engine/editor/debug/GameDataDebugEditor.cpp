@@ -37,7 +37,9 @@ std::string FormatTime(std::int32_t totalSeconds) {
 
 } // namespace
 
-void GameDataDebugEditor::Initialize(SceneManager* sceneManager) {
+namespace engine {
+
+void GameDataDebugEditor::Initialize(engine::SceneManager* sceneManager) {
     // セーブスロットとStage定義を先に同期し、編集対象を現在の実データへ向けます。
     sceneManager_ = sceneManager;
     StageManager::GetInstance()->Initialize();
@@ -469,3 +471,5 @@ void GameDataDebugEditor::ApplyCrownCountToStages() {
     lastStatus_ = "王冠数を " + std::to_string(target) + " に合わせました。先頭ステージから順にクリア扱いにしています。";
     DebugConsole::GetInstance()->AddLog("GameData Debug: crown count applied.");
 }
+
+} // namespace engine

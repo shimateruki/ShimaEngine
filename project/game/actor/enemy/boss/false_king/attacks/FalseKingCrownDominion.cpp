@@ -26,7 +26,7 @@ void FalseKingCrownDominion::BeginActive() {
     }
 
     dominionLanceTimer_ = 0.32f;
-    VfxSequencer::PlayOneShot(kDominionSequence, boss_.FindGroundPoint(boss_.GetTranslate()), {2.4f, 2.4f, 2.4f});
+    engine::VfxSequencer::PlayOneShot(kDominionSequence, boss_.FindGroundPoint(boss_.GetTranslate()), {2.4f, 2.4f, 2.4f});
 }
 
 // 本体はその位置に留まり、紋章と追加の槍を更新する。光線はボス本体が進める。

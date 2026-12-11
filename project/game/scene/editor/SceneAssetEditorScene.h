@@ -13,7 +13,7 @@ class ObjectManager;
 namespace engine { class ParticleCommon; }
 namespace engine { class ParticleSystem; }
 class Player;
-class Skybox;
+namespace engine { class Skybox; }
 namespace engine { class SpriteCommon; }
 
 /// <summary>
@@ -21,7 +21,7 @@ namespace engine { class SpriteCommon; }
 /// </summary>
 // 関連：BaseSceneの配置読込を使い、ゲーム固有の進行を持たない編集用シーンを作る。
 // 主な入口：Initialize / Update / Finalize
-class SceneAssetEditorScene : public BaseScene, public ISceneGameplayAccess {
+class SceneAssetEditorScene : public engine::BaseScene, public ISceneGameplayAccess {
   public:
     SceneAssetEditorScene() = default;
 
@@ -31,7 +31,7 @@ class SceneAssetEditorScene : public BaseScene, public ISceneGameplayAccess {
     void Initialize() override;
 
     /// Editor 表示に必要なアセットを列挙する。
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// 編集シーンが所有する配置と描画資源を解放する。
     void Finalize() override;
@@ -68,7 +68,7 @@ class SceneAssetEditorScene : public BaseScene, public ISceneGameplayAccess {
     const std::vector<std::unique_ptr<engine::Sprite>>& GetSprites() const override { return sprites_; }
 
 
-    Skybox* GetSkybox() override { return skybox_.get(); }
+    engine::Skybox* GetSkybox() override { return skybox_.get(); }
 
 
     engine::ParticleSystem* GetParticleSystem() override { return particleSystem_.get(); }
@@ -86,7 +86,7 @@ class SceneAssetEditorScene : public BaseScene, public ISceneGameplayAccess {
     std::unique_ptr<LevelLoader> levelLoader_;
 
     std::unique_ptr<engine::ParticleSystem> particleSystem_;
-    std::unique_ptr<Skybox> skybox_;
+    std::unique_ptr<engine::Skybox> skybox_;
     std::vector<std::unique_ptr<engine::Sprite>> sprites_;
 
     Player* player_ = nullptr;

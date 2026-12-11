@@ -2,7 +2,7 @@
 #include "BaseGimmick.h"
 #include "game/system/rules/EventManager.h"
 
-class BaseScene;
+namespace engine { class BaseScene; }
 
 // 雷の着弾を受け、導管、展開口、出現床の順に起動する水晶。
 // 入口はOnTrigger。弾の命中と連続落雷から同じ起動処理へ入る。
@@ -20,10 +20,10 @@ class GimmickThunderBridgeSwitch : public BaseGimmick {
 
   private:
     void OnBulletHit(const BulletHitEvent& event);
-    void UpdatePowerSequence(BaseScene& scene, float deltaTime);
-    void ResetPower(BaseScene& scene);
-    void SetAttachmentVisible(BaseScene& scene, std::int32_t offset, bool visible) const;
-    bool HasVisibleFloor(BaseScene& scene) const;
+    void UpdatePowerSequence(engine::BaseScene& scene, float deltaTime);
+    void ResetPower(engine::BaseScene& scene);
+    void SetAttachmentVisible(engine::BaseScene& scene, std::int32_t offset, bool visible) const;
+    bool HasVisibleFloor(engine::BaseScene& scene) const;
 
     EventManager::SubscriptionId bulletHit_ = EventManager::kInvalidSubscriptionId;
     engine::Vector4 idleColor_ = {0.42f, 0.77f, 0.91f, 1.0f};

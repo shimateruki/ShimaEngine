@@ -5,6 +5,8 @@
 
 #include "EditorPropertyRegistry.h"
 
+namespace engine {
+
 namespace editorPropertyBuiltIn {
 
 // 複数編集とPrefab差分の共通フラグです。アニメーション対応だけ個別に追加します。
@@ -18,3 +20,5 @@ inline EditorPropertyFlags CommonFlags(bool animatable = false) {
 }
 
 } // namespace editorPropertyBuiltIn
+
+} // namespace engine

@@ -14,6 +14,8 @@ namespace engine { class Object3D; }
 #include "imgui.h"
 #endif
 
+namespace engine {
+
 // 担当：CPU・GPU・ロードの計測値と履歴を集計し、Editorへ表示する。
 // 関連：ScopedCpuProfiler（CPU計測）、DirectXCommon（GPU計測）
 class ProfilerManager {
@@ -117,6 +119,7 @@ private:
     std::map<std::string, float> gpuSampleResult_; // 採取完了後の平均GPU時間（ミリ秒）。
 };
 
+
 // 担当：スコープ終了までのCPU時間を測り、指定ラベルへ記録する。
 // 関連：ProfilerManager（集計・表示）
 // 主な入口：ScopedCpuProfiler / ~ScopedCpuProfiler
@@ -139,7 +142,9 @@ private:
     std::chrono::high_resolution_clock::time_point start_;
 };
 
+} // namespace engine
+
 // 例: PROFILE_SCOPE("Scene Update"); __LINE__ を展開して呼び出し位置ごとに変数を作る。
 #define PROFILE_SCOPE_CONCAT_IMPL(a, b) a##b
 #define PROFILE_SCOPE_CONCAT(a, b) PROFILE_SCOPE_CONCAT_IMPL(a, b)
-#define PROFILE_SCOPE(name) ScopedCpuProfiler PROFILE_SCOPE_CONCAT(_profiler_, __LINE__)(name)
+#define PROFILE_SCOPE(name) ::engine::ScopedCpuProfiler PROFILE_SCOPE_CONCAT(_profiler_, __LINE__)(name)

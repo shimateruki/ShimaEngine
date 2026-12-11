@@ -65,7 +65,9 @@ void CopyToBuffer(char* buffer, size_t size, const std::string& text) {
 }
 }
 
-void AnimationClipEditor::Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
+namespace engine {
+
+void AnimationClipEditor::Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
     // プレビューのシーンと描画基盤は借用し、ワークベンチ側で所有しない。
     sceneManager_ = sceneManager;
     dxCommon_ = dxCommon;
@@ -1774,5 +1776,7 @@ void AnimationClipEditor::SetTarget(engine::Object3D* target) {
     CopyToBuffer(modelNameBuffer_, sizeof(modelNameBuffer_), target->GetModelName());
     CreatePreviewObject(); enabled_ = previewObject_ && previewModel_;
 }
+
+} // namespace engine
 
 #endif

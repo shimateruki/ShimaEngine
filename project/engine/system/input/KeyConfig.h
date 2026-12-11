@@ -5,6 +5,8 @@
 
 #include <windows.h> // XInputのボタン値を保持するWORDの定義。
 
+namespace engine {
+
 // BindDataは、1つのアクションに割り当てるキーボード、マウス、パッド入力をまとめます。
 // 関連：KeyConfig（この型を使う機能の本体）
 struct BindData {
@@ -13,6 +15,7 @@ struct BindData {
     std::int32_t mouseButton = -1;
     WORD padCode = 0; // XInputのボタン値。0はパッド未割当。
 };
+
 
 // 担当：アクション名からキーボード・マウス・パッドの固定割当を返す。
 // 関連：BindData（割当）、InputManager（判定）
@@ -58,3 +61,5 @@ private:
     std::unordered_map<std::string, BindData> bindings_;
 
 };
+
+} // namespace engine

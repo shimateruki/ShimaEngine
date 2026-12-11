@@ -20,7 +20,7 @@ inline bool Enabled() {
     return kEnabled;
 }
 // 隔離Actorを配置して実際の弾更新と衝突を通す。step は検証時の経過秒。
-inline bool RunCase(SceneManager* manager, std::int32_t mode, float radius, float blast, bool preview, bool invincible, std::ostream& log, float step = 0.2f) {
+inline bool RunCase(engine::SceneManager* manager, std::int32_t mode, float radius, float blast, bool preview, bool invincible, std::ostream& log, float step = 0.2f) {
     // 配置データを変えず、高空の隔離空間で一発だけ飛ばします。
     auto* scene = manager->GetCurrentScene();
     auto* bullets = BulletManager::GetInstance();
@@ -75,7 +75,7 @@ inline bool RunCase(SceneManager* manager, std::int32_t mode, float radius, floa
     bullets->Clear();
     return passed;
 }
-inline bool RunPlayerProjectileCase(SceneManager* manager, std::ostream& log) {
+inline bool RunPlayerProjectileCase(engine::SceneManager* manager, std::ostream& log) {
     // 共通Bulletを使うプレイヤー側の弾も、敵に一度だけ命中することを確認する。
     auto* scene = manager->GetCurrentScene();
     auto* bullets = BulletManager::GetInstance();
@@ -108,7 +108,7 @@ inline bool RunPlayerProjectileCase(SceneManager* manager, std::ostream& log) {
     bullets->Clear();
     return ok;
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     // Sceneの読み込みが完了してから、一組ずつ生成・破棄して検証します。
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase = 0, sFrame = 0;
@@ -132,7 +132,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
         log << (ok ? "PASS:" : "FAIL:") << " cannon direct/bombard damage, large direct hit, invincibility and harmless preview" << std::endl;
     } catch (const std::exception& error) { log << "FAIL: " << error.what() << std::endl; }
     sDone = true;
-    WinApp::CloseNow();
+    engine::WinApp::CloseNow();
 }
 } // namespace cannonDamageRuntimeProbe
 #endif

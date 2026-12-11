@@ -12,14 +12,14 @@
 
 namespace engine { class InputManager; }
 class Player;
-class VideoSpritePlayer;
+namespace engine { class VideoSpritePlayer; }
 namespace engine { class Sprite; }
 namespace engine { class SpriteCommon; }
 
 /// <summary>Tabで開く操作ガイド。基本操作とコピー能力の図鑑を表示します。</summary>
 // 関連：PauseMenuOverlayや各シーンが開閉を要求し、基本操作と能力ページの表示を切り替える。
 // 主な入口：Initialize / SetActive / Update / Draw / Finalize
-class ControlsGuideOverlay : public IEditable {
+class ControlsGuideOverlay : public engine::IEditable {
   public:
     ControlsGuideOverlay();
     ~ControlsGuideOverlay() override;
@@ -205,7 +205,7 @@ class ControlsGuideOverlay : public IEditable {
     // 図鑑の表示状態は通常操作ページのスライド状態と独立しています。
     std::vector<BookElement> bookElements_;
     nlohmann::json bookData_;
-    std::unique_ptr<VideoSpritePlayer> videoPlayer_;
+    std::unique_ptr<engine::VideoSpritePlayer> videoPlayer_;
     std::unique_ptr<engine::Sprite> movePreviewSprite_;
     std::unique_ptr<engine::Sprite> movePreviewDescription_;
     engine::Vector2 movePreviewPosition_{1008.0f, 418.0f}; // 設計解像度での映像枠の左上。

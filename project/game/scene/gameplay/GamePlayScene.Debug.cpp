@@ -105,7 +105,7 @@ void GamePlayScene::DrawImGui() {
             // 登録済みの切替ボタンを押した場合は、番号の変更と GAMEPLAY の再生成を一度に要求する。
             if (ImGui::Button(label.c_str(), ImVec2(112.0f, 30.0f)) && registered) {
                 StageManager::GetInstance()->SetCurrentStage(stageIndex);
-                SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+                engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
             }
 
             // 無効化したボタンの描画後は、次の番号へ状態を持ち越さないよう解除する。
@@ -142,7 +142,7 @@ void GamePlayScene::DrawImGui() {
 
         // 再読込ボタンで、その時点で選択済みのステージへ遷移を要求する。
         if (ImGui::Button(ICON_FA_SYNC " Reload Scene with Selected Stage", ImVec2(-1, 30))) {
-            SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+            engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
         }
     }
 
@@ -233,7 +233,7 @@ void GamePlayScene::DrawImGui() {
 
             // 移動エディターを開くボタンで、Inspector の対象をそのツールへ変える。
             if (ImGui::Button("デバッグ移動エディターを開く")) {
-                EditorManager::GetInstance()->SetSelectedObject(&DebugTeleportEditor::GetInstance());
+                engine::EditorManager::GetInstance()->SetSelectedObject(&engine::DebugTeleportEditor::GetInstance());
             }
 
             ImGui::Separator();
@@ -408,7 +408,7 @@ void GamePlayScene::ApplyDebugPlayerMorph(const char* enemyType) {
 
     // プレイヤーが倒れているか演出に操作を預けている間は、現在の変身を触らず中止します。
     if (player_->IsDead() || player_->IsCinematicLocked()) {
-        DebugConsole::GetInstance()->AddLog("Debug morph skipped: player is unavailable.");
+        engine::DebugConsole::GetInstance()->AddLog("Debug morph skipped: player is unavailable.");
         return;
     }
 
@@ -419,7 +419,7 @@ void GamePlayScene::ApplyDebugPlayerMorph(const char* enemyType) {
 
     // Factory が有効な敵を返さなければ能力を取得できないため、指定名をログへ出す。
     if (!source || source->GetEnemyType().empty()) {
-        DebugConsole::GetInstance()->AddLog(std::string("Debug morph create failed: ") + enemyType);
+        engine::DebugConsole::GetInstance()->AddLog(std::string("Debug morph create failed: ") + enemyType);
         return;
     }
 
@@ -438,11 +438,11 @@ void GamePlayScene::ApplyDebugPlayerMorph(const char* enemyType) {
     // 対象型をコピーできなかった場合は、一時的な元個体を所有メンバーから破棄する。
     if (!player_->IsEnemyMorphed()) {
         debugPlayerMorphSource_.reset();
-        DebugConsole::GetInstance()->AddLog(std::string("Debug morph start failed: ") + enemyType);
+        engine::DebugConsole::GetInstance()->AddLog(std::string("Debug morph start failed: ") + enemyType);
         return;
     }
 
-    DebugConsole::GetInstance()->AddLog(std::string("Debug morph selected: ") + enemyType);
+    engine::DebugConsole::GetInstance()->AddLog(std::string("Debug morph selected: ") + enemyType);
 }
 
 void GamePlayScene::ClearDebugPlayerMorph() {
@@ -457,8 +457,8 @@ void GamePlayScene::ClearDebugPlayerMorph() {
 
 namespace {
 // デバッグ用の登録とは別に、配置された旗・範囲から現在の復活座標を取り出す。
-std::vector<DebugTeleportEditor::Checkpoint> CollectDebugCheckpoints(GamePlayScene& scene, float yaw) {
-    using Checkpoint = DebugTeleportEditor::Checkpoint;
+std::vector<engine::DebugTeleportEditor::Checkpoint> CollectDebugCheckpoints(GamePlayScene& scene, float yaw) {
+    using Checkpoint = engine::DebugTeleportEditor::Checkpoint;
     std::vector<Checkpoint> checkpoints;
     for (const auto& object : scene.GetObjects()) {
         if (!object || object->IsEditorInternal()) continue;
@@ -483,14 +483,14 @@ std::vector<DebugTeleportEditor::Checkpoint> CollectDebugCheckpoints(GamePlaySce
 
 void GamePlayScene::RegisterDebugTeleportEditor() {
     // 選択されたSceneをその都度受け取るため、切り替え前のSceneのポインターを保持しません。
-    using Point = DebugTeleportEditor::Point;
-    DebugTeleportEditor::GetInstance().Configure({
-        [](const BaseScene& scene) -> std::string {
+    using Point = engine::DebugTeleportEditor::Point;
+    engine::DebugTeleportEditor::GetInstance().Configure({
+        [](const engine::BaseScene& scene) -> std::string {
             // ゲームプレイのシーン以外では、ステージ専用の登録キーを返さない。
             if (!dynamic_cast<const GamePlayScene*>(&scene)) return {};
             return "stage:" + StageManager::GetInstance()->GetCurrentStage().id;
         },
-        [](BaseScene& scene) {
+        [](engine::BaseScene& scene) {
             auto& gameplay = static_cast<GamePlayScene&>(scene);
             std::vector<Point> points;
             const auto append = [&](const char* anchor, const engine::Vector3& offset, const char* facing, const char* label) {
@@ -510,27 +510,27 @@ void GamePlayScene::RegisterDebugTeleportEditor() {
             }
             return points;
         },
-        [](BaseScene& scene) -> std::optional<Point> {
+        [](engine::BaseScene& scene) -> std::optional<Point> {
             auto* player = static_cast<GamePlayScene&>(scene).player_;
             // 現在のプレイヤーがいなければ、座標と角度の取得に失敗したことを返す。
             if (!player) return std::nullopt;
             return Point{"", player->GetWorldPosition(), player->GetMoveYaw()};
         },
-        [](BaseScene& scene, const Point& point) {
+        [](engine::BaseScene& scene, const Point& point) {
             return static_cast<GamePlayScene&>(scene).QueueDebugTeleport({point.position, point.yawRadians, point.name});
         },
-        [](BaseScene& scene) {
+        [](engine::BaseScene& scene) {
             auto& gameplay = static_cast<GamePlayScene&>(scene);
             return CollectDebugCheckpoints(gameplay, gameplay.player_ ? gameplay.player_->GetMoveYaw() : 0.0f);
         },
-        [](BaseScene& scene, const std::string& id) {
+        [](engine::BaseScene& scene, const std::string& id) {
             auto& gameplay = static_cast<GamePlayScene&>(scene);
             const auto* manager = gameplay.GetSceneManager();
             if (!gameplay.player_ || !manager) return false;
 
             // 選択後に移動・削除された場合を考慮し、押した時点の配置を解決し直す。
             const auto checkpoints = CollectDebugCheckpoints(gameplay, gameplay.player_->GetMoveYaw());
-            const auto chosen = std::ranges::find(checkpoints, id, &DebugTeleportEditor::Checkpoint::id);
+            const auto chosen = std::ranges::find(checkpoints, id, &engine::DebugTeleportEditor::Checkpoint::id);
             if (chosen == checkpoints.end()) return false;
             DebugTeleportRequest request{chosen->start.position, chosen->start.yawRadians, chosen->start.name};
             request.preserveRespawn = manager->IsPlaying();
@@ -541,7 +541,7 @@ void GamePlayScene::RegisterDebugTeleportEditor() {
             }
             return gameplay.QueueDebugTeleport(std::move(request));
         },
-        [](BaseScene& scene) -> std::optional<Point> {
+        [](engine::BaseScene& scene) -> std::optional<Point> {
             const auto* player = static_cast<GamePlayScene&>(scene).player_;
             if (!player) return std::nullopt;
 
@@ -566,7 +566,7 @@ bool GamePlayScene::QueueDebugTeleport(DebugTeleportRequest request) {
 
     // 停止中は通常のPlayを通し、移動前の編集状態をスナップショットへ保存します。
     if (!manager->IsPlaying() &&
-        (!EditorCommandRegistry::GetInstance()->Execute(editorCommandId::kPlay) || !manager->IsPlaying())) {
+        (!engine::EditorCommandRegistry::GetInstance()->Execute(engine::editorCommandId::kPlay) || !manager->IsPlaying())) {
         return false;
     }
 
@@ -688,7 +688,7 @@ void GamePlayScene::ApplyDebugTeleport(const DebugTeleportRequest& request) {
     player_->UpdateWorldMatrix();
 
     // 旧ロックオンとカメラ演出の重ね掛けを解除し、新しい位置を通常の三人称視点で表示します。
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // ロックオン管理がある場合は、カメラを移動させる前に既存の標的を解除する。
     if (lockOnSystem_) {
@@ -699,10 +699,10 @@ void GamePlayScene::ApplyDebugTeleport(const DebugTeleportRequest& request) {
 
     // メインカメラが使える場合は、移動先で三人称の姿勢・追従・入力状態を設定する。
     if (camera) {
-        CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
+        engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kGame);
         camera->EndOverride(0.0f);
         camera->ClearPresentationLayers();
-        CameraManager::GetInstance()->SetActiveCamera(camera);
+        engine::CameraManager::GetInstance()->SetActiveCamera(camera);
         camera->SetInputEnabled(true);
         camera->SetFollowTarget(player_);
         camera->SetFollowMode(engine::Camera::FollowMode::kAimable);
@@ -711,6 +711,6 @@ void GamePlayScene::ApplyDebugTeleport(const DebugTeleportRequest& request) {
         camera->Update(0.0f);
     }
 
-    DebugConsole::GetInstance()->AddLog("デバッグ移動: " + request.label);
+    engine::DebugConsole::GetInstance()->AddLog("デバッグ移動: " + request.label);
 }
 #endif

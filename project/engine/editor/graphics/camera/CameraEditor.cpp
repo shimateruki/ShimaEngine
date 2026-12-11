@@ -5,7 +5,9 @@
 #include "CollisionConfig.h"
 #include <numbers>
 
-using namespace cameraEditorImplementation;
+using namespace engine::cameraEditorImplementation;
+
+namespace engine {
 
 CameraEditor* CameraEditor::GetInstance() {
     // エディターのカメラ設定とプレビュー状態を一箇所で共有する。
@@ -453,7 +455,11 @@ bool CameraEditor::ShouldRenderCameraPreview() const {
         IsPreviewUpdateDue(lastCameraPreviewRenderTime_, hasRenderedCameraPreview_);
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 bool CameraEditor::ShouldRenderSceneCameraPreview() const {
     // 専用ウィンドウ、対象オブジェクト、更新間隔の三条件を満たした場合だけ描く。
     // ツール設定でシーンカメラのプレビューが非表示なら、対象を描画しません。
@@ -491,7 +497,7 @@ const engine::Matrix4x4* CameraEditor::GetSceneCameraPreviewToWorld(const engine
 
 bool CameraEditor::ResolveSceneCameraDisplayBasis(const engine::Object3D& object, engine::Matrix4x4& basis) const {
     // 再生中や非カメラの選択では、編集用の向きを適用しない。
-    if (!object.IsCameraObject() || SceneManager::GetInstance()->IsPlaying()) return false;
+    if (!object.IsCameraObject() || engine::SceneManager::GetInstance()->IsPlaying()) return false;
 
     // シーク中も、模型と軸は最後に描いた映像と同じ回転を示す。
     if (const auto* preview = GetSceneCameraPreviewToWorld(object)) {
@@ -512,7 +518,11 @@ bool CameraEditor::ResolveSceneCameraDisplayBasis(const engine::Object3D& object
     basis = engine::Math::Transpose(engine::Math::MakeLookAtMatrix({}, forward, up));
     return true;
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 void CameraEditor::NotifyCameraPreviewRendered(bool sceneCameraPreview) {
     // 通常プレビューとシーンカメラプレビューの時刻を別々に記録する。
@@ -568,12 +578,16 @@ engine::Camera* CameraEditor::PreparePreviewCamera(float aspectRatio) {
     return ConfigurePreviewCamera(eye, target, aspectRatio, fovY, nearClip, farClip);
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 bool CameraEditor::ResolveRailPreviewPath(RailPreviewPath& path) const {
     auto* scene = GetCurrentScene();
     auto* selected = GetSelectedCameraObject();
     // プレイ中や従来の自由操作用ショットでは、これまでの固定構図プレビューを使う。
-    if (!scene || !selected || SceneManager::GetInstance()->IsPlaying() ||
+    if (!scene || !selected || engine::SceneManager::GetInstance()->IsPlaying() ||
         settings_.gameplayStyle != engine::Camera::GameplayStyle::kGuided) return false;
 
     const auto& shot = selected->GetSceneCameraSettings();
@@ -665,7 +679,11 @@ engine::Camera* CameraEditor::PrepareRailPreviewCamera(float aspectRatio, const 
     railPreviewStatus_ = manager.GetRegionStatus();
     return camera;
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 engine::Camera* CameraEditor::PrepareCinematicPreviewCamera(float aspectRatio) {
 #ifdef USE_IMGUI
@@ -1078,7 +1096,7 @@ engine::Object3D* CameraEditor::FindSceneObjectByName(const std::string& name) c
         return nullptr;
     }
 
-    BaseScene* scene = GetCurrentScene();
+    engine::BaseScene* scene = GetCurrentScene();
 
     // 現シーンが取得できなければ、探索する配置一覧がありません。
     if (!scene) {
@@ -1123,7 +1141,7 @@ engine::Object3D* CameraEditor::GetSelectedCameraObject() const {
 }
 
 bool CameraEditor::ResolveSceneCameraPose(const engine::Object3D* cameraObject, engine::Vector3& eye, engine::Vector3& target) const {
-    const auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+    const auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
     return cameraObject && scene && CameraManager::ResolveSceneCameraPose(*cameraObject, scene->GetObjects(), eye, target);
 }
 
@@ -1471,3 +1489,5 @@ void CameraEditor::InvalidatePreviewForSceneChange() {
     lastSceneCameraPreviewRenderTime_ = {};
     SetObject3DCommon(nullptr);
 }
+
+} // namespace engine

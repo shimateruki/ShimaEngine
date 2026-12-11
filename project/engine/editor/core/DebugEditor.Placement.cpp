@@ -77,7 +77,7 @@ namespace {
         if (collider.size.x > 0.0f)
             return collider.size.x;
 
-        const Transform& transform = object->GetTransform();
+        const engine::Transform& transform = object->GetTransform();
         // コライダーから高さを取れない場合は、正のY倍率を代用する。
         if (transform.scale.y > 0.0f)
             return transform.scale.y;
@@ -227,6 +227,8 @@ namespace {
 }
 
 
+namespace engine {
+
 void DebugEditor::SetPreviewObject(std::unique_ptr<engine::Object3D> obj, const std::string& label) {
     // 前のプレビューの子と見た目を捨て、新しい候補の元状態を確定前に退避する。
     previewChildObjects_.clear();
@@ -277,11 +279,19 @@ void DebugEditor::SetPreviewObject(std::unique_ptr<engine::Object3D> obj, const 
     ApplyPreviewVisual(previewObject_.get());
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 bool DebugEditor::HasTerrainPlacementInput() const {
     return terrainPlacementEditor_ && terrainPlacementEditor_->IsCapturingInput();
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 void DebugEditor::OpenGameViewCreateContextMenu() {
 #ifdef USE_IMGUI
@@ -703,7 +713,7 @@ void DebugEditor::RebuildPresetBrushPreview() {
     if (!sceneManager_ || !sceneManager_->GetCurrentScene() || brushPresetName_.empty())
         return;
 
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     engine::Object3DCommon* common = scene->GetObject3DCommon();
     // 3Dオブジェクトを初期化できる共通資源がない場合は作成を保留する。
     if (!common)
@@ -808,7 +818,7 @@ void DebugEditor::StampPresetBrush() {
         return;
     }
 
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     engine::Object3DCommon* common = scene->GetObject3DCommon();
     // オブジェクトの初期化に使う3D共通資源がなければ、確定用の個体を作れない。
     if (!common)
@@ -1077,4 +1087,6 @@ void DebugEditor::DrawPreviewMarker() {
     drawList->AddText(ImVec2(center.x + 16.0f, center.y - 8.0f), outerColor, "Place");
 #endif
 }
+
+} // namespace engine
 

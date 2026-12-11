@@ -9,6 +9,8 @@
 #include <chrono>
 
 
+namespace engine {
+
 // 既定のモデル検索設定を保持する。
 const std::string ModelManager::kDefaultBaseDirectory = "Resources/3DModel/";
 const std::string ModelManager::kDefaultModelExtension = ".obj";
@@ -32,8 +34,12 @@ void ModelManager::Finalize() {
     modelCommon_.reset(); // 共有パイプラインを借用するModelを破棄したあと、ModelCommonを解放します。
 }
 
+} // namespace engine
+
 // モデル名から実ファイルを解決して読み込み、同じキーのモデルは再利用する。
 
+
+namespace engine {
 
 engine::Model* ModelManager::LoadModel(const std::string& modelName) {
     {
@@ -283,7 +289,11 @@ std::vector<std::string> ModelManager::GetAvailableModelNames() const {
     return names;
 }
 
+} // namespace engine
+
 #include <Windows.h> // OutputDebugStringAで読み込みログを出力するために使用。
+
+namespace engine {
 
 // Resources/3DModel配下を走査し、見つかったモデルファイルを事前にまとめて読み込む。
 void ModelManager::LoadAllModels() {
@@ -333,3 +343,5 @@ void ModelManager::LoadAllModels() {
 
     OutputDebugStringA("=== 【ModelManager】事前ロード終了 ===\n");
 }
+
+} // namespace engine

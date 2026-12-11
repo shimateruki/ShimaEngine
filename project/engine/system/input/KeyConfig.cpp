@@ -4,6 +4,8 @@
 #include <dinput.h>
 #include <Xinput.h>
 
+namespace engine {
+
 KeyConfig* KeyConfig::GetInstance() {
     // 入力割当をゲーム全体で共有し、シーン切替で消さない。
     static KeyConfig sInstance;
@@ -264,3 +266,5 @@ bool KeyConfig::IsKeyAssigned(std::int32_t keyCode) const {
 
     return false;
 }
+
+} // namespace engine

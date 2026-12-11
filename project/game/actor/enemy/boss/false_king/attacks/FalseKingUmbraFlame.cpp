@@ -86,7 +86,7 @@ void FalseKingUmbraFlame::PrepareUmbraFlames() {
                                           engine::Vector2{nearDistance + fanLength * 0.879f, 0.0f},
                                           engine::Vector2{nearDistance + fanLength * 0.879f, farWidth * 0.380f}};
     // 六点を結ぶ術式を先に用意します。素材がなければ接続模様を省き、各点の準備は続けます。
-    umbraFlameNetwork_ = std::make_unique<EffectObject3D>();
+    umbraFlameNetwork_ = std::make_unique<engine::EffectObject3D>();
     umbraFlameNetwork_->Initialize(boss_.GetObjectCommon());
 
     // 接続模様を読み込めない場合は破棄し、六点の作成へ進む。
@@ -107,7 +107,7 @@ void FalseKingUmbraFlame::PrepareUmbraFlames() {
             boss_.FindGroundPoint(boss_.attackStartPosition_ + forward * nodes[index].x + right * nodes[index].y);
         portal.delay = static_cast<float>(index) * 0.12f;
         portal.age = -portal.delay;
-        portal.sigil = std::make_unique<EffectObject3D>();
+        portal.sigil = std::make_unique<engine::EffectObject3D>();
         portal.sigil->Initialize(boss_.GetObjectCommon());
 
         // 個別の魔法陣を読み込めなかった地点は、素材参照を破棄して粒子の起点だけ残す。
@@ -129,7 +129,7 @@ void FalseKingUmbraFlame::PrepareUmbraFlames() {
 
         // 扇全体を覆う火炎材質を初期化します。炎の前縁は UpdateUmbraFlames() が進めます。
         if (portal.flame) {
-            portal.flame->SetBlendMode(BlendMode::kNormal);
+            portal.flame->SetBlendMode(engine::BlendMode::kNormal);
             portal.flame->SetIsVisible(false);
 
             // 炎のレンダラーが作られている場合に、材質の GPU 用設定を取得する。

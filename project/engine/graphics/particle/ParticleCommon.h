@@ -5,6 +5,8 @@
 #include <array>
 namespace engine { class DirectXCommon; }
 
+namespace engine {
+
 /// <summary>CPUパーティクル描画で使う色合成方式。</summary>
 enum class ParticleBlendMode {
     kAlpha,     // 通常 (Alpha Blend)
@@ -14,6 +16,8 @@ enum class ParticleBlendMode {
     kScreen,    // スクリーン (Screen)
     kCount      // 最大数
 };
+
+} // namespace engine
 
 /// <summary>CPUパーティクル描画用の共通ルートシグネチャと合成方式別パイプラインを管理する。</summary>
 namespace engine {

@@ -3,7 +3,9 @@
 
 #ifdef USE_IMGUI
 #include "engine/editor/assets/JsonAssetBrowser.h"
-using namespace gameEditorControllerImplementation;
+using namespace engine::gameEditorControllerImplementation;
+
+namespace engine {
 
 // ワークスペース配置の保存と復元。
 void GameEditorController::ApplyWorkspacePreset(WorkspacePreset preset) {
@@ -282,6 +284,8 @@ void GameEditorController::SetupDefaultDockspace() {
 
 // カメラプレビューは別の実装ファイルにあり、ここではDock先のウィンドウ名だけを使用する。
 void DrawCameraObjectPreviewWindow();
+
+} // namespace engine
 
 
 #endif

@@ -8,7 +8,7 @@
 namespace bossGroundHopVfx {
 
 inline void EmitPuff(const engine::Vector3& groundPosition, const engine::Vector4& color, float radius, bool landing) {
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
     // GPU粒子サービスがまだ使えない場合は、この回の見た目だけを省く。
     if (!particles || !particles->IsInitialized()) {
         return;
@@ -22,7 +22,7 @@ inline void EmitPuff(const engine::Vector3& groundPosition, const engine::Vector
     }
 
     // 共有プリセットをコピーして地表の位置・広がり・上向きの勢いだけを今回の発生に合わせる。
-    GpuParticleConfig config = preset->second;
+    engine::GpuParticleConfig config = preset->second;
     config.emitPos = groundPosition;
     config.emitArea = {radius * 0.55f, 0.04f, radius * 0.55f};
     config.shapeRadius = radius * 0.62f;

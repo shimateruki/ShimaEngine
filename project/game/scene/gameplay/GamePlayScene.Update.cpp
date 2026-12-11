@@ -67,14 +67,14 @@ bool GamePlayScene::TryStartGoalFromContact(engine::Object3D* actor, engine::Obj
         StartGoalPresentation(goal);
     }
 
-    DebugConsole::GetInstance()->AddLog("GOAL! Stage Cleared. Returning to Select.");
+    engine::DebugConsole::GetInstance()->AddLog("GOAL! Stage Cleared. Returning to Select.");
     return true;
 }
 
 void GamePlayScene::CollectStarCoinFromContact(std::int32_t coinIndex, const engine::Vector3& worldPosition) {
     // 接触で得た番号と位置を収集管理へ渡し、取得履歴をログへ残す。
     CollectStarCoin(coinIndex, worldPosition);
-    DebugConsole::GetInstance()->AddLog("Star Coin " + std::to_string(coinIndex) + " Collected!");
+    engine::DebugConsole::GetInstance()->AddLog("Star Coin " + std::to_string(coinIndex) + " Collected!");
 }
 
 void GamePlayScene::RecordStageCoinPickup() {
@@ -122,7 +122,7 @@ void GamePlayScene::SetIsGoal(bool isGoal) {
         goalClearPlayerAnimator_.Reset();
         RestoreGoalPresentationCameraInput();
         // 撃破直後の結果カメラは、勝利カットのカメラへ戻してから破棄する。
-        auto* cameraManager = CameraManager::GetInstance();
+        auto* cameraManager = engine::CameraManager::GetInstance();
         if (goalPresentationCamera_ && cameraManager->GetActiveCameraOverride() == goalPresentationCamera_.get()) {
             cameraManager->SetActiveCamera(goalCameraRestoreOverride_);
         }
@@ -179,7 +179,7 @@ void GamePlayScene::StartGoalPresentation(engine::Object3D* crownObject) {
 
     // プレイヤーの参照を取得できた場合だけ、視点に向く初期方向を調べる。
     if (player_) {
-        engine::Camera* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+        engine::Camera* activeCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
         // アクティブなカメラがあれば、プレイヤーから視点への水平成分を初期の向きに使う。
         if (activeCamera) {
@@ -236,7 +236,7 @@ void GamePlayScene::Update(float deltaTime) {
     bool runtimePlaying = true;
 #ifdef USE_IMGUI
     // シーン管理を取得できる場合は、エディターの再生状態を通常更新の判断に使う。
-    if (SceneManager* sceneManager = GetSceneManager()) {
+    if (engine::SceneManager* sceneManager = GetSceneManager()) {
         runtimePlaying = sceneManager->IsPlaying();
     }
 
@@ -305,7 +305,7 @@ bool GamePlayScene::UpdateCrownAndGateOpening(float deltaTime) {
     // ムービープレビューはEditorが時間とエフェクトを所有し、通常AI・衝突を進めません。
     if (crownMoviePreview_.active) {
         // エディターが停止中なら静止プレビューだけを反映し、このフレームの通常更新を終える。
-        if (!SceneManager::GetInstance()->IsPlaying()) {
+        if (!engine::SceneManager::GetInstance()->IsPlaying()) {
             StepCrownMoviePreview(0.0f);
             return true;
         }
@@ -320,7 +320,7 @@ bool GamePlayScene::UpdateCrownAndGateOpening(float deltaTime) {
     }
 
     // 継承用に組み替えたシーンの状態は、エディターへ戻った時点で復元する。
-    if (crownFinale_.prepared && !SceneManager::GetInstance()->IsPlaying()) {
+    if (crownFinale_.prepared && !engine::SceneManager::GetInstance()->IsPlaying()) {
         ResetCrownFinaleWorld();
     }
 
@@ -374,7 +374,7 @@ void GamePlayScene::UpdateStandardGameplay(float deltaTime, bool runtimePlaying)
 
     // ロックオン中なら、対象と実際に使うカメラの更新結果でマーカーを画面に投影する。
     if (lockOnSystem_ && lockOnSystem_->IsLockingOn()) {
-        UpdateLockOnSprite(CameraManager::GetInstance()->GetActiveCamera(), lockOnSystem_->GetTarget(), deltaTime);
+        UpdateLockOnSprite(engine::CameraManager::GetInstance()->GetActiveCamera(), lockOnSystem_->GetTarget(), deltaTime);
     // 有効なロックオンがなければ、前のフレームのマーカーを表示しない。
     } else {
         isDrawLockOn_ = false;
@@ -393,7 +393,7 @@ void GamePlayScene::UpdateStandardGameplay(float deltaTime, bool runtimePlaying)
 
 bool GamePlayScene::UpdateCrownDefeatIfActive(float deltaTime) {
     // 編集モードへ戻ったら撃破演出を破棄し、再生中にだけ演出用の表示を更新する。
-    if (!SceneManager::GetInstance()->IsPlaying() && (crownDefeat_.active || crownDefeat_.completed)) {
+    if (!engine::SceneManager::GetInstance()->IsPlaying() && (crownDefeat_.active || crownDefeat_.completed)) {
         ResetCrownDefeat();
     }
     // 撃破演出が再生中なら、専用演出と表示だけを更新してフレームを引き取る。
@@ -406,7 +406,7 @@ bool GamePlayScene::UpdateCrownDefeatIfActive(float deltaTime) {
             particleSystem_->Update(deltaTime);
         }
 
-        GpuParticleManager::GetInstance()->Update(deltaTime);
+        engine::GpuParticleManager::GetInstance()->Update(deltaTime);
 
         for (auto& object : GetObjects()) {
             object->UpdateWorldMatrix(true);
@@ -471,7 +471,7 @@ bool GamePlayScene::UpdateStageEntryIfActive(float deltaTime, bool runtimePlayin
                     player_->SetIsControlActive(stageEntryHadPlayerControl_);
                 }
 
-                DebugConsole::GetInstance()->AddLog(
+                engine::DebugConsole::GetInstance()->AddLog(
                     "Stage Entry Warning: entrance gate presentation could not be prepared.");
             }
         }
@@ -550,8 +550,8 @@ void GamePlayScene::UpdatePausePageSlide(float deltaTime) {
     // 二つのページを0.34秒で同時に動かす。完了フレームで移動元だけを閉じる。
     pausePageSlideTime_ += std::max(0.0f, deltaTime);
     const float t = std::clamp(pausePageSlideTime_ / kPausePageSlideDuration, 0.0f, 1.0f);
-    const float eased = Easing::SmoothStep(t);
-    const float distance = static_cast<float>(WinApp::GetClientWidth()) * 0.86f;
+    const float eased = engine::Easing::SmoothStep(t);
+    const float distance = static_cast<float>(engine::WinApp::GetClientWidth()) * 0.86f;
     controlsGuideOverlay_->Update(deltaTime, false);
     pauseMenuOverlay_->Update(deltaTime, false);
     controlsGuideOverlay_->SetMenuTransitionOffset(-distance * (pausePageToMenu_ ? eased : 1.0f - eased), true);
@@ -616,13 +616,13 @@ bool GamePlayScene::HandlePauseOverlay(float deltaTime) {
         // 現在ステージをロード画面なしで読み直す。
         case PauseMenuOverlay::Action::kRetry:
             pauseMenuOverlay_->SetActive(false);
-            SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
+            engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
             break;
 
         // ポーズを閉じてステージ選択へ移る。
         case PauseMenuOverlay::Action::kStageSelect:
             pauseMenuOverlay_->SetActive(false);
-            SceneManager::GetInstance()->ChangeScene("SELECT");
+            engine::SceneManager::GetInstance()->ChangeScene("SELECT");
             break;
 
         case PauseMenuOverlay::Action::kNone:
@@ -688,8 +688,8 @@ bool GamePlayScene::UpdateGoalClearIfActive(float deltaTime) {
 
     // 暗転完了後に行き先を切り替える。暗転なしの経路はすぐに予約する。
     if (goalPresentationState_ == GoalPresentationState::kReturning &&
-        (!goalReturnFadeStarted_ || Fade::GetInstance()->IsFinished())) {
-        SceneManager::GetInstance()->ChangeSceneAfterFade(HasFalseKingGoalReward() ? "ENDING" : "SELECT");
+        (!goalReturnFadeStarted_ || engine::Fade::GetInstance()->IsFinished())) {
+        engine::SceneManager::GetInstance()->ChangeSceneAfterFade(HasFalseKingGoalReward() ? "ENDING" : "SELECT");
     }
 
     // 保存結果にかかわらず、ゴール中は通常更新へ進めない。
@@ -748,7 +748,7 @@ void GamePlayScene::SaveGoalResultIfNeeded() {
         gameData->RequestStageSelectReturnPresentation(currentStage, previousCrownCount, newCrownCount,
                                                        newStarCoinIndices);
 
-        DebugConsole::GetInstance()->AddLog("Stage clear data saved.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage clear data saved.");
         // 報酬と帰還の通知を登録してから保存済みにし、同じクリアの再送を防ぐ。
         goalSavePerformed_ = true;
     }
@@ -764,7 +764,7 @@ void GamePlayScene::UpdateGoalClearPresentation(float deltaTime) {
         particleSystem_->Update(deltaTime);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
     UpdateUi(deltaTime);
 }
 
@@ -813,7 +813,7 @@ void GamePlayScene::UpdateGoalPresentation(float deltaTime) {
     // 読み込み・準備・途中の再生で失敗した場合も、結果と帰還操作を使える状態にする。
     if (!goalCinematicPlayer_.IsPlaying() && !goalCinematicPlayer_.IsFinished()) {
         if (!goalResultRevealed_ || goalPresentationState_ != GoalPresentationState::kReadyToReturn) {
-            DebugConsole::GetInstance()->AddLog("Goal timeline unavailable. Showing results.");
+            engine::DebugConsole::GetInstance()->AddLog("Goal timeline unavailable. Showing results.");
             goalResultRevealed_ = true;
             goalPresentationState_ = GoalPresentationState::kReadyToReturn;
         }
@@ -838,17 +838,17 @@ void GamePlayScene::UpdateGoalPresentation(float deltaTime) {
 
 void GamePlayScene::SetupGoalPresentationCamera() {
     // 視点キーを使えないゴールと撃破直後の結果表示だけ、代替カメラを作る。
-    goalCameraRestoreOverride_ = CameraManager::GetInstance()->GetActiveCameraOverride();
+    goalCameraRestoreOverride_ = engine::CameraManager::GetInstance()->GetActiveCameraOverride();
     engine::Camera* sourceCamera = goalLockedPrimaryCamera_;
 
     // 入力を固定した通常カメラを控えていない場合は、現在の描画カメラを開始姿勢の候補にする。
     if (!sourceCamera) {
-        sourceCamera = CameraManager::GetInstance()->GetActiveCamera();
+        sourceCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
     }
 
     // 現在の描画カメラも取れなければ、シーンのメインカメラを候補にする。
     if (!sourceCamera) {
-        sourceCamera = CameraManager::GetInstance()->GetMainCamera();
+        sourceCamera = engine::CameraManager::GetInstance()->GetMainCamera();
     }
 
     // 操作を止めた時点の通常視点を補間の始点にする。取得できなければプレイヤー相対の既定視点を使う。
@@ -877,7 +877,7 @@ void GamePlayScene::SetupGoalPresentationCamera() {
     goalPresentationCamera_->Update();
 
     goalCameraSnapshotValid_ = true;
-    CameraManager::GetInstance()->SetActiveCamera(goalPresentationCamera_.get());
+    engine::CameraManager::GetInstance()->SetActiveCamera(goalPresentationCamera_.get());
     UpdateGoalPresentationCamera();
 }
 
@@ -900,9 +900,9 @@ void GamePlayScene::UpdateGoalPresentationCamera() {
     const float aspect = std::abs(projection.m[0][0]) > 0.0001f
         ? std::abs(projection.m[1][1] / projection.m[0][0]) : 16.0f / 9.0f;
 
-    const float rate = animationInterpolation::SegmentRate(t, GetGoalResultTitleStartTime() - 0.50f,
+    const float rate = engine::animationInterpolation::SegmentRate(t, GetGoalResultTitleStartTime() - 0.50f,
                                                            GetGoalResultTitleStartTime());
-    const float blend = Easing::SmoothStep01(rate);
+    const float blend = engine::Easing::SmoothStep01(rate);
     const auto points = GoalWorldCorners(player_);
     auto resultTarget = player_->GetWorldPosition();
     const auto direction = goalCameraGameplayTarget_ - goalCameraGameplayEye_;
@@ -913,16 +913,16 @@ void GamePlayScene::UpdateGoalPresentationCamera() {
                      engine::Vector3{0.0f, camera.resultCameraHeight, 0.0f};
     goalCinematicPlayer_.FrameCameraForOverlay(points, camera.resultFov, aspect, camera.cameraSafeMargin, 1.0f,
                     camera.resultUiCenterX, camera.resultTargetSide, resultEye, resultTarget);
-    eye = animationInterpolation::Lerp(eye, resultEye, blend);
-    target = animationInterpolation::Lerp(target, resultTarget, blend);
-    fov = animationInterpolation::Lerp(fov, camera.resultFov, blend);
-    PostEffect::GetInstance()->GetParams()->cinemaBarHeight = goalDefeatResultBars_ * (1.0f - blend);
+    eye = engine::animationInterpolation::Lerp(eye, resultEye, blend);
+    target = engine::animationInterpolation::Lerp(target, resultTarget, blend);
+    fov = engine::animationInterpolation::Lerp(fov, camera.resultFov, blend);
+    engine::PostEffect::GetInstance()->GetParams()->cinemaBarHeight = goalDefeatResultBars_ * (1.0f - blend);
     const auto rotation = MakeLookAtEuler(eye, target);
     presentationCamera->ConfigFixedPoint(eye, rotation);
     presentationCamera->ApplyReplayView(eye, target, rotation, fov,
                                          presentationCamera->GetNearClip(), presentationCamera->GetFarClip());
     // 結果画面では通常更新を止めているため、描画定数だけを新しいカメラへ揃える。
-    CameraManager::GetInstance()->SetActiveCamera(presentationCamera);
+    engine::CameraManager::GetInstance()->SetActiveCamera(presentationCamera);
     RefreshRenderCameraData();
 }
 
@@ -930,7 +930,7 @@ void GamePlayScene::LockGoalPresentationCameraInput() {
     // 演出中にプレイヤー入力で視点が動かないようカメラ操作を一時停止する。
     RestoreGoalPresentationCameraInput();
 
-    CameraManager* cameraManager = CameraManager::GetInstance();
+    engine::CameraManager* cameraManager = engine::CameraManager::GetInstance();
 
     // カメラ管理を取得できなければ、この演出で無効にするカメラを特定できない。
     if (!cameraManager) {
@@ -989,7 +989,7 @@ void GamePlayScene::RequestGoalDeparture() {
     goalTimelineClock_ = goalPresentationTimer_.GetView();
     goalCinematicPlayer_.Stop(false);
     goalReturnFadeStarted_ = true;
-    Fade::GetInstance()->StartFadeOut(0.55f);
+    engine::Fade::GetInstance()->StartFadeOut(0.55f);
     goalClearPlayerAnimator_.RestoreControl();
 }
 
@@ -1000,21 +1000,21 @@ void GamePlayScene::UpdateFreeRoamScene(float deltaTime) {
 
 void GamePlayScene::UpdatePostEffectState(float deltaTime) {
     // ポスト効果の時間を進め、深度再構築に使う逆射影行列を現カメラへ合わせる。
-    PostEffect::GetInstance()->Update(deltaTime);
+    engine::PostEffect::GetInstance()->Update(deltaTime);
 
-    engine::Camera* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* activeCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // 現在の描画カメラがあるときだけ、カメラに合わせて深度再構築用の逆射影行列を更新する。
     if (activeCamera) {
-        PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
+        engine::PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
     }
 }
 
 void GamePlayScene::UpdateLockOnAndCamera(float deltaTime) {
     // ロックオン対象の変化をカメラへ渡し、通常操作中の視点を更新する。
-    LightEditor::GetInstance()->Update();
+    engine::LightEditor::GetInstance()->Update();
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 通常時のメインカメラがなければ、ロックオン対象と画面マーカーを更新できない。
     if (!camera) {
@@ -1036,7 +1036,7 @@ void GamePlayScene::UpdateLockOnAndCamera(float deltaTime) {
             }
         }
     }
-    CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn(), framingBoss);
+    engine::CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn(), framingBoss);
 
     // ボスの自動構図や通常追従が確定してから、操作できる間だけ横見回しを渡す。
     playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
@@ -1074,8 +1074,8 @@ void GamePlayScene::UpdateLockOnSprite(engine::Camera* camera, engine::Object3D*
     }
 
     // NDCを左上基準のクライアント領域へ変換する。
-    const float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
-    const float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
+    const float screenWidth = static_cast<float>(::engine::WinApp::GetClientWidth());
+    const float screenHeight = static_cast<float>(::engine::WinApp::GetClientHeight());
     lockOnSprite_->SetPosition(projection->ToPixels(screenWidth, screenHeight));
 
     const float objSizeX = aabb.max.x - aabb.min.x;
@@ -1098,8 +1098,8 @@ void GamePlayScene::UpdateLockOnSprite(engine::Camera* camera, engine::Object3D*
 
 void GamePlayScene::UpdateSceneSystems(float deltaTime) {
     // カメラとCPU粒子、配置物、ステージ固有規則、GPU粒子、UIの描画状態、弾を更新し、最後に衝突を解決する。
-    ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
+    engine::CameraManager::GetInstance()->Update(deltaTime);
     particleSystem_->Update(deltaTime);
     objectManager_->Update(deltaTime);
     // 走査が終わってから、闘技場の破片を即時登録できる演出を始める。
@@ -1110,7 +1110,7 @@ void GamePlayScene::UpdateSceneSystems(float deltaTime) {
         gameRule_->Update(deltaTime);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
 
     for (auto& sprite : sprites_) {
         sprite->Update();

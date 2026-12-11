@@ -11,20 +11,20 @@
 #include "engine/editor/help/ClassDiagramCommand.h"
 #include "game/editor/CharacterStatusEditor.h"
 
-using namespace gameEditorControllerImplementation;
+using namespace engine::gameEditorControllerImplementation;
 
 #ifdef NDEBUG
 namespace {
 // USE_IMGUIかつNDEBUGのDevelopmentだけに存在する、保存しないデバッグスイッチ。
 bool debugHugeHealth = false;
-Player* DebugHealthPlayer(SceneManager* manager) {
+Player* DebugHealthPlayer(engine::SceneManager* manager) {
     // シーン切替直後には対象が存在しないため、デバッグ操作側へ不在を返す。
     auto* scene = manager ? manager->GetCurrentScene() : nullptr;
     return GetScenePlayer(scene);
 }
 
 // 大量HPデバッグを解除し、現在HPを通常の最大HPへ収めます。
-void DisableDebugHugeHealth(SceneManager* manager) {
+void DisableDebugHugeHealth(engine::SceneManager* manager) {
     // 無敵デバッグを解除する際は、通常の最大HPを超えた値も戻す。
     if (debugHugeHealth) {
         // プレイヤーとパラメーターを取得できたときだけ、現在HPを通常の上限に収めます。
@@ -37,6 +37,8 @@ void DisableDebugHugeHealth(SceneManager* manager) {
 }
 }
 #endif
+
+namespace engine {
 
 GameEditorController::GameEditorController() = default;
 
@@ -89,15 +91,19 @@ bool GameEditorController::DrawEditorCommandMenuItem(
 	return ExecuteEditorCommand(command->id.c_str());
 }
 
+} // namespace engine
+
 namespace {
 // 次フレームの再生成を防ぐため、シーケンスを止めてから各演出を解放する。
 void ClearPlayTransitionEffects() {
-	VfxSequencer::ClearOneShots();
-	MeshEffectManager::GetInstance()->Clear();
-	GpuParticleManager::GetInstance()->ResetSimulation();
-	DebrisEffectManager::GetInstance()->Clear();
+	engine::VfxSequencer::ClearOneShots();
+	engine::MeshEffectManager::GetInstance()->Clear();
+	engine::GpuParticleManager::GetInstance()->ResetSimulation();
+	engine::DebrisEffectManager::GetInstance()->Clear();
 }
 }
+
+namespace engine {
 
 void GameEditorController::StopPlay() {
 	// 再生状態を受け取っていないか実行中でなければ、停止処理を重ねません。
@@ -204,7 +210,7 @@ void GameEditorController::ReloadPlayOriginScene() {
 	playOriginSceneGeneration_ = 0;
 }
 
-void GameEditorController::Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
+void GameEditorController::Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
 	// 各ツールへ同じシーン管理者を渡し、選択状態とプレビュー対象を共有する。
 	sceneManager_ = sceneManager;
 	postEffectEditor_ = std::make_unique<PostEffectEditor>();
@@ -262,7 +268,7 @@ void GameEditorController::Initialize(SceneManager* sceneManager, engine::Direct
 	// シーン管理が利用できれば、エディター初期化より先に作られたシーンにも参照を登録します。
 	if (sceneManager) {
 		// すでにアクティブなシーンがある場合だけ、現在のシーンへ直接接続します。
-		if (BaseScene* currentScene = sceneManager->GetCurrentScene()) {
+		if (engine::BaseScene* currentScene = sceneManager->GetCurrentScene()) {
 			currentScene->SetDebugEditor(debugEditor_.get());
 		}
 	}
@@ -462,7 +468,7 @@ void GameEditorController::SetPortfolioCaptureMode(bool enabled) {
 }
 
 
-void GameEditorController::DrawMainMenuBar(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
+void GameEditorController::DrawMainMenuBar(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
     // メニュー操作の入口として、現在のシーンと Game 側の Play 状態を参照する。
 	sceneManager_ = sceneManager;
 	activePlayState_ = &isPlaying;
@@ -719,12 +725,12 @@ void GameEditorController::RequestExit() {
 	WinApp::CloseNow();
 }
 
-void GameEditorController::RequestPlay(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
+void GameEditorController::RequestPlay(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
     // 現在の編集状態をメモリへ保持して、そのままゲーム再生を開始する。
 	StartPlay(sceneManager, isPlaying, currentSceneName);
 }
 
-void GameEditorController::StartPlay(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
+void GameEditorController::StartPlay(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName) {
     // 確認セッションが動いている場合に備え、再生の準備前に終了します。
     if (actorSession_) actorSession_->Stop();
 
@@ -741,7 +747,7 @@ void GameEditorController::StartPlay(SceneManager* sceneManager, bool& isPlaying
     if (keepSceneInspector) EditorManager::GetInstance()->SetSelectedObject(inspectedScene);
 	playOriginSceneName_ = sceneManager ? sceneManager->GetCurrentSceneName() : currentSceneName;
 	playOriginSceneGeneration_ = sceneManager ? sceneManager->GetSceneGeneration() : 0;
-	playOriginSceneLoadContext_ = sceneManager ? sceneManager->GetActiveSceneLoadContext() : SceneLoadContext{};
+	playOriginSceneLoadContext_ = sceneManager ? sceneManager->GetActiveSceneLoadContext() : engine::SceneLoadContext{};
 	pendingPlayOriginReload_ = false;
 
 	simulationPaused_ = false;
@@ -769,8 +775,12 @@ void GameEditorController::StartPlay(SceneManager* sceneManager, bool& isPlaying
 	CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
 }
 
+} // namespace engine
+
 // GameView等で指定された地点を保持し、そのままPlayを開始します。
 
+
+namespace engine {
 
 void GameEditorController::RequestPlayFromPosition(const engine::Vector3& position, const std::string& label) {
 	// 指定座標を予約し、StartPlay が編集状態を退避した後で既存の Player に反映する。
@@ -907,7 +917,7 @@ void GameEditorController::DrawUnsavedExitConfirmPopup() {
 
 void GameEditorController::UpdateTools(float deltaTime, bool isPlaying, float timeScale) {
     // パーティクル、VFX、メッシュ、デブリ、トレイルなどのエディタツールを更新する。
-	SceneManager* sceneManager = SceneManager::GetInstance();
+	engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 	const bool sceneTransitioning = sceneManager && sceneManager->IsTransitioning();
 	const auto* session = actorSession_.get();
 
@@ -1309,7 +1319,7 @@ void GameEditorController::DrawScenePreview(ID3D12Resource* pointLightResource, 
     // エディタ選択中のプレビューやゴースト表示を3Dシーン上に描画する。
 	// DebugEditor が利用できる場合だけ、選択とシーンに紐付くプレビューを確認します。
 	if (debugEditor_) {
-		SceneManager* editorSceneManager = debugEditor_->GetSceneManager();
+		engine::SceneManager* editorSceneManager = debugEditor_->GetSceneManager();
 		const bool isPlaying = editorSceneManager && editorSceneManager->IsPlaying();
 
 		// ゲーム再生中は編集用のゴースト、配置プレビュー、カメラの目印を重ねません。
@@ -1345,7 +1355,7 @@ void GameEditorController::DrawScenePreview(ID3D12Resource* pointLightResource, 
             if (EditorToolSettings::Get().IsVisible("placementPreview"))
                 debugEditor_->DrawPreview(pointLightResource, spotLightResource);
 			// 現在のシーンが取得できたら、描画設定を渡してカメラの位置を示す目印を描きます。
-			if (BaseScene* currentScene = editorSceneManager ? editorSceneManager->GetCurrentScene() : nullptr) {
+			if (engine::BaseScene* currentScene = editorSceneManager ? editorSceneManager->GetCurrentScene() : nullptr) {
 				CameraEditor* cameraEditor = CameraEditor::GetInstance();
 				cameraEditor->SetObject3DCommon(currentScene->GetObject3DCommon());
 				cameraEditor->DrawCameraModelGizmos(pointLightResource, spotLightResource);
@@ -1353,7 +1363,7 @@ void GameEditorController::DrawScenePreview(ID3D12Resource* pointLightResource, 
 		}
 	}
 
-	SceneManager* editorSceneManager = debugEditor_ ? debugEditor_->GetSceneManager() : nullptr;
+	engine::SceneManager* editorSceneManager = debugEditor_ ? debugEditor_->GetSceneManager() : nullptr;
 	const bool isPlaying = editorSceneManager && editorSceneManager->IsPlaying();
     // 編集中でゴースト表示が有効かつ録画ツールを選択している場合は、ツール側のゴーストを描きます。
     if (EditorToolSettings::Get().IsVisible("ghostModels") &&
@@ -1447,5 +1457,7 @@ void GameEditorController::UpdateActorTools(float deltaTime) {
         debugEditor_->GetAnimationClipEditor()->Update(deltaTime);
     }
 }
+
+} // namespace engine
 
 #endif

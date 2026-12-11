@@ -44,7 +44,7 @@ inline const std::string& LogPath() {
     return kPath;
 }
 inline bool Enabled() { return !LogPath().empty(); }
-inline void AfterDraw(SceneManager* manager, DebugEditor* editor = nullptr) {
+inline void AfterDraw(engine::SceneManager* manager, engine::DebugEditor* editor = nullptr) {
     if (!Enabled() || !manager)
         return;
     if (!sharedRenderCommonsRuntimeProbe::CheckAfterDraw(manager, LogPath())) return;
@@ -145,7 +145,7 @@ inline void AfterDraw(SceneManager* manager, DebugEditor* editor = nullptr) {
         sFinished = true;
 
         // 検証専用プロセスなので保存確認UIを挟まず、通常のFinalizeへ進めます。
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
     };
 
     // 複数回の実アセット読込を合算せず、各遷移が進まなくなった場合を検出します。
@@ -168,7 +168,7 @@ inline void AfterDraw(SceneManager* manager, DebugEditor* editor = nullptr) {
             return;
         sGeneration = manager->GetSceneGeneration();
         log << "ENTER " << sStep << ' ' << scenes[sStep] << " generation=" << sGeneration << std::endl;
-        for (const auto& effect : MeshEffectManager::GetInstance()->GetActiveEffects()) {
+        for (const auto& effect : engine::MeshEffectManager::GetInstance()->GetActiveEffects()) {
             if (effect && effect->GetName() == "SceneTransitionLifetimeProbe") {
                 finish("FAIL: previous scene effect survived its owner");
                 return;
@@ -176,17 +176,17 @@ inline void AfterDraw(SceneManager* manager, DebugEditor* editor = nullptr) {
         }
 
         // 遷移時にも生存する長寿命エフェクトで、描画基盤への古い参照を検出します。
-        MeshEffectManager::GetInstance()->SpawnPortalEffect({0, 1, 0}, 120.0f);
-        if (MeshEffectManager::GetInstance()->GetActiveEffects().empty()) {
+        engine::MeshEffectManager::GetInstance()->SpawnPortalEffect({0, 1, 0}, 120.0f);
+        if (engine::MeshEffectManager::GetInstance()->GetActiveEffects().empty()) {
             finish("FAIL: mesh effect was not created");
             return;
         }
-        MeshEffectManager::GetInstance()->GetActiveEffects().back()->SetName("SceneTransitionLifetimeProbe");
+        engine::MeshEffectManager::GetInstance()->GetActiveEffects().back()->SetName("SceneTransitionLifetimeProbe");
     }
     if (++sFrames < 120)
         return;
     log << "DRAWN " << scenes[sStep] << " frames=" << sFrames
-        << " activeMesh=" << MeshEffectManager::GetInstance()->GetActiveEffects().size() << std::endl;
+        << " activeMesh=" << engine::MeshEffectManager::GetInstance()->GetActiveEffects().size() << std::endl;
     if (++sStep == static_cast<std::int32_t>(scenes.size())) {
         finish("PASS: loading transitions and direct reload rendered successfully");
         return;

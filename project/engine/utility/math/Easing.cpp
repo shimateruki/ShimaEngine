@@ -1,6 +1,8 @@
 #include "Easing.h"
 
 
+namespace engine {
+
 float Easing::Linear(float t) {
     // 時間率を変化させず、一定速度の補間に使う。
     return t;
@@ -255,3 +257,5 @@ float Easing::OutQuint01(float t) {
     // 経過時間が演出区間の前後でも、端点の姿勢を保つ。
     return OutQuint(std::clamp(t, 0.0f, 1.0f));
 }
+
+} // namespace engine

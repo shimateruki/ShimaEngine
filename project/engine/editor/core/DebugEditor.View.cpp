@@ -75,6 +75,8 @@ namespace {
 // Game View のピッキング
 // ========================================================================
 
+namespace engine {
+
 // 画像内のピクセルをワールドの近面・遠面に変換する。無効な入力では空のレイを返す。
 engine::Ray DebugEditor::ScreenPointToRay(const engine::Vector2& mousePos) {
     const engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
@@ -571,4 +573,6 @@ void DebugEditor::DrawEventIdOverlay() {
     drawList->PopClipRect();
 #endif
 }
+
+} // namespace engine
 

@@ -14,8 +14,10 @@
 
 namespace engine { class DirectXCommon; }
 namespace engine { class Object3D; }
-class SceneManager;
-class BaseScene;
+namespace engine { class SceneManager; }
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 担当：単体Objectとボーンの姿勢キー・イベントを編集し、時間軸で確認する。
 // 関連：BodyAnimationClip（見た目キー）、Model（骨格）、AnimatorEditorRegistry（固有編集）
@@ -23,7 +25,7 @@ class BaseScene;
 class AnimationClipEditor {
 public:
     /// シーンと描画基盤への非所有参照を設定する。
-    void Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
+    void Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
 
     /// タイムライン再生とプレビュー姿勢を時間に合わせて更新する。
     void Update(float deltaTime);
@@ -224,7 +226,7 @@ private:
     engine::Vector3 ToRadians(const engine::Vector3& degrees) const;
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     engine::DirectXCommon* dxCommon_ = nullptr;
     engine::Model* previewModel_ = nullptr;
     std::unique_ptr<engine::Model> previewModelOwner_;
@@ -274,7 +276,7 @@ private:
 
 
 
-    BaseScene* previewScene_ = nullptr; // 確認用Objectを置いたシーン。借用参照。
+    engine::BaseScene* previewScene_ = nullptr; // 確認用Objectを置いたシーン。借用参照。
 
     uint64_t targetId_ = 0, sceneGeneration_ = 0;
     engine::Vector3 sourceRotation_{};
@@ -334,5 +336,7 @@ private:
     std::vector<std::string> assetFiles_;
     std::map<std::int32_t, PoseKey> editPoseOverrides_;
 };
+
+} // namespace engine
 
 #endif

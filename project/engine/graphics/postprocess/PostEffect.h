@@ -8,6 +8,8 @@
 
 namespace engine { class DirectXCommon; }
 
+namespace engine {
+
 // 担当：描画済み画面へブルーム・色調補正・輪郭などの画面効果を適用する。
 // 関連：DirectXCommon（GPU基盤）、Game（合成経路）、PostEffectEditor（編集）
 // 主な入口：Initialize / PreDrawScene / Update / Draw / ResizeRenderTextures
@@ -269,3 +271,5 @@ private:
     std::int32_t cameraPreviewHeight_ = 0;
     float cameraPreviewResolutionScale_ = 0.5f;
 };
+
+} // namespace engine

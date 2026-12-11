@@ -66,8 +66,12 @@ namespace fs = std::filesystem;
 
 
 
+namespace engine {
+
 // Gizmoが返す度単位の回転を、Object3dへ渡すラジアン値に変換します。
 float ToRadians(float degrees) { return degrees * (std::numbers::pi_v<float> / 180.0f); }
+
+} // namespace engine
 
 namespace {
     std::string GetLeafName(const std::string& path) {
@@ -82,7 +86,7 @@ namespace {
         return leaf.empty() ? "Preset" : leaf;
     }
 
-    bool SceneHasObjectName(BaseScene* scene, const std::string& name) {
+    bool SceneHasObjectName(engine::BaseScene* scene, const std::string& name) {
         // 現在シーン内だけを調べ、別シーンの同名Objectは配置名の衝突としない。
         if (!scene)
             return false;
@@ -100,7 +104,7 @@ namespace {
         return std::find(reservedNames.begin(), reservedNames.end(), name) != reservedNames.end();
     }
 
-    std::string MakeUniquePresetObjectNameImpl(BaseScene* scene, const std::string& baseName, const std::vector<std::string>& reservedNames) {
+    std::string MakeUniquePresetObjectNameImpl(engine::BaseScene* scene, const std::string& baseName, const std::vector<std::string>& reservedNames) {
     // シーンと今回の配置候補の両方を調べ、衝突しない名前を作る。
         std::string base = baseName.empty() ? "PresetObject" : GetLeafName(baseName);
 
@@ -121,7 +125,9 @@ namespace {
     }
 }
 
-std::string DebugEditor::MakeUniquePresetObjectName(BaseScene* scene, const std::string& baseName,
+namespace engine {
+
+std::string DebugEditor::MakeUniquePresetObjectName(engine::BaseScene* scene, const std::string& baseName,
     const std::vector<std::string>& reservedNames) {
     return MakeUniquePresetObjectNameImpl(scene, baseName, reservedNames);
 }
@@ -141,7 +147,7 @@ engine::Vector3 DebugEditor::GetAabbCenter(const engine::Aabb& aabb) {
     };
 }
 
-void DebugEditor::AssignPresetInstanceNames(BaseScene* scene, const std::string& presetName,
+void DebugEditor::AssignPresetInstanceNames(engine::BaseScene* scene, const std::string& presetName,
     std::vector<std::unique_ptr<engine::Object3D>>& objects, PresetRootName rootNameSource) {
     // 生成結果が空ならルートも子も命名できないため終了する。
     if (objects.empty())
@@ -181,7 +187,7 @@ void DebugEditor::AssignPresetInstanceNames(BaseScene* scene, const std::string&
 // ========================================================================
 // 初期化
 // ========================================================================
-void DebugEditor::Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
+void DebugEditor::Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
     // Editor各機能へSceneと描画基盤を接続し、前Sceneの選択・Undo状態は破棄します。
     sceneManager_ = sceneManager;
     dxCommon_ = dxCommon;
@@ -209,7 +215,7 @@ void DebugEditor::Initialize(SceneManager* sceneManager, engine::DirectXCommon* 
         if (sceneManager_->IsPlaying() || previewObject_ || isPathEditMode_)
             return;
 
-        BaseScene* currentScene = sceneManager_->GetCurrentScene();
+        engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
         engine::Object3DCommon* common = currentScene->GetObject3DCommon();
         // 生成基盤がないか一つも生成できなければ、名前割り当てやプレビューを始めない。
         if (!common)
@@ -303,7 +309,7 @@ bool DebugEditor::BeginPrefabEditSession(const std::string& prefabName) {
         CancelPrefabEditSession();
     }
 
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     engine::Object3DCommon* common = scene->GetObject3DCommon();
 
     // 描画基盤と生成済みルートを確認し、どちらかが無ければシーンの可視状態を変更しない。
@@ -419,7 +425,7 @@ bool DebugEditor::IsPrefabEditObject(const engine::Object3D* object) const {
 
 void DebugEditor::EndPrefabEditSession(bool clearTransactions) {
     // 一時Objectと可視状態を復元し、必要なら専用Undo履歴も破棄します。
-    BaseScene* scene = prefabEditScene_;
+    engine::BaseScene* scene = prefabEditScene_;
     std::unordered_set<engine::Object3D*> editObjects;
 
     // 編集していたシーンがある場合に、仮オブジェクトを外して元の可視状態を戻す。
@@ -495,7 +501,7 @@ void DebugEditor::Update() {
 
     textSpriteGenerator_.Update();
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
     engine::InputManager* input = engine::InputManager::GetInstance();
 
     // =========================================================
@@ -765,7 +771,11 @@ void DebugEditor::Update() {
 #endif
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 // 選択物のギズモ操作をローカル姿勢に変換し、ドラッグを一件のUndoへまとめる。
 void DebugEditor::UpdateTransformGizmo(engine::InputManager* input, bool editingCameraRegion) {
     // 対象なし・ロック中・カメラ領域またはパス編集中・ツール非表示の場合は操作しない。
@@ -970,7 +980,11 @@ void DebugEditor::FinishGizmoDrag() {
         }
     }
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 // ========================================================================
 // 終了処理
@@ -1009,7 +1023,7 @@ void DebugEditor::DrawDebug(ID3D12GraphicsCommandList* commandList) {
     if (sceneManager_ == nullptr)
         return;
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
     if (!currentScene)
         return;
 
@@ -1650,7 +1664,11 @@ void DebugEditor::DrawImGui() {
 #endif
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 void DebugEditor::DrawProjectWindow() {
     // パネルを閉じたときはAsset一覧の描画を止めます。
     if (!projectWindowVisible_) {
@@ -1659,5 +1677,7 @@ void DebugEditor::DrawProjectWindow() {
 
     projectWindow_.Draw();
 }
+
+} // namespace engine
 #endif
 

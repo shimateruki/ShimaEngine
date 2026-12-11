@@ -6,6 +6,8 @@
 
 #include <filesystem>
 
+namespace engine {
+
 // レイアウト中の動画を既存の再生器につなぎ、映像の準備中は同じSpriteの静止画を使います。
 namespace spriteLayoutVideo {
 
@@ -43,3 +45,5 @@ inline void SetTexture(engine::Sprite& sprite, uint32_t handle) {
 }
 
 } // namespace spriteLayoutVideo
+
+} // namespace engine

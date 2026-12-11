@@ -14,6 +14,8 @@ namespace {
 std::atomic_uint64_t sNextTemporaryId{0};
 } // namespace
 
+namespace engine {
+
 bool atomicFile::Write(const std::filesystem::path& destination, std::string_view bytes,
                        const std::function<bool()>& canReplace) {
     // WriteFileの要求サイズはDWORD。範囲を超える書き込みを始める前に失敗として扱う。
@@ -74,3 +76,5 @@ bool atomicFile::Write(const std::filesystem::path& destination, std::string_vie
     DeleteFileW(temporary.c_str());
     return false;
 }
+
+} // namespace engine

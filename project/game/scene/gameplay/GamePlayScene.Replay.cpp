@@ -84,7 +84,7 @@ void GamePlayScene::OnReplayObjectsRecreated() {
 
 void GamePlayScene::CollectReplaySprites(std::vector<engine::Sprite*>& replaySprites) {
     // 共通Spriteに加え、ゲーム中のUIも記録対象へ含める。
-    BaseScene::CollectReplaySprites(replaySprites);
+    engine::BaseScene::CollectReplaySprites(replaySprites);
     auto add = [&replaySprites](engine::Sprite* sprite) {
         // 生成済みのスプライトだけを記録用一覧に追加する。
         if (sprite) {

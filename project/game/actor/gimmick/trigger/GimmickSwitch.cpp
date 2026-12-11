@@ -131,7 +131,7 @@ void GimmickSwitch::SendActive(bool active) {
         return;
 
     // 現在のシーンを取得できる場合だけ、接続先の有効状態を変更する。
-    if (BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+    if (engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
         scene->SetEventActive(targetId, active);
     }
 }

@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：Inspector用の画像・PBRセット一覧を収集し、必要時に再構築する。
 // 関連：InspectorWindow（利用）、TextureManager（画像）
 // 主な入口：EnsureLoaded / Refresh
@@ -53,3 +55,5 @@ private:
   std::vector<PbrPreset> pbrPresets_;
   bool isLoaded_ = false;
 };
+
+} // namespace engine

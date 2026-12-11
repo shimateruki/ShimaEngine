@@ -3,7 +3,9 @@
 #include "game/system/scene/GimmickFactory.h"
 #include "engine/editor/assets/EditorObjectDefaults.h"
 
-using namespace presetManagerImplementation;
+using namespace engine::presetManagerImplementation;
+
+namespace engine {
 
 namespace presetManagerImplementation {
 std::string ReadString(const json& source, const char* key, const std::string& fallback) {
@@ -1254,3 +1256,5 @@ void RegisterPrefabAssetTransaction(
     EditorTransactionManager::GetInstance()->Register(std::move(transaction));
 }
 }
+
+} // namespace engine

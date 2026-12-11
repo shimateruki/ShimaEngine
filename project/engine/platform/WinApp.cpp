@@ -84,7 +84,7 @@ void ApplyGameplayCursor(HWND hwnd) {
             ClipCursor(nullptr);
         }
         cursorState.allowsMouseLook = false;
-        WinApp::SetCursorVisibility(!capture);
+        engine::WinApp::SetCursorVisibility(!capture);
     }
     cursorState.captured = capture;
     cursorState.clip = clip;
@@ -96,12 +96,14 @@ void ReleaseGameplayCursor() {
     cursorState.allowsMouseLook = false;
     if (cursorState.captured) {
         ClipCursor(nullptr);
-        WinApp::SetCursorVisibility(true);
+        engine::WinApp::SetCursorVisibility(true);
         cursorState.captured = false;
     }
 }
 }
 #endif
+
+namespace engine {
 
 // Windowsメッセージを受け取り、ImGui入力、終了要求、リサイズ、カーソル解除を処理する。
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -372,10 +374,14 @@ void WinApp::SetCursorVisibility(bool isVisible) {
     }
 }
 
+} // namespace engine
+
 // カーソルをウィンドウのクライアント領域内へ制限するか解除する。
 
 
 #ifndef USE_IMGUI
+namespace engine {
+
 void WinApp::SetGameplayCursorRequested(bool requested) {
     // 場面が変わったときにAltを押し続けていても、メニュー上で離した入力は切り替えに使わない。
     if (!requested) {
@@ -388,4 +394,6 @@ void WinApp::SetGameplayCursorRequested(bool requested) {
 bool WinApp::AllowsMouseLook() {
     return cursorState.allowsMouseLook;
 }
+
+} // namespace engine
 #endif

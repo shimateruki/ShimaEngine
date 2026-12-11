@@ -7,7 +7,9 @@
 #include <vector>
 
 namespace engine { class DirectXCommon; }
-class ModelCommon;
+namespace engine { class ModelCommon; }
+
+namespace engine {
 
 // 担当：モデルの名前解決、CPU読込、GPU生成とキャッシュを管理する。
 // 関連：Model（モデル本体）、ModelCommon（共有基盤）、ScenePreloader（事前準備）
@@ -89,3 +91,5 @@ private:
     static const std::string kDefaultBaseDirectory;
     static const std::string kDefaultModelExtension;
 };
+
+} // namespace engine

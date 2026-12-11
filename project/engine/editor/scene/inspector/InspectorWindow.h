@@ -2,8 +2,10 @@
 #include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
+
+namespace engine {
 
 // 担当：選択Objectの共通・型別設定を表示し、編集処理へ接続する。
 // 関連：DebugEditor（選択）、EditorPropertyRegistry（共通項目）、InspectorExtensionRegistry（固有UI）
@@ -52,3 +54,5 @@ private:
     // DebugEditor本体への参照。InspectorWindowは所有しない。
     DebugEditor* editor_ = nullptr;
 };
+
+} // namespace engine

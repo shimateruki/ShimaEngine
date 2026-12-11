@@ -1,6 +1,8 @@
 #include "RootSignatureBuilder.h"
 #include <cassert>
 
+namespace engine {
+
 // =================================================================================
 // 1. 直接指定系 (CBV / SRV / UAV)
 // =================================================================================
@@ -171,3 +173,5 @@ void RootSignatureBuilder::Clear() {
     samplers_.clear();
     tableRanges_.clear(); 
 }
+
+} // namespace engine

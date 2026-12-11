@@ -20,7 +20,7 @@ namespace engine { struct MenuInputFrame; }
 class Player;
 class LevelLoader;
 class GameRule;
-class Skybox;
+namespace engine { class Skybox; }
 class SettingsMenuOverlay;
 struct TitlePresentationSettings;
 
@@ -29,7 +29,7 @@ struct TitlePresentationSettings;
 /// </summary>
 // 関連：GameDataManagerのセーブ枠情報を表示し、選択を確定してSceneManagerへ遷移を要求する。
 // 主な入口：Initialize / Update / Draw / Finalize
-class TitleScene : public BaseScene, public ISceneGameplayAccess {
+class TitleScene : public engine::BaseScene, public ISceneGameplayAccess {
   public:
     /// <summary>タイトル画面の初期状態を作る。</summary>
     TitleScene();
@@ -50,7 +50,7 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     }
 
     /// <summary>非同期ロードに必要なタイトル素材を列挙する。</summary>
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// <summary>タイトルで使用したシーン資源を解放する。</summary>
     void Finalize() override;
@@ -87,7 +87,7 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     const std::vector<std::unique_ptr<engine::Sprite>>& GetSprites() const override { return sprites_; }
 
     /// <summary>タイトルのSkyboxを返す。所有権は移さない。</summary>
-    Skybox* GetSkybox() override { return skybox_.get(); }
+    engine::Skybox* GetSkybox() override { return skybox_.get(); }
 
     /// <summary>タイトルの粒子システムを返す。所有権は移さない。</summary>
     engine::ParticleSystem* GetParticleSystem() override { return particleSystem_.get(); }
@@ -174,7 +174,7 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     // 配置JSONから生成したSpriteと、タイトル用の粒子・空を所有する。
     std::vector<std::unique_ptr<engine::Sprite>> sprites_;
     std::unique_ptr<engine::ParticleSystem> particleSystem_;
-    std::unique_ptr<Skybox> skybox_;
+    std::unique_ptr<engine::Skybox> skybox_;
 
     // タイトル用プレイヤーObjectへの非所有参照。
     Player* player_ = nullptr;

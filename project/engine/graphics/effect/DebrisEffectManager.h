@@ -19,6 +19,8 @@
 namespace engine { class Object3DCommon; }
 struct ID3D12Resource;
 
+namespace engine {
+
 /// <summary>破片の発生数、飛散速度、重力、衝突、見た目をまとめたプリセット設定。</summary>
 // 関連：DebrisEffectManager（この型を使う機能の本体）
 struct DebrisEffectConfig {
@@ -70,6 +72,7 @@ struct DebrisEffectConfig {
     bool collideGround = true;
     bool shrinkOnFade = true;
 };
+
 
 // 担当：破片のプリセット、飛散・衝突・描画と再利用プールを管理する。
 // 関連：DebrisEffectConfig（設定）、Model / Object3DCommon（描画）、DebrisEffectEditor（編集）
@@ -232,3 +235,5 @@ private:
 #endif
 
 };
+
+} // namespace engine

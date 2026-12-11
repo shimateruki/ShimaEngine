@@ -12,8 +12,11 @@
 #include <string>
 #include <numbers>
 
+namespace engine {
+
 // 粒子の軸別のばらつきに使う、-1から1までの乱数分布。
 static std::uniform_real_distribution<float> dis(-1.0f, 1.0f);
+
 static engine::Math sMath;
 
 // 担当：粒子の描画矩形一頂点分の位置とUV。
@@ -634,7 +637,11 @@ void engine::ParticleSystem::SpawnSlashEffect(const engine::Vector3& position, f
     }
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 void engine::ParticleSystem::BeginEditorSession() {
     // すでに編集セッションを開始していれば、退避した通常状態を上書きしない。
     if (editorSession_) return;
@@ -656,4 +663,6 @@ void engine::ParticleSystem::EndEditorSession() {
     // 経過時間0で更新し、アクティブカメラがあれば通常のGPU用インスタンスを組み直す。
     Update(0.0f);
 }
+
+} // namespace engine
 #endif

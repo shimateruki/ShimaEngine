@@ -20,6 +20,8 @@ namespace fs = std::filesystem;
 
 #ifdef USE_IMGUI
 
+namespace engine {
+
 // 選択中のオブジェクトに経路を割り当て、再生条件を変えた場合は必要に応じて試写を始め直します。
 void InspectorWindow::DrawPathMoverSection(engine::Object3D *selectedObject) {
   // 選択先が無ければ、経路設定も表示しない。
@@ -296,9 +298,15 @@ void InspectorWindow::DrawGameplayDataSection(engine::Object3D *selectedObject) 
   }
 }
 
+} // namespace engine
+
 #else
+
+namespace engine {
 
 void InspectorWindow::DrawPathMoverSection(engine::Object3D *) {}
 void InspectorWindow::DrawGameplayDataSection(engine::Object3D *) {}
+
+} // namespace engine
 
 #endif

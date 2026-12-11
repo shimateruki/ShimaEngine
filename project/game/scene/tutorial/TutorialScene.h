@@ -37,7 +37,7 @@ namespace tutorialExitGuideRuntimeProbe { struct Access; }
 
 // --- 前方宣言 ---
 namespace engine { class InputManager; }
-class SceneManager;
+namespace engine { class SceneManager; }
 class LevelLoader;
 class LockOnSystem;
 class GameRule;
@@ -48,7 +48,7 @@ class TutorialDirector;
 /// </summary>
 // 関連：TutorialDirectorへ手順進行を任せ、Player・練習用Actor・HUDをシーンとして更新する。
 // 主な入口：Initialize / Update / Draw / Finalize
-class TutorialScene : public BaseScene, public ISceneGameplayAccess {
+class TutorialScene : public engine::BaseScene, public ISceneGameplayAccess {
   public:
     /// チュートリアル用の管理対象を準備・破棄する。
     TutorialScene();
@@ -70,7 +70,7 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     float GetLoadingInitializeProgress() const override;
 
     /// チュートリアルで使用するアセットの非同期読み込み対象を列挙する。
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// シーンが保持する配置と演出リソースを解放する。
     void Finalize() override;
@@ -132,7 +132,7 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     // 各種コモンクラス
 
 
-    Skybox* GetSkybox() override { return skybox_.get(); }
+    engine::Skybox* GetSkybox() override { return skybox_.get(); }
 
 
     engine::ParticleSystem* GetParticleSystem() override { return particleSystem_.get(); }
@@ -201,7 +201,7 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
 
     std::vector<std::unique_ptr<engine::Sprite>> sprites_;
     std::unique_ptr<engine::ParticleSystem> particleSystem_;
-    std::unique_ptr<Text> debugText_;
+    std::unique_ptr<engine::Text> debugText_;
     std::unique_ptr<GameRule> gameRule_;
 
     Player* player_ = nullptr;
@@ -214,7 +214,7 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     uint32_t gpuParticleTexHandle_ = 0;
     std::unique_ptr<engine::Sprite> lockOnSprite_;
     bool isDrawLockOn_ = false; // 描画するかどうかのスイッチ
-    std::unique_ptr<Skybox> skybox_;
+    std::unique_ptr<engine::Skybox> skybox_;
     uint32_t skyboxTextureHandle_ = 0;
 
     // スキップボタンと確認画面の描画順を定義する。

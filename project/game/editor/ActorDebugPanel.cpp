@@ -121,7 +121,7 @@ useDraftProfile_ = false;
     enabled_ = false;
 }
 
-void ActorDebugPanel::Initialize(SceneManager* sceneManager) {
+void ActorDebugPanel::Initialize(engine::SceneManager* sceneManager) {
     // 現在選択中の敵の攻撃プロファイルを読み、適切な距離と再生長を初期値にする。
     sceneManager_ = sceneManager;
     LoadSelectedProfile();
@@ -149,7 +149,7 @@ void ActorDebugPanel::Update(float deltaTime) {
         return;
     }
 #endif
-    BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    engine::BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // シーンが切り替わったフレームは、以前のシーンを前提にしたプレビューを進めません。
     if (previewScene_ != currentScene) {
@@ -233,7 +233,7 @@ void ActorDebugPanel::BuildRuntime(bool requestCameraRecenter) {
     }
 
     // プレビュー用の判定と生成先を、再生の開始時点で用意する。
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     previewScene_ = scene;
     previewRules_ = std::make_unique<GameRule>();
     previewRules_->Initialize(scene, true);
@@ -399,7 +399,7 @@ void ActorDebugPanel::ReleaseRuntime() {
     spawnSession_.reset();
     previewRules_.reset();
     // Scene が所有する Object は削除要求へ渡し、先に衝突属性を無効化する。
-    BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    engine::BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // 継承・撃破ムービー用のシーン状態は、準備を行った元のシーン内でだけ復元します。
     if (crownMoviePrepared_ && currentScene && currentScene == previewScene_) {
@@ -473,12 +473,12 @@ void ActorDebugPanel::ClearPreviewTransientState() {
     // シークや再開時に前回の弾・破片・粒子が残らないよう各演出系を初期化する。
     StopPlacementPreview();
     SetEffectSimulationScale(1.0f);
-    MeshEffectManager::GetInstance()->ClearActiveEffects();
-    DebrisEffectManager::GetInstance()->Clear();
+    engine::MeshEffectManager::GetInstance()->ClearActiveEffects();
+    engine::DebrisEffectManager::GetInstance()->Clear();
     BulletManager::GetInstance()->Clear();
-    VfxSequencer::ClearOneShots();
+    engine::VfxSequencer::ClearOneShots();
 
-    GpuParticleManager* gpuParticles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* gpuParticles = engine::GpuParticleManager::GetInstance();
 
     // 初期化済みのGPU粒子のシミュレーションを戻し、前回の再生速度を持ち越さない。
     if (gpuParticles->IsInitialized()) {
@@ -498,10 +498,10 @@ void ActorDebugPanel::ClearPreviewTransientState() {
 void ActorDebugPanel::SetEffectSimulationScale(float timeScale) {
     // メッシュ、破片、GPU・CPU 粒子へ同じ時間倍率を配る。
     const float safeScale = (std::max)(0.0f, timeScale);
-    MeshEffectManager::GetInstance()->SetTimeScale(safeScale);
-    DebrisEffectManager::GetInstance()->SetTimeScale(safeScale);
+    engine::MeshEffectManager::GetInstance()->SetTimeScale(safeScale);
+    engine::DebrisEffectManager::GetInstance()->SetTimeScale(safeScale);
 
-    GpuParticleManager* gpuParticles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* gpuParticles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が初期化されていれば、他の演出と同じ倍率を適用する。
     if (gpuParticles->IsInitialized()) {
@@ -536,7 +536,7 @@ void ActorDebugPanel::StepCrownMovie(float deltaSeconds) {
 
     SetEffectSimulationScale(1.0f);
     game->StepCrownMoviePreview(deltaSeconds);
-    VfxSequencer::UpdateOneShots(deltaSeconds);
+    engine::VfxSequencer::UpdateOneShots(deltaSeconds);
     // 今回のムービーとVFXで発生した粒子を、同じシミュレーション刻みで進める。
     if (auto* particles = game->GetParticleSystem()) {
         particles->Update(deltaSeconds);
@@ -547,10 +547,10 @@ void ActorDebugPanel::StepCrownMovie(float deltaSeconds) {
 }
 
 void ActorDebugPanel::StepEffects(float deltaSeconds) {
-    MeshEffectManager::GetInstance()->UpdateEditorPreviewStep(deltaSeconds);
-    DebrisEffectManager::GetInstance()->Update(deltaSeconds);
+    engine::MeshEffectManager::GetInstance()->UpdateEditorPreviewStep(deltaSeconds);
+    engine::DebrisEffectManager::GetInstance()->Update(deltaSeconds);
     // 初期化前のGPUエミッターには、明示したシミュレーション刻みを渡さない。
-    if (auto* gpu = GpuParticleManager::GetInstance(); gpu->IsInitialized()) {
+    if (auto* gpu = engine::GpuParticleManager::GetInstance(); gpu->IsInitialized()) {
         // 通常の技では、攻撃中に変化した時間倍率を固定刻みの直前に戻す。
         if (!crownMovieMode_) {
             gpu->SetTimeScale(1.0f);
@@ -781,7 +781,7 @@ void ActorDebugPanel::StepSimulation(float deltaTime) {
     }
 
     // 通常の技確認では従来通りCPU粒子の後でVFXを進め、メッシュ・破片・GPU粒子へ同じ刻みを渡す。
-    VfxSequencer::UpdateOneShots(deltaTime);
+    engine::VfxSequencer::UpdateOneShots(deltaTime);
     StepEffects(deltaTime);
 
     // 更新がすべて終わった時点でプレビュー時刻と視点を確定し、タイムラインに記録する。
@@ -801,7 +801,7 @@ void ActorDebugPanel::ApplySealBarrageMovieCamera() {
     // 出現と詠唱の時間を除き、槍雨の再生区間でだけカメラへ演出姿勢を渡す。
     if (movieTime < 0.0f || movieTime >= CrownFinaleTuning::Get().sealBarrageMovieDuration)
         return;
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // 主カメラを取得できないフレームは姿勢を適用しない。
     if (!camera)
         return;
@@ -989,7 +989,7 @@ void ActorDebugPanel::RecordTimelineSample() {
         std::abs(scaleMultiplier.z - 1.0f)
     });
     sample.hitReaction = previewEnemy_ ? previewEnemy_->GetDamageReactionWeight() : 0.0f;
-    sample.gpuParticleSystems = static_cast<float>(GpuParticleManager::GetInstance()->GetActiveSystemCount());
+    sample.gpuParticleSystems = static_cast<float>(engine::GpuParticleManager::GetInstance()->GetActiveSystemCount());
 
     // CPU粒子のあるシーンだけ、観測時点の個数も記録する。
     if (previewScene_) {
@@ -998,8 +998,8 @@ void ActorDebugPanel::RecordTimelineSample() {
         }
     }
 
-    sample.meshEffects = static_cast<float>(MeshEffectManager::GetInstance()->GetActiveEffects().size());
-    sample.debrisPieces = static_cast<float>(DebrisEffectManager::GetInstance()->GetActivePieceCount());
+    sample.meshEffects = static_cast<float>(engine::MeshEffectManager::GetInstance()->GetActiveEffects().size());
+    sample.debrisPieces = static_cast<float>(engine::DebrisEffectManager::GetInstance()->GetActivePieceCount());
     sample.phase = GetCurrentPhaseName();
 
     // 時刻差が固定刻みの4分の1未満なら同じ観測点として上書きし、グラフに点を重ねない。
@@ -1242,9 +1242,9 @@ void ActorDebugPanel::SaveSelectedProfile(bool restartPreview) {
             // 有効な本体アニメーショントラックだけ、参照先のクリップを開けるか確認する。
             if (!track.enabled || track.type != "body_animation")
                 continue;
-            BodyAnimationClip clip;
+            engine::BodyAnimationClip clip;
 
-            if (!clip.Load(BodyAnimationClip::ResolveAssetPath(track.preset))) {
+            if (!clip.Load(engine::BodyAnimationClip::ResolveAssetPath(track.preset))) {
                 profileStatus_ = "本体アニメーションを読み込めません: " + track.preset;
                 return;
             }
@@ -1427,7 +1427,7 @@ void ActorDebugPanel::BeginEffects() {
     restoreMovieCamera_ = {};
     if (IsSealBarragePreview() && sealBarrageMovieCameraPreview_) {
         // 自動で動かすカメラが現在存在する場合に復元用の値を保存する。
-        if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) {
+        if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
             const auto eye = camera->GetEye(), target = camera->GetTargetPoint(), rotation = camera->GetRotation();
             const auto generation = sceneManager_->GetSceneGeneration();
             const auto followId = camera->GetFollowTarget() ? camera->GetFollowTarget()->EnsureReplayId() : 0;
@@ -1435,7 +1435,7 @@ void ActorDebugPanel::BeginEffects() {
             // 同じシーン内で終了した場合に限り、位置・回転と追従対象を復元します。対象は古いポインターではなくIDから探します。
             restoreMovieCamera_ = [manager, generation, eye, target, rotation, followId] {
                 if (!manager || manager->GetSceneGeneration() != generation) return;
-                auto* restored = CameraManager::GetInstance()->GetMainCamera();
+                auto* restored = engine::CameraManager::GetInstance()->GetMainCamera();
                 // 終了時に主カメラを取得できない場合は復元を行わない。
                 if (!restored) return;
                 engine::Object3D* follow = nullptr;
@@ -1451,10 +1451,10 @@ void ActorDebugPanel::BeginEffects() {
     // エディター用セッションを開くのは一度だけにし、各エフェクト管理のプレビューと本編を分けます。
     if (effectsOwned_) return;
     BulletManager::GetInstance()->BeginEditorSession();
-    GpuParticleManager::GetInstance()->BeginEditorSession();
-    MeshEffectManager::GetInstance()->BeginEditorSession();
-    DebrisEffectManager::GetInstance()->BeginEditorSession();
-    VfxSequencer::BeginEditorSession();
+    engine::GpuParticleManager::GetInstance()->BeginEditorSession();
+    engine::MeshEffectManager::GetInstance()->BeginEditorSession();
+    engine::DebrisEffectManager::GetInstance()->BeginEditorSession();
+    engine::VfxSequencer::BeginEditorSession();
     // CPU粒子を持つシーンでだけ、CPU粒子にも編集専用セッションを開く。
     if (auto* scene = sceneManager_->GetCurrentScene())
         if (auto* particles = scene->GetParticleSystem()) particles->BeginEditorSession();
@@ -1464,11 +1464,11 @@ void ActorDebugPanel::EndEffects() {
     // このパネルが演出セッションを開いていなければ、共有の演出管理には触れない。
     if (!effectsOwned_) return;
     // OneShotの停止で他の管理系へ終了通知が出るため、依存先より先に閉じる。
-    VfxSequencer::EndEditorSession();
+    engine::VfxSequencer::EndEditorSession();
     BulletManager::GetInstance()->EndEditorSession();
-    GpuParticleManager::GetInstance()->EndEditorSession();
-    MeshEffectManager::GetInstance()->EndEditorSession();
-    DebrisEffectManager::GetInstance()->EndEditorSession();
+    engine::GpuParticleManager::GetInstance()->EndEditorSession();
+    engine::MeshEffectManager::GetInstance()->EndEditorSession();
+    engine::DebrisEffectManager::GetInstance()->EndEditorSession();
     // 現在のシーンがCPU粒子を持つ場合は、そちらの編集セッションも閉じる。
     if (auto* scene = sceneManager_->GetCurrentScene())
         if (auto* particles = scene->GetParticleSystem()) particles->EndEditorSession();

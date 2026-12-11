@@ -72,7 +72,7 @@ void GimmickHazardRideFloor::Update(float deltaTime) {
     // 乗車後に予告、移動、終点の警告、落下の順で進めます。
     CaptureStartTransform();
 
-    const bool isPlaying = SceneManager::GetInstance() && SceneManager::GetInstance()->IsPlaying();
+    const bool isPlaying = engine::SceneManager::GetInstance() && engine::SceneManager::GetInstance()->IsPlaying();
 
     // プレイ中でなければ移動・妨害の状態を初期化し、元の位置で共通更新だけ行う。
     if (!isPlaying) {
@@ -248,7 +248,7 @@ void GimmickHazardRideFloor::TriggerPendingHazards(float progress) {
         // Target IDが正のときに限り、連番で接続先を指定する。
         if (baseEventId > 0) {
             // シーンを取得できた場合だけイベントを送る。送れない場合も通過済みとして番号を進める。
-            if (BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+            if (engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
                 scene->TriggerEvent(baseEventId + nextHazardIndex_);
             }
         }

@@ -10,6 +10,8 @@
 #include <cmath>
 #include <random>
 
+namespace engine {
+
 namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kGaugeWidth = 680.0f;
@@ -391,3 +393,5 @@ void LoadingScene::UpdateProgressGauge() {
         bubble->SetColor({ 0.74f, 1.0f, 1.0f, 0.16f + pulse * 0.20f });
     }
 }
+
+} // namespace engine

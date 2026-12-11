@@ -33,7 +33,7 @@ namespace engine { class InputManager; }
 /// </summary>
 // 関連：GameDataManagerの残機・保存状態を使い、再開先とタイトルへの遷移を要求する。
 // 主な入口：Initialize / Update / Draw / Finalize
-class GameOverScene : public BaseScene, public ISceneGameplayAccess {
+class GameOverScene : public engine::BaseScene, public ISceneGameplayAccess {
   public:
     GameOverScene() = default;
 
@@ -48,7 +48,7 @@ class GameOverScene : public BaseScene, public ISceneGameplayAccess {
     void OnActivated() override;
 
     /// ゲームオーバー表示に必要なアセットを列挙する。
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// <summary>
     /// 終了処理

@@ -9,6 +9,8 @@
 #include <cstring>
 #include <string>
 
+namespace engine {
+
 /// ImGuiのAsset Drag & DropでPathと永続GUIDを同時に渡します。
 /// Payload名は既存のMODEL_ASSETを維持し、受信側は旧Path文字列も読めます。
 // 関連：ProjectWindow（送信）、DebugEditor / InspectorWindow（受信）
@@ -18,6 +20,7 @@ struct EditorAssetDragPayload {
     char guid[33]{};
     char path[512]{};
 };
+
 
 // 固定長バッファに収まらない文字列は末尾を切り詰め、必ず NUL 終端します。
 inline EditorAssetDragPayload MakeEditorAssetDragPayload(
@@ -73,3 +76,5 @@ inline std::string ReadEditorAssetDragGuid(const void* data, std::int32_t dataSi
     }
     return {};
 }
+
+} // namespace engine

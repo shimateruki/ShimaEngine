@@ -8,6 +8,8 @@
 #include "GpuParticleConfig.h"
 #include "json.hpp"
 
+namespace engine {
+
 // 実行時とEditorで同じプリセット項目を読書きする。
 // 呼び出し側が初期値を決め、この読込処理はJSONに存在する項目だけを上書きする。
 namespace gpuParticlePresetJsonCodec {
@@ -196,3 +198,5 @@ inline Json Write(const GpuParticleConfig& config) {
     return json;
 }
 } // namespace gpuParticlePresetJsonCodec
+
+} // namespace engine

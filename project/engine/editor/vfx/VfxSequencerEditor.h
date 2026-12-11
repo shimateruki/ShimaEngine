@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：複数VFXイベントを時間軸に配置し、保存・再生確認する。
 // 関連：VfxSequencer（再生）、VfxEvent（定義）、EffectPreviewStage（プレビュー）
 // 主な入口：Initialize / Update / DrawImGui / RequestOpenSequence
@@ -80,3 +82,5 @@ void DrawTimelinePreview();
     std::int32_t lastStageStopRequestSerial_ = 0; // 前回処理したプレビュー停止要求の番号。
     std::int32_t lastStageSeekRequestSerial_ = 0; // 前回処理したプレビューシーク要求の番号。
 };
+
+} // namespace engine

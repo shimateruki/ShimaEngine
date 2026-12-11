@@ -41,10 +41,10 @@ void FalseKingNightfallLances::PrepareNightfallLances() {
     nightfallLances_ = {};
     // 素材の読み込みに失敗した層は空のまま返し、表示を担当する更新側に渡します。
     auto makeEffect = [this](const char* path, const std::string& name) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(boss_.GetObjectCommon());
         if (!effect->LoadFromJson(path))
-            return std::unique_ptr<EffectObject3D>{};
+            return std::unique_ptr<engine::EffectObject3D>{};
         effect->SetName(name);
         effect->SetIsVisible(false);
         effect->Play(10.0f);
@@ -109,19 +109,19 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
     const float pulseTime = 1.40f;
     const float damageTime = 1.64f;
     const float fallStart = 0.22f;
-    const float fall = active ? Easing::SmoothStep01((age - fallStart) / (impactTime - fallStart)) : 0.0f;
+    const float fall = active ? engine::Easing::SmoothStep01((age - fallStart) / (impactTime - fallStart)) : 0.0f;
     const float groundFade =
-        active ? std::clamp(1.0f - (std::max)(0.0f, age - damageTime) / 0.40f, 0.0f, 1.0f) : Easing::SmoothStep01(windup / 0.30f);
-    const float warningDetailFade = active ? 1.0f - 0.72f * Easing::SmoothStep01((age - impactTime) / 0.10f) : 1.0f;
+        active ? std::clamp(1.0f - (std::max)(0.0f, age - damageTime) / 0.40f, 0.0f, 1.0f) : engine::Easing::SmoothStep01(windup / 0.30f);
+    const float warningDetailFade = active ? 1.0f - 0.72f * engine::Easing::SmoothStep01((age - impactTime) / 0.10f) : 1.0f;
 
     // 術式を槍の射出口まで下げ、横視点でも地表から離れた円として見せます。
     const engine::Vector3 skyCenter = ground + engine::Vector3{0.0f, 10.6f, 0.0f};
-    const float skyOpen = active ? 1.0f : Easing::SmoothStep01((windup - 0.04f) / 0.55f);
-    const float skyRelease = active ? Easing::SmoothStep01((age - fallStart) / (impactTime - fallStart)) : 0.0f;
+    const float skyOpen = active ? 1.0f : engine::Easing::SmoothStep01((windup - 0.04f) / 0.55f);
+    const float skyRelease = active ? engine::Easing::SmoothStep01((age - fallStart) / (impactTime - fallStart)) : 0.0f;
 
     // 槍が抜けた直後にも魔法陣を残し、落下元が消えて見えない時間をなくします。
     const float skyFade = skyOpen * (1.0f - 0.18f * skyRelease) *
-                          (active ? 1.0f - Easing::SmoothStep01((age - pulseTime) / 0.42f) : 1.0f);
+                          (active ? 1.0f - engine::Easing::SmoothStep01((age - pulseTime) / 0.42f) : 1.0f);
     const float skyRadius = attack.radius * (0.18f + 1.05f * skyOpen);
     const float skyPulse = 0.88f + 0.12f * std::sin(boss_.idleTimer_ * 7.0f);
     PlaceMagicLayer(nightfallLances_.skySigil.get(), deltaTime, skyFade > 0.01f,
@@ -129,13 +129,13 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
                     {skyRadius / 1.2f, 1.0f, skyRadius / 1.2f},
                     {1.0f, 0.48f, 0.86f, skyFade * skyPulse * 0.88f});
     if (nightfallLances_.skySigil)
-        nightfallLances_.skySigil->SetRevealProgress(active ? 1.0f : Easing::SmoothStep01(windup / 0.66f));
+        nightfallLances_.skySigil->SetRevealProgress(active ? 1.0f : engine::Easing::SmoothStep01(windup / 0.66f));
     PlaceMagicLayer(nightfallLances_.skyCounterSigil.get(), deltaTime, skyFade > 0.01f,
                     skyCenter + engine::Vector3{0.0f, -0.08f, 0.0f}, {kPi, -boss_.idleTimer_ * 0.42f, 0.0f},
                     {skyRadius * 0.39f, 1.0f, skyRadius * 0.39f},
                     {0.42f, 0.72f, 1.0f, skyFade * 0.52f});
     if (nightfallLances_.skyCounterSigil)
-        nightfallLances_.skyCounterSigil->SetRevealProgress(active ? 1.0f : Easing::SmoothStep01((windup - 0.25f) / 0.50f));
+        nightfallLances_.skyCounterSigil->SetRevealProgress(active ? 1.0f : engine::Easing::SmoothStep01((windup - 0.25f) / 0.50f));
     PlaceMagicLayer(nightfallLances_.skyOuterRing.get(), deltaTime, skyFade > 0.01f,
                     skyCenter + engine::Vector3{0.0f, 0.08f, 0.0f}, {0.0f, -boss_.idleTimer_ * 0.31f, 0.0f},
                     {skyRadius, 1.0f, skyRadius}, {1.0f, 0.12f, 0.44f, skyFade * 0.86f});
@@ -151,7 +151,7 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
                     {sigilScale, 1.0f, sigilScale},
                     {1.0f, 0.10f, 0.18f, groundFade * warningDetailFade * 0.34f});
     if (nightfallLances_.targetSigil)
-        nightfallLances_.targetSigil->SetRevealProgress(active ? 1.0f : Easing::SmoothStep01(windup));
+        nightfallLances_.targetSigil->SetRevealProgress(active ? 1.0f : engine::Easing::SmoothStep01(windup));
     PlaceMagicLayer(nightfallLances_.targetRing.get(), deltaTime, groundFade > 0.01f,
                     ground + engine::Vector3{0.0f, 0.19f, 0.0f}, {0.0f, -boss_.idleTimer_ * 0.40f, 0.0f},
                     {attack.radius, 1.0f, attack.radius}, {1.0f, 0.08f, 0.16f, groundFade * 0.46f});
@@ -161,9 +161,9 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
                     {0.76f, 0.04f, 0.18f, groundFade * warningDetailFade * 0.30f});
 
     // 詠唱後半に槍を標的の上空へ組み立て、落下前に逃げる余地を残します。
-    const float assembly = active ? 1.0f : Easing::SmoothStep01((windup - 0.42f) / 0.48f);
+    const float assembly = active ? 1.0f : engine::Easing::SmoothStep01((windup - 0.42f) / 0.48f);
     const float visibleScale = (std::max)(0.05f, assembly);
-    const float dissolveProgress = active ? Easing::SmoothStep01((age - damageTime) / 0.52f) : 0.0f;
+    const float dissolveProgress = active ? engine::Easing::SmoothStep01((age - damageTime) / 0.52f) : 0.0f;
     const float spearFade = active ? (dissolveProgress < 1.0f ? 1.0f : 0.0f) : assembly;
     const float spearHeight = 15.2f - fall * 10.4f;
     const engine::Vector3 spearCenter = ground + engine::Vector3{0.0f, spearHeight, 0.0f};
@@ -199,7 +199,7 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
     }
 
     // Update が再計算するディゾルブ値を描画直前に上書きし、槍の形を保ったまま粒状に削ります。
-    auto applySpearDissolve = [dissolveProgress](EffectObject3D* effect) {
+    auto applySpearDissolve = [dissolveProgress](engine::EffectObject3D* effect) {
         if (effect && effect->GetMaterialData()) {
             effect->GetMaterialData()->dissolveFade = dissolveProgress * 0.88f;
         }
@@ -298,7 +298,7 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
     const float charge = std::clamp((age - impactTime) / (pulseTime - impactTime), 0.0f, 1.0f);
     const float expansion = std::clamp((age - pulseTime) / (damageTime - pulseTime), 0.0f, 1.0f);
     const float impactRadius =
-        age < pulseTime ? 1.05f + charge * 0.60f : 1.65f + (attack.radius - 1.65f) * Easing::SmoothStep01(expansion);
+        age < pulseTime ? 1.05f + charge * 0.60f : 1.65f + (attack.radius - 1.65f) * engine::Easing::SmoothStep01(expansion);
     PlaceMagicLayer(nightfallLances_.impactRing.get(), deltaTime, impactFade > 0.01f,
                     ground + engine::Vector3{0.0f, 0.16f, 0.0f}, {}, {impactRadius, 1.0f, impactRadius},
                     {1.0f, 0.20f, 0.32f, impactFade * 0.88f});
@@ -339,10 +339,10 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
     const float arcDuration = secondArc ? 0.48f : 0.68f;
     const float arcProgress = std::clamp(arcAge / arcDuration, 0.0f, 1.0f);
     const float arcFade = active && arcAge >= 0.0f && arcAge < arcDuration
-                              ? Easing::SmoothStep01(arcProgress / 0.15f) * std::pow(1.0f - arcProgress, 1.2f)
+                              ? engine::Easing::SmoothStep01(arcProgress / 0.15f) * std::pow(1.0f - arcProgress, 1.2f)
                               : 0.0f;
-    const float arcRadius = attack.radius * (secondArc ? 0.65f + 0.35f * Easing::SmoothStep01(arcProgress)
-                                                      : 0.42f + 0.56f * Easing::SmoothStep01(arcProgress));
+    const float arcRadius = attack.radius * (secondArc ? 0.65f + 0.35f * engine::Easing::SmoothStep01(arcProgress)
+                                                      : 0.42f + 0.56f * engine::Easing::SmoothStep01(arcProgress));
     PlaceMagicLayer(nightfallLances_.groundArc.get(), deltaTime, arcFade > 0.01f,
                     ground + engine::Vector3{0.0f, 0.31f, 0.0f}, {0.0f, secondArc ? 0.24f : -0.11f, 0.0f},
                     {arcRadius, 1.0f, arcRadius},
@@ -364,7 +364,7 @@ void FalseKingNightfallLances::UpdateNightfallLances(float deltaTime, bool activ
     const float blastProgress = std::clamp(blastAge / (damageTime - pulseTime), 0.0f, 1.0f);
     const float blastFade =
         active && blastAge >= 0.0f ? std::pow(1.0f - std::clamp(blastAge / 0.58f, 0.0f, 1.0f), 1.5f) : 0.0f;
-    const float blastRadius = attack.radius * (0.12f + 0.88f * Easing::SmoothStep01(blastProgress));
+    const float blastRadius = attack.radius * (0.12f + 0.88f * engine::Easing::SmoothStep01(blastProgress));
     PlaceMagicLayer(nightfallLances_.blastShell.get(), deltaTime, blastFade > 0.01f,
                     ground + engine::Vector3{0.0f, blastRadius * 0.40f, 0.0f}, {},
                     {blastRadius, blastRadius * 0.44f, blastRadius}, {0.55f, 0.65f, 1.0f, blastFade * 0.29f});

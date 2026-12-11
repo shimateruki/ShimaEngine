@@ -59,7 +59,7 @@ void GimmickThunderBridgeSwitch::OnBulletHit(const BulletHitEvent& event) {
 
 void GimmickThunderBridgeSwitch::OnTrigger() {
     // 再生中に限り受け付け、通電中の追撃で展開や寿命を巻き戻さない。
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     if (powered_ || GetTargetId() < 0 || !manager || !manager->IsPlaying()) {
         return;
     }
@@ -76,7 +76,7 @@ void GimmickThunderBridgeSwitch::OnTrigger() {
 }
 
 void GimmickThunderBridgeSwitch::Update(float deltaTime) {
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* scene = manager ? manager->GetCurrentScene() : nullptr;
     const bool playing = scene && manager->IsPlaying();
 
@@ -108,7 +108,7 @@ void GimmickThunderBridgeSwitch::Update(float deltaTime) {
     BaseGimmick::Update(deltaTime);
 }
 
-void GimmickThunderBridgeSwitch::UpdatePowerSequence(BaseScene& scene, float deltaTime) {
+void GimmickThunderBridgeSwitch::UpdatePowerSequence(engine::BaseScene& scene, float deltaTime) {
     const float previous = elapsed_;
     elapsed_ += (std::max)(0.0f, deltaTime);
 
@@ -141,7 +141,7 @@ void GimmickThunderBridgeSwitch::UpdatePowerSequence(BaseScene& scene, float del
     }
 }
 
-bool GimmickThunderBridgeSwitch::HasVisibleFloor(BaseScene& scene) const {
+bool GimmickThunderBridgeSwitch::HasVisibleFloor(engine::BaseScene& scene) const {
     for (std::int32_t index = 0; index < kFloorCount; ++index) {
         // 伸長中は表示、消滅前の点滅中は衝突属性で床が残っていると分かる。
         const auto* floor = scene.FindObjectByEventId(GetTargetId() + index);
@@ -152,7 +152,7 @@ bool GimmickThunderBridgeSwitch::HasVisibleFloor(BaseScene& scene) const {
     return false;
 }
 
-void GimmickThunderBridgeSwitch::SetAttachmentVisible(BaseScene& scene, std::int32_t offset, bool visible) const {
+void GimmickThunderBridgeSwitch::SetAttachmentVisible(engine::BaseScene& scene, std::int32_t offset, bool visible) const {
     // エディターで接続先を置く前でも、水晶や既に接続済みの部品は扱える。
     if (GetTargetId() >= 0) {
         if (auto* attachment = scene.FindObjectByEventId(GetTargetId() + offset)) {
@@ -161,7 +161,7 @@ void GimmickThunderBridgeSwitch::SetAttachmentVisible(BaseScene& scene, std::int
     }
 }
 
-void GimmickThunderBridgeSwitch::ResetPower(BaseScene& scene) {
+void GimmickThunderBridgeSwitch::ResetPower(engine::BaseScene& scene) {
     // 石の筐体と暗い導管は配置したまま、点灯用のモデルだけを消す。
     for (std::int32_t offset = kFloorCount; offset <= kSlotOffset; ++offset) {
         SetAttachmentVisible(scene, offset, false);

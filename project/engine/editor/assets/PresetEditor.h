@@ -10,6 +10,8 @@
 
 struct ImVec4;
 
+namespace engine {
+
 // 担当：Presetの検索・作成・設定編集と、配置要求をまとめる。
 // 関連：PresetManager（保存・生成）、DebugEditor（配置）、ProjectWindow（サムネイル）
 // 主な入口：Initialize / DrawImGui / DrawLibrary / SelectPreset
@@ -262,3 +264,5 @@ private:
     bool selectionFromProject_ = false;
 
 };
+
+} // namespace engine

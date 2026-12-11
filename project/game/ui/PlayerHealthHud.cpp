@@ -108,16 +108,16 @@ void PlayerHealthHud::UpdateAnimated(const Player* player, float hpRate, bool vi
     const float hpIconPulse = idleIconPulse + std::abs(pulse) * damageRate * 0.07f;
     // 枠と液体は同じ横揺れを使う。振れ幅はデザイン座標の3.2を画面用に換算する。
     const float barShake =
-        damageRate > 0.0f ? std::sin(state_.damagePulseTimer * 92.0f) * spriteLayoutScaler::ScaleDesignX(3.2f) * damageRate
+        damageRate > 0.0f ? std::sin(state_.damagePulseTimer * 92.0f) * engine::spriteLayoutScaler::ScaleDesignX(3.2f) * damageRate
                           : 0.0f;
     const engine::Vector2 liquidOffset = {barShake, 0.0f};
     const float liquidHeightScale = 1.0f + damageImpact * 0.07f;
     // 肖像だけは専用の残り時間でXYと回転を揺らし、枠の被弾演出とは別に終える。
     const bool damageReacting = state_.hurtIconTimer > 0.0f;
     const float hpIconShakeX =
-        damageReacting ? std::sin(state_.hurtIconTimer * 85.0f) * spriteLayoutScaler::ScaleDesignX(3.0f) : 0.0f;
+        damageReacting ? std::sin(state_.hurtIconTimer * 85.0f) * engine::spriteLayoutScaler::ScaleDesignX(3.0f) : 0.0f;
     const float hpIconShakeY =
-        damageReacting ? std::sin(state_.hurtIconTimer * 61.0f) * spriteLayoutScaler::ScaleDesignY(1.2f) : 0.0f;
+        damageReacting ? std::sin(state_.hurtIconTimer * 61.0f) * engine::spriteLayoutScaler::ScaleDesignY(1.2f) : 0.0f;
     const float hpIconRotation =
         damageReacting ? std::sin(state_.hurtIconTimer * 55.0f) * 0.055f : liquidWave * lowHpRate * 0.012f;
 
@@ -167,7 +167,7 @@ void PlayerHealthHud::UpdateAnimated(const Player* player, float hpRate, bool vi
         const float alpha = visible && hpRate > 0.001f ? highlight_.baseColor.w * shimmer : 0.0f;
         highlight_.sprite->SetVisible(visible && hpRate > 0.001f);
         highlight_.sprite->SetPosition({highlight_.basePosition.x + liquidOffset.x,
-                                             highlight_.basePosition.y - spriteLayoutScaler::ScaleDesignY(0.35f)});
+                                             highlight_.basePosition.y - engine::spriteLayoutScaler::ScaleDesignY(0.35f)});
         highlight_.sprite->SetSize(
             {highlight_.baseSize.x * hpRate, highlight_.baseSize.y * liquidHeightScale});
         highlight_.sprite->SetColor(

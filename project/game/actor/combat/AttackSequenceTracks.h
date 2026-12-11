@@ -69,7 +69,7 @@ struct AttackSequenceTrack {
             if (a.interpolation == 0)
                 t = 0;
             // 補間種別2の区間では、線形の経過割合を滑らかな立ち上がりと終わりに変換する。
-            else if (a.interpolation == 2) t = Easing::SmoothStep(t);
+            else if (a.interpolation == 2) t = engine::Easing::SmoothStep(t);
             auto value = a;
             value.time = localTime;
             for (size_t axis = 0; axis < 3; ++axis) {

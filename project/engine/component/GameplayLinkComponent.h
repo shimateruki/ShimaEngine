@@ -3,6 +3,8 @@
 
 #include "ObjectComponent.h"
 
+namespace engine {
+
 // シーンイベントで参照される自分のIDと、自分が通知する相手のIDを保持する。
 // 関連：ObjectComponent（共通型）、Object3D（保持・設定の窓口）
 // 主な入口：GetEventId / SetEventId / GetTargetId / SetTargetId
@@ -26,3 +28,5 @@ private:
     std::int32_t eventId_ = -1; // 発火元ID。-1は未設定。
     std::int32_t targetId_ = -1; // 接続先ID。-1は未設定。
 };
+
+} // namespace engine

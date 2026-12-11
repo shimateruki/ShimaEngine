@@ -249,8 +249,3 @@ struct CinematicPresentation {
 } // namespace engine
 
 // 既存呼び出しとの互換名。新規コードは engine:: の正式名を使用する。
-using engine::CinematicVisualKey;
-using engine::CinematicObjectClip;
-using engine::CinematicViewKey;
-using engine::CinematicParticleClip;
-using engine::CinematicPresentation;

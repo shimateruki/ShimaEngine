@@ -6,6 +6,8 @@
 
 namespace engine { class DirectXCommon; }
 
+namespace engine {
+
 // 定数バッファの一スロットを 256 バイトにするための余白付き行列。要素を並べても CBV の間隔を保つ。
 // 関連：PrimitiveDrawer（この型を使う機能の本体）
 struct AlignedMatrix4x4 {
@@ -14,6 +16,7 @@ struct AlignedMatrix4x4 {
     char padding[256 - sizeof(engine::Matrix4x4)];
 };
 
+
 // 定数バッファの一スロットを 256 バイトにするための余白付き Vector4。
 // 関連：PrimitiveDrawer（この型を使う機能の本体）
 struct AlignedVector4 {
@@ -21,6 +24,7 @@ struct AlignedVector4 {
 
     char padding[256 - sizeof(engine::Vector4)];
 };
+
 
 // 担当：Editor用の箱・球・円柱などをワイヤーフレームで描画する。
 // 関連：DirectXCommon（GPU基盤）、Camera（視点）、各Editor（利用）
@@ -80,3 +84,5 @@ private:
     D3D12_INDEX_BUFFER_VIEW cylinderIndexBufferView_{};
 
 };
+
+} // namespace engine

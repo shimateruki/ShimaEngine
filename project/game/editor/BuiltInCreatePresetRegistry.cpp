@@ -36,7 +36,7 @@ bool RegisterOrRefreshEnemyPreset(const std::string& presetName, std::unique_ptr
         return false;
     }
 
-    PresetManager* manager = PresetManager::GetInstance();
+    engine::PresetManager* manager = engine::PresetManager::GetInstance();
 
     // 同じ名前が登録済みなら、まず自動更新してよい組み込み定義か調べる。
     if (manager->HasPreset(presetName)) {
@@ -71,7 +71,7 @@ bool RegisterOrRefreshEnemyPreset(const std::string& presetName, std::unique_ptr
 
 bool RegisterPresetOnce(const std::string& presetName, std::unique_ptr<engine::Object3D> object, const std::string& displayName) {
     // 既存のユーザープリセットを保護し、未登録の内蔵テンプレートだけ追加する。
-    if (!object || PresetManager::GetInstance()->HasPreset(presetName)) {
+    if (!object || engine::PresetManager::GetInstance()->HasPreset(presetName)) {
         return false;
     }
 
@@ -83,14 +83,14 @@ bool RegisterPresetOnce(const std::string& presetName, std::unique_ptr<engine::O
     json data = object->ExportToJson();
     data["name"] = displayName;
     data["builtinCreateTemplate"] = true;
-    PresetManager::GetInstance()->GetPreset(presetName) = data;
+    engine::PresetManager::GetInstance()->GetPreset(presetName) = data;
     return true;
 }
 
 // 用意済みの JSON を組み込みライブラリーへ登録する。ユーザー定義や同一内容の場合は false。
 bool RegisterOrRefreshPresetData(const std::string& presetName, json data) {
     // 内蔵テンプレートだけ更新し、カタログ側の表示情報は維持する。
-    PresetManager* manager = PresetManager::GetInstance();
+    engine::PresetManager* manager = engine::PresetManager::GetInstance();
 
     // 同名のデータがある場合は由来を確認し、更新前のカタログ設定を引き継ぐ。
     if (manager->HasPreset(presetName)) {
@@ -453,7 +453,7 @@ std::unique_ptr<engine::Object3D> CreateSpriteCardPreset(engine::Object3DCommon*
     object->SetName("SpriteCard_2_5D");
     object->SetScale({ 1.8f, 1.8f, 1.0f });
     object->SetTexture("Resources/sprite/common/white.png");
-    object->SetBlendMode(BlendMode::kNormal);
+    object->SetBlendMode(engine::BlendMode::kNormal);
     object->SetMaterialType(engine::MaterialType::kStandard);
     object->SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
     object->SetEnableLighting(false);
@@ -497,15 +497,15 @@ void BuiltInCreatePresetRegistry::EnsureRegistered(engine::Object3DCommon* commo
 
     for (const auto& [type, label] : enemies) {
         changed |= RegisterOrRefreshEnemyPreset("Builtin/Enemy/" + type,
-            EditorObjectFactoryRegistry::Create(EditorObjectFactoryRegistry::Kind::kEnemy, type, common), label);
+            engine::EditorObjectFactoryRegistry::Create(engine::EditorObjectFactoryRegistry::Kind::kEnemy, type, common), label);
     }
 
     // Gimmick は初回だけ登録し、Editor 上で編集した内容を以後の起動で保持します。
-    for (const auto& type : EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kGimmick)) {
+    for (const auto& type : engine::EditorObjectFactoryRegistry::GetTypes(engine::EditorObjectFactoryRegistry::Kind::kGimmick)) {
         // 既存Presetのために同じギミックや内部エフェクトを毎回生成しません。
-        if (PresetManager::GetInstance()->HasPreset("Builtin/Gimmick/" + type.id)) continue;
+        if (engine::PresetManager::GetInstance()->HasPreset("Builtin/Gimmick/" + type.id)) continue;
         changed |= RegisterPresetOnce("Builtin/Gimmick/" + type.id,
-            EditorObjectFactoryRegistry::Create(EditorObjectFactoryRegistry::Kind::kGimmick, type.id, common), type.displayName);
+            engine::EditorObjectFactoryRegistry::Create(engine::EditorObjectFactoryRegistry::Kind::kGimmick, type.id, common), type.displayName);
     }
 
     // コピー台は一台ごとに配置・移動できるよう、通常の五能力を個別Presetにします。
@@ -518,9 +518,9 @@ void BuiltInCreatePresetRegistry::EnsureRegistered(engine::Object3DCommon* commo
     }};
     for (const auto& [copyType, label] : kCopyStations) {
         // 設定済みの能力別プリセットを保持するため、同名があれば台を生成しない。
-        if (PresetManager::GetInstance()->HasPreset("Builtin/Gimmick/CopyMemoryStation/" + std::string(copyType))) continue;
-        auto station = EditorObjectFactoryRegistry::Create(
-            EditorObjectFactoryRegistry::Kind::kGimmick, "CopyMemoryStation", common);
+        if (engine::PresetManager::GetInstance()->HasPreset("Builtin/Gimmick/CopyMemoryStation/" + std::string(copyType))) continue;
+        auto station = engine::EditorObjectFactoryRegistry::Create(
+            engine::EditorObjectFactoryRegistry::Kind::kGimmick, "CopyMemoryStation", common);
         // 共通のコピー台を生成できなかった能力については、登録を省く。
         if (!station) {
             continue;
@@ -544,6 +544,6 @@ void BuiltInCreatePresetRegistry::EnsureRegistered(engine::Object3DCommon* commo
 
     // 少なくとも1件の登録内容が変わった場合だけ全プリセットを書き出す。
     if (changed) {
-        PresetManager::GetInstance()->SaveAll();
+        engine::PresetManager::GetInstance()->SaveAll();
     }
 }

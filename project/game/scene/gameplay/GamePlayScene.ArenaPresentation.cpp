@@ -27,7 +27,7 @@ constexpr const char* kArenaBossRewardSequencePath = "Resources/json/scenario/st
 // Arena内の演出で共通する操作停止と固定カメラへの切替。
 bool BeginArenaFixedCamera(Player& player, bool preserveCopyAbility, bool& hadControl) {
     // 共通の固定視点を開始できた場合だけ、開始前の操作可否を退避して速度と入力を止めます。
-    if (!CameraManager::GetInstance()->BeginMainCameraPresentation()) {
+    if (!engine::CameraManager::GetInstance()->BeginMainCameraPresentation()) {
         return false;
     }
     hadControl = player.IsControlActive();
@@ -39,7 +39,7 @@ bool BeginArenaFixedCamera(Player& player, bool preserveCopyAbility, bool& hadCo
 // 現在の黒帯の高さを退避し、終了時に戻すべき設定があることを記録する。
 void CaptureArenaCinemaBar(bool& active, float& baseHeight) {
     // 後処理定数を取得できた場合にだけ、保存値と上書きフラグを更新する。
-    if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
+    if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
         baseHeight = params->cinemaBarHeight;
         active = true;
     }
@@ -48,18 +48,18 @@ void CaptureArenaCinemaBar(bool& active, float& baseHeight) {
 // 演出内の秒数から黒帯の高さを更新する。高さは画面に対する比率。
 void UpdateArenaCinemaBar(float time, float openEnd, float closeStart, float endTime, float targetHeight,
                           float baseHeight) {
-    PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+    engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
     // 後処理定数が利用できなければ、値の更新は行わない。
     if (!params) {
         return;
     }
 
     // 開きと閉じを別区間で評価し、演出の合間は既存値以上の高さで帯を維持します。
-    const float openRate = animationInterpolation::ApplyEasing(
-        animationInterpolation::SegmentRate(time, 0.0f, openEnd), animationInterpolation::EasingType::kSmootherStep);
-    const float closeRate = animationInterpolation::ApplyEasing(
-        animationInterpolation::SegmentRate(time, closeStart, endTime),
-        animationInterpolation::EasingType::kSmootherStep);
+    const float openRate = engine::animationInterpolation::ApplyEasing(
+        engine::animationInterpolation::SegmentRate(time, 0.0f, openEnd), engine::animationInterpolation::EasingType::kSmootherStep);
+    const float closeRate = engine::animationInterpolation::ApplyEasing(
+        engine::animationInterpolation::SegmentRate(time, closeStart, endTime),
+        engine::animationInterpolation::EasingType::kSmootherStep);
     // 開き率と閉じ率の残りを掛け、画面比率で保持した元の高さと演出用の高さを補間する。
     params->cinemaBarHeight = baseHeight +
                               ((std::max)(baseHeight, targetHeight) - baseHeight) * openRate * (1.0f - closeRate);
@@ -72,7 +72,7 @@ void RestoreArenaCinemaBar(bool& active, float& baseHeight) {
         return;
     }
     // 定数がまだ使える場合だけ高さを戻す。見つからなくても上書きフラグは解除する。
-    if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
+    if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
         params->cinemaBarHeight = baseHeight;
     }
     active = false;
@@ -87,7 +87,7 @@ void EndArenaFixedCamera(Player* player, bool hadControl) {
         player->SetSlimeAnimationMode(PlayerSlimeAnimator::Mode::kIdle);
     }
 
-    CameraManager::GetInstance()->EndMainCameraPresentation();
+    engine::CameraManager::GetInstance()->EndMainCameraPresentation();
 }
 
 } // namespace
@@ -100,7 +100,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
         return false;
     }
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // 固定視点を適用するメインカメラが存在しなければ、演出を準備しない。
     if (!camera) {
         return false;
@@ -108,22 +108,22 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
 
     // 編集データと参照先を確かめてから操作をロックする。欠損時は通常の戦闘進行を続ける。
     // 標準の旧入口パスとポータル入口パスは、どちらもポータル登場用のシーケンスを使う。
-    const auto resolvedPath = cinematicAssetPath::Resolve("Resources/json/scenario", cinematicPath);
+    const auto resolvedPath = engine::cinematicAssetPath::Resolve("Resources/json/scenario", cinematicPath);
     const bool portalIntro = resolvedPath == "Resources/json/scenario/stage3/stage3_boss_intro.json" ||
                              resolvedPath == "Resources/json/scenario/stage3/stage3_boss_portal_intro.json";
     const std::string path = portalIntro ? "Resources/json/scenario/stage3/stage3_boss_portal_intro.json" : cinematicPath;
     // パスが空か読み込めない場合は、入力とカメラを変更せず通常の進行へ戻す。
     if (path.empty() || !arenaBossIntroSequence_.Load(path)) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss intro timeline missing; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss intro timeline missing; cinematic skipped.");
         return false;
     }
 
-    arenaBossIntroPlayer_.Initialize(SceneManager::GetInstance());
+    arenaBossIntroPlayer_.Initialize(engine::SceneManager::GetInstance());
     arenaBossIntroPlayer_.SetSequence(&arenaBossIntroSequence_);
     const auto bindingIssues = arenaBossIntroPlayer_.ValidateBindings();
     // 再生対象の参照にエラーがあれば、最初の理由を報告して開始しない。
     if (!bindingIssues.empty()) {
-        DebugConsole::GetInstance()->AddLog(bindingIssues.front());
+        engine::DebugConsole::GetInstance()->AddLog(bindingIssues.front());
         return false;
     }
 
@@ -140,7 +140,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
 
     // 有効なショットの開始時刻が得られなければ、画面復帰の区間を決められないため中止する。
     if (arenaBossIntroReturnStart_ < 0.0f) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss intro has no camera shots; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss intro has no camera shots; cinematic skipped.");
         return false;
     }
 
@@ -152,7 +152,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
     // ボスのトラックが無い、相対姿勢でない、キーが無い、または開始時刻が負の場合は中止する。
     if (bossTrack == arenaBossIntroSequence_.transformTracks.end() || !bossTrack->relative ||
         bossTrack->keys.empty() || bossTrack->startTime < 0.0f) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss intro pose track missing; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss intro pose track missing; cinematic skipped.");
         return false;
     }
 
@@ -184,7 +184,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
     }
     // メッセージ開始と終了の順、黒帯の正の開始区間、ボスの起動先が揃わなければ中止する。
     if (messageInTime < 0.0f || messageOutTime <= messageInTime || barOpenEnd <= 0.0f || !hasBossActivation) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss intro timing markers missing; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss intro timing markers missing; cinematic skipped.");
         return false;
     }
 
@@ -202,7 +202,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
 
         // ゲートの動きを渡せるのは、基準位置に相対なトラックと専用ゲート型が揃った場合だけ。
         if (!track.anchorRelative || !dynamic_cast<GimmickBossGate*>(gateObject)) {
-            DebugConsole::GetInstance()->AddLog("Stage 3 boss gate timeline binding invalid; cinematic skipped.");
+            engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss gate timeline binding invalid; cinematic skipped.");
             return false;
         }
         arenaBossIntroGateTimelineControlled_ = true;
@@ -256,7 +256,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
     }
 
     // プレビューでは敵を起動せず、本番で起動マーカーに到達したときだけ遭遇へ知らせます。
-    arenaBossIntroPlayer_.SetSignalCallback([](engine::Object3D* target, const CinematicSignalMarker& signal,
+    arenaBossIntroPlayer_.SetSignalCallback([](engine::Object3D* target, const engine::CinematicSignalMarker& signal,
                                                bool isPreview) {
         // 本番で起動マーカーに達したときだけ処理し、プレビューや他の合図では敵の状態を変えない。
         if (isPreview || signal.signal != "arena.activate_boss") {
@@ -269,7 +269,7 @@ bool GamePlayScene::StartArenaBossIntro(engine::Object3D* bossObject, engine::Ob
     });
     arenaBossIntroPlayer_.Play(false);
 
-    DebugConsole::GetInstance()->AddLog("Stage 3: False King boss introduction started.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage 3: False King boss introduction started.");
     return true;
 }
 
@@ -295,7 +295,7 @@ void GamePlayScene::UpdateArenaBossIntro(float deltaTime) {
                              arenaBossIntroCinemaBarBaseHeight_);
     }
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 途中でメインカメラが使えなくなった場合は、通常の終了経路で状態を復元する。
     if (!camera) {
@@ -304,7 +304,7 @@ void GamePlayScene::UpdateArenaBossIntro(float deltaTime) {
     }
 
     // カメラとゲートの動きは Timeline 側で評価する。
-    CameraManager::GetInstance()->SetActiveCamera(camera);
+    engine::CameraManager::GetInstance()->SetActiveCamera(camera);
 
     // Timeline の再生が終わったら、復帰位置を確定して操作を返す。
     if (!arenaBossIntroPlayer_.IsPlaying()) {
@@ -319,7 +319,7 @@ void GamePlayScene::FinishArenaBossIntro() {
     }
 
     // Timelineの停止で視点が戻る前に、最後に描画した構図を退避する。
-    auto* camera = CameraManager::GetInstance()->GetMainCamera();
+    auto* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     auto* boss = arenaBossIntroBoss_;
     const auto exitEye = camera ? camera->GetEye() : arenaBossIntroRestoreEye_;
     const auto exitTarget = camera ? camera->GetTargetPoint() : arenaBossIntroRestoreTarget_;
@@ -345,17 +345,17 @@ void GamePlayScene::FinishArenaBossIntro() {
 
     RestoreArenaCinemaBar(arenaBossIntroCinemaBarOverrideActive_, arenaBossIntroCinemaBarBaseHeight_);
     // 誘導戦闘カメラでは最終ショットを補間始点にし、それ以外は用意済みの追従位置へ切り替えます。
-    const auto& battle = CameraEditor::GetInstance()->GetBossFramingSettings();
+    const auto& battle = engine::CameraEditor::GetInstance()->GetBossFramingSettings();
     // 有効なボスとメインカメラがあり、自動構図を有効にした誘導モードの場合は最終視点を引き継ぐ。
     if (camera && boss && battle.enabled && camera->IsGuidedGameplay()) {
-        CameraManager::GetInstance()->PrepareMainCameraReturn(player_, exitEye, exitTarget);
+        engine::CameraManager::GetInstance()->PrepareMainCameraReturn(player_, exitEye, exitTarget);
         // 既存の補間始点引継ぎを再利用し、戦闘設定へ徐々に移動する。
         camera->ResumeManualView();
-        CameraEditor::GetInstance()->Update(player_, false, boss);
+        engine::CameraEditor::GetInstance()->Update(player_, false, boss);
     // 誘導カメラへの引き継ぎ条件が揃わない場合は、入口格子を避けるために確保した追従位置へ戻す。
     } else {
-        CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossIntroRestoreEye_, arenaBossIntroRestoreTarget_);
-        CameraManager::GetInstance()->SnapMainCameraReturn(kArenaBossGameplayCameraDistance,
+        engine::CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossIntroRestoreEye_, arenaBossIntroRestoreTarget_);
+        engine::CameraManager::GetInstance()->SnapMainCameraReturn(kArenaBossGameplayCameraDistance,
             kArenaBossGameplayCameraHeight, kArenaBossGameplayCameraPitch);
     }
     // 通常視点の補間開始点を確定してから、プレイヤー操作とカメラの所有を本編へ返す。
@@ -368,20 +368,20 @@ void GamePlayScene::StartArenaBossDefeatReward(engine::Object3D* rewardObject) {
         return;
     }
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // カメラまたは報酬 Timeline が使えなければ、操作を止める前に中止する。
     if (!camera || !arenaBossRewardSequence_.Load(kArenaBossRewardSequencePath)) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss reward timeline missing; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss reward timeline missing; cinematic skipped.");
         return;
     }
 
     // 再生対象が揃っていることを確認し、欠落時はプレイヤー操作を変更しません。
-    arenaBossRewardPlayer_.Initialize(SceneManager::GetInstance());
+    arenaBossRewardPlayer_.Initialize(engine::SceneManager::GetInstance());
     arenaBossRewardPlayer_.SetSequence(&arenaBossRewardSequence_);
     const auto bindingIssues = arenaBossRewardPlayer_.ValidateBindings();
     // 参照先が欠けていれば、最初の検証理由を報告して開始を止める。
     if (!bindingIssues.empty()) {
-        DebugConsole::GetInstance()->AddLog(bindingIssues.front());
+        engine::DebugConsole::GetInstance()->AddLog(bindingIssues.front());
         return;
     }
 
@@ -398,7 +398,7 @@ void GamePlayScene::StartArenaBossDefeatReward(engine::Object3D* rewardObject) {
     // 復帰合図が再生範囲内にないかショットが一つもなければ、演出を始めない。
     if (arenaBossRewardReturnStart_ < 0.0f || arenaBossRewardReturnStart_ >= arenaBossRewardDuration_ ||
         arenaBossRewardSequence_.cameraShots.empty()) {
-        DebugConsole::GetInstance()->AddLog("Stage 3 boss reward camera markers missing; cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("Stage 3 boss reward camera markers missing; cinematic skipped.");
         return;
     }
 
@@ -416,18 +416,18 @@ void GamePlayScene::StartArenaBossDefeatReward(engine::Object3D* rewardObject) {
     CaptureArenaCinemaBar(arenaBossRewardCinemaBarOverrideActive_, arenaBossRewardCinemaBarBaseHeight_);
 
     // 本編の復帰合図で、録っておいた視点から通常追従の準備を始めます。
-    arenaBossRewardPlayer_.SetSignalCallback([this](engine::Object3D*, const CinematicSignalMarker& signal,
+    arenaBossRewardPlayer_.SetSignalCallback([this](engine::Object3D*, const engine::CinematicSignalMarker& signal,
                                                     bool isPreview) {
         // プレビューを除き、通常追従へ戻す合図のときだけ退避した視点を渡す。
         if (!isPreview && signal.signal == "camera.resume_gameplay") {
-            CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossRewardGameplayEye_,
+            engine::CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossRewardGameplayEye_,
                                                                   arenaBossRewardGameplayTarget_);
             arenaBossRewardReturnPrepared_ = true;
         }
     });
     arenaBossRewardPlayer_.Play(false);
 
-    DebugConsole::GetInstance()->AddLog("Stage 3: boss crown reward cinematic started.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage 3: boss crown reward cinematic started.");
 }
 
 void GamePlayScene::UpdateArenaBossDefeatReward(float deltaTime) {
@@ -467,7 +467,7 @@ void GamePlayScene::FinishArenaBossDefeatReward() {
 
     // マーカーより前に中断した場合も、終了側で通常カメラへ戻す準備を補います。
     if (!arenaBossRewardReturnPrepared_) {
-        CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossRewardGameplayEye_,
+        engine::CameraManager::GetInstance()->PrepareMainCameraReturn(player_, arenaBossRewardGameplayEye_,
                                                               arenaBossRewardGameplayTarget_);
     }
     arenaBossRewardReturnPrepared_ = false;

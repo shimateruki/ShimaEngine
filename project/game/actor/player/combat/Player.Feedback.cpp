@@ -49,7 +49,7 @@ void Player::PrepareHurtFaceModel() {
     for (const auto& model : kPlayerHurtFaceModels) {
         // 登録の通常名かフルファイル名が一致した場合だけ、対応する被弾素材を読み込む。
         if (modelName == model.baseName || modelName == model.fileName) {
-            hurtFaceModel_ = ModelManager::GetInstance()->LoadModel(model.hurtModel);
+            hurtFaceModel_ = engine::ModelManager::GetInstance()->LoadModel(model.hurtModel);
             hurtFaceIncludesBand_ = model.includesBand;
             break;
         }
@@ -251,7 +251,7 @@ void Player::InitializeElectricShockAuraEffect() {
         return;
     }
 
-    electricShockAuraEffect_ = std::make_unique<EffectObject3D>();
+    electricShockAuraEffect_ = std::make_unique<engine::EffectObject3D>();
     electricShockAuraEffect_->Initialize(GetObjectCommon());
     electricShockAuraEffect_->SetName("Player_ElectricShockAura");
 
@@ -282,7 +282,7 @@ void Player::UpdateElectricShockAuraEffect(float deltaTime) {
     CalculateElectricShockAuraShape(auraPos, horizontalDiameter, verticalDiameter);
 
     float yaw = GetRotation().y;
-    engine::Camera* camera = CameraManager::GetInstance() ? CameraManager::GetInstance()->GetActiveCamera() : nullptr;
+    engine::Camera* camera = engine::CameraManager::GetInstance() ? engine::CameraManager::GetInstance()->GetActiveCamera() : nullptr;
 
     // カメラを取得できた場合は、オーラから視点への向きを調べる。
     if (camera) {

@@ -169,7 +169,7 @@ bool PlayerSlimeAnimator::PlayAbilityMotion(const std::string& clipName, bool lo
     }
 
     // 呼び出し側の名前をState IDとして扱います。Body Clipだけを差し替えても攻撃ロジックの分岐名は維持します。
-    const AnimatorStateDefinition* state = controllerLoaded_ ? controllerAsset_.FindState(clipName) : nullptr;
+    const engine::AnimatorStateDefinition* state = controllerLoaded_ ? controllerAsset_.FindState(clipName) : nullptr;
     const std::string& bodyClipName = state && !state->bodyClipName.empty() ? state->bodyClipName : clipName;
     const float assetSpeed = state ? (std::max)(state->speed, 0.01f) : 1.0f;
     const float effectiveSpeed = (std::max)(playbackSpeed * assetSpeed, 0.01f);
@@ -181,10 +181,10 @@ bool PlayerSlimeAnimator::PlayAbilityMotion(const std::string& clipName, bool lo
         return true;
     }
 
-    BodyAnimationClip clip;
+    engine::BodyAnimationClip clip;
 
     // 新しいクリップを読み込めなければ、現在の再生内容を保持する。
-    if (!clip.Load(BodyAnimationClip::ResolveAssetPath(bodyClipName))) {
+    if (!clip.Load(engine::BodyAnimationClip::ResolveAssetPath(bodyClipName))) {
         return false;
     }
 
@@ -255,12 +255,12 @@ void PlayerSlimeAnimator::Update(Player* player, float deltaTime) {
         }
 
         // コントローラーを進めてイベントを取り出し、その状態の経過秒数をモードの時計にする。
-        controllerRuntime_.Update(deltaTime, [](const AnimatorStateDefinition&) { return 0.0f; });
+        controllerRuntime_.Update(deltaTime, [](const engine::AnimatorStateDefinition&) { return 0.0f; });
 
-        for (const AnimatorEventInstance& event : controllerRuntime_.ConsumeEvents()) {
+        for (const engine::AnimatorEventInstance& event : controllerRuntime_.ConsumeEvents()) {
             // 素材からFeedbackCueが届き参照キーもあるとき、プレイヤーに付く単発演出を発生させる。
             if (event.name == "FeedbackCue" && !event.payload.empty()) {
-                VfxSequencer::PlayOneShotOnTarget(event.payload, player);
+                engine::VfxSequencer::PlayOneShotOnTarget(event.payload, player);
             }
         }
 
@@ -358,7 +358,7 @@ void PlayerSlimeAnimator::Update(Player* player, float deltaTime) {
     if (impulseTimer_ > 0.0f) {
         impulseTimer_ = (std::max)(0.0f, impulseTimer_ - deltaTime);
         const float t = impulseTimer_ / (std::max)(impulseDuration_, 0.01f);
-        const float rate = Easing::OutQuad01(t);
+        const float rate = engine::Easing::OutQuad01(t);
         targetScale = {engine::Math::Lerp(targetScale.x, impulseScale_.x, rate),
                        engine::Math::Lerp(targetScale.y, impulseScale_.y, rate),
                        engine::Math::Lerp(targetScale.z, impulseScale_.z, rate)};
@@ -424,15 +424,15 @@ void PlayerSlimeAnimator::Update(Player* player, float deltaTime) {
         // 素材の遷移ではない場合に限り、コード側タイマーから補間重みを求める。
         if (!controllerTransition) {
             const float progress = 1.0f - modeTransitionTimer_ / kModeTransitionBlendDuration;
-            blend = animationInterpolation::ApplyEasing(progress, animationInterpolation::EasingType::kSmootherStep);
+            blend = engine::animationInterpolation::ApplyEasing(progress, engine::animationInterpolation::EasingType::kSmootherStep);
         }
 
-        player->SetScale(animationInterpolation::Lerp(modeTransitionStartScale_, targetScale, blend));
+        player->SetScale(engine::animationInterpolation::Lerp(modeTransitionStartScale_, targetScale, blend));
 
         // スライムの傾きは小さいEuler角なので軸ごとに補間します。
         // クォータニオンからEuler角へ戻す際のY=180度付近の折り返しで、
         // 移動方向として使うY回転が0度側へ化けることを防ぎます。
-        player->SetRotation(animationInterpolation::LerpEulerAxes(modeTransitionStartRotation_, targetRotation, blend));
+        player->SetRotation(engine::animationInterpolation::LerpEulerAxes(modeTransitionStartRotation_, targetRotation, blend));
 
         // 素材は自身が時間を管理するため、コード側の遷移時間を使った場合だけ減らす。
         if (!controllerTransition) {
@@ -453,9 +453,9 @@ void PlayerSlimeAnimator::Update(Player* player, float deltaTime) {
             scaleFollowSpeed = 20.0f;
         }
 
-        player->SetScale(animationInterpolation::Damp(player->GetScale(), targetScale, scaleFollowSpeed, deltaTime));
+        player->SetScale(engine::animationInterpolation::Damp(player->GetScale(), targetScale, scaleFollowSpeed, deltaTime));
         player->SetRotation(
-            animationInterpolation::DampEulerAxes(player->GetRotation(), targetRotation, 13.0f, deltaTime));
+            engine::animationInterpolation::DampEulerAxes(player->GetRotation(), targetRotation, 13.0f, deltaTime));
     }
 
     // 次に描画・位置を参照する処理へ、更新後の変換行列を渡す。
@@ -525,7 +525,7 @@ void PlayerSlimeAnimator::UpdateAbilityMotion(float deltaTime, engine::Vector3& 
 
     abilityMotionTimer_ += deltaTime * abilityMotionPlaybackSpeed_;
     const float clipDuration = abilityMotionClip_.GetDuration();
-    BodyAnimationClip::Sample sample;
+    engine::BodyAnimationClip::Sample sample;
 
     // 指定時刻を評価できない素材は、描画へ古いキーを渡さず終了します。
     if (!abilityMotionClip_.Evaluate(abilityMotionTimer_, abilityMotionLoop_, sample)) {
@@ -563,7 +563,7 @@ void PlayerSlimeAnimator::UpdateAbilityMotion(float deltaTime, engine::Vector3& 
 
 bool PlayerSlimeAnimator::ReloadController() {
     // Controllerを読めない場合は遷移を無効にし、古いClipを残さない。
-    AnimatorControllerAsset asset;
+    engine::AnimatorControllerAsset asset;
 
     // 素材の読み込みに失敗した場合は、以前の遷移やクリップを保持せずに手続き姿勢へ戻す。
     if (!asset.Load(kPlayerSlimeControllerPath)) {
@@ -577,8 +577,8 @@ bool PlayerSlimeAnimator::ReloadController() {
     controllerAsset_ = std::move(asset);
     controllerLoaded_ = true;
     useModeTransitions_ = std::any_of(controllerAsset_.parameters.begin(), controllerAsset_.parameters.end(),
-        [](const AnimatorParameterDefinition& parameter) {
-            return parameter.name == kLocomotionModeParameter && parameter.type == AnimatorParameterType::kInt;
+        [](const engine::AnimatorParameterDefinition& parameter) {
+            return parameter.name == kLocomotionModeParameter && parameter.type == engine::AnimatorParameterType::kInt;
         });
     controllerRuntime_.SetController(&controllerAsset_, true);
     controllerRuntime_.Play(GetStateName(mode_));
@@ -601,14 +601,14 @@ void PlayerSlimeAnimator::ReloadBodyClips() {
         return;
     }
 
-    for (const AnimatorStateDefinition& state : controllerAsset_.states) {
+    for (const engine::AnimatorStateDefinition& state : controllerAsset_.states) {
         // 参照名が無い状態と、読み込み済みのクリップ名は処理を省く。
         if (state.bodyClipName.empty() || bodyClips_.contains(state.bodyClipName)) {
             continue;
         }
 
-        BodyAnimationClip clip;
-        const std::string path = BodyAnimationClip::ResolveAssetPath(state.bodyClipName);
+        engine::BodyAnimationClip clip;
+        const std::string path = engine::BodyAnimationClip::ResolveAssetPath(state.bodyClipName);
 
         // 正常に読み込めた素材だけを保存し、失敗した素材は基本姿勢へ任せる。
         if (clip.Load(path)) {
@@ -624,7 +624,7 @@ bool PlayerSlimeAnimator::TryBuildAuthoredBodyPose(Player* player, engine::Vecto
         return false;
     }
 
-    const AnimatorStateDefinition* state = controllerAsset_.FindState(GetStateName(mode_));
+    const engine::AnimatorStateDefinition* state = controllerAsset_.FindState(GetStateName(mode_));
 
     // 現在モードに対応するStateか、そのBody Clip参照がなければ手続き姿勢へ戻す。
     if (!state || state->bodyClipName.empty()) {
@@ -653,16 +653,16 @@ bool PlayerSlimeAnimator::TryBuildAuthoredBodyPose(Player* player, engine::Vecto
             // 上昇中は初速が弱まるにつれて離陸用の位置から頂点用の位置へ近づける。
             if (verticalVelocity >= 0.0f) {
                 const float riseRate = 1.0f - std::clamp(verticalVelocity / jumpPower, 0.0f, 1.0f);
-                sampleTime = animationInterpolation::Lerp(0.12f, 0.48f, riseRate);
+                sampleTime = engine::animationInterpolation::Lerp(0.12f, 0.48f, riseRate);
             // 下降中は落下速度に応じて頂点から接地準備側の位置へ近づける。
             } else {
                 const float fallRate = std::clamp(-verticalVelocity / jumpPower, 0.0f, 1.0f);
-                sampleTime = animationInterpolation::Lerp(0.48f, 0.82f, fallRate);
+                sampleTime = engine::animationInterpolation::Lerp(0.48f, 0.82f, fallRate);
             }
         }
     }
 
-    BodyAnimationClip::Sample sample;
+    engine::BodyAnimationClip::Sample sample;
 
     // 指定時刻のキーを評価できなければ出力せず、呼び出し元に基本姿勢の使用を任せる。
     if (!clipIt->second.Evaluate(sampleTime, mode_ == Mode::kJump ? false : state->loop, sample)) {

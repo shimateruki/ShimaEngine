@@ -31,7 +31,7 @@ class MoveInput final : public IMoveStrategy {
   private:
     engine::Vector3 value_{10, 0, 0};
 };
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream log(path, std::ios::trunc);
     static std::unique_ptr<Player> sActor;
     static std::unique_ptr<PlayerMover> sMover;
@@ -52,7 +52,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
         log << text << std::endl;
         sMover.reset(); sActor.reset();
         sDone = true;
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
     };
     try {
         if (sPhase == 0) { manager->ChangeScene("GAMEPLAY"); sPhase = 1; return; }
@@ -173,7 +173,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
             // 同じジャンプ入力を硬直中と復帰後に渡し、通常のジャンプ予約が速度を上書きする境界を確認する。
             auto* inputManager = engine::InputManager::GetInstance();
             const auto originalInput = inputManager->CaptureReplayState();
-            const auto* jumpBinding = KeyConfig::GetInstance()->GetBindData("Jump");
+            const auto* jumpBinding = engine::KeyConfig::GetInstance()->GetBindData("Jump");
             require(jumpBinding && jumpBinding->keyCode > 0 &&
                 jumpBinding->keyCode < static_cast<int>(originalInput.keys.size()), "jump binding unavailable");
             auto jumpInput = originalInput;

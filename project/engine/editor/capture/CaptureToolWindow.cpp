@@ -105,9 +105,9 @@ fs::path GetCaptureRoot() {
 }
 
 // 用途に応じて保存先のサブフォルダーを選ぶ。
-fs::path GetScreenshotDirectory(CaptureToolWindow::ScreenshotTag tag) {
+fs::path GetScreenshotDirectory(engine::CaptureToolWindow::ScreenshotTag tag) {
     return GetCaptureRoot() /
-        (tag == CaptureToolWindow::ScreenshotTag::kSlides ? "slides" : "debug");
+        (tag == engine::CaptureToolWindow::ScreenshotTag::kSlides ? "slides" : "debug");
 }
 
 fs::path MakeUniqueScreenshotPath(const fs::path& directory, const std::string& stem) {
@@ -217,10 +217,10 @@ bool ResolveClientRect(RECT& outRect, std::string& errorMessage) {
     return true;
 }
 
-bool ResolveCaptureRect(DebugEditor* editor, CaptureToolWindow::CaptureArea area, bool forceGameViewClientCapture, RECT& outRect, std::string& errorMessage) {
+bool ResolveCaptureRect(engine::DebugEditor* editor, engine::CaptureToolWindow::CaptureArea area, bool forceGameViewClientCapture, RECT& outRect, std::string& errorMessage) {
     // ウィンドウ全体と Game View の座標系を区別し、画面内の有効な矩形へ解決します。
     switch (area) {
-    case CaptureToolWindow::CaptureArea::kGameView: {
+    case engine::CaptureToolWindow::CaptureArea::kGameView: {
         // 撮影モード中だけEditor UIがないため、ゲームだけを表示するクライアント領域を使う。
         if (forceGameViewClientCapture) {
             return ResolveClientRect(outRect, errorMessage);
@@ -243,7 +243,7 @@ bool ResolveCaptureRect(DebugEditor* editor, CaptureToolWindow::CaptureArea area
     }
 
     // ウィンドウ全体では枠を含む画面座標の矩形を使う。
-    case CaptureToolWindow::CaptureArea::kWindow: {
+    case engine::CaptureToolWindow::CaptureArea::kWindow: {
         HWND hwnd = GetMainWindowHandle();
 
         // ゲームのハンドルが無いか、矩形を取得できない場合は撮影できない。
@@ -257,7 +257,7 @@ bool ResolveCaptureRect(DebugEditor* editor, CaptureToolWindow::CaptureArea area
     }
 
     // デスクトップ全体では接続モニターを含む仮想画面全域を使う。
-    case CaptureToolWindow::CaptureArea::kDesktop:
+    case engine::CaptureToolWindow::CaptureArea::kDesktop:
         outRect = {
             GetSystemMetrics(SM_XVIRTUALSCREEN),
             GetSystemMetrics(SM_YVIRTUALSCREEN),
@@ -475,6 +475,8 @@ bool SavePngWithWic(const fs::path& path, const CapturedImage& image, std::strin
 }
 
 } // namespace
+
+namespace engine {
 
 CaptureToolWindow::~CaptureToolWindow() {
     // リソースに触る録画スレッドが終了してから、残っているリソースを解放する。
@@ -1186,3 +1188,5 @@ void CaptureToolWindow::CloseRecordingResources() {
         recordingComInitialized_ = false;
     }
 }
+
+} // namespace engine

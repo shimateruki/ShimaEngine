@@ -19,6 +19,8 @@
 #include <stdexcept>
 #include <unordered_set>
 
+namespace engine {
+
 engine::Sprite* BaseScene::AddSprite(std::unique_ptr<engine::Sprite> sprite) {
     // 所有権をシーンへ移した後、編集用の非所有ポインタを返します。
     auto* sprites = GetMutableSprites();
@@ -798,3 +800,5 @@ BaseScene::ContactScope::~ContactScope() {
     // 早期returnや入れ子の接触でも、外側の通知が持っていた相手へ戻す。
     if (scene_) scene_->activeContact_ = previous_;
 }
+
+} // namespace engine

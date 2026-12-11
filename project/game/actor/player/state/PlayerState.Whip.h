@@ -57,7 +57,7 @@ struct PlayerWhipMotion {
     static Curve Evaluate(const PlayerWhipSettings& settings, const engine::Vector3& forward, float time);
     static float Duration(const PlayerWhipSettings& settings);
     static float LaunchDuration(const PlayerWhipSettings& settings);
-    static BodyAnimationClip::Sample EvaluateBody(const PlayerWhipSettings& settings, float time);
+    static engine::BodyAnimationClip::Sample EvaluateBody(const PlayerWhipSettings& settings, float time);
 };
 
 // 攻撃状態と捕獲状態が同じメッシュを所有し、命中時の形を途切れさせません。
@@ -76,14 +76,14 @@ public:
     void SetReturning(bool returning) { recovering_ = returning; }
     void SetLaunchProgress(float progress, float weight = 1.0f);
     void RefreshAttachment(Player* player);
-    void CaptureBodyPose(const BodyAnimationClip::Sample& pose) { capturePose_ = pose; }
+    void CaptureBodyPose(const engine::BodyAnimationClip::Sample& pose) { capturePose_ = pose; }
     const PlayerWhipMotion::Curve& GetRenderCurve() const { return renderCurve_; }
     const PlayerWhipMotion::Curve& GetCurve() const { return curve_; }
 private:
     PlayerWhipSettings settings_;
     PlayerWhipMotion::Curve curve_{}, hitCurve_{}, renderCurve_{};
     engine::Vector3 renderOrigin_{};
-    BodyAnimationClip::Sample capturePose_;
+    engine::BodyAnimationClip::Sample capturePose_;
     engine::Vector3 targetOffset_{}, contactOffset_{};
     float pullElapsed_ = 0.0f;
     bool contacting_ = false;
@@ -97,14 +97,14 @@ private:
     float peakReach_ = 0.0f, returnProgress_ = 0.0f, returnAmount_ = 0.0f;
     float returnElapsed_ = 0.0f, returnStartProgress_ = 0.0f, returnFade_ = 1.0f;
     PlayerWhipMotion::Curve returnStartCurve_{};
-    BodyAnimationClip::Sample returnStartPose_;
+    engine::BodyAnimationClip::Sample returnStartPose_;
     std::shared_ptr<class PlayerWhipDeformer> deformer_;
 };
 
 // 振りかぶり、横薙ぎ、復帰を一つの時計で進めます。
 // 関連：Playerから発射入力を受け、鞭の曲線・見た目・捕捉候補を同じ進行で更新する。
 // 主な入口：Enter / Update / Exit
-class PlayerStateWhip final : public IAnimationState {
+class PlayerStateWhip final : public engine::IAnimationState {
 public:
     explicit PlayerStateWhip(const engine::Vector3& direction) : direction_(direction) {}
     void Enter(Player* player) override;

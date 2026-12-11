@@ -10,10 +10,12 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
-class SceneManager;
-class BaseScene;
+namespace engine { class SceneManager; }
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 再生中に直近で発火したイベント ID と対象。対象 Object は所有しません。
 // 関連：GhostDirector（この型を使う機能の本体）
@@ -22,6 +24,7 @@ struct ActiveEvent {
     engine::Object3D* targetObject = nullptr;
 };
 
+
 // 担当：複数Object・カメラ・VFXを一つの時間軸で編集し、再生確認する。
 // 関連：CinematicSequence（定義）、CinematicPlayer（再生）、DebugEditor（対象選択）
 // 主な入口：Initialize / Update / DrawImGui / PlayScenario / StopScenario
@@ -29,7 +32,7 @@ class GhostDirector : public IEditable {
   public:
     /// <summary>シーンと編集 UI を接続し、再生状態を初期化します。</summary>
     /// <param name="editor">編集用オブジェクト。再生だけなら nullptr を指定できます。</param>
-    void Initialize(SceneManager* sceneManager, DebugEditor* editor = nullptr);
+    void Initialize(engine::SceneManager* sceneManager, DebugEditor* editor = nullptr);
 
     /// 演出の再生時刻と編集プレビューを進める。
     void Update(float deltaTime);
@@ -204,8 +207,8 @@ class GhostDirector : public IEditable {
     bool DrawObjectBindingEditor(const char* label, CinematicObjectBinding& binding, bool cameraOnly, bool allowWorld);
 
     // Scene と Editor は非所有参照。studioScene_ も SceneManager 側が所有します。
-    SceneManager* sceneManager_ = nullptr;
-    BaseScene* studioScene_ = nullptr; // 編集スタジオを作成したシーン。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr;
+    engine::BaseScene* studioScene_ = nullptr; // 編集スタジオを作成したシーン。借用参照。
     bool studioEnabled_ = false;
     bool studioCameraSaved_ = false;
     engine::Vector3 studioStoredEye_ = {}, studioStoredTarget_ = {}, studioStoredRotation_ = {};
@@ -260,3 +263,5 @@ class GhostDirector : public IEditable {
     std::int32_t selectedTrackIndex_ = -1; // 選択トラック。-1は未選択。
     std::int32_t selectedKeyIndex_ = -1; // 選択キー。-1は未選択。
 };
+
+} // namespace engine

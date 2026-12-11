@@ -9,6 +9,8 @@
 #include <vector>
 #include <Object3DCommon.h>
 
+namespace engine {
+
 // 担当：一つのGPU粒子システムの発生要求・Compute更新・描画を処理する。
 // 関連：GpuParticleManager（管理）、GpuParticleConfig（設定）、DirectXCommon（GPU基盤）
 // 主な入口：Initialize / EmitFromConfig / Update / Draw / ResetForSceneTransition
@@ -346,3 +348,5 @@ private:
     uint32_t emitterVertexStride_ = 0;
     uint32_t emitterBoneSrvIndex_ = 0; // 発生元モデルのボーン行列SRV。
 };
+
+} // namespace engine

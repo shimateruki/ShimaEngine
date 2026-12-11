@@ -114,12 +114,12 @@ float PlayerGateReturnAnimation::Clamp01(float value) const {
 
 float PlayerGateReturnAnimation::EaseOutCubic(float value) const {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::OutCubic01(value);
+    return engine::Easing::OutCubic01(value);
 }
 
 float PlayerGateReturnAnimation::EaseInOutCubic(float value) const {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::InOutCubic01(value);
+    return engine::Easing::InOutCubic01(value);
 }
 
 // 帰還経路の進行率を0〜1で受け取り、その時刻のワールド位置と変形を適用します。

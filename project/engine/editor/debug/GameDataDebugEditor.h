@@ -5,7 +5,9 @@
 
 #include <string>
 
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：セーブスロットとステージ進行をデバッグ用途で確認・編集する。
 // 関連：SceneManager（シーン）、ゲーム側のセーブ・進行管理（編集先）
@@ -13,7 +15,7 @@ class SceneManager;
 class GameDataDebugEditor : public IEditable {
 public:
     // セーブスロットとStage定義を先に同期し、編集対象を現在の実データへ向けます。
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
     // このツールの設定・操作UIをImGuiで描画する。
     void DrawImGui() override;
@@ -43,8 +45,10 @@ private:
     void ApplyCrownCountToStages();
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     std::int32_t lastActiveSlot_ = -1;
     std::int32_t crownTarget_ = 0;
     std::string lastStatus_ = "デバッグ用にセーブデータを直接編集できます。";
 };
+
+} // namespace engine

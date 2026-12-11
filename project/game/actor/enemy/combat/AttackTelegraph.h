@@ -108,25 +108,25 @@ class AttackTelegraph {
     void ConfigureCueShape(Shape shape);
 
     // EffectObject3dの手続き生成形状を予兆用に設定します。
-    void ConfigureEffectShape(EffectObject3D* effect, Shape shape);
+    void ConfigureEffectShape(engine::EffectObject3D* effect, Shape shape);
 
     // 発動タイミング表示は範囲本体より細く明るい形状に設定します。
-    void ConfigureTimingEffectShape(EffectObject3D* effect, Shape shape);
+    void ConfigureTimingEffectShape(engine::EffectObject3D* effect, Shape shape);
 
     // 個別Effectへ円、デカール、線の寸法と進行率を反映する。
-    void ApplyCircle(EffectObject3D* effect, const engine::Vector3& center, float radius, float progress, const engine::Vector4& color,
+    void ApplyCircle(engine::EffectObject3D* effect, const engine::Vector3& center, float radius, float progress, const engine::Vector4& color,
                      float scaleMultiplier) const;
 
     // 地面から僅かに浮かせ、深度競合でデカールがちらつくのを避ける。
-    void ApplyDecalCircle(EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
+    void ApplyDecalCircle(engine::EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
                           const engine::Vector4& color, float scaleMultiplier) const;
 
     // 始点を固定したまま前方へ伸ばし、射線の向きを予告から読めるようにする。
-    void ApplyLine(EffectObject3D* effect, const engine::Vector3& center, const engine::Vector3& direction, float length, float width,
+    void ApplyLine(engine::EffectObject3D* effect, const engine::Vector3& center, const engine::Vector3& direction, float length, float width,
                    float progress, const engine::Vector4& color, float scaleMultiplier) const;
 
     // 残り時間を線上の移動マーカーに変え、端を越えないよう位置を制限する。
-    void ApplyLineTimingMarker(EffectObject3D* effect, const engine::Vector3& origin, const engine::Vector3& direction, float length,
+    void ApplyLineTimingMarker(engine::EffectObject3D* effect, const engine::Vector3& origin, const engine::Vector3& direction, float length,
                                float width, float progress, const engine::Vector4& color) const;
 
     // 予兆本体とは別に発動タイミング用のマーカーを表示する。
@@ -148,11 +148,11 @@ class AttackTelegraph {
     // 発生が近づく後半ほど色を強め、攻撃の直前を判別しやすくする。
     engine::Vector4 MakeTimingColor(const engine::Vector4& color, float progress) const;
 
-    std::unique_ptr<EffectObject3D> effect_;
-    std::unique_ptr<EffectObject3D> cueEffect_;
-    std::unique_ptr<EffectObject3D> warningEffect_;
-    std::vector<std::unique_ptr<EffectObject3D>> patternEffects_;
-    std::vector<std::unique_ptr<EffectObject3D>> timingEffects_;
+    std::unique_ptr<engine::EffectObject3D> effect_;
+    std::unique_ptr<engine::EffectObject3D> cueEffect_;
+    std::unique_ptr<engine::EffectObject3D> warningEffect_;
+    std::vector<std::unique_ptr<engine::EffectObject3D>> patternEffects_;
+    std::vector<std::unique_ptr<engine::EffectObject3D>> timingEffects_;
 
     engine::Object3DCommon* common_ = nullptr;
 

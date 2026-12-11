@@ -71,7 +71,7 @@ BulletVisualConfig MakeWindOrbVisual(const EnemyAttackDefinition& attack) {
     // 発射後も手持ち時の材質と色を使い、軌跡と着弾は攻撃設定から選ぶ。
     BulletVisualConfig visual;
     visual.materialType = engine::MaterialType::kWindOrb;
-    visual.blendMode = BlendMode::kNormal;
+    visual.blendMode = engine::BlendMode::kNormal;
     visual.color = {0.42f, 1.0f, 0.80f, 0.96f};
     visual.emissive = 1.9f;
     visual.visualScale = 0.82f;
@@ -446,10 +446,10 @@ void EnemyWindSlime::UpdateVolleyTakeoff(float deltaTime, engine::Vector3& veloc
 
     UpdateFacing(lockedAttackDirection_);
     // 地面から滞空位置までの高度を滑らかに補間し、地上の予兆と手元の弾を同じ進行率で更新する。
-    const float height = volleyGroundY_ + (volleyHoverY_ - volleyGroundY_) * Easing::SmoothStep01(progress);
+    const float height = volleyGroundY_ + (volleyHoverY_ - volleyGroundY_) * engine::Easing::SmoothStep01(progress);
     HoldVolleyAltitude(height, deltaTime, velocity);
     ShowVolleyImpactTelegraphs(progress);
-    UpdateHeldWindOrbs(deltaTime, Easing::SmoothStep01((progress - 0.38f) / 0.52f));
+    UpdateHeldWindOrbs(deltaTime, engine::Easing::SmoothStep01((progress - 0.38f) / 0.52f));
 
     // 地上の上昇風と本体の溜め粒子を同時に出し、離陸開始位置が分かるようにする。
     if (breathParticleTimer_ <= 0.0f) {
@@ -527,7 +527,7 @@ void EnemyWindSlime::UpdateVolleyLanding(float deltaTime, engine::Vector3& veloc
     attackStateTimer_ = (std::max)(0.0f, attackStateTimer_ - deltaTime);
     const float progress = std::clamp(1.0f - attackStateTimer_ / duration, 0.0f, 1.0f);
     // 下降を始めた高さから地面へ補間し、連射が終わったので保持弾を隠す。
-    const float height = volleyLandingStartY_ + (volleyGroundY_ - volleyLandingStartY_) * Easing::SmoothStep01(progress);
+    const float height = volleyLandingStartY_ + (volleyGroundY_ - volleyLandingStartY_) * engine::Easing::SmoothStep01(progress);
     HoldVolleyAltitude(height, deltaTime, velocity);
     HideHeldWindOrbs();
     breathParticleTimer_ -= deltaTime;
@@ -758,7 +758,7 @@ void EnemyWindSlime::EnsureHeldWindOrbs() {
         orb->SetCollisionAttribute(0);
         orb->SetCollisionMask(0);
         orb->SetMaterialType(engine::MaterialType::kWindOrb);
-        orb->SetBlendMode(BlendMode::kNormal);
+        orb->SetBlendMode(engine::BlendMode::kNormal);
         orb->SetColor({0.46f, 1.0f, 0.82f, 0.94f});
         orb->SetEmissive(1.8f);
         orb->SetMetallic(0.0f);
@@ -807,7 +807,7 @@ void EnemyWindSlime::UpdateHeldWindOrbs(float deltaTime, float appearProgress) {
         }
 
         const float localAppear =
-            Easing::SmoothStep01((appearProgress - appearThreshold) * static_cast<float>(kVolleyOrbCount));
+            engine::Easing::SmoothStep01((appearProgress - appearThreshold) * static_cast<float>(kVolleyOrbCount));
         const float pulse = 1.0f + std::sin(idleTimer_ * 9.0f + static_cast<float>(index) * 1.8f) * 0.07f;
         const float scale = kVolleyOrbVisualScale * (0.32f + localAppear * 0.68f) * pulse;
         const engine::Vector3 position = ComputeHeldWindOrbPosition(index);
@@ -1090,7 +1090,7 @@ void EnemyWindSlime::EmitWindBreathParticles(const engine::Vector3& origin, cons
 
 void EnemyWindSlime::EmitWindPreset(const char* presetName, const engine::Vector3& position) {
     // GPU粒子が未初期化なら演出だけ省き、攻撃処理は続ける。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が初期化され、空でないプリセット名を受け取った場合に発生させます。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {
@@ -1101,7 +1101,7 @@ void EnemyWindSlime::EmitWindPreset(const char* presetName, const engine::Vector
 void EnemyWindSlime::EmitDirectedWindPreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                             float speedScale) {
     // 吹き出す方向と速度倍率をプリセットへ渡し、攻撃ごとに粒子の向きを揃える。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が使え、指定名が空でないときに方向付きの発生を依頼します。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {

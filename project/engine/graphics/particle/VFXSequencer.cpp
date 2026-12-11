@@ -26,9 +26,9 @@ namespace {
     constexpr float kDegreesToRadians = std::numbers::pi_v<float> / 180.0f;
     float gameplayTimeScale = 1.0f;
 
-    std::vector<std::unique_ptr<VfxSequencer>>& ActiveOneShotSequences() {
+    std::vector<std::unique_ptr<engine::VfxSequencer>>& ActiveOneShotSequences() {
         // 呼び出し元がインスタンスを保持しない単発演出を、再生終了まで生存させる。
-        static std::vector<std::unique_ptr<VfxSequencer>> sSequences;
+        static std::vector<std::unique_ptr<engine::VfxSequencer>> sSequences;
         return sSequences;
     }
 
@@ -46,8 +46,8 @@ namespace {
     }
 
     // JSONの解析済みイベントを名前ごとに保持し、同じ演出の再読込を減らします。
-    std::unordered_map<std::string, std::vector<VfxEvent>>& SequenceEventCache() {
-        static std::unordered_map<std::string, std::vector<VfxEvent>> sCache;
+    std::unordered_map<std::string, std::vector<engine::VfxEvent>>& SequenceEventCache() {
+        static std::unordered_map<std::string, std::vector<engine::VfxEvent>> sCache;
         return sCache;
     }
 
@@ -57,7 +57,7 @@ namespace {
         return sCache;
     }
 
-    void ResetEventRuntimeState(std::vector<VfxEvent>& events) {
+    void ResetEventRuntimeState(std::vector<engine::VfxEvent>& events) {
         // 再生をやり直す際に発火状態と適用済みの画面効果を初期化する。
         for (auto& event : events) {
             event.hasFired = false;
@@ -107,10 +107,10 @@ namespace {
         progress = std::clamp(progress, 0.0f, 1.0f);
         // 曲線番号2は、序盤を速く進めて終端に近づくほど緩やかにする。
         if (easingType == 2)
-            return Easing::OutSine(progress);
+            return engine::Easing::OutSine(progress);
         // 曲線番号4は、序盤を緩やかにして終端に向かって加速する。
         if (easingType == 4)
-            return Easing::InQuad(progress);
+            return engine::Easing::InQuad(progress);
         return progress;
     }
 
@@ -203,13 +203,13 @@ namespace {
         return spawnPos;
     }
 
-    void RemovePostPulseContribution(VfxEvent& event) {
+    void RemovePostPulseContribution(engine::VfxEvent& event) {
         // 前回に加算していなければ、共有パラメーターから引く値はない。
         if (!event.hasAppliedPostPulse)
             return;
 
         // 前フレームに加算した分だけ戻し、別イベントの寄与を消さない。
-        PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+        engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
 
         // 画面効果の定数へ書き込める場合に限り、記録しておいた値を引く。
         if (params) {
@@ -230,8 +230,8 @@ namespace {
     }
 
     // 前フレームの寄与を戻してから現在の包絡線を加え、画面効果が蓄積しないようにします。
-    void ApplyPostPulse(VfxEvent& event, float currentTime) {
-        PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+    void ApplyPostPulse(engine::VfxEvent& event, float currentTime) {
+        engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
 
         // 画面効果の定数が準備できていなければ、このイベントを打ち切る。
         if (!params) {
@@ -269,16 +269,16 @@ namespace {
     }
 
 
-    float GetVfxEventEndTime(const VfxEvent& event) {
+    float GetVfxEventEndTime(const engine::VfxEvent& event) {
         // イベントの種類ごとに有効な継続時間を求め、シーケンスの終了判定に使う。
-        if ((event.type == VfxEventType::kGpuParticle && event.emissionRate > 0) ||
-            event.type == VfxEventType::kMovingParticle ||
-            event.type == VfxEventType::kCameraShake ||
-            event.type == VfxEventType::kPostEffectPulse ||
-            event.type == VfxEventType::kLightPulse ||
-            event.type == VfxEventType::kHitStop ||
-            event.type == VfxEventType::kControllerRumble ||
-            event.type == VfxEventType::kCameraFovPulse) {
+        if ((event.type == engine::VfxEventType::kGpuParticle && event.emissionRate > 0) ||
+            event.type == engine::VfxEventType::kMovingParticle ||
+            event.type == engine::VfxEventType::kCameraShake ||
+            event.type == engine::VfxEventType::kPostEffectPulse ||
+            event.type == engine::VfxEventType::kLightPulse ||
+            event.type == engine::VfxEventType::kHitStop ||
+            event.type == engine::VfxEventType::kControllerRumble ||
+            event.type == engine::VfxEventType::kCameraFovPulse) {
             return event.triggerTime + (std::max)(event.duration, 0.01f);
         }
 
@@ -286,6 +286,8 @@ namespace {
         return event.triggerTime + 0.08f;
     }
 }
+
+namespace engine {
 
 void VfxSequencer::Initialize(engine::Object3D* targetObject) {
     // 以前のイベントとルート座標を消してから、新しい対象へシーケンスを結び直す。
@@ -905,13 +907,17 @@ float VfxSequencer::GetGameplayTimeScale() {
     return gameplayTimeScale;
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
 namespace {
     bool editorVfxSession = false;
-    std::vector<std::unique_ptr<VfxSequencer>> savedEditorSequences;
+    std::vector<std::unique_ptr<engine::VfxSequencer>> savedEditorSequences;
     std::vector<HitStopLayer> savedEditorHitStops;
     float savedEditorGameplayScale = 1;
 }
+namespace engine {
+
 // 本編の単発演出とヒットストップを退避し、編集側を通常の速度から開始する。
 void VfxSequencer::BeginEditorSession() {
     // すでに編集用へ切り替えている場合は、本編の退避状態を上書きしない。
@@ -927,4 +933,6 @@ void VfxSequencer::EndEditorSession() {
     ActiveOneShotSequences().swap(savedEditorSequences); ActiveHitStops().swap(savedEditorHitStops);
     gameplayTimeScale = savedEditorGameplayScale; editorVfxSession = false;
 }
+
+} // namespace engine
 #endif

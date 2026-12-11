@@ -64,7 +64,7 @@ GimmickFactory::GimmickFactory() {
 
             // 既存の屈折表示を使い、奥の道が透ける乳白色のガラスにします。
             object.SetMaterialType(engine::MaterialType::kThickIce);
-            object.SetBlendMode(BlendMode::kNormal);
+            object.SetBlendMode(engine::BlendMode::kNormal);
             object.SetCastShadow(false);
             object.SetColor({0.98f, 0.99f, 1.0f, 0.36f});
             // ガラス用の追加パラメーターを取得できた場合だけ、歪みや光り方の初期値を渡す。

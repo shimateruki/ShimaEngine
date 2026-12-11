@@ -17,12 +17,12 @@
 namespace {
 // 現在のクライアント領域の幅をピクセルで返します。
 float ScreenW() {
-    return static_cast<float>(WinApp::GetClientWidth());
+    return static_cast<float>(engine::WinApp::GetClientWidth());
 }
 
 // 現在のクライアント領域の高さをピクセルで返します。
 float ScreenH() {
-    return static_cast<float>(WinApp::GetClientHeight());
+    return static_cast<float>(engine::WinApp::GetClientHeight());
 }
 
 // 補間値を0～1へ制限します。
@@ -39,6 +39,8 @@ std::string MakeFramePath(const std::string& directory, std::int32_t index) {
     return buffer;
 }
 }
+
+namespace engine {
 
 Fade* Fade::GetInstance() {
     static Fade sInstance;
@@ -273,3 +275,5 @@ void Fade::ResetPostEffectFade() {
         params->irisFadeIntensity = 0.0f;
     }
 }
+
+} // namespace engine

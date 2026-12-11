@@ -12,10 +12,12 @@
 
 namespace engine { class Object3D; }
 namespace engine { class Object3DCommon; }
-class PrimitiveDrawer;
+namespace engine { class PrimitiveDrawer; }
 struct ID3D12GraphicsCommandList;
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：編集カメラの操作・設定保存と、Camera Objectのガイド・プレビューを管理する。
 // 関連：Camera / CameraManager（視点）、SceneCameraSettings（保存設定）、DebugEditor（選択）
@@ -437,3 +439,5 @@ private:
     engine::Object3DCommon* object3dCommon_ = nullptr;
     std::unique_ptr<engine::Object3D> gameCameraModelGizmo_;
 };
+
+} // namespace engine

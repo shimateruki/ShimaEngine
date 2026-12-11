@@ -19,10 +19,10 @@ namespace {
 constexpr const char* kPath = "Saved/Editor/editor_tools.json";
 // メニューと設定画面で分類名と表示順を共有する。
 struct VisibilitySection {
-    EditorToolSettings::VisibilityGroup group;
+    engine::EditorToolSettings::VisibilityGroup group;
     const char* label;
 };
-using VisibilityGroup = EditorToolSettings::VisibilityGroup;
+using VisibilityGroup = engine::EditorToolSettings::VisibilityGroup;
 constexpr VisibilitySection kVisibilitySections[] = {
     {VisibilityGroup::kCollisionEvents, ICON_FA_SHIELD_ALT " 衝突・イベント"},
     {VisibilityGroup::kSceneEditing, ICON_FA_CUBE " シーン編集"},
@@ -51,6 +51,8 @@ const std::vector<std::int32_t>& Keys() {
     return kKeys;
 }
 }
+
+namespace engine {
 
 // メニューと設定画面が、同じ登録一覧と保存状態を使えるよう共有する。
 EditorToolSettings& EditorToolSettings::Get() { static EditorToolSettings sValue; return sValue; }
@@ -498,4 +500,6 @@ void EditorToolSettings::DrawWindow() {
 
     ImGui::End();
 }
+
+} // namespace engine
 #endif

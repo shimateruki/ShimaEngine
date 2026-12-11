@@ -94,17 +94,17 @@ PlayerWhipMotion::Curve PlayerWhipMotion::Evaluate(const PlayerWhipSettings& s, 
     float bend = 0.0f;
     // 振りかぶり中は射程の4分の1まで伸ばし、しなりを強める。
     if (time < s.windupDuration) {
-        const float u = Easing::SmoothStep01(time / s.windupDuration);
+        const float u = engine::Easing::SmoothStep01(time / s.windupDuration);
         length = s.maxDistance * 0.25f * u;
         bend = s.bendDegrees * u;
     // 薙ぎ払い中は序盤で射程いっぱいに伸ばし、振り抜くにつれて弧をほどく。
     } else if (time < s.windupDuration + s.sweepDuration) {
         const float u = std::clamp((time - s.windupDuration) / s.sweepDuration, 0.0f, 1.0f);
-        length = s.maxDistance * (0.25f + 0.75f * Easing::SmoothStep01(u / 0.25f));
-        bend = s.bendDegrees * (1.0f - Easing::SmoothStep01(u));
+        length = s.maxDistance * (0.25f + 0.75f * engine::Easing::SmoothStep01(u / 0.25f));
+        bend = s.bendDegrees * (1.0f - engine::Easing::SmoothStep01(u));
     // 薙ぎ払い後は先端を手元へ戻しながら、逆側へ短く反らせる。
     } else {
-        const float u = Easing::SmoothStep01((time - s.windupDuration - s.sweepDuration) / s.recoverDuration);
+        const float u = engine::Easing::SmoothStep01((time - s.windupDuration - s.sweepDuration) / s.recoverDuration);
         length = s.maxDistance * (1.0f - u);
         bend = -s.bendDegrees * std::sin(u * kPi);
     }
@@ -113,10 +113,10 @@ PlayerWhipMotion::Curve PlayerWhipMotion::Evaluate(const PlayerWhipSettings& s, 
     for (size_t i = 0; i <= kSegments; ++i) {
         const float v = static_cast<float>(i) / static_cast<float>(kSegments);
         // 先端ほど過去の角度を使います。復帰では遅れを解消し、終了時に尾を残しません。
-        const float recovery = Easing::SmoothStep01((time - s.windupDuration - s.sweepDuration) / s.recoverDuration);
+        const float recovery = engine::Easing::SmoothStep01((time - s.windupDuration - s.sweepDuration) / s.recoverDuration);
         const float sweepProgress = std::clamp((time - s.windupDuration) / s.sweepDuration, 0.0f, 1.0f);
         const float delay = (std::min)(s.tipDelay, s.sweepDuration * 0.45f) * v * v * std::sin(kPi * sweepProgress);
-        const float delayedSweep = Easing::SmoothStep01((time - delay - s.windupDuration) / s.sweepDuration);
+        const float delayedSweep = engine::Easing::SmoothStep01((time - delay - s.windupDuration) / s.sweepDuration);
         const float delayedAngle = s.sweepAngleDegrees * 0.5f * (1.0f - 2.0f * delayedSweep)
             - 20.0f * std::sin(recovery * kPi);
         const float a = std::clamp(delayedAngle + bend * v * v * (1.0f - std::abs(delayedAngle) / 90.0f), -85.0f, 85.0f) * kPi / 180.0f;
@@ -126,18 +126,18 @@ PlayerWhipMotion::Curve PlayerWhipMotion::Evaluate(const PlayerWhipSettings& s, 
 }
 
 // 経過秒数に応じて、鞭を振ったときの本体の変形・回転・せん断を求めます。
-BodyAnimationClip::Sample PlayerWhipMotion::EvaluateBody(const PlayerWhipSettings& s, float time) {
-    BodyAnimationClip::Sample pose;
+engine::BodyAnimationClip::Sample PlayerWhipMotion::EvaluateBody(const PlayerWhipSettings& s, float time) {
+    engine::BodyAnimationClip::Sample pose;
     float twist = 0.0f;
     // 振りかぶり中は本体を圧縮し、鞭を振る側へひねる。
     if (time < s.windupDuration) {
-        const float u = Easing::SmoothStep01(time / s.windupDuration);
+        const float u = engine::Easing::SmoothStep01(time / s.windupDuration);
         pose.scale = {1.0f + s.bodySquash * 0.45f * u, 1.0f - s.bodySquash * u, 1.0f};
         pose.shear = {s.bodyShear * 0.75f * u, 0, -s.bodyShear * 0.12f * u};
         twist = u;
     // 薙ぎ払い中は体を伸ばしながら、ひねりを反対側へ移す。
     } else if (time < s.windupDuration + s.sweepDuration) {
-        const float u = Easing::SmoothStep01((time - s.windupDuration) / s.sweepDuration);
+        const float u = engine::Easing::SmoothStep01((time - s.windupDuration) / s.sweepDuration);
         const float arc = std::sin(kPi * u);
         pose.scale = {1.0f + s.bodySquash * 0.45f * (1.0f-u) + s.bodyStretch * arc,
                       1.0f - s.bodySquash * (1.0f-u) - s.bodyStretch * 0.28f * arc, 1.0f};
@@ -150,8 +150,8 @@ BodyAnimationClip::Sample PlayerWhipMotion::EvaluateBody(const PlayerWhipSetting
         const float recoil = s.bodyRebound * std::sin(kPi * std::clamp((u-0.35f)/0.65f,0.0f,1.0f));
         const float wobble = s.bodyRebound * std::sin(2.0f*kPi*u) * (1.0f-u);
         pose.scale = {1.0f + wobble * 0.4f, 1.0f - wobble * 0.65f, 1.0f};
-        pose.shear = {-s.bodyShear * (1.0f-Easing::SmoothStep01(u/0.55f)) + recoil, 0, 0};
-        twist = -(1.0f-Easing::SmoothStep01(u));
+        pose.shear = {-s.bodyShear * (1.0f-engine::Easing::SmoothStep01(u/0.55f)) + recoil, 0, 0};
+        twist = -(1.0f-engine::Easing::SmoothStep01(u));
     }
     // 付け根へ量を集める間だけ押し縮め、振り抜き開始までに元の姿勢へつなぎます。
     const float gather = time >= 0.0f && time < s.windupDuration ? std::sin(kPi * time / s.windupDuration) : 0.0f;
@@ -381,7 +381,7 @@ void PlayerStateWhip::Update(Player* player, float deltaTime) {
     }
     // 遮られた後は、命中した時点の形のまま縮める。
     if (blocked_) {
-        for (size_t i = 0; i < curve_.size(); ++i) curve_[i] = blockedCurve_[i] * (1.0f - Easing::SmoothStep01(recovery));
+        for (size_t i = 0; i < curve_.size(); ++i) curve_[i] = blockedCurve_[i] * (1.0f - engine::Easing::SmoothStep01(recovery));
     // 遮られていない場合は、現在時刻の通常の曲線を使う。
     } else curve_ = PlayerWhipMotion::Evaluate(settings_, direction_, elapsed_);
     player->SetSlimeAnimationMode(PlayerSlimeAnimator::Mode::kShootHook);
@@ -393,13 +393,13 @@ void PlayerStateWhip::UpdateBodyPose(Player* player, float time) {
     // 専用表示がある場合は、鞭の振り始めの進行率と、遮られた後の減衰量を渡す。
     if (visual_) {
         const float phaseTime = blocked_ ? blockedAt_ : time;
-        const float weight = blocked_ ? 1.0f-Easing::SmoothStep01((time-blockedAt_)/settings_.recoverDuration) : 1.0f;
+        const float weight = blocked_ ? 1.0f-engine::Easing::SmoothStep01((time-blockedAt_)/settings_.recoverDuration) : 1.0f;
         visual_->SetLaunchProgress(phaseTime / PlayerWhipMotion::LaunchDuration(settings_), weight);
     }
     auto pose = PlayerWhipMotion::EvaluateBody(settings_, blocked_ ? blockedAt_ : time);
     // 遮られた場合は、その時刻の拡縮・回転・せん断を復帰時間で基準姿勢へ戻す。
     if (blocked_) {
-        const float weight = 1.0f - Easing::SmoothStep01((time-blockedAt_)/settings_.recoverDuration);
+        const float weight = 1.0f - engine::Easing::SmoothStep01((time-blockedAt_)/settings_.recoverDuration);
         pose.scale = engine::Vector3{1,1,1} + (pose.scale-engine::Vector3{1,1,1})*weight;
         pose.rotate = pose.rotate * weight;
         pose.shear = pose.shear * weight;
@@ -436,7 +436,7 @@ std::shared_ptr<PlayerWhipDeformer> Player::AcquireWhipDeformer() {
     if (!whipDeformer_ || whipDeformer_->GetSource() != GetModel()) {
         auto next = std::make_shared<PlayerWhipDeformer>();
         // 現在のモデルから変形用データを準備できなければ、新しい変形を登録しない。
-        if (!next->Initialize(GetModel(), ModelManager::GetInstance()->GetModelCommon())) return {};
+        if (!next->Initialize(GetModel(), engine::ModelManager::GetInstance()->GetModelCommon())) return {};
         whipDeformer_ = std::move(next);
     }
     return whipDeformer_;
@@ -517,21 +517,21 @@ void PlayerWhipVisual::UpdatePull(Player* player, const engine::Vector3& targetP
     // 経過時間が有限であれば、正の分だけ捕獲後の時計を進める。
     if (std::isfinite(deltaTime)) pullElapsed_ += (std::max)(deltaTime, 0.0f);
     // 命中時の初動を保持したまま薄め、捕獲した瞬間に体表を戻しません。
-    launchWeight_ = 1.0f - Easing::SmoothStep01(pullElapsed_ / (std::min)(0.08f, settings_.bindBlendDuration));
+    launchWeight_ = 1.0f - engine::Easing::SmoothStep01(pullElapsed_ / (std::min)(0.08f, settings_.bindBlendDuration));
     // 接触直後に短く潰し、引き寄せへ移るにつれて通常の丸い先端に戻します。
     const float contactTime = pullElapsed_ / settings_.contactDuration;
-    contactWeight_ = contacting_ ? Easing::SmoothStep01(contactTime / 0.2f) *
-        (1.0f - Easing::SmoothStep01((contactTime - 0.4f) / 0.6f)) : 0.0f;
+    contactWeight_ = contacting_ ? engine::Easing::SmoothStep01(contactTime / 0.2f) *
+        (1.0f - engine::Easing::SmoothStep01((contactTime - 0.4f) / 0.6f)) : 0.0f;
     // 命中した瞬間の姿勢から、対象方向へ引かれた後に踏ん張る姿勢へ移します。
-    const float bodyBlend = Easing::SmoothStep01(pullElapsed_ / settings_.bindBlendDuration);
-    const float finishWeight = 1.0f-Easing::SmoothStep01((player->GetSlimePullProgress()-0.65f)/0.35f);
+    const float bodyBlend = engine::Easing::SmoothStep01(pullElapsed_ / settings_.bindBlendDuration);
+    const float finishWeight = 1.0f-engine::Easing::SmoothStep01((player->GetSlimePullProgress()-0.65f)/0.35f);
     const auto direction = SafeUnit(engine::Vector3{targetPosition.x-player->GetWorldPosition().x,0,
         targetPosition.z-player->GetWorldPosition().z},{0,0,1});
     const auto localDirection = engine::Math::TransformNormal(direction,
         engine::Math::MakeRotateYMatrix(-player->GetRotation().y));
     const float strain = settings_.captureBrace * (1.0f + 0.06f*std::sin(pullElapsed_*6.0f*kPi));
-    const float catchLean = 0.45f-1.1f*Easing::SmoothStep01(pullElapsed_/0.18f);
-    BodyAnimationClip::Sample brace;
+    const float catchLean = 0.45f-1.1f*engine::Easing::SmoothStep01(pullElapsed_/0.18f);
+    engine::BodyAnimationClip::Sample brace;
     brace.scale = {1.0f+strain*0.20f, 1.0f-strain*0.28f, 1.0f};
     brace.scale.z = 1.0f/(brace.scale.x*brace.scale.y);
     brace.shear = localDirection * (strain*catchLean);
@@ -544,11 +544,11 @@ void PlayerWhipVisual::UpdatePull(Player* player, const engine::Vector3& targetP
     // 現在の相手との距離を命中時の距離で割り、越えない範囲で命中した時のしなりを縮めます。
     const float ratio = std::clamp(engine::Math::Length(targetPosition - origin) /
         (std::max)(initialLength, 0.001f), 0.0f, 1.0f);
-    const float blend = Easing::SmoothStep01(pullElapsed_ / settings_.bindBlendDuration);
+    const float blend = engine::Easing::SmoothStep01(pullElapsed_ / settings_.bindBlendDuration);
     // 判定球の中心から実際の接触面へなじませ、細い描画先端と対象の隙間を閉じます。
     // 捕獲がなじんだ後は体内側へ寄せ、敵の回転で接触面だけが離れて見えるのを防ぎます。
-    const float settle = Easing::SmoothStep01((pullElapsed_ - settings_.bindBlendDuration) / settings_.bindBlendDuration);
-    const float surfaceBlend = Easing::SmoothStep01(pullElapsed_ / (std::min)(0.04f, settings_.contactDuration * 0.25f));
+    const float settle = engine::Easing::SmoothStep01((pullElapsed_ - settings_.bindBlendDuration) / settings_.bindBlendDuration);
+    const float surfaceBlend = engine::Easing::SmoothStep01(pullElapsed_ / (std::min)(0.04f, settings_.contactDuration * 0.25f));
     const auto attachment = (targetOffset_ * (1.0f - surfaceBlend) + contactOffset_ * surfaceBlend) * (1.0f - settle);
     const auto end = targetPosition + attachment * ratio - origin;
     // 命中時の曲がり方を引き継ぎ、接続がなじんだら対象へ張る短い弧へ近づけます。
@@ -590,16 +590,16 @@ bool PlayerWhipVisual::UpdateReturn(Player* player, float deltaTime) {
     // 復帰の余韻まで終わった場合は、このフレームの変形を更新せず完了を返す。
     if (u >= 1.0f) return true;
     // 鞭の長さの戻りは前半で終え、身体の反動は後半まで徐々に薄くします。
-    const float retract = Easing::SmoothStep01(u / 0.45f);
+    const float retract = engine::Easing::SmoothStep01(u / 0.45f);
     launchWeight_ = returnStartLaunchWeight_ * (1.0f-retract);
     returnProgress_ = returnStartProgress_ + (1.0f - returnStartProgress_) * retract;
-    returnFade_ = 1.0f - Easing::SmoothStep01((u - 0.25f) / 0.75f);
+    returnFade_ = 1.0f - engine::Easing::SmoothStep01((u - 0.25f) / 0.75f);
     for (size_t i = 0; i < curve_.size(); ++i) curve_[i] = returnStartCurve_[i] * (1.0f - retract);
     renderOrigin_ = player->GetWhipOrigin();
     // 受け止め後に一度だけ反対方向へ揺らし、足元を支点に静止させます。
-    const float poseWeight = 1.0f - Easing::SmoothStep01(u);
+    const float poseWeight = 1.0f - engine::Easing::SmoothStep01(u);
     const float rebound = settings_.bodyRebound * returnAmount_ * std::sin(2.0f*kPi*u) * (1.0f-u);
-    BodyAnimationClip::Sample pose = returnStartPose_;
+    engine::BodyAnimationClip::Sample pose = returnStartPose_;
     pose.scale = engine::Vector3{1,1,1} + (pose.scale-engine::Vector3{1,1,1})*poseWeight;
     pose.scale.x += rebound * 0.4f;
     pose.scale.y -= rebound * 0.65f;

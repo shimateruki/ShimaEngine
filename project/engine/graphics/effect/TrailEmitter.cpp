@@ -4,6 +4,8 @@
 #include "GpuParticleManager.h"
 #include <cmath>
 
+namespace engine {
+
 // 軌跡の追従を始めます。次回の更新で新しい始点を記録します。
 void TrailEmitter::Start(engine::Object3D* target) {
     target_     = target;
@@ -72,3 +74,5 @@ void TrailEmitter::Update(float /*deltaTime*/) {
     // 次の距離はエフェクトを置いた中点ではなく、このフレームの対象位置から測ります。
     lastEmitPos_ = currentPos;
 }
+
+} // namespace engine

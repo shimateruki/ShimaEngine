@@ -161,7 +161,7 @@ class AttackSequence {
         engine::Vector3 previousPosition{};
         bool hasPreviousPosition = false;
         std::unordered_set<uint64_t> victims; // 再生ごと、トラックごとに一体一回。
-        BodyAnimationClip bodyClip;
+        engine::BodyAnimationClip bodyClip;
         AttackMotionState motion;
         bool motionInitialized = false;
         engine::Vector3 worldPosition{}, worldForward{0, 0, 1};

@@ -16,6 +16,8 @@
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxcompiler.lib")
 
+namespace engine {
+
 const size_t engine::Object3DCommon::kInitializationStepCount =
     kCommonPreparationStepCount + SpecialMaterialPipelines::kPreparationStepCount + 1; // 末尾はスカイボックス
 
@@ -24,7 +26,7 @@ engine::Object3DCommon::~Object3DCommon() = default;
 
 void engine::Object3DCommon::Initialize(engine::DirectXCommon* dxCommon) {
     // 描画パスごとに専用 PSO を先に作り、実行中の描画切り替えでは再コンパイルしない。
-    StartupProfileScope pipelineProfile("Object3dCommon pipelines");
+    engine::StartupProfileScope pipelineProfile("Object3dCommon pipelines");
     BeginInitialize(dxCommon);
 
     // 通常起動では、分割可能な初期化処理を完了まで続ける。
@@ -35,7 +37,7 @@ void engine::Object3DCommon::Initialize(engine::DirectXCommon* dxCommon) {
 void engine::Object3DCommon::InitializeForTitle(engine::DirectXCommon* dxCommon) {
     // タイトル背景で使う通常描画、影、水、炎、ゲート、空だけを初回描画前に準備する。
     // 未使用の材質は各描画入口で初回使用時に生成し、配置アセットの追加にも対応する。
-    StartupProfileScope pipelineProfile("Object3dCommon title pipelines");
+    engine::StartupProfileScope pipelineProfile("Object3dCommon title pipelines");
     BeginInitialize(dxCommon);
     // 通常の3D描画で使う共有ルートを、まだ作っていない場合だけ用意する。
     if (!rootSignature_) CreateRootSignature();
@@ -102,7 +104,7 @@ bool engine::Object3DCommon::InitializeStep() {
         };
         // 要求された段階の資源が揃っていなければ、計測を付けて生成する。
         if (!ready[stepIndex]) {
-            StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
+            engine::StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
             (this->*kSteps[stepIndex])();
         }
     // 共通描画の段階を過ぎ、最後の空描画に達していなければ特殊材質を準備する。
@@ -110,12 +112,12 @@ bool engine::Object3DCommon::InitializeStep() {
         const std::size_t materialStep = stepIndex - kCommonPreparationStepCount;
         // 指定段階の特殊材質がまだ準備されていない場合だけ作成する。
         if (!specialMaterialPipelines_->IsStepReady(materialStep)) {
-            StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
+            engine::StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
             specialMaterialPipelines_->PrepareStep(materialStep);
         }
     // 最後の段階では、空のPSOが未作成の場合だけ生成する。
     } else if (!skyboxPipelineState_) {
-        StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
+        engine::StartupProfileScope stepProfile(kProfilePrefix + std::to_string(stepIndex));
         CreateSkyboxPipeline();
     }
     return complete;
@@ -699,4 +701,6 @@ void engine::Object3DCommon::CreateSkyboxPipeline() {
     pipelineBuilder.SetRenderTargets(1, &rtvFormat, DXGI_FORMAT_D24_UNORM_S8_UINT);
     pipelineBuilder.Build(dxCommon_->GetDevice(), skyboxPipelineState_.GetAddressOf());
 }
+
+} // namespace engine
 

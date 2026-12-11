@@ -26,7 +26,9 @@ const char* kParameterTypeNames[] = { "Float", "Int", "Bool", "Trigger" };
 const char* kConditionModeNames[] = { "Greater", "Less", "Equals", "Not Equal", "If", "If Not", "Trigger" };
 }
 
-void AnimatorControllerEditor::Initialize(SceneManager* sceneManager, DebugEditor* editor) {
+namespace engine {
+
+void AnimatorControllerEditor::Initialize(engine::SceneManager* sceneManager, DebugEditor* editor) {
     // 新規Controllerを初期値にし、保存済みAssetの一覧を編集開始時に集めます。
     sceneManager_ = sceneManager;
     editor_ = editor;
@@ -705,3 +707,5 @@ void AnimatorControllerEditor::RenameState(const std::string& oldName, const std
             transition.toState = newName;
     }
 }
+
+} // namespace engine

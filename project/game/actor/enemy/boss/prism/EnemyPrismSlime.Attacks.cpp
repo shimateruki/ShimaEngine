@@ -38,7 +38,7 @@ std::unique_ptr<engine::Object3D> EnemyPrismSlime::CreatePrismSpikeObject(std::i
     spike->SetEnableEnvMap(true);
     spike->SetEnvIntensity(1.12f);
     spike->SetEmissive(0.96f);
-    spike->SetBlendMode(BlendMode::kNone);
+    spike->SetBlendMode(engine::BlendMode::kNone);
     return spike;
 }
 
@@ -107,8 +107,8 @@ void EnemyPrismSlime::SpawnPrismSpikeShatter(const PrismSpikeVisual& spike) {
     // 主棘と3本ごとに破砕演出を出す。破片と地面の閃光は対応する管理クラスがある場合だけ生成する。
     const bool showShatter = isMainSpike || spike.index % 3 == 0;
 
-    if (showShatter && DebrisEffectManager::GetInstance()) {
-        DebrisEffectManager* debris = DebrisEffectManager::GetInstance();
+    if (showShatter && engine::DebrisEffectManager::GetInstance()) {
+        engine::DebrisEffectManager* debris = engine::DebrisEffectManager::GetInstance();
         debris->SpawnOnGround(kPrismSpikeShatterDebrisPreset, burstPosition, spike.groundPosition.y + 0.02f);
 
         // 主棘だけは高い位置にも破片を足し、大きな結晶が割れたことを示す。
@@ -124,22 +124,22 @@ void EnemyPrismSlime::SpawnPrismSpikeShatter(const PrismSpikeVisual& spike) {
         EmitDirectedPreset(kPrismSpikeBurstPreset, burstPosition, {0.0f, 1.0f, 0.0f}, isMainSpike ? 1.34f : 0.92f);
     }
 
-    if (showShatter && MeshEffectManager::GetInstance()) {
-        MeshEffectManager* effects = MeshEffectManager::GetInstance();
+    if (showShatter && engine::MeshEffectManager::GetInstance()) {
+        engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance();
         const float groundFlashScale = isMainSpike ? 1.28f : 0.78f;
         effects->SpawnEffectAt(kPrismSpikeGroundEffect, spike.groundPosition + engine::Vector3{0.0f, 0.05f, 0.0f},
                                {0.0f, spike.age * 0.71f, 0.0f}, {groundFlashScale, 1.0f, groundFlashScale});
     }
 }
 
-std::unique_ptr<EffectObject3D> EnemyPrismSlime::CreateCrystalCircleEffect(bool glow) const {
+std::unique_ptr<engine::EffectObject3D> EnemyPrismSlime::CreateCrystalCircleEffect(bool glow) const {
     // 同じ JSON を通常層と加算発光層で使い、後段で別々の透明度を制御する。
     // 3D共通基盤がなければ通常層も加算層も作れない。
     if (!GetObjectCommon()) {
         return nullptr;
     }
 
-    auto effect = std::make_unique<EffectObject3D>();
+    auto effect = std::make_unique<engine::EffectObject3D>();
     effect->Initialize(GetObjectCommon());
 
     // 共通の魔法陣データを読めなければ、初期化途中の部品は返さない。
@@ -151,7 +151,7 @@ std::unique_ptr<EffectObject3D> EnemyPrismSlime::CreateCrystalCircleEffect(bool 
 
     // 発光層だけを加算合成とし、色は画像から取らない。
     if (glow) {
-        effect->SetBlendMode(BlendMode::kAdd);
+        effect->SetBlendMode(engine::BlendMode::kAdd);
         effect->SetUseTextureColor(false);
     }
 
@@ -160,14 +160,14 @@ std::unique_ptr<EffectObject3D> EnemyPrismSlime::CreateCrystalCircleEffect(bool 
     return effect;
 }
 
-std::unique_ptr<EffectObject3D> EnemyPrismSlime::CreateSpellEffect(const char* path) const {
+std::unique_ptr<engine::EffectObject3D> EnemyPrismSlime::CreateSpellEffect(const char* path) const {
     // 演出データの再生状態だけ準備し、実際の表示時刻は攻撃状態が決める。
     // 3D共通基盤がなければ演出用オブジェクトを作れない。
     if (!GetObjectCommon()) {
         return nullptr;
     }
 
-    auto effect = std::make_unique<EffectObject3D>();
+    auto effect = std::make_unique<engine::EffectObject3D>();
     effect->Initialize(GetObjectCommon());
 
     // 指定したJSONを読めなければ、準備中の演出を破棄する。
@@ -282,7 +282,7 @@ void EnemyPrismSlime::UpdateWindSpellVisual(float deltaTime) {
 
         // 陣は召喚地点に固定し、移動する竜巻とは別の存在として見せます。
         const engine::Vector3 circlePosition = vortex.origin;
-        auto updateCircle = [&](std::unique_ptr<EffectObject3D>& circle, bool glow) {
+        auto updateCircle = [&](std::unique_ptr<engine::EffectObject3D>& circle, bool glow) {
             // 通常層と発光層はそれぞれ、作成済みの場合だけ召喚位置に置く。
             if (!circle)
                 return;
@@ -588,7 +588,7 @@ void EnemyPrismSlime::SpawnCrystalLanceShatter(const CrystalLanceVisual& lance) 
     const engine::Vector3 groundPosition = FindGroundPoint(lance.position);
 
     // 破片の管理クラスがある場合だけ、地面の高さを指定して破片を出す。
-    if (DebrisEffectManager* debris = DebrisEffectManager::GetInstance()) {
+    if (engine::DebrisEffectManager* debris = engine::DebrisEffectManager::GetInstance()) {
         debris->SpawnOnGround(kPrismSpikeShatterDebrisPreset, lance.position, groundPosition.y + 0.02f);
     }
 
@@ -750,7 +750,7 @@ void EnemyPrismSlime::SpawnSummonedSlime(std::unique_ptr<BaseEnemy> enemy) {
         return;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // 本番の登録先シーンがまだ有効でなければ、未登録の敵をそのまま破棄する。
     if (!sceneManager || !sceneManager->GetCurrentScene()) {

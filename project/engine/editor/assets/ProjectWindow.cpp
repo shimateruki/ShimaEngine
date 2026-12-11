@@ -44,6 +44,8 @@ bool IsModelAssetFile(const fs::path& path) {
 
 } // namespace
 
+namespace engine {
+
 // プレビューの撮影と画像キャッシュを所有するレンダラーを用意する。
 ProjectWindow::ProjectWindow()
     : thumbnailRenderer_(std::make_unique<AssetThumbnailRenderer>()) {}
@@ -861,3 +863,5 @@ if (ImGui::CollapsingHeader("VFX / Particles", ImGuiTreeNodeFlags_DefaultOpen)) 
     ImGui::End();
 #endif
 }
+
+} // namespace engine

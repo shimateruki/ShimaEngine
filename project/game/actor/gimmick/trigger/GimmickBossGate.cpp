@@ -53,7 +53,7 @@ void GimmickBossGate::Initialize(engine::Object3DCommon* common, const std::stri
 
 void GimmickBossGate::Update(float deltaTime) {
     // エディターでは配置位置へ戻し、プレイ中のみ閉鎖率に応じて門を動かします。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // 編集中は演出による移動を止め、位置と縮尺を編集配置へ戻す。
@@ -131,7 +131,7 @@ void GimmickBossGate::OnSwitchEvent(bool active) {
         if (closure_ <= 0.001f) {
             engine::Vector3 cue = authoredPosition_;
             cue.y += 0.1f;
-            VfxSequencer::PlayOneShot("shared/high_crown_gate_close_cue", cue, {1.0f, 1.0f, 1.0f});
+            engine::VfxSequencer::PlayOneShot("shared/high_crown_gate_close_cue", cue, {1.0f, 1.0f, 1.0f});
         }
     // 開放通知では、門が見えている間も先に通行できるよう壁判定を解除する。
     } else {
@@ -214,7 +214,7 @@ void GimmickBossGate::ResetForEditor() {
 
 void GimmickBossGate::ApplyRuntimeState() {
     // 閉鎖率に応じて門を上下させ、十分閉じるまで壁の接触を有効にしない。
-    const float eased = Easing::SmoothStep01(closure_);
+    const float eased = engine::Easing::SmoothStep01(closure_);
     engine::Vector3 position = authoredPosition_;
     position.y += (1.0f - eased) * GetTravelDistance();
     SetTranslate(position);

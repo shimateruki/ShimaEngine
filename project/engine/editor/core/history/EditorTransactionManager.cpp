@@ -3,6 +3,8 @@
 #include <memory>
 #include <utility>
 
+namespace engine {
+
 EditorTransactionManager* EditorTransactionManager::GetInstance() {
     static EditorTransactionManager sInstance;
     return &sInstance;
@@ -199,3 +201,5 @@ const std::string& EditorTransactionManager::GetRedoLabel() const {
     static const std::string kEmpty;
     return redoStack_.empty() ? kEmpty : redoStack_.back().label;
 }
+
+} // namespace engine

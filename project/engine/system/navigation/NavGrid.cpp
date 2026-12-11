@@ -40,6 +40,8 @@ engine::Vector3 NormalizePlanar(const engine::Vector3& value) {
 }
 }
 
+namespace engine {
+
 // 指定平面に探索用の格子を作り、障害物を移動半径で広げて通れないセルを登録します。
 bool NavGrid::Build(const NavGridBuildSettings& sourceSettings, const engine::PhysicsQueryFilter& filter) {
     // 不正な値をここで正規化し、以後のセル数計算と障害物膨張に同じ設定を使います。
@@ -304,3 +306,5 @@ void NavGrid::SimplifyPath(std::vector<engine::Vector3>& path) const {
     simplified.push_back(path.back());
     path = std::move(simplified);
 }
+
+} // namespace engine

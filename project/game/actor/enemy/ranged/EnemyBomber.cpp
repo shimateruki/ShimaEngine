@@ -82,7 +82,7 @@ engine::Object3D* FindEnemyDamageTarget(engine::Object3D* object) {
 }
 } // namespace
 
-void EnemyBomber::BindSceneSpawnContext(BaseScene* scene) {
+void EnemyBomber::BindSceneSpawnContext(engine::BaseScene* scene) {
     // 生成した爆弾を元のシーンへ登録する。シーン切替時は古い登録先を外す。
     BaseEnemy::BindSceneSpawnContext(scene);
 
@@ -393,7 +393,7 @@ void EnemyBomber::ApplySlimeAnimation(float deltaTime) {
     } else if (throwState_ == ThrowState::kLeapThrow) {
         const float progress = GetThrowLeapProgress();
         const float arc = std::sin(progress * kPi);
-        const float release = Easing::SmoothStep01((progress - kThrowReleaseProgress) / (1.0f - kThrowReleaseProgress));
+        const float release = engine::Easing::SmoothStep01((progress - kThrowReleaseProgress) / (1.0f - kThrowReleaseProgress));
         const float recoil = std::sin(release * kPi);
         targetScale.x = baseScale_.x * (1.0f - arc * 0.12f + recoil * 0.08f);
         targetScale.y = baseScale_.y * (1.0f + arc * 0.24f - recoil * 0.12f);
@@ -401,7 +401,7 @@ void EnemyBomber::ApplySlimeAnimation(float deltaTime) {
     // 着地中は硬直の残り時間から押しつぶしと跳ね返りを作る。
     } else if (throwState_ == ThrowState::kLanding) {
         const float remainRate = Saturate(throwLandingTimer_ / kThrowLandingDuration);
-        const float impact = Easing::SmoothStep01(remainRate);
+        const float impact = engine::Easing::SmoothStep01(remainRate);
         const float rebound = std::sin((1.0f - remainRate) * kPi) * 0.08f;
         targetScale.x = baseScale_.x * (1.0f + impact * 0.20f - rebound * 0.25f);
         targetScale.y = baseScale_.y * (1.0f - impact * 0.24f + rebound);
@@ -436,13 +436,13 @@ void EnemyBomber::ApplySlimeAnimation(float deltaTime) {
     // 構え中は取り出しの進みに合わせて軽く反り、歩法の方向へ傾ける。
     if (throwState_ == ThrowState::kWindup) {
         const float progress = GetThrowProgress();
-        const float liftRate = Easing::SmoothStep01(progress / 0.55f);
+        const float liftRate = engine::Easing::SmoothStep01(progress / 0.55f);
         pitch += LerpFloat(0.0f, -0.20f, liftRate);
         roll += std::sin(progress * kPi) * 0.10f * footworkDirection_;
     // 跳躍中は踏み切りで保持したヨーを使い、投げる回転をピッチへ適用する。
     } else if (throwState_ == ThrowState::kLeapThrow) {
         const float progress = GetThrowLeapProgress();
-        const float spinRate = Easing::SmoothStep01(progress);
+        const float spinRate = engine::Easing::SmoothStep01(progress);
         const float arcRate = std::sin(progress * kPi);
         yaw = throwLeapBaseYaw_;
         pitch = -spinRate * kTwoPi - 0.08f * arcRate;
@@ -492,7 +492,7 @@ void EnemyBomber::UpdateHeldBombVisual(float deltaTime) {
     }
 
     const float progress = (throwState_ == ThrowState::kLeapThrow) ? 1.0f : GetThrowProgress();
-    const float appearRate = Easing::SmoothStep01(progress / 0.28f);
+    const float appearRate = engine::Easing::SmoothStep01(progress / 0.28f);
 
     // 取り出し始めはまだ手元に出さず、可視化できる進行率になるのを待つ。
     if (appearRate <= 0.03f) {
@@ -503,8 +503,8 @@ void EnemyBomber::UpdateHeldBombVisual(float deltaTime) {
     // 取り出しと投げの進行率に揺れを重ね、現在の手元位置と表示用の姿勢を反映する。
     const float holdPulse = std::sin(idleTimer_ * 16.0f) * 0.035f;
     const float throwRate = (throwState_ == ThrowState::kLeapThrow)
-                                ? Easing::SmoothStep01(GetThrowLeapProgress() / kThrowReleaseProgress)
-                                : Easing::SmoothStep01((progress - 0.72f) / 0.28f);
+                                ? engine::Easing::SmoothStep01(GetThrowLeapProgress() / kThrowReleaseProgress)
+                                : engine::Easing::SmoothStep01((progress - 0.72f) / 0.28f);
     const float visualScale = kHeldBombScale * (0.36f + appearRate * 0.64f) * (1.0f + holdPulse + throwRate * 0.08f);
     const float yaw = GetRotation().y;
 
@@ -546,10 +546,10 @@ engine::Vector3 EnemyBomber::ComputeHeldBombPosition(float progress) const {
     const float yaw = GetRotation().y - kBomberModelYawOffset;
     const engine::Vector3 forward = {std::sin(yaw), 0.0f, std::cos(yaw)};
     const engine::Vector3 right = {std::cos(yaw), 0.0f, -std::sin(yaw)};
-    const float extractRate = Easing::SmoothStep01(progress / 0.22f);
-    const float liftRate = Easing::SmoothStep01((progress - 0.08f) / 0.32f);
-    const float holdBackRate = Easing::SmoothStep01((progress - 0.40f) / 0.24f);
-    const float throwRate = Easing::SmoothStep01((progress - 0.74f) / 0.26f);
+    const float extractRate = engine::Easing::SmoothStep01(progress / 0.22f);
+    const float liftRate = engine::Easing::SmoothStep01((progress - 0.08f) / 0.32f);
+    const float holdBackRate = engine::Easing::SmoothStep01((progress - 0.40f) / 0.24f);
+    const float throwRate = engine::Easing::SmoothStep01((progress - 0.74f) / 0.26f);
 
     engine::Vector3 position = GetTranslate();
     const float forwardOffset = 1.25f + extractRate * 0.45f - holdBackRate * 0.25f + throwRate * 1.45f;
@@ -765,14 +765,14 @@ void EnemyBomber::ThrowBomb() {
     }
 
     // メッシュ演出の管理が使える場合は、放出位置に投げ始めの表示を加える。
-    if (MeshEffectManager::GetInstance()) {
-        MeshEffectManager::GetInstance()->SpawnEffectAt(kCarryBomberThrowEffect, releasePos,
+    if (engine::MeshEffectManager::GetInstance()) {
+        engine::MeshEffectManager::GetInstance()->SpawnEffectAt(kCarryBomberThrowEffect, releasePos,
                                                         {0.0f, std::atan2(toTarget.x, toTarget.z), 0.0f},
                                                         {0.65f, 0.65f, 0.65f});
     }
 
     // GPU粒子が初期化されている場合だけ、放出位置に火花を発生させる。
-    if (auto* gpuParticleManager = GpuParticleManager::GetInstance(); gpuParticleManager->IsInitialized()) {
+    if (auto* gpuParticleManager = engine::GpuParticleManager::GetInstance(); gpuParticleManager->IsInitialized()) {
         gpuParticleManager->Emit(kCarryBomberSparkPreset, releasePos);
     }
 
@@ -793,7 +793,7 @@ void EnemyBomber::SpawnBombObject(std::unique_ptr<BaseEnemy> bomb) {
         return;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // コールバックがなく現在のシーンも取得できない場合は、追加先がないため戻る。
     if (!sceneManager || !sceneManager->GetCurrentScene()) {

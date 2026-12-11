@@ -8,8 +8,10 @@
 #include <string>
 #include <vector>
 
-class SceneManager;
-class BaseScene;
+namespace engine { class SceneManager; }
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 担当：メッシュVFXの形状・画像・色・歪み・再生条件を編集する。
 // 関連：EffectObject3D（プレビュー）、MeshEffectManager（管理）、EffectPreviewStage
@@ -21,7 +23,7 @@ public:
     ~MeshEffectEditor() override = default;
 
     // シーンへの接続と、メッシュVFXの編集・プレビューを準備する。
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
         // プレビュー中のメッシュエフェクトを時間経過で更新します。
 void Update(float deltaTime);
@@ -53,8 +55,8 @@ void RefreshTextureList();
 
 private:
     JsonAssetBrowser files_;
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
-    BaseScene* lastScene_ = nullptr; // 前回プレビューを更新したシーン。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::BaseScene* lastScene_ = nullptr; // 前回プレビューを更新したシーン。借用参照。
     std::unique_ptr<EffectObject3D> previewEffect_;
     std::vector<std::string> textureFileList_;
     engine::Object3D* targetObject_ = nullptr; // エフェクトの追従対象。借用参照。
@@ -121,3 +123,5 @@ private:
     std::int32_t lastStageStopRequestSerial_ = 0; // 前回処理したプレビュー停止要求の番号。
     std::int32_t lastStageSeekRequestSerial_ = 0; // 前回処理したプレビューシーク要求の番号。
 };
+
+} // namespace engine

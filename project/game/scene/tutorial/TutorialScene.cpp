@@ -72,7 +72,7 @@ constexpr const char* kTutorialSpriteLayout = "Resources/json/sprite/tutorialSce
 constexpr const char* kTutorialControlsLayout = "Resources/json/sprite/controlsGuide.json";
 
 // シーンで管理する出口案内の描画物を探す。リプレイ上で除去済みのものは除く。
-engine::Object3D* FindExitGuideArrow(const BaseScene& scene) {
+engine::Object3D* FindExitGuideArrow(const engine::BaseScene& scene) {
     for (const auto& object : scene.GetObjects())
         // 名前が一致し、現在も有効な目印だけを返す。
         if (object && object->GetName() == kExitGuideName && !object->IsReplayRemoved())
@@ -165,7 +165,7 @@ void TutorialScene::SetIsGoal(bool isGoal) {
 
 void TutorialScene::CollectReplaySprites(std::vector<engine::Sprite*>& replaySprites) {
     // チュートリアル専用の案内と保存表示もリプレイの描画対象へ加える。
-    BaseScene::CollectReplaySprites(replaySprites);
+    engine::BaseScene::CollectReplaySprites(replaySprites);
 
     // 照準の表示物を生成済みなら、そのスプライトもリプレイ描画へ渡す。
     if (lockOnSprite_) {
@@ -283,9 +283,9 @@ void TutorialScene::RestoreReplaySceneState(const json& state) {
     }
 }
 
-SceneLoadManifest TutorialScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest TutorialScene::BuildAsyncLoadManifest() const {
     // 操作案内とプレイヤー演出を初回表示前に読み込み、描画中の遅延を抑える。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
     manifest.AddModel(kExitGuideModel);
     manifest.AddObjectLayout(HasSceneAssetContext() && !GetSceneLoadContext().objectLayoutPath.empty()
                                  ? GetSceneLoadContext().objectLayoutPath
@@ -374,18 +374,18 @@ bool TutorialScene::InitializeLoadingStep() {
             // 入力を先に接続し、カメラと後続のロックオンで同じ参照を使う。
             inputManager_ = engine::InputManager::GetInstance();
             LOG("Tutorial Scene Initialized!");
-            CameraManager::GetInstance()->Initialize();
-            CameraManager::GetInstance()->SetInputManager(inputManager_);
+            engine::CameraManager::GetInstance()->Initialize();
+            engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
             break;
 
         case LoadingPhase::kSceneSystems:
             // シーンが描画基盤を所有し、各マネージャーには借用参照を渡す。
             particleSystem_ = std::make_unique<engine::ParticleSystem>();
             particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/circle2.png");
-            ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+            engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
             gameRule_ = std::make_unique<GameRule>();
             gameRule_->Initialize(this);
-            LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+            engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
             break;
 
         case LoadingPhase::kCombatSystems: {
@@ -411,7 +411,7 @@ bool TutorialScene::InitializeLoadingStep() {
         case LoadingPhase::kGpuParticlePresets:
             // 一件を処理した回はロード画面へ戻り、続きは次の更新で準備する。
             if (preloadNext(kTutorialGpuParticlePresetsToPreload, [](const char* name) {
-                    GpuParticleManager::GetInstance()->PreloadPresetSystem(name);
+                    engine::GpuParticleManager::GetInstance()->PreloadPresetSystem(name);
                 })) {
                 return false;
             }
@@ -421,7 +421,7 @@ bool TutorialScene::InitializeLoadingStep() {
         case LoadingPhase::kMeshEffects:
             // メッシュと関連素材の準備を一件ずつ進め、同じ更新に詰め込まない。
             if (preloadNext(kTutorialMeshEffectsToPreload, [](const char* path) {
-                    MeshEffectManager::GetInstance()->PreloadEffect(path);
+                    engine::MeshEffectManager::GetInstance()->PreloadEffect(path);
                 })) {
                 return false;
             }
@@ -430,13 +430,13 @@ bool TutorialScene::InitializeLoadingStep() {
 
         case LoadingPhase::kDebrisManager:
             // 破片用の描画基盤を先に接続する。設定は次の段階で必要な名前から読む。
-            DebrisEffectManager::GetInstance()->Initialize(GetObject3DCommon());
+            engine::DebrisEffectManager::GetInstance()->Initialize(GetObject3DCommon());
             break;
 
         case LoadingPhase::kDebrisPresets:
             // このシーンが先読みする破片だけを、最新のファイルから一件ずつ準備する。
             if (preloadNext(kTutorialDebrisPresetsToPreload, [](const char* name) {
-                    DebrisEffectManager::GetInstance()->ReloadAndPrewarmPreset(name);
+                    engine::DebrisEffectManager::GetInstance()->ReloadAndPrewarmPreset(name);
                 })) {
                 return false;
             }
@@ -446,7 +446,7 @@ bool TutorialScene::InitializeLoadingStep() {
         case LoadingPhase::kVfxSequences:
             // 一件ずつ既存キャッシュを準備し、初回発動での読込を減らす。
             if (preloadNext(kTutorialVfxSequencesToPreload, [](const char* name) {
-                    VfxSequencer sequence;
+                    engine::VfxSequencer sequence;
                     sequence.Load(name);
                 })) {
                 return false;
@@ -458,7 +458,7 @@ bool TutorialScene::InitializeLoadingStep() {
             // 配置の生成前に、このシーンの背景を準備する。
             skyboxTextureHandle_ =
                 engine::TextureManager::GetInstance()->Load(ResolveSceneSkyboxPath("Resources/output_skybox.dds"));
-            skybox_ = std::make_unique<Skybox>();
+            skybox_ = std::make_unique<engine::Skybox>();
             skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
             break;
 
@@ -554,12 +554,12 @@ void TutorialScene::InitializeTutorialGuides() {
 void TutorialScene::InitializeTutorialView() {
     // シーンの照明と、浜辺から進む方向が見えるチュートリアル専用の追従カメラを読み込む。
     engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/light_layout.json"));
-    CameraEditor::GetInstance()->Initialize();
-    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("Resources/json/camera/tutorial_game_camera.json"));
-    CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
+    engine::CameraEditor::GetInstance()->Initialize();
+    engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("Resources/json/camera/tutorial_game_camera.json"));
+    engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kGame);
 
     // メインカメラが作られていれば、前シーンからの追従補間を消す。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->ResetFollowSmoothing();
     }
 }
@@ -596,10 +596,10 @@ void TutorialScene::Finalize() {
     }
 
     controlsGuideOverlay_.reset();
-    MeshEffectManager::GetInstance()->Clear();
-    VfxSequencer::ClearOneShots();
-    GpuParticleManager::GetInstance()->ClearSceneRuntime();
-    DebrisEffectManager::GetInstance()->Clear();
+    engine::MeshEffectManager::GetInstance()->Clear();
+    engine::VfxSequencer::ClearOneShots();
+    engine::GpuParticleManager::GetInstance()->ClearSceneRuntime();
+    engine::DebrisEffectManager::GetInstance()->Clear();
     engine::CollisionManager::GetInstance()->ClearObjects();
     BulletManager::GetInstance()->Finalize();
     // このシーンが所有する表示資源を解放します。HP表示の借用参照はSpriteを消す前に外します。
@@ -616,7 +616,7 @@ void TutorialScene::Finalize() {
 void TutorialScene::FixedUpdate(float fixedDeltaTime) {
     // どちらの確認中も物理を止め、取消で同じ場面から再開する。
     if (!skipOverlay_.IsOpen() && !introMovieSkipOverlay_.IsOpen()) {
-        BaseScene::FixedUpdate(fixedDeltaTime);
+        engine::BaseScene::FixedUpdate(fixedDeltaTime);
     }
 }
 
@@ -688,21 +688,21 @@ void TutorialScene::Update(float deltaTime) {
     }
 
     // 描画のポストエフェクトとライトを更新し、現在の投影に合わせる。
-    PostEffect::GetInstance()->Update(deltaTime);
-    engine::Camera* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::PostEffect::GetInstance()->Update(deltaTime);
+    engine::Camera* activeCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // 投影を取得できる場合だけ、画面効果の深度逆変換へ渡す。
     if (activeCamera) {
-        PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
+        engine::PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
     }
 
     static engine::Math sMath;
-    LightEditor::GetInstance()->Update();
+    engine::LightEditor::GetInstance()->Update();
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     lockOnSystem_->Update(objectManager_->GetObjects(), camera, player_, deltaTime);
-    CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
+    engine::CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
 
     engine::Object3D* target = lockOnSystem_->GetTarget();
 
@@ -730,8 +730,8 @@ void TutorialScene::Update(float deltaTime) {
                      targetCenter.z * viewProj.m[2][1] + viewProj.m[3][1]) /
                     w;
 
-            float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
-            float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
+            float screenWidth = static_cast<float>(::engine::WinApp::GetClientWidth());
+            float screenHeight = static_cast<float>(::engine::WinApp::GetClientHeight());
             float screenX = (ndc.x + 1.0f) * 0.5f * screenWidth;
             float screenY = (1.0f - ndc.y) * 0.5f * screenHeight;
 
@@ -763,8 +763,8 @@ void TutorialScene::Update(float deltaTime) {
     // カメラを通常操作に使えるフレームだけ、ガイド構図へ見回しを渡す。
     playerCameraLook::Update(*camera, *inputManager_, deltaTime, WantsMouseLook());
 
-    ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::ProfilerManager::GetInstance()->SetObjectList(&objectManager_->GetObjects());
+    engine::CameraManager::GetInstance()->Update(deltaTime);
     particleSystem_->Update(deltaTime);
 
     // 現在の対象を通知して手順を進め、以降で配置物とルールの更新を行います。
@@ -781,7 +781,7 @@ void TutorialScene::Update(float deltaTime) {
         gameRule_->Update(deltaTime);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
     copyStyleHud_.Update(player_, deltaTime);
     healthHud_.Update(player_, deltaTime);
 
@@ -842,7 +842,7 @@ bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
     // 保存に成功していれば、確定入力でステージ選択へ進む。
     if (goalSavePerformed_ &&
         (inputManager_->IsKeyTriggered(DIK_SPACE) || inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_A))) {
-        SceneManager::GetInstance()->ChangeScene("SELECT");
+        engine::SceneManager::GetInstance()->ChangeScene("SELECT");
         return true;
     }
     return false;
@@ -851,7 +851,7 @@ bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
 void TutorialScene::Draw() {
     // カメラがプレイヤーに接近したら身体と子パーツを各3Dパスから除き、視界を確保します。
     // チュートリアルは専用の演出パスを持たず、通常モデル→半透明→深度参照表現の順です。
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     const bool isFirstPerson = IsCameraNearViewActor(camera, player_);
 
     // この描画で使う点光源とスポットライトを一度借り、後続の描画に渡す。
@@ -861,9 +861,9 @@ void TutorialScene::Draw() {
 
     // 背景と不透明モデルで深度を確定してから、弾と半透明を描画します。
     BeginWorldObjectDrawing(skybox_.get(), camera);
-    GetObject3DCommon()->SetPipelineState(BlendMode::kNone);
+    GetObject3DCommon()->SetPipelineState(engine::BlendMode::kNone);
 
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kOpaque, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kOpaque, lighting,
         player_, isFirstPerson, true, [this](engine::Object3D* object) { return IsVisible(object); });
 
     // 身体を隠した近距離でも、操作の目印であるフックマーカーは残します。
@@ -873,17 +873,17 @@ void TutorialScene::Draw() {
 
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // 半透明は不透明パスから外しておき、地形の後に重ねます。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kTransparent, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kTransparent, lighting,
         player_, isFirstPerson, true, {});
     particleSystem_->Draw();
 
     // 霧と特殊材質は画面色・深度を読むため、通常のObject描画とは分けます。
     DrawLocalFogObjects(objects, player_, isFirstPerson);
 
-    bool hasGpuParticles = !GpuParticleManager::GetInstance()->IsEmpty();
+    bool hasGpuParticles = !engine::GpuParticleManager::GetInstance()->IsEmpty();
     bool grabUpdated =
         DrawSpecialMaterialObjects(objects, BulletManager::GetInstance(), player_, isFirstPerson);
     // GPU粒子の描画対象がある場合だけ、特殊材質が準備した画面コピーの有無を渡して描く。
@@ -918,7 +918,7 @@ void TutorialScene::DrawUi() {
         player_->DrawUi();
     // 案内や確認画面の入力を優先する間は、出口のボタンを重ねない。
     if (!isGoal_ && !skipOverlay_.IsOpen() && !(controlsGuideOverlay_ && controlsGuideOverlay_->IsActive())) {
-        GimmickStageGate::DrawSceneEntryPrompt(*this, CameraManager::GetInstance()->GetActiveCamera());
+        GimmickStageGate::DrawSceneEntryPrompt(*this, engine::CameraManager::GetInstance()->GetActiveCamera());
     }
     // 動画は課題の案内と一緒に表示し、確認画面や操作ガイドは手前に重ねます。
     if (tutorialDirector_) {
@@ -944,14 +944,14 @@ void TutorialScene::InitializeSkipUi() {
 
 SkipConfirmationOverlay* TutorialScene::GetActiveSkipOverlay() {
     // 編集中とゴール後には、スキップのボタンも操作も出さない。
-    if (!SceneManager::GetInstance()->IsPlaying() || isGoal_ || !inputManager_) {
+    if (!engine::SceneManager::GetInstance()->IsPlaying() || isGoal_ || !inputManager_) {
         return nullptr;
     }
 
     // 導入ムービーでは全体スキップを隠す。暗転が明けたら演出用のボタンを出す。
     if (tutorialDirector_ && tutorialDirector_->IsCinematicPlaying()) {
-        const auto fade = Fade::GetInstance()->GetStatus();
-        const bool fadeClear = fade == Fade::Status::kNone || fade == Fade::Status::kFinished;
+        const auto fade = engine::Fade::GetInstance()->GetStatus();
+        const bool fadeClear = fade == engine::Fade::Status::kNone || fade == engine::Fade::Status::kFinished;
         return fadeClear && tutorialDirector_->IsIntroCinematicPlaying() ? &introMovieSkipOverlay_ : nullptr;
     }
     return &skipOverlay_;
@@ -988,7 +988,7 @@ bool TutorialScene::UpdateSkipUi() {
     if (!data->IsStageCleared(-1) && !data->CommitStageClear(-1, {})) {
         skipOverlay_.ShowSaveError();
     } else {
-        SceneManager::GetInstance()->ChangeScene("SELECT");
+        engine::SceneManager::GetInstance()->ChangeScene("SELECT");
     }
     return true;
 }
@@ -1018,7 +1018,7 @@ void TutorialScene::DrawImGui() {
 
     // 開発画面から選択画面へのボタンを押した場合、直ちに遷移を要求する。
     if (ImGui::Button("Back to SELECT")) {
-        SceneManager::GetInstance()->ChangeScene("SELECT");
+        engine::SceneManager::GetInstance()->ChangeScene("SELECT");
     }
 
     // 保存通知が用意され、設定欄も開いている場合は調整画面を描く。
@@ -1165,7 +1165,7 @@ void TutorialScene::HandleTutorialFlowCompleted() {
         // 進行管理がある場合は、保存後に出口の通行許可を渡す。
         if (tutorialDirector_)
             tutorialDirector_->SetCompletionGateEnabled(true);
-        DebugConsole::GetInstance()->AddLog("Tutorial flow completed. Exit gate unlocked.");
+        engine::DebugConsole::GetInstance()->AddLog("Tutorial flow completed. Exit gate unlocked.");
         goalSavePerformed_ = true;
     // 保存できない場合は、出口を閉じて再試行を予約する。
     } else {
@@ -1185,5 +1185,5 @@ void TutorialScene::HandleTutorialFlowCompleted() {
 
 // 現在の描画カメラで、対象の境界が視錐台に入るかを共通処理へ問い合わせる。
 bool TutorialScene::IsVisible(engine::Object3D* obj) {
-    return IsSceneObjectVisibleByFrustum(obj, CameraManager::GetInstance()->GetActiveCamera());
+    return IsSceneObjectVisibleByFrustum(obj, engine::CameraManager::GetInstance()->GetActiveCamera());
 }

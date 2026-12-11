@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <fstream>
 
-void SkipConfirmationOverlay::Initialize(BaseScene& scene, const char* layoutPath) {
+void SkipConfirmationOverlay::Initialize(engine::BaseScene& scene, const char* layoutPath) {
     // レイアウトを読み、通常ボタンと確認画面の描画部品を初期化する。
     json layout;
     // 先読み結果を受け取れなかったときだけ、編集シーンなどで直接ファイルから読み込む。
@@ -28,13 +28,13 @@ void SkipConfirmationOverlay::Initialize(BaseScene& scene, const char* layoutPat
     };
 
     // Sprite Editorの基準解像度とアンカーを描画・クリックの両方で使用する。
-    const auto scale = spriteLayoutScaler::Make(layout);
+    const auto scale = engine::spriteLayoutScaler::Make(layout);
     for (const auto& entry : layout["sprites"]) {
-        const auto name = spriteLayoutScaler::ReadString(entry, "name", "");
+        const auto name = engine::spriteLayoutScaler::ReadString(entry, "name", "");
         const auto found = std::find(names.begin(), names.end(), name);
         // 他の画面と共有する配置ファイルでも、スキップ画面の部品だけを読み込む。
         if (found == names.end()) continue;
-        auto sprite = spriteLayoutFactory::Create(scene.GetSpriteCommon(), entry, scale, *found);
+        auto sprite = engine::spriteLayoutFactory::Create(scene.GetSpriteCommon(), entry, scale, *found);
         const auto crop = entry.find("textureCrop");
         // 左上と寸法が揃っている場合だけ、元画像のピクセル座標で切り抜く。
         if (crop != entry.end() && crop->is_array() && crop->size() == 4 &&
@@ -49,10 +49,10 @@ void SkipConfirmationOverlay::Initialize(BaseScene& scene, const char* layoutPat
     skipMenuOpen_ = skipButtonHovered_ = skipConfirmSelected_ = skipSaveFailed_ = false;
 }
 
-SkipConfirmationOverlay::Result SkipConfirmationOverlay::Update(engine::InputManager& input, DebugEditor* editor) {
+SkipConfirmationOverlay::Result SkipConfirmationOverlay::Update(engine::InputManager& input, engine::DebugEditor* editor) {
     // ウィンドウの黒帯や、Game View以外のエディター領域はクリック対象から外す。
     auto pointer = input.GetMousePosition();
-    auto area = WinApp::CalculateGameViewRect(WinApp::GetWindowWidth(), WinApp::GetWindowHeight());
+    auto area = engine::WinApp::CalculateGameViewRect(engine::WinApp::GetWindowWidth(), engine::WinApp::GetWindowHeight());
 #ifdef USE_IMGUI
     // エディターで開いている間は、ウィンドウ全体でなくGame Viewを判定領域にする。
     if (editor) {
@@ -68,7 +68,7 @@ SkipConfirmationOverlay::Result SkipConfirmationOverlay::Update(engine::InputMan
         }
     }
 #endif
-    WinApp::ClientToGamePosition(pointer.x, pointer.y, area, pointer.x, pointer.y);
+    engine::WinApp::ClientToGamePosition(pointer.x, pointer.y, area, pointer.x, pointer.y);
     const auto hit = [&](SkipUiPart part) {
         const auto& sprite = skipSprites_[static_cast<size_t>(part)];
         // 未配置の部品には当たり領域がないため、操作を受け付けない。

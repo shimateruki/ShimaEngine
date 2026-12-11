@@ -150,7 +150,7 @@ private:
     // 召喚陣の生成から敵の引き渡しまでを扱います。
     void PrepareSummonPortals();
     // 同じ召喚陣の素材で通常層と加算発光層を作り分ける。
-    std::unique_ptr<EffectObject3D> CreateSummonPortalEffect(bool glow) const;
+    std::unique_ptr<engine::EffectObject3D> CreateSummonPortalEffect(bool glow) const;
     /// 次の召喚口から敵を生成する。
     void SpawnNextSummonedSlime();
     std::uint32_t summonRandomSerial_ = 0; // 召喚位置・個体名に使う波の通し番号。

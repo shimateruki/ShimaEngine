@@ -1,6 +1,8 @@
 #include "SceneFactory.h"
 #include <utility>
 
+namespace engine {
+
 std::unique_ptr<BaseScene> SceneFactory::CreateScene(const std::string& sceneName) {
     // 未登録キーを別のシーンへ置き換えず、呼び出し側に失敗を返す。
     const auto found = creators_.find(sceneName);
@@ -35,3 +37,5 @@ bool SceneFactory::RegisterScene(const std::string& sceneName, SceneCreator crea
 
     return true;
 }
+
+} // namespace engine

@@ -4,6 +4,8 @@
 
 #include <string>
 
+namespace engine {
+
 // 担当：Objectに追従させる主・副メッシュエフェクトの設定名を保持する。
 // 関連：ObjectComponent（共通型）、Object3D（保持）、MeshEffectManager（再生）
 // 主な入口：GetPrimaryEffect / SetPrimaryEffect / GetSecondaryEffect
@@ -27,3 +29,5 @@ private:
     std::string primaryEffect_; // 主エフェクトの設定名。空なら未設定。
     std::string secondaryEffect_; // 副エフェクトの設定名。空なら未設定。
 };
+
+} // namespace engine

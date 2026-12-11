@@ -29,7 +29,7 @@ void GimmickGameplayVolume::Initialize(engine::Object3DCommon* common, const std
     SetStatic(false);
     SetCastShadow(false);
     SetColor({0.15f, 0.75f, 1.0f, 0.3f});
-    SetBlendMode(BlendMode::kNormal);
+    SetBlendMode(engine::BlendMode::kNormal);
     SetScale({3.0f, 3.0f, 3.0f});
     SetCollisionAttribute(engine::collisionCategories::Get("trigger"));
     SetCollisionMask(engine::collisionCategories::Get("player"));
@@ -77,7 +77,7 @@ void GimmickGameplayVolume::Initialize(engine::Object3DCommon* common, const std
 
 void GimmickGameplayVolume::Update(float deltaTime) {
     // 衝突通知がないフレームを退出として扱い、再発動待ち時間を更新する。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // プレイ中でなければ、発動履歴を片付けて編集用の範囲へ戻す。
@@ -107,7 +107,7 @@ void GimmickGameplayVolume::Update(float deltaTime) {
 
 void GimmickGameplayVolume::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource) {
     // 編集中は範囲を見せ、ゲーム再生中は検知形状を描画しない。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // シーン管理が未初期化の場合と、プレイしていない場合だけ編集用の形状を描く。
     if (!sceneManager || !sceneManager->IsPlaying()) {
@@ -134,7 +134,7 @@ bool GimmickGameplayVolume::OnCollision(engine::Object3D* other) {
 #ifdef USE_IMGUI
     // 開始位置で重なった範囲は、入場発動を抑えつつ通常の占有と離脱を追跡する。
     if (IsCheckpoint()) {
-        auto* manager = SceneManager::GetInstance();
+        auto* manager = engine::SceneManager::GetInstance();
         if (auto* rules = GetSceneGameRule(manager ? manager->GetCurrentScene() : nullptr)) {
             rules->ObserveDebugCheckpointContact(*this);
         }
@@ -239,7 +239,7 @@ void GimmickGameplayVolume::Activate(Player* player) {
         return;
     }
 
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     switch (GetMode()) {
     // 滞在中だけ有効な設定は Target ID をオンにし、それ以外は単発イベントとして通知します。
@@ -293,7 +293,7 @@ void GimmickGameplayVolume::Activate(Player* player) {
                 player->RestoreHpToFull();
             }
 
-            VfxSequencer::PlayOneShot("shared/checkpoint_activate_cue", checkpointPosition);
+            engine::VfxSequencer::PlayOneShot("shared/checkpoint_activate_cue", checkpointPosition);
         }
 
         break;
@@ -314,7 +314,7 @@ void GimmickGameplayVolume::Activate(Player* player) {
     case Mode::kFeedbackCue:
         // 演出IDが設定されている場合だけ、領域中心でその演出を再生する。
         if (!GetParameters()->volumePayload.empty()) {
-            VfxSequencer::PlayOneShot(GetParameters()->volumePayload, GetWorldPosition());
+            engine::VfxSequencer::PlayOneShot(GetParameters()->volumePayload, GetWorldPosition());
         }
 
         break;
@@ -352,7 +352,7 @@ void GimmickGameplayVolume::Deactivate() {
         return;
     }
 
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // イベント用途では、シーンと正のTarget IDがある場合にOFFを通知する。
     if (GetMode() == Mode::kEvent && scene && GetTargetId() > 0) {

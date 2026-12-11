@@ -36,7 +36,7 @@ bool HandleSharedPauseAction(PauseMenuOverlay::Action action, PauseMenuOverlay& 
     case PauseMenuOverlay::Action::kReturnTitle:
         // タイトルへの切り替えを要求する前にポーズ画面を閉じる。
         pauseMenu.SetActive(false);
-        SceneManager::GetInstance()->ChangeScene("TITLE");
+        engine::SceneManager::GetInstance()->ChangeScene("TITLE");
         return true;
 
     // 再開やリトライなど、各シーンが担当する操作は処理済みにしない。
@@ -247,7 +247,7 @@ void PauseMenuOverlay::LoadLayout(const std::string& layoutPath) {
     }
 
     // 各Spriteと選択マーカーが同じ解像度倍率を使うよう、倍率を保存してから生成します。
-    const auto layoutScale = spriteLayoutScaler::Make(root);
+    const auto layoutScale = engine::spriteLayoutScaler::Make(root);
     layoutRatio_ = layoutScale.enabled ? layoutScale.ratio : engine::Vector2{1.0f, 1.0f};
 
     for (const auto& spriteData : root["sprites"]) {
@@ -256,7 +256,7 @@ void PauseMenuOverlay::LoadLayout(const std::string& layoutPath) {
             continue;
         }
 
-        auto sprite = spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "pause_sprite");
+        auto sprite = engine::spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "pause_sprite");
         sprite->Update();
         sprites_.push_back(std::move(sprite));
     }
@@ -421,7 +421,7 @@ void PauseMenuOverlay::UpdateSprites() {
     if (panel_) {
         // 開いてから0.20秒で枠だけを基準寸法へ戻し、同じ進行率で不透明にする。
         const float progress = std::clamp(time_ / 0.20f, 0.0f, 1.0f);
-        const float eased = Easing::SmoothStep(progress);
+        const float eased = engine::Easing::SmoothStep(progress);
         panel_->SetSize({panelBaseSize_.x * (0.98f + 0.02f * eased),
                          panelBaseSize_.y * (0.98f + 0.02f * eased)});
         panel_->SetColor({1.0f, 1.0f, 1.0f, 0.72f + 0.28f * eased});

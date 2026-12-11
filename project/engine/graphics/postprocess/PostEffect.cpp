@@ -14,8 +14,8 @@
 
 namespace {
 // 効果を解除するための既定値を作ります。経過時間と作業色空間に応じたトーンマップ設定は維持します。
-PostEffect::Params MakeNeutralPostEffectParams(float time) {
-    PostEffect::Params params{};
+engine::PostEffect::Params MakeNeutralPostEffectParams(float time) {
+    engine::PostEffect::Params params{};
     params.time = time;
     params.threshold = 1.0f;
     params.bloomIntensity = 0.0f;
@@ -64,6 +64,8 @@ PostEffect::Params MakeNeutralPostEffectParams(float time) {
     return params;
 }
 }
+
+namespace engine {
 
 // HDR描画先、縮小Bloom用描画先、プレビュー用描画先と共通GPU定数を準備します。
 void PostEffect::Initialize(engine::DirectXCommon* dxCommon) {
@@ -313,7 +315,7 @@ void PostEffect::CreatePipelineState() {
     builder.SetRenderTargets(1, rtvFormats, DXGI_FORMAT_UNKNOWN);
 
     // 基本はブレンドなし（不透明描画/上書き）
-    builder.SetBlendMode(::BlendMode::kNone);
+    builder.SetBlendMode(engine::BlendMode::kNone);
 
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pso;
 
@@ -339,14 +341,14 @@ void PostEffect::CreatePipelineState() {
 
     // [PSO 4] 加算合成用 (HDR出力)
     builder.SetShaders(vsBlob.Get(), psAdd.Get());
-    builder.SetBlendMode(::BlendMode::kAdd); 
+    builder.SetBlendMode(engine::BlendMode::kAdd);
     builder.Build(device, pso.ReleaseAndGetAddressOf());
     pipelineStates_.push_back(pso);
 
     // 画面へ直接出力するときは、DirectXCommonのバックバッファ形式に合わせて別のPSOを作る。
     const DXGI_FORMAT backBufferFormat[] = { dxCommon_->GetRtvFormat() };
     builder.SetRenderTargets(1, backBufferFormat, DXGI_FORMAT_UNKNOWN);
-    builder.SetBlendMode(::BlendMode::kNone);
+    builder.SetBlendMode(engine::BlendMode::kNone);
     builder.SetShaders(vsBlob.Get(), psComposite.Get());
     builder.Build(device, pso.ReleaseAndGetAddressOf());
     pipelineStates_.push_back(pso);
@@ -758,3 +760,5 @@ void PostEffect::CreateRenderTexture(std::int32_t texIndex, std::int32_t width, 
     rt.currentState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     rt.depthState = D3D12_RESOURCE_STATE_DEPTH_WRITE;
 }
+
+} // namespace engine

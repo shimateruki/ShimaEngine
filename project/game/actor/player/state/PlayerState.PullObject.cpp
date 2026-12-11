@@ -19,7 +19,7 @@
 
 void PlayerStatePullObject::Enter(Player* player) {
     // フックの開始位置を確定し、発射中はプレイヤーの操作と速度を止める。
-    DebugConsole::GetInstance()->AddLog("Enter: PullObject");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: PullObject");
     // プレイヤーが無ければ、姿勢・速度・マーカーを更新できない。
     if (!player)
         return;

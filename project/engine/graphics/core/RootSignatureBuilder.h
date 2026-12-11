@@ -5,6 +5,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace engine {
+
 // 担当：ルートパラメータとサンプラーを組み立て、ルートシグネチャを作る。
 // 関連：GraphicsPipelineBuilder（PSO構築）、DirectXCommon（デバイス）
 // 主な入口：AddCbv / AddDescriptorTable / AddStaticSamplerCustom / Build
@@ -90,3 +92,5 @@ private:
     // DescriptorTable は範囲への生ポインタを持つため、Build までこの所有領域を保持します。
     std::vector<std::unique_ptr<std::vector<D3D12_DESCRIPTOR_RANGE>>> tableRanges_;
 };
+
+} // namespace engine

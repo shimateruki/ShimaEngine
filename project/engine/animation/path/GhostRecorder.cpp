@@ -36,14 +36,14 @@ bool VectorEquals(const engine::Vector3& lhs, const engine::Vector3& rhs) {
 }
 
 // 経由点の姿勢とイベント、待機時間、次区間の設定を照合する。
-bool WaypointEquals(const GhostRecorder::GenerationParams::Waypoint& lhs,
-	const GhostRecorder::GenerationParams::Waypoint& rhs) {
+bool WaypointEquals(const engine::GhostRecorder::GenerationParams::Waypoint& lhs,
+	const engine::GhostRecorder::GenerationParams::Waypoint& rhs) {
 	return VectorEquals(lhs.pos, rhs.pos) && VectorEquals(lhs.rot, rhs.rot) && VectorEquals(lhs.scale, rhs.scale) &&
 		lhs.eventId == rhs.eventId && NearlyEqual(lhs.waitTime, rhs.waitTime) &&
 		NearlyEqual(lhs.durationToNext, rhs.durationToNext) && lhs.easingToNext == rhs.easingToNext;
 }
 
-bool GenerationParamsEqual(const GhostRecorder::GenerationParams& lhs, const GhostRecorder::GenerationParams& rhs) {
+bool GenerationParamsEqual(const engine::GhostRecorder::GenerationParams& lhs, const engine::GhostRecorder::GenerationParams& rhs) {
 	// Waypoint列も含む生成設定の全項目を比較し、Undoの重複登録を避ける。
 	if (!VectorEquals(lhs.startPos, rhs.startPos) || !VectorEquals(lhs.startRot, rhs.startRot) ||
 		!VectorEquals(lhs.startScale, rhs.startScale) || lhs.startEventId != rhs.startEventId ||
@@ -68,7 +68,7 @@ bool GenerationParamsEqual(const GhostRecorder::GenerationParams& lhs, const Gho
 	return true;
 }
 
-bool IsObjectInScene(SceneManager* sceneManager, engine::Object3D* object) {
+bool IsObjectInScene(engine::SceneManager* sceneManager, engine::Object3D* object) {
 	// シーンが参照できる場合だけ所有関係を検証し、破棄済みオブジェクトを録画しない。
 	if (!object) {
 		return false;
@@ -101,6 +101,8 @@ engine::Vector3 RecorderQuaternionToEuler(const engine::Quaternion& rotation) {
     return {x, std::atan2(-m.m[0][2], m.m[0][0]), 0.0f};
 }
 }
+
+namespace engine {
 
 // 基準姿勢へ差分回転を順に合成し、記録と同じラジアンのEuler表現へ戻す。
 engine::Vector3 AddEuler(const engine::Vector3& eulerBase, const engine::Vector3& eulerAdd) {
@@ -170,12 +172,16 @@ float ApplyEasing(std::int32_t type, float t) {
 	}
 }
 
+} // namespace engine
+
 // ==========================================================================
 // 初期化・基本機能
 // ==========================================================================
 
+namespace engine {
+
 // 再生・録画・選択と編集中の履歴を初期化し、使用するシーン管理を登録する。
-void GhostRecorder::Initialize(SceneManager* sceneManager) {
+void GhostRecorder::Initialize(engine::SceneManager* sceneManager) {
 	sceneManager_ = sceneManager;
 	target_ = nullptr;
 	anchor_ = nullptr;
@@ -279,7 +285,7 @@ void GhostRecorder::Update(float deltaTime) {
 
 	// シーン配置オブジェクトのPathは編集停止中に再生しない。
 	// 編集後のPlay開始時は、移動した配置を相対再生の基準に取り直す。
-	if (target_->GetRecorder() == this && !SceneManager::GetInstance()->IsPlaying()) {
+	if (target_->GetRecorder() == this && !engine::SceneManager::GetInstance()->IsPlaying()) {
 		wasEditorPaused_ = true;
 		return;
 	}
@@ -521,9 +527,13 @@ void GhostRecorder::StopCinematicPlayback() {
 	}
 }
 
+} // namespace engine
+
 // ==========================================================================
 // 計算用ヘルパー
 // ==========================================================================
+
+namespace engine {
 
 engine::Vector3 GhostRecorder::CatmullRom(const engine::Vector3& p0, const engine::Vector3& p1, const engine::Vector3& p2, const engine::Vector3& p3, float t) {
 	// 隣接する四点から p1～p2 間を補間し、折れ線を滑らかな経路にする。
@@ -1411,9 +1421,13 @@ void GhostRecorder::DrawPreview(const engine::Matrix4x4& viewProjection, const e
 #endif
 }
 
+} // namespace engine
+
 // ==========================================================================
 // DrawImGui (UI部分)
 // ==========================================================================
+
+namespace engine {
 
 void GhostRecorder::DrawImGui() {
 #ifdef USE_IMGUI
@@ -2296,3 +2310,5 @@ void GhostRecorder::DeleteSelectedPin() {
 		CommitHistory("Ghost Recorder Delete Waypoint");
 	}
 }
+
+} // namespace engine

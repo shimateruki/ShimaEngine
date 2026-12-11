@@ -533,7 +533,7 @@ bool UploadTextureDataWithDedicatedCommandList(
         WaitForSingleObject(fenceEvent, INFINITE);
         const auto waitMs = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - waitStart).count();
-        LogSlowLoadingOperation("synchronous texture upload GPU wait", waitMs);
+        engine::LogSlowLoadingOperation("synchronous texture upload GPU wait", waitMs);
         CloseHandle(fenceEvent);
     }
 
@@ -753,7 +753,7 @@ void TextureManager::WaitForAsyncUploadBatch() {
                 WaitForSingleObject(fenceEvent, INFINITE);
                 const auto waitMs = std::chrono::duration<double, std::milli>(
                     std::chrono::steady_clock::now() - waitStart).count();
-                LogSlowLoadingOperation("async texture upload GPU wait", waitMs);
+                engine::LogSlowLoadingOperation("async texture upload GPU wait", waitMs);
             }
 
             CloseHandle(fenceEvent);

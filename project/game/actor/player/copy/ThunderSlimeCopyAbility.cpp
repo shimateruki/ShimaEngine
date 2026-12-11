@@ -11,7 +11,7 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
   public:
     explicit ThunderSlimeCopyAbility(EnemyAttackProfile profile) : ICopyAbilitySession(std::move(profile)) {
         // 溜め中に繰り返す火花を、発射・回避・解除時にまとめて消せるようにする。
-        sparkScope_ = MeshEffectManager::GetInstance()->CreateEffectScope();
+        sparkScope_ = engine::MeshEffectManager::GetInstance()->CreateEffectScope();
     }
 
     ~ThunderSlimeCopyAbility() override {
@@ -123,7 +123,7 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
 
     void ClearSparkEffects() {
         // この能力のEffectScopeだけを止め、他の効果へ干渉しない。
-        if (auto* effects = MeshEffectManager::GetInstance())
+        if (auto* effects = engine::MeshEffectManager::GetInstance())
             effects->StopEffectScope(sparkScope_);
     }
 
@@ -286,7 +286,7 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
     CopyAttackRecovery recovery_;
     engine::Vector3 lineOrigin_{}; // 落雷の予兆を出したフレームのワールド位置。
     float lineTimer_ = 0.0f;
-    MeshEffectManager::EffectScopeId sparkScope_ = MeshEffectManager::kInvalidEffectScope;
+    engine::MeshEffectManager::EffectScopeId sparkScope_ = engine::MeshEffectManager::kInvalidEffectScope;
     bool primaryHeld_ = false;
     bool charging_ = false;
     float chargeTime_ = 0.0f;

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // JSON編集ツールで共有するドッキング可能なファイル画面。各ツールはデータの読込・保存・初期化を担当する。
 class JsonAssetBrowser {
 public:
@@ -38,3 +40,5 @@ private:
     char folderName_[256] = {};
     std::string status_;
 };
+
+} // namespace engine

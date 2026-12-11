@@ -5,6 +5,8 @@
 #include "EditorPropertyRegistry.h"
 #include "Object3D.h"
 
+namespace engine {
+
 namespace editorPropertyJsonBinding {
 // 省略されたparamへ前のPresetの値を持ち越さず、生成時の既定値から読み直します。
 inline void Restore(engine::Object3D& object, const nlohmann::json& defaults, const nlohmann::json& source) {
@@ -50,3 +52,5 @@ inline bool Apply(engine::Object3D& object, const EditorPropertyDescriptor& prop
     return !changes.empty();
 }
 } // namespace editorPropertyJsonBinding
+
+} // namespace engine

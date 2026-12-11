@@ -5,6 +5,8 @@
 #include "VfxAuthoring.h"
 
 
+namespace engine {
+
 // GPUParticleConfigは、GPUパーティクルの発生形状、色、サイズ、環境影響、衝突をまとめた設定です。
 // 関連：GpuParticleManager / GpuParticleSystem（実行）、GpuParticleEditor（編集）
 struct GpuParticleConfig {
@@ -83,3 +85,5 @@ struct GpuParticleConfig {
     float restitution = 0.5f;  // 跳ね返り係数 (0.0=弾まない ~ 1.0=完全弾性)
     engine::Matrix4x4 emitterWorldMatrix = { 1.0f,0.0f,0.0f,0.0f, 0.0f,1.0f,0.0f,0.0f, 0.0f,0.0f,1.0f,0.0f, 0.0f,0.0f,0.0f,1.0f }; // モデル表面発生の頂点をワールドへ変換する行列。
 };
+
+} // namespace engine

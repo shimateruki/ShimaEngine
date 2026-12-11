@@ -20,21 +20,21 @@ struct EnemyAttackPreviewOption;
 struct EnemyAttackPreviewContext;
 struct CopyAbilityPreviewDescriptor;
 struct CopyAbilityPreviewAction;
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class Object3D; }
 class Player;
-class SceneManager;
-class ProjectWindow;
+namespace engine { class SceneManager; }
+namespace engine { class ProjectWindow; }
 
 /// スライム系敵の実際のAIと攻撃演出を、選択位置で確認し、既存データの編集欄を提供するゲーム側の共通パネル。
 // 関連：各PreviewRegistryの登録内容を使い、敵・コピー能力の本編処理をプレビューする。
 // 主な入口：Initialize / Update / DrawImGui / Finalize
-class ActorDebugPanel : public IEditable {
+class ActorDebugPanel : public engine::IEditable {
     friend void RegisterGameActorDebug();
 public:
     /// <summary>現在のSceneを使ってプレビューを準備します。</summary>
     /// <param name="sceneManager">プレビュー対象のSceneを管理するインスタンス。</param>
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
     /// <summary>プレビュー用に生成したObjectと一時エフェクトを解放します。</summary>
     void Finalize();
@@ -52,7 +52,7 @@ public:
     bool DrawAttackAuthoringHierarchy();
 
     /// 素材一覧への非所有参照を設定する。
-    void SetAuthoringAssets(ProjectWindow* assets) { authoringAssets_ = assets; }
+    void SetAuthoringAssets(engine::ProjectWindow* assets) { authoringAssets_ = assets; }
 
     /// Game View 上へ攻撃範囲と操作ガイドを重ねて描く。
     void DrawAttackOverlay(float x, float y, float width, float height);
@@ -91,7 +91,7 @@ private:
     friend struct StatusPreviewRuntimeProbe;
     friend struct AttackEditorRuntimeProbe; // 明示的な検証起動でUIと同じ操作を実行します。
 #endif
-    SelectedActorSession* session_ = nullptr;
+    engine::SelectedActorSession* session_ = nullptr;
     engine::Vector3 sourcePosition_{}, sourceRotation_{}, sourceScale_{1,1,1};
     std::unique_ptr<GameRule> previewRules_;
     bool effectsOwned_ = false;
@@ -108,14 +108,14 @@ private:
     void BeginEffects();
     // 確認中の演出を終了し、次回の再生へ一時状態を持ち越さない。
     void EndEffects();
-    ProjectWindow* authoringAssets_ = nullptr; // Editorが所有。素材サムネイルだけを借用します。
+    engine::ProjectWindow* authoringAssets_ = nullptr; // Editorが所有。素材サムネイルだけを借用します。
 
     /// <summary>プレビューの種類に応じ、王冠ムービーの準備完了、またはコピー用 Player・敵の生成を確認します。</summary>
     bool HasPreviewActor() const { return crownMovieMode_ ? crownMoviePrepared_ : (playerCopyMode_ ? previewPlayer_ != nullptr : previewEnemy_ != nullptr); }
 
     /// <summary>コピー能力に固有の入力と動作を設定するUIを描画します。</summary>
     void DrawPlayerCopySettings();
-    void DrawSelectedInspector(ProjectWindow* assets);
+    void DrawSelectedInspector(engine::ProjectWindow* assets);
 
     // ゲーム側の編集欄を描き、操作確定時だけプレビューを再生成します。
     bool DrawStatusSettings();
@@ -349,8 +349,8 @@ private:
     bool IsCurrentSceneReady() const;
 
 private:
-    SceneManager* sceneManager_ = nullptr;
-    BaseScene* previewScene_ = nullptr; // プレビュー中に参照するシーン。パネル自身は所有しない。
+    engine::SceneManager* sceneManager_ = nullptr;
+    engine::BaseScene* previewScene_ = nullptr; // プレビュー中に参照するシーン。パネル自身は所有しない。
     BaseEnemy* previewEnemy_ = nullptr; // プレビュー生成物への借用参照。ReleaseRuntime後は無効。
     engine::Object3D* previewTarget_ = nullptr;
     Player* previewPlayer_ = nullptr; // コピー能力プレビューの借用参照。ReleaseRuntime後は無効。

@@ -21,7 +21,7 @@ inline void RegisterGameEditorEvents() {
     static_assert(static_cast<std::int32_t>(EventType::kStageSelect) == 6);
     static_assert(static_cast<std::int32_t>(EventType::kStarCoin) == 7);
 
-    static const bool kRegistered = EditorEventRegistry::Register({
+    static const bool kRegistered = engine::EditorEventRegistry::Register({
         { static_cast<std::int32_t>(EventType::kNone), "なし" },
         { static_cast<std::int32_t>(EventType::kDamage), "ダメージ" },
         { static_cast<std::int32_t>(EventType::kWarp), "ワープ" },

@@ -10,7 +10,7 @@
 #include <utility>
 
 class BaseEnemy;
-class BaseScene;
+namespace engine { class BaseScene; }
 struct EnemyAttackDefinition;
 namespace engine { class Object3D; class ParticleSystem; }
 using PreviewEnemySpawn = std::function<void(std::unique_ptr<BaseEnemy>)>;
@@ -63,7 +63,7 @@ public:
     // 編集内容と保存先はゲーム側に任せます。空のtypeはPlayer共通値を表します。
     struct StatusEditor {
         std::function<std::vector<StatusTarget>()> targets;
-        std::function<bool(BaseScene*, const std::string&)> draw;
+        std::function<bool(engine::BaseScene*, const std::string&)> draw;
         std::function<void()> savePending;
     };
     // 共通のステータス編集サービスをゲーム側の実装へ差し替える。登録情報は値で保持する。

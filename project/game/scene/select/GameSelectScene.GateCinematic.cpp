@@ -17,7 +17,7 @@ using namespace stageSelectDetail;
 
 void GameSelectScene::UpdateGateCinematicBars(float deltaTime) {
     // シネマバーの高さを既定値から補間し、他のポストエフェクト設定を保つ。
-    PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+    engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
 
     // ポストエフェクトの設定先がないフレームは、黒帯を更新できない。
     if (!params) {
@@ -66,7 +66,7 @@ void GameSelectScene::UpdateGateCinematicBars(float deltaTime) {
 
 void GameSelectScene::ResetGateCinematicBars() {
     // この演出が上書きした場合だけ元のバー高さへ復元する。
-    PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+    engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
 
     // 設定を書き込める状態で、このシーンが高さを変更していた場合に限り元の値へ戻す。
     if (params && gateCinematicBarOverrideActive_) {
@@ -151,7 +151,7 @@ bool GameSelectScene::StartStageReturnPresentation(const GameDataManager::StageS
 
     // 現視点、演出の注視点、着地後の通常視点を別々に用意し、後で補間します。
     // メインカメラを取得できる場合だけ、演出用と復帰用の視点を用意して固定視点にする。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         const engine::Vector3 side = {gateDirection.z, 0.0f, -gateDirection.x};
         const engine::Vector3 gateFocus = {gatePos.x, returnGroundY + kGateReturnCameraFocusHeight, gatePos.z};
         const engine::Vector3 landingFocus = {gateReturnEndPlayerPosition_.x,
@@ -192,7 +192,7 @@ bool GameSelectScene::StartStageReturnPresentation(const GameDataManager::StageS
     stageDecisionCooldown_ = kGateReturnTotalDuration;
 
 
-    DebugConsole::GetInstance()->AddLog("Stage Select: gate return presentation start.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage Select: gate return presentation start.");
     return true;
 }
 
@@ -228,7 +228,7 @@ void GameSelectScene::UpdateStageReturnPresentation(float deltaTime) {
     }
 
     // メインカメラが存在するフレームは、入力による追従を止めて演出用の固定視点を更新する。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->SetInputEnabled(false);
         camera->SetFollowTarget(nullptr);
         camera->SetFollowMode(engine::Camera::FollowMode::kFixedPoint);
@@ -286,7 +286,7 @@ void GameSelectScene::FinishStageReturnPresentation() {
 
     // 固定カメラを解除し、プレイヤーの追従を再開できる位置に合わせます。
     // メインカメラがあれば、演出で止めたカメラ入力を再び有効にする。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         // プレイヤーが残っていれば、追従対象と三人称の位置も復元する。
         if (player_) {
             camera->SetFollowTarget(player_);
@@ -304,13 +304,13 @@ void GameSelectScene::FinishStageReturnPresentation() {
         pendingStageClearRewardPresentation_ = {};
     }
 
-    DebugConsole::GetInstance()->AddLog("Stage Select: gate return presentation finished.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage Select: gate return presentation finished.");
 }
 
 // 通常の遷移ゲートと同じ移動・ディゾルブを再生し、選択シーンは行き先だけを担当します。
 void GameSelectScene::StartGateEntryCinematic(std::int32_t stageIndex) {
     // 進入演出がすでに動いている場合や編集停止中は、もう一度開始しない。
-    if (gateEntryCinematicActive_ || !SceneManager::GetInstance()->IsPlaying()) return;
+    if (gateEntryCinematicActive_ || !engine::SceneManager::GetInstance()->IsPlaying()) return;
     // 実行中の配置からゲートを探し、共通演出の開始に成功した場合だけ進入中のフラグを立てる。
     auto* gate = FindStageGateByIndex(stageIndex);
     // 門が未配置か、プレイヤーの共通進入演出を開始できない場合はステージへ移らない。
@@ -321,7 +321,7 @@ void GameSelectScene::StartGateEntryCinematic(std::int32_t stageIndex) {
     stageDecisionCooldown_ = 0.35f;
     // 専用ゲート型なら、共通の進入演出に加えてゲートの反応も起動する。
     if (auto* stageGate = dynamic_cast<GimmickStageGate*>(gate)) stageGate->TriggerEntryReaction();
-    DebugConsole::GetInstance()->AddLog("Stage Select: gate entry cinematic start.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage Select: gate entry cinematic start.");
 }
 
 void GameSelectScene::UpdateGateEntryCinematic(float deltaTime) {
@@ -335,5 +335,5 @@ void GameSelectScene::UpdateGateEntryCinematic(float deltaTime) {
     gateEntryCinematicActive_ = false;
     gateEntryTargetGate_ = nullptr;
     ResetGateCinematicBars();
-    SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+    engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 }

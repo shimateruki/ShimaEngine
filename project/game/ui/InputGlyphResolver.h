@@ -26,7 +26,7 @@ inline std::string GetInputGlyphBindingSignature() {
     std::string signature;
     for (const char* action : {"Forward", "Backward", "Left", "Right", "Jump", "Ability",
                                "PrimaryAttack", "SecondaryAction", "LockOn", "MorphRelease"}) {
-        const BindData* binding = KeyConfig::GetInstance()->GetBindData(action);
+        const engine::BindData* binding = engine::KeyConfig::GetInstance()->GetBindData(action);
         // 登録された操作だけをキー・マウス・パッドの順で署名に加える。
         if (binding) signature += std::to_string(binding->keyCode) + ":" +
                                   std::to_string(binding->mouseButton) + ":" +
@@ -44,7 +44,7 @@ inline InputGlyphSpec MakeKeyboardGlyph(std::int32_t keyCode) {
 
 // アクションが未登録、または対応画像がない場合は未割当キーの切抜きへ戻す。
 inline InputGlyphSpec ResolveActionGlyph(const std::string& action, bool gamepadMode) {
-    const BindData* binding = KeyConfig::GetInstance()->GetBindData(action);
+    const engine::BindData* binding = engine::KeyConfig::GetInstance()->GetBindData(action);
     // 操作が未登録なら、対応する絵柄を選べないため未割当のセルを返す。
     if (!binding) {
         return MakeKeyboardGlyph(0);

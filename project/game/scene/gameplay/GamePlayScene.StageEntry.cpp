@@ -72,7 +72,7 @@ bool GamePlayScene::StartStageEntryPresentation() {
     }
 
     stageEntryGate_ = FindStageEntryGate();
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 入口・プレイヤー・メインカメラのどれかが未配置なら、部分的に演出を始めません。
     if (!stageEntryGate_ || !player_ || !camera) {
@@ -118,7 +118,7 @@ bool GamePlayScene::StartStageEntryPresentation() {
     }
 
     // 演出の黒帯で既存の画面設定を失わないよう、開始時の高さを保存します。
-    if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
+    if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
         stageEntryCinemaBarBaseHeight_ = params->cinemaBarHeight;
         stageEntryCinemaBarOverrideActive_ = true;
     }
@@ -126,7 +126,7 @@ bool GamePlayScene::StartStageEntryPresentation() {
     const engine::Vector3 gateFocus = {gatePosition.x, playerSpawn.y + kStageEntryCameraFocusHeight, gatePosition.z};
     const engine::Vector3 landingFocus = playerSpawn + engine::Vector3{0.0f, kStageEntryCameraFocusHeight, 0.0f};
     stageEntryCameraFocusTarget_ =
-        animationInterpolation::Lerp(gateFocus, landingFocus, kStageEntryCameraLandingFocusRate);
+        engine::animationInterpolation::Lerp(gateFocus, landingFocus, kStageEntryCameraLandingFocusRate);
 
     // ステージ内部の中庭へ直進すると地形内へ入るため、入口の外側から斜めに見ます。
     const float thirdPersonYaw =
@@ -218,18 +218,18 @@ bool GamePlayScene::StartStageEntryPresentation() {
         engine::Vector3 authoredTarget{};
 
         // 配置設定から視点と注視点を両方解決できたときだけ、計算で用意した構図と画角を差し替える。
-        if (CameraEditor::GetInstance()->ResolveSceneCameraPose(authoredEntryCamera, authoredEye, authoredTarget)) {
+        if (engine::CameraEditor::GetInstance()->ResolveSceneCameraPose(authoredEntryCamera, authoredEye, authoredTarget)) {
             stageEntryCameraStartEye_ = authoredEye;
             stageEntryCameraStartTarget_ = authoredTarget;
             stageEntryCameraFocusEye_ = authoredEye;
             stageEntryCameraFocusTarget_ = authoredTarget;
             stageEntryCameraFocusFov_ = authoredEntryCamera->GetSceneCameraSettings().fovY;
-            DebugConsole::GetInstance()->AddLog("Stage Entry: using authored camera for Stage1_EntranceGate.");
+            engine::DebugConsole::GetInstance()->AddLog("Stage Entry: using authored camera for Stage1_EntranceGate.");
         }
     }
 
     // Game Viewが別の一時カメラを参照していても、入口演出中は必ずこのメインカメラを描画します。
-    CameraManager::GetInstance()->SetActiveCamera(camera);
+    engine::CameraManager::GetInstance()->SetActiveCamera(camera);
     camera->SetInputEnabled(false);
     camera->SetFollowTarget(nullptr);
     camera->SetLockOnTarget(nullptr);
@@ -247,7 +247,7 @@ bool GamePlayScene::StartStageEntryPresentation() {
     stageEntryPresentationRetryTimer_ = 0.0f;
     stageEntryPresentationPending_ = false;
     stageEntryPresentationActive_ = true;
-    DebugConsole::GetInstance()->AddLog("Stage Entry: gate presentation start.");
+    engine::DebugConsole::GetInstance()->AddLog("Stage Entry: gate presentation start.");
     return true;
 }
 
@@ -282,19 +282,19 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
     }
 
     // 黒帯とカメラは同じ復帰区間・イージングを使う。0は演出用、1は通常表示。
-    const float restoreRate = animationInterpolation::ApplyEasing(
-        animationInterpolation::SegmentRate(stageEntryPresentationTimer_, kStageEntryCameraRestoreStartTime,
+    const float restoreRate = engine::animationInterpolation::ApplyEasing(
+        engine::animationInterpolation::SegmentRate(stageEntryPresentationTimer_, kStageEntryCameraRestoreStartTime,
                                             kStageEntryPresentationDuration),
-        animationInterpolation::EasingType::kSmootherStep);
+        engine::animationInterpolation::EasingType::kSmootherStep);
 
     // 黒帯は導入で開き、通常視点への復帰と同じ区間で元の高さに戻します。
     if (stageEntryCinemaBarOverrideActive_) {
         // ポストエフェクトの書き込み先が使えるフレームだけ、帯の進行率を反映する。
-        if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
-            const float openRate = animationInterpolation::ApplyEasing(
-                animationInterpolation::SegmentRate(stageEntryPresentationTimer_, 0.0f,
+        if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
+            const float openRate = engine::animationInterpolation::ApplyEasing(
+                engine::animationInterpolation::SegmentRate(stageEntryPresentationTimer_, 0.0f,
                                                     kStageEntryCinemaBarOpenDuration),
-                animationInterpolation::EasingType::kSmootherStep);
+                engine::animationInterpolation::EasingType::kSmootherStep);
             // 開く側の進行率に閉じる側の残り率を掛け、開始と終了の両方で元の帯の高さに一致させる。
             const float blend = openRate * (1.0f - restoreRate);
             const float targetHeight = std::max(stageEntryCinemaBarBaseHeight_, kStageEntryCinemaBarHeight);
@@ -303,29 +303,29 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
         }
     }
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // メインカメラを取得できる場合は、演出中の構図から通常構図へ毎フレーム補間する。
     if (camera) {
-        CameraManager::GetInstance()->SetActiveCamera(camera);
+        engine::CameraManager::GetInstance()->SetActiveCamera(camera);
         engine::Vector3 eye = stageEntryCameraFocusEye_;
         engine::Vector3 target = stageEntryCameraFocusTarget_;
         float fov = stageEntryCameraFocusFov_;
 
         // カメラは最初にゲートへ寄り、後半で通常追従の位置と画角へ補間します。
         if (stageEntryPresentationTimer_ < kStageEntryCameraRestoreStartTime) {
-            const float introRate = animationInterpolation::ApplyEasing(
-                animationInterpolation::SegmentRate(stageEntryPresentationTimer_, 0.0f, kStageEntryCameraIntroDuration),
-                animationInterpolation::EasingType::kEaseOut);
-            eye = animationInterpolation::Lerp(stageEntryCameraStartEye_, stageEntryCameraFocusEye_, introRate);
+            const float introRate = engine::animationInterpolation::ApplyEasing(
+                engine::animationInterpolation::SegmentRate(stageEntryPresentationTimer_, 0.0f, kStageEntryCameraIntroDuration),
+                engine::animationInterpolation::EasingType::kEaseOut);
+            eye = engine::animationInterpolation::Lerp(stageEntryCameraStartEye_, stageEntryCameraFocusEye_, introRate);
             target =
-                animationInterpolation::Lerp(stageEntryCameraStartTarget_, stageEntryCameraFocusTarget_, introRate);
+                engine::animationInterpolation::Lerp(stageEntryCameraStartTarget_, stageEntryCameraFocusTarget_, introRate);
         } else {
             // 復帰区間だけを0〜1に換算し、目の位置・注視点・画角を同じ割合で通常視点へ戻す。
-            eye = animationInterpolation::Lerp(stageEntryCameraFocusEye_, stageEntryCameraRestoreEye_, restoreRate);
+            eye = engine::animationInterpolation::Lerp(stageEntryCameraFocusEye_, stageEntryCameraRestoreEye_, restoreRate);
             target =
-                animationInterpolation::Lerp(stageEntryCameraFocusTarget_, stageEntryCameraRestoreTarget_, restoreRate);
-            fov = animationInterpolation::Lerp(stageEntryCameraFocusFov_, stageEntryCameraBaseFov_, restoreRate);
+                engine::animationInterpolation::Lerp(stageEntryCameraFocusTarget_, stageEntryCameraRestoreTarget_, restoreRate);
+            fov = engine::animationInterpolation::Lerp(stageEntryCameraFocusFov_, stageEntryCameraBaseFov_, restoreRate);
         }
 
         camera->SetInputEnabled(false);
@@ -353,7 +353,7 @@ void GamePlayScene::UpdateStageEntryPresentation(float deltaTime) {
         particleSystem_->Update(deltaTime);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
 
     // 復帰区間も終わってから操作とゲート判定を本編へ返します。
     if (stageEntryPresentationTimer_ >= kStageEntryPresentationDuration) {
@@ -385,7 +385,7 @@ void GamePlayScene::FinishStageEntryPresentation() {
     // 黒帯が閉じる途中で中断しても、開始時の設定値へ戻します。
     if (stageEntryCinemaBarOverrideActive_) {
         // ポストエフェクトの設定にアクセスできる場合だけ、退避した帯の高さを書き戻す。
-        if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
+        if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
             params->cinemaBarHeight = stageEntryCinemaBarBaseHeight_;
         }
 
@@ -401,13 +401,13 @@ void GamePlayScene::FinishStageEntryPresentation() {
     }
 
     // 演出の画角を解除します。編集時は編集カメラ、プレイ時はプレイヤー追従へ戻します。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->SetFovY(stageEntryCameraBaseFov_);
 #ifdef USE_IMGUI
         // ImGui で自由な編集カメラを選んでいる場合は、そのモードで視点を更新する。
-        if (CameraEditor::GetInstance()->IsEditorMode()) {
+        if (engine::CameraEditor::GetInstance()->IsEditorMode()) {
             camera->SetInputEnabled(true);
-            CameraEditor::GetInstance()->Update(player_, false);
+            engine::CameraEditor::GetInstance()->Update(player_, false);
         // 通常視点へ戻す場合は、後続のプレイヤー追従設定を使う。
         } else
 #endif
@@ -428,5 +428,5 @@ void GamePlayScene::FinishStageEntryPresentation() {
     }
 
     // メインカメラを強制描画する指定を外し、以降のカメラ選択を通常経路へ戻します。
-    CameraManager::GetInstance()->SetActiveCamera(nullptr);
+    engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
 }

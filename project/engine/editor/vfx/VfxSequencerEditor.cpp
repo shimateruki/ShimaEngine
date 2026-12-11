@@ -23,37 +23,37 @@
 namespace fs = std::filesystem;
 
 namespace {
-    ImVec4 GetEventColor(VfxEventType type) {
+    ImVec4 GetEventColor(engine::VfxEventType type) {
         // タイムライン上のイベント種別を色で区別できるようにする。
         switch (type) {
-        case VfxEventType::kGpuParticle:
+        case engine::VfxEventType::kGpuParticle:
             return ImVec4(1.0f, 0.55f, 0.12f, 1.0f);
 
-        case VfxEventType::kMovingParticle:
+        case engine::VfxEventType::kMovingParticle:
             return ImVec4(1.0f, 0.32f, 0.08f, 1.0f);
 
-        case VfxEventType::kMeshEffect:
+        case engine::VfxEventType::kMeshEffect:
             return ImVec4(0.10f, 0.72f, 1.0f, 1.0f);
 
-        case VfxEventType::kSoundEffect:
+        case engine::VfxEventType::kSoundEffect:
             return ImVec4(0.32f, 1.0f, 0.45f, 1.0f);
 
-        case VfxEventType::kCameraShake:
+        case engine::VfxEventType::kCameraShake:
             return ImVec4(0.92f, 0.92f, 0.30f, 1.0f);
 
-        case VfxEventType::kPostEffectPulse:
+        case engine::VfxEventType::kPostEffectPulse:
             return ImVec4(0.92f, 0.35f, 1.0f, 1.0f);
 
-        case VfxEventType::kLightPulse:
+        case engine::VfxEventType::kLightPulse:
             return ImVec4(1.0f, 0.82f, 0.28f, 1.0f);
 
-        case VfxEventType::kHitStop:
+        case engine::VfxEventType::kHitStop:
             return ImVec4(1.0f, 0.30f, 0.30f, 1.0f);
 
-        case VfxEventType::kControllerRumble:
+        case engine::VfxEventType::kControllerRumble:
             return ImVec4(0.35f, 0.85f, 1.0f, 1.0f);
 
-        case VfxEventType::kCameraFovPulse:
+        case engine::VfxEventType::kCameraFovPulse:
             return ImVec4(0.75f, 0.58f, 1.0f, 1.0f);
 
         default:
@@ -65,15 +65,15 @@ namespace {
         return ImGui::ColorConvertFloat4ToU32(color);
     }
 
-    float GetEventEndTime(const VfxEvent& event) {
+    float GetEventEndTime(const engine::VfxEvent& event) {
         // 持続型イベントは設定した長さを、瞬間イベントは編集しやすい表示幅を使う。
-        if (event.type == VfxEventType::kMovingParticle ||
-            event.type == VfxEventType::kCameraShake ||
-            event.type == VfxEventType::kPostEffectPulse ||
-            event.type == VfxEventType::kLightPulse ||
-            event.type == VfxEventType::kHitStop ||
-            event.type == VfxEventType::kControllerRumble ||
-            event.type == VfxEventType::kCameraFovPulse) {
+        if (event.type == engine::VfxEventType::kMovingParticle ||
+            event.type == engine::VfxEventType::kCameraShake ||
+            event.type == engine::VfxEventType::kPostEffectPulse ||
+            event.type == engine::VfxEventType::kLightPulse ||
+            event.type == engine::VfxEventType::kHitStop ||
+            event.type == engine::VfxEventType::kControllerRumble ||
+            event.type == engine::VfxEventType::kCameraFovPulse) {
             return event.triggerTime + (std::max)(event.duration, 0.01f);
         }
 
@@ -81,6 +81,8 @@ namespace {
         return event.triggerTime + 0.08f;
     }
 }
+
+namespace engine {
 
 void VfxSequencerEditor::Initialize() {
     // プレビュー用Sequencerを初期化し、参照できるSequenceを収集します。
@@ -242,8 +244,8 @@ void VfxSequencerEditor::Update(float deltaTime) {
     bool isGamePlaying = false;
 
     // シーン管理から本編のプレイ状態を取得できれば、プレビュー資源の更新分担を判断する。
-    if (SceneManager::GetInstance()) {
-        isGamePlaying = SceneManager::GetInstance()->IsPlaying();
+    if (engine::SceneManager::GetInstance()) {
+        isGamePlaying = engine::SceneManager::GetInstance()->IsPlaying();
     }
 
     if (!isGamePlaying && isThisEditorSelected) {
@@ -997,3 +999,5 @@ const char* VfxSequencerEditor::GetEventTypeName(VfxEventType type) const {
         return "Unknown";
     }
 }
+
+} // namespace engine

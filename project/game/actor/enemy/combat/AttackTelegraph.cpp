@@ -57,10 +57,10 @@ void AttackTelegraph::EnsureEffect(engine::Object3DCommon* common) {
         return;
     }
 
-    effect_ = std::make_unique<EffectObject3D>();
+    effect_ = std::make_unique<engine::EffectObject3D>();
     effect_->Initialize(common);
     effect_->SetName("AttackTelegraph");
-    effect_->SetBlendMode(BlendMode::kAdd);
+    effect_->SetBlendMode(engine::BlendMode::kAdd);
     effect_->SetEnableReveal(false);
     effect_->SetEnableDistortion(false);
     effect_->SetEnableNoiseTexture(false);
@@ -79,10 +79,10 @@ void AttackTelegraph::EnsureCueEffect(engine::Object3DCommon* common) {
         return;
     }
 
-    cueEffect_ = std::make_unique<EffectObject3D>();
+    cueEffect_ = std::make_unique<engine::EffectObject3D>();
     cueEffect_->Initialize(common);
     cueEffect_->SetName("AttackTelegraphCue");
-    cueEffect_->SetBlendMode(BlendMode::kAdd);
+    cueEffect_->SetBlendMode(engine::BlendMode::kAdd);
     cueEffect_->SetEnableReveal(false);
     cueEffect_->SetEnableDistortion(false);
     cueEffect_->SetEnableNoiseTexture(false);
@@ -100,14 +100,14 @@ void AttackTelegraph::EnsureWarningEffect(engine::Object3DCommon* common) {
         return;
     }
 
-    warningEffect_ = std::make_unique<EffectObject3D>();
+    warningEffect_ = std::make_unique<engine::EffectObject3D>();
     warningEffect_->Initialize(common);
     warningEffect_->SetName("AttackWarningCue");
 
     // 素材を読み込めなかった場合は、既定の板と画像で警告を表示できるようにする。
     if (!warningEffect_->LoadFromJson(kAttackWarningEffectPath)) {
         // JSONを編集中でも予兆自体が消えないよう、最小構成へフォールバックします。
-        warningEffect_->SetBlendMode(BlendMode::kAdd);
+        warningEffect_->SetBlendMode(engine::BlendMode::kAdd);
         warningEffect_->SetEnableReveal(false);
         warningEffect_->SetEnableDistortion(false);
         warningEffect_->SetEnableNoiseTexture(false);
@@ -115,8 +115,8 @@ void AttackTelegraph::EnsureWarningEffect(engine::Object3DCommon* common) {
         warningEffect_->SetEdgeFadeStrength(0.35f);
         warningEffect_->SetAlphaReference(0.008f);
         warningEffect_->SetProceduralType(7);
-        warningEffect_->SetMeshSetting(&EffectObject3D::MeshSettings::planeSize, {1.0f, 1.0f});
-        warningEffect_->SetMeshSetting(&EffectObject3D::MeshSettings::meshSegments, 1);
+        warningEffect_->SetMeshSetting(&engine::EffectObject3D::MeshSettings::planeSize, {1.0f, 1.0f});
+        warningEffect_->SetMeshSetting(&engine::EffectObject3D::MeshSettings::meshSegments, 1);
         warningEffect_->UpdateProceduralMesh();
         warningEffect_->SetTexture(kAttackWarningTexturePath);
         warningEffect_->SetStartScale({0.52f, 0.52f, 0.52f});
@@ -139,10 +139,10 @@ void AttackTelegraph::EnsurePatternEffects(std::size_t count) {
 
     // 要求数に足りない分だけ追加し、余った表示物は保持して再利用する。
     while (patternEffects_.size() < count) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(common_);
         effect->SetName("AttackTelegraphPattern_" + std::to_string(patternEffects_.size()));
-        effect->SetBlendMode(BlendMode::kAdd);
+        effect->SetBlendMode(engine::BlendMode::kAdd);
         effect->SetEnableReveal(false);
         effect->SetEnableDistortion(false);
         effect->SetEnableNoiseTexture(false);
@@ -165,7 +165,7 @@ void AttackTelegraph::EnsureTimingEffects(std::size_t count) {
 
     // 既存の表示物を流用し、不足している数だけ生成する。
     while (timingEffects_.size() < count) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(common_);
         effect->SetName("AttackTelegraphTiming_" + std::to_string(timingEffects_.size()));
         effect->SetEnableReveal(false);
@@ -249,7 +249,7 @@ void AttackTelegraph::HideTimingEffects() {
     }
 }
 
-void AttackTelegraph::ConfigureEffectShape(EffectObject3D* effect, Shape shape) {
+void AttackTelegraph::ConfigureEffectShape(engine::EffectObject3D* effect, Shape shape) {
     // 円・線・扇で使う描画設定を選び、形状変更時の見た目を揃える。
     if (!effect) {
         return;
@@ -260,37 +260,37 @@ void AttackTelegraph::ConfigureEffectShape(EffectObject3D* effect, Shape shape) 
     if (shape == Shape::kCircle || shape == Shape::kImpactDisc) {
         // 円環は内側を空け、着弾の面表示は内半径をゼロにして塗りつぶす。
         effect->SetProceduralType(10);
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::ringOuterRadius, 1.0f);
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::ringInnerRadius, shape == Shape::kImpactDisc ? 0.0f : kCircleInnerRate);
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::meshSegments, 64);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::ringOuterRadius, 1.0f);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::ringInnerRadius, shape == Shape::kImpactDisc ? 0.0f : kCircleInnerRate);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::meshSegments, 64);
         effect->SetTexture(kWhiteTexturePath);
         // 着弾面は通常合成で輪郭を保ち、加算合成の予兆は通常の形状より明るくする。
         if (shape == Shape::kImpactDisc) {
-            effect->SetBlendMode(BlendMode::kNormal);
+            effect->SetBlendMode(engine::BlendMode::kNormal);
             effect->SetIntensity(0.92f);
             effect->SetEdgeFadeStrength(0.0f);
         } else {
-            effect->SetBlendMode(BlendMode::kAdd);
+            effect->SetBlendMode(engine::BlendMode::kAdd);
             effect->SetIntensity(isCue ? 4.4f : 2.35f);
             effect->SetEdgeFadeStrength(isCue ? 0.35f : 1.0f);
         }
     } else if (shape == Shape::kDecalCircle) {
         // 円形デカールは既定の形状を作らず、正方形の板へ指定画像を貼る。
         effect->SetProceduralType(7);
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::planeSize, {2.0f, 2.0f});
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::meshSegments, 1);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::planeSize, {2.0f, 2.0f});
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::meshSegments, 1);
         effect->SetTexture(decalTexturePath_);
-        effect->SetBlendMode(isCue ? BlendMode::kAdd : BlendMode::kNormal);
+        effect->SetBlendMode(isCue ? engine::BlendMode::kAdd : engine::BlendMode::kNormal);
         effect->SetIntensity(isCue ? 2.25f : 1.16f);
         effect->SetEdgeFadeStrength(0.0f);
     // 円形以外には、線と扇の区間に拡縮できる板を使う。
     } else {
         effect->SetProceduralType(7);
         // 直線や扇形の区間には細長く変形できる白い板を割り当てる。
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::planeSize, {1.0f, 1.0f});
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::meshSegments, 1);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::planeSize, {1.0f, 1.0f});
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::meshSegments, 1);
         effect->SetTexture(kWhiteTexturePath);
-        effect->SetBlendMode(BlendMode::kAdd);
+        effect->SetBlendMode(engine::BlendMode::kAdd);
         effect->SetIntensity(isCue ? 4.4f : 2.35f);
         effect->SetEdgeFadeStrength(isCue ? 0.35f : 1.0f);
     }
@@ -298,20 +298,20 @@ void AttackTelegraph::ConfigureEffectShape(EffectObject3D* effect, Shape shape) 
     effect->UpdateProceduralMesh();
 }
 
-void AttackTelegraph::ConfigureTimingEffectShape(EffectObject3D* effect, Shape shape) {
+void AttackTelegraph::ConfigureTimingEffectShape(engine::EffectObject3D* effect, Shape shape) {
     // 時間マーカーは攻撃範囲と別の材質・サイズで読めるようにする。
     if (!effect) {
         return;
     }
 
     ConfigureEffectShape(effect, shape);
-    effect->SetBlendMode(BlendMode::kAdd);
+    effect->SetBlendMode(engine::BlendMode::kAdd);
     effect->SetIntensity(5.1f);
     effect->SetEdgeFadeStrength(0.22f);
 
     // 円形の時間マーカーだけは、内径を大きくして範囲表示より細くする。
     if (shape == Shape::kCircle) {
-        effect->SetMeshSetting(&EffectObject3D::MeshSettings::ringInnerRadius, 0.86f);
+        effect->SetMeshSetting(&engine::EffectObject3D::MeshSettings::ringInnerRadius, 0.86f);
         effect->UpdateProceduralMesh();
     }
 }
@@ -365,7 +365,7 @@ engine::Vector4 AttackTelegraph::MakeCueColor(const engine::Vector4& color, floa
             std::clamp(color.z * 0.22f + flash * 0.20f, 0.0f, 1.0f), alpha};
 }
 
-void AttackTelegraph::ApplyCircle(EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
+void AttackTelegraph::ApplyCircle(engine::EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
                                   const engine::Vector4& color, float scaleMultiplier) const {
     // 警告範囲の中心は動かさず、進行率によって半径だけ実判定へ近づける。
     // 円の描画物が無ければ表示用の姿勢を適用できない。
@@ -375,7 +375,7 @@ void AttackTelegraph::ApplyCircle(EffectObject3D* effect, const engine::Vector3&
 
     progress = std::clamp(progress, 0.0f, 1.0f);
     radius = (std::max)(radius, 0.05f);
-    const float scaleRate = (0.58f + Easing::OutQuad01(progress) * 0.42f) * (std::max)(scaleMultiplier, 0.01f);
+    const float scaleRate = (0.58f + engine::Easing::OutQuad01(progress) * 0.42f) * (std::max)(scaleMultiplier, 0.01f);
 
     engine::Vector3 pos = center;
     pos.y += kGroundLift;
@@ -387,7 +387,7 @@ void AttackTelegraph::ApplyCircle(EffectObject3D* effect, const engine::Vector3&
     effect->UpdateWorldMatrix();
 }
 
-void AttackTelegraph::ApplyDecalCircle(EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
+void AttackTelegraph::ApplyDecalCircle(engine::EffectObject3D* effect, const engine::Vector3& center, float radius, float progress,
                                        const engine::Vector4& color, float scaleMultiplier) const {
     // 地面から僅かに浮かせ、深度競合でデカールがちらつくのを避ける。
     // デカールの描画物が無ければ位置や回転を適用できない。
@@ -413,7 +413,7 @@ engine::Vector4 AttackTelegraph::MakeTimingColor(const engine::Vector4& color, f
     // 発生が近づく後半ほど色を強め、攻撃の直前を判別しやすくする。
     progress = std::clamp(progress, 0.0f, 1.0f);
     const float urgency = std::clamp((progress - 0.56f) / 0.44f, 0.0f, 1.0f);
-    const float urgencySmooth = Easing::SmoothStep(urgency);
+    const float urgencySmooth = engine::Easing::SmoothStep(urgency);
     const float pulse = 0.5f + std::sin(pulseTimer_ * (10.0f + urgencySmooth * 22.0f)) * 0.5f;
     const float whiteRate = 0.20f + urgencySmooth * 0.56f;
     return {std::clamp(color.x + (1.0f - color.x) * whiteRate, 0.0f, 1.0f),
@@ -422,7 +422,7 @@ engine::Vector4 AttackTelegraph::MakeTimingColor(const engine::Vector4& color, f
             std::clamp(color.w * (0.72f + urgencySmooth * 0.18f + pulse * 0.10f), 0.0f, 1.0f)};
 }
 
-void AttackTelegraph::ApplyLine(EffectObject3D* effect, const engine::Vector3& center, const engine::Vector3& direction, float length,
+void AttackTelegraph::ApplyLine(engine::EffectObject3D* effect, const engine::Vector3& center, const engine::Vector3& direction, float length,
                                 float width, float progress, const engine::Vector4& color, float scaleMultiplier) const {
     // 始点を固定したまま前方へ伸ばし、射線の向きを予告から読めるようにする。
     // 射線の描画物が無ければ変形と着色を行えない。
@@ -435,7 +435,7 @@ void AttackTelegraph::ApplyLine(EffectObject3D* effect, const engine::Vector3& c
     width = (std::max)(width, 0.05f);
     const engine::Vector3 dir = NormalizePlanar(direction);
     const float yaw = std::atan2(dir.x, dir.z);
-    const float scaleRate = (0.50f + Easing::OutQuad01(progress) * 0.50f) * (std::max)(scaleMultiplier, 0.01f);
+    const float scaleRate = (0.50f + engine::Easing::OutQuad01(progress) * 0.50f) * (std::max)(scaleMultiplier, 0.01f);
 
     engine::Vector3 pos = center + dir * (length * 0.5f * scaleRate);
     pos.y += kGroundLift;
@@ -447,7 +447,7 @@ void AttackTelegraph::ApplyLine(EffectObject3D* effect, const engine::Vector3& c
     effect->UpdateWorldMatrix();
 }
 
-void AttackTelegraph::ApplyLineTimingMarker(EffectObject3D* effect, const engine::Vector3& origin, const engine::Vector3& direction,
+void AttackTelegraph::ApplyLineTimingMarker(engine::EffectObject3D* effect, const engine::Vector3& origin, const engine::Vector3& direction,
                                             float length, float width, float progress, const engine::Vector4& color) const {
     // 残り時間を線上の移動マーカーに変え、端を越えないよう位置を制限する。
     // マーカーの描画物が無ければ射線用の変形を適用できない。
@@ -581,7 +581,7 @@ void AttackTelegraph::ShowCone(const engine::Vector3& origin, const engine::Vect
 
     // 奥の区間ほど幅と不透明度を増し、隙間が出ない長さで板をつなぐ。
     for (std::size_t index = 0; index < kConeSegmentCount; ++index) {
-        EffectObject3D* segment = patternEffects_[index].get();
+        engine::EffectObject3D* segment = patternEffects_[index].get();
         const float startRate = static_cast<float>(index) / static_cast<float>(kConeSegmentCount);
         const float centerRate = (static_cast<float>(index) + 0.5f) / static_cast<float>(kConeSegmentCount);
         const float segmentWidth = startWidth + (endWidth - startWidth) * centerRate;
@@ -614,7 +614,7 @@ void AttackTelegraph::ShowImpactAreas(const engine::Vector3* centers, std::size_
 
     for (std::size_t index = 0; index < centerCount; ++index) {
         const float localProgress = std::clamp(progress - static_cast<float>(index) * sequenceStep, 0.0f, 1.0f);
-        EffectObject3D* area = patternEffects_[index].get();
+        engine::EffectObject3D* area = patternEffects_[index].get();
         engine::Vector4 areaColor = displayColor;
         areaColor.w *= 0.68f + localProgress * 0.32f;
         ApplyCircle(area, centers[index], radius, 1.0f, areaColor, 1.0f);
@@ -648,7 +648,7 @@ void AttackTelegraph::ShowReadableImpactAreas(const engine::Vector3* centers, st
     for (std::size_t index = 0; index < centerCount; ++index) {
         const float localProgress = std::clamp(progress - static_cast<float>(index) * sequenceStep, 0.0f, 1.0f);
         const float urgencyT = std::clamp((localProgress - 0.58f) / 0.42f, 0.0f, 1.0f);
-        const float urgency = Easing::SmoothStep(urgencyT);
+        const float urgency = engine::Easing::SmoothStep(urgencyT);
 
         // 面は攻撃範囲だけを静かに伝え、重なっても白飛びしない通常合成にします。
         engine::Vector4 discColor = color;
@@ -843,7 +843,7 @@ void AttackTelegraph::Update(float deltaTime) {
     if (cueEffect_ && cueTimer_ > 0.0f && hasLastShape_) {
         cueTimer_ = (std::max)(0.0f, cueTimer_ - (std::max)(deltaTime, 0.0f));
         const float progress = 1.0f - std::clamp(cueTimer_ / cueDuration_, 0.0f, 1.0f);
-        const float scaleMultiplier = 1.0f + (kCueOuterScale - 1.0f) * Easing::OutQuad01(progress);
+        const float scaleMultiplier = 1.0f + (kCueOuterScale - 1.0f) * engine::Easing::OutQuad01(progress);
         const engine::Vector4 cueColor = MakeCueColor(cueColor_, progress);
 
         // 円の強調は範囲の中心を維持し、タイマーに沿って半径を拡げる。
@@ -899,7 +899,7 @@ void AttackTelegraph::UpdateWarningEffect(float deltaTime) {
     engine::Vector3 position = warningCenter_;
     float yaw = 0.0f;
     float pitch = 0.0f;
-    engine::Camera* camera = CameraManager::GetInstance() ? CameraManager::GetInstance()->GetActiveCamera() : nullptr;
+    engine::Camera* camera = engine::CameraManager::GetInstance() ? engine::CameraManager::GetInstance()->GetActiveCamera() : nullptr;
 
     // 描画用のカメラを取得できる場合は、板を視点へ向ける。
     if (camera) {

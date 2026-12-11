@@ -31,11 +31,11 @@
 
 using json = nlohmann::json;
 
-class GhostRecorder;
-class SceneManager;
+namespace engine { class GhostRecorder; }
+namespace engine { class SceneManager; }
 namespace engine { class Camera; }
 #include "GpuParticleEmitter.h"
-class EffectObject3D;
+namespace engine { class EffectObject3D; }
 
 namespace engine {
 
@@ -1008,7 +1008,7 @@ public:
     virtual void OnSwitchEvent(bool active) { if (active) OnTrigger(); }
 
     /// <summary>経路の録画と再生を行うGhostRecorderを作り直し、このObjectを対象へ設定する。</summary>
-    void InitializeRecorder(SceneManager* sceneManager);
+    void InitializeRecorder(engine::SceneManager* sceneManager);
 
     /// <summary>別オブジェクトから複製対象の設定をコピーする。</summary>
     void CopyFrom(const Object3D* other);

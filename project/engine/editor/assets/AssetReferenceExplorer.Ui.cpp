@@ -14,6 +14,8 @@
 
 namespace fs = std::filesystem;
 
+namespace engine {
+
 // 参照の検出結果と修復候補だけを描画します。走査・変更処理は本体側に置きます。
 void AssetReferenceExplorer::DrawAssetBrowser() {
     // 退避先を除いたAssetだけを表示し、パス文字列で絞り込みます。
@@ -331,5 +333,7 @@ void AssetReferenceExplorer::Draw() {
 
     ImGui::End();
 }
+
+} // namespace engine
 
 #endif

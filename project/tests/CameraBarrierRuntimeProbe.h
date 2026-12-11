@@ -14,7 +14,7 @@
 namespace cameraBarrierRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_CAMERA_BARRIER_TEST", nullptr, 0) > 0; }
 inline void Require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
-inline void Run(BaseScene* scene, bool isSelect, std::ostream& log) {
+inline void Run(engine::BaseScene* scene, bool isSelect, std::ostream& log) {
     auto* common = scene->GetObject3DCommon();
     auto target = std::make_unique<engine::Object3D>(); target->Initialize(common);
     target->SetClassName("Player"); target->SetTranslate({0, 1000, 0}); target->UpdateWorldMatrix(true);
@@ -38,7 +38,7 @@ inline void Run(BaseScene* scene, bool isSelect, std::ostream& log) {
         camera.SetAimCameraSuppressed(true); camera.Update(1.0f/60);
         return camera.GetEye().z;
     };
-    auto blocked = [&](float z) { Require(std::abs(z - (wall->GetAabb().max.z + CameraVisibilitySettings{}.collisionRadius + 0.2f)) < 0.01f, "ordinary wall camera correction changed"); };
+    auto blocked = [&](float z) { Require(std::abs(z - (wall->GetAabb().max.z + engine::CameraVisibilitySettings{}.collisionRadius + 0.2f)) < 0.01f, "ordinary wall camera correction changed"); };
     auto unchangedRay = [&] {
         const auto hit = collisions->Raycast({0, 1002, 0}, {0, 0, -1}, 12, engine::collisionCategories::Get("ground"));
         Require(hit.isHit && hit.hitObject == wall.get(), "general ray lost barrier collision");
@@ -64,7 +64,7 @@ inline void Run(BaseScene* scene, bool isSelect, std::ostream& log) {
     unchangedRay(); playerBlocked();
     collisions->AddObject(rear.get());
     const float behindBarrier = eyeZ();
-    Require(std::abs(behindBarrier - (rear->GetAabb().max.z + CameraVisibilitySettings{}.collisionRadius + 0.2f)) < 0.01f, "excluded barrier hid ordinary wall behind it");
+    Require(std::abs(behindBarrier - (rear->GetAabb().max.z + engine::CameraVisibilitySettings{}.collisionRadius + 0.2f)) < 0.01f, "excluded barrier hid ordinary wall behind it");
     collisions->RemoveObject(rear.get());
     wall->SetGimmickType(""); wall->SetClassName("InvisibleBox");
     if (isSelect) Require(std::abs(eyeZ()+12) < 0.01f, "select invisible collider still pushes camera");
@@ -74,13 +74,13 @@ inline void Run(BaseScene* scene, bool isSelect, std::ostream& log) {
     log << "OK " << (isSelect ? "SELECT" : "GAMEPLAY")
         << ": prism camera bypass, scene-specific InvisibleBox, hidden ordinary wall, wall behind barrier, normal ray and player blocking" << std::endl;
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase = 0, sFrames = 0;
     static bool sDone = false;
     static ULONGLONG sStarted = GetTickCount64();
     if (sDone || !manager) return;
-    auto finish = [&](const std::string& message) { log << message << std::endl; sDone = true; WinApp::CloseNow(); };
+    auto finish = [&](const std::string& message) { log << message << std::endl; sDone = true; engine::WinApp::CloseNow(); };
     try {
         Require(GetTickCount64()-sStarted < 240000, "camera barrier probe timeout");
         if (manager->IsTransitioning()) return;

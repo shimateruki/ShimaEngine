@@ -19,10 +19,12 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
+namespace engine {
+
 // ============================================================
 // 現在のシーン管理を借用し、編集用の素材一覧を用意する。
 // ============================================================
-void TrailEmitterEditor::Initialize(SceneManager* sceneManager) {
+void TrailEmitterEditor::Initialize(engine::SceneManager* sceneManager) {
     sceneManager_ = sceneManager;
     RefreshFileLists();
 }
@@ -130,7 +132,7 @@ void TrailEmitterEditor::Update(float deltaTime) {
     if (deltaTime <= 0.0001f)
         deltaTime = 1.0f / 60.0f;
 
-    bool isGamePlaying = SceneManager::GetInstance() && SceneManager::GetInstance()->IsPlaying();
+    bool isGamePlaying = engine::SceneManager::GetInstance() && engine::SceneManager::GetInstance()->IsPlaying();
     EffectPreviewStage* previewStage = EffectPreviewStage::GetInstance();
     const bool isThisEditorSelected = EditorManager::GetInstance()->GetSelectedObject() == this;
     const bool usePreviewStage = previewStage && previewStage->IsEnabled() && isThisEditorSelected;
@@ -172,7 +174,7 @@ void TrailEmitterEditor::Update(float deltaTime) {
     wasPlaying_ = isGamePlaying;
 
     // シーンをまたいで以前の Object へ追従しないよう、現在のシーンを照合する。
-    BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    engine::BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // シーンが変わったフレームは旧参照と発生状態を捨て、再生の評価を次回へ送る。
     if (lastScene_ != currentScene) {
@@ -637,3 +639,5 @@ bool TrailEmitterEditor::Load(const fs::path& path) {
     emitter_.GetConfig() = std::move(cfg);
     return true;
 }
+
+} // namespace engine

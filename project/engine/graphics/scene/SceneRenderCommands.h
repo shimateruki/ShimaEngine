@@ -5,7 +5,7 @@
 
 namespace engine { class DirectXCommon; }
 namespace engine { class Camera; }
-class GpuParticleManager;
+namespace engine { class GpuParticleManager; }
 
 namespace engine {
 class SpriteCommon;

@@ -9,6 +9,8 @@
 #endif
 #include "Log.h" 
 
+namespace engine {
+
 // 担当：スレッド間で受け取ったログを蓄積し、ImGuiに表示する。
 // 関連：Log（出力）、ImGuiManager（UI基盤）
 class DebugConsole {
@@ -66,3 +68,5 @@ private:
     bool showError_ = true;
 #endif
 };
+
+} // namespace engine

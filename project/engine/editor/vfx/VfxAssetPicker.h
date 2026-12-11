@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 namespace vfxAssetPicker {
 
 // ファイル名とフォルダー名の両方を検索し、候補が多くても必要な行だけ描画します。
@@ -99,5 +101,7 @@ inline bool DrawCombo(const char* label, const std::vector<std::string>& entries
 }
 
 } // namespace vfxAssetPicker
+
+} // namespace engine
 
 #endif

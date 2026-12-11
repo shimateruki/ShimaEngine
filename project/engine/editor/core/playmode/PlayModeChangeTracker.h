@@ -8,9 +8,11 @@
 #include <unordered_map>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：Play前後の編集可能な差分を抽出し、停止後に選択して適用する。
 // 関連：PlayModeSnapshot（元の状態復元）、SceneManager / DebugEditor（対象と編集）
@@ -18,7 +20,7 @@ class SceneManager;
 class PlayModeChangeTracker {
 public:
     // SceneManager と DebugEditor を借用する。両者より先に Finalize する。
-    void Initialize(SceneManager* sceneManager, DebugEditor* editor);
+    void Initialize(engine::SceneManager* sceneManager, DebugEditor* editor);
 
     // 追跡中の状態とシーン参照を解除する。
     void Finalize();
@@ -84,12 +86,14 @@ private:
     void Clear();
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     DebugEditor* editor_ = nullptr;
     std::unordered_map<std::string, BaselineEntry> baselineByGuid_;
     std::vector<ChangeCandidate> candidates_;
     bool open_ = false;
     std::string statusMessage_;
 };
+
+} // namespace engine
 
 #endif

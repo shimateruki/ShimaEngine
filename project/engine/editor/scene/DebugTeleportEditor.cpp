@@ -18,11 +18,13 @@ constexpr char kStatePath[] = "output/editor_state/debug_teleport_points.json";
 constexpr float kRadiansPerDegree = std::numbers::pi_v<float> / 180.0f;
 
 // 名前があり、位置と向きの全成分が有限なら、移動先として要求できる。
-bool IsValid(const DebugTeleportEditor::Point& point) {
+bool IsValid(const engine::DebugTeleportEditor::Point& point) {
     return !point.name.empty() && std::isfinite(point.position.x) && std::isfinite(point.position.y) &&
            std::isfinite(point.position.z) && std::isfinite(point.yawRadians);
 }
 }
+
+namespace engine {
 
 DebugTeleportEditor& DebugTeleportEditor::GetInstance() {
     static DebugTeleportEditor editor;
@@ -31,7 +33,7 @@ DebugTeleportEditor& DebugTeleportEditor::GetInstance() {
 
 void DebugTeleportEditor::Configure(Binding binding) { binding_ = binding; }
 
-void DebugTeleportEditor::Initialize(SceneManager* scenes, DebugEditor* editor) {
+void DebugTeleportEditor::Initialize(engine::SceneManager* scenes, DebugEditor* editor) {
     scenes_ = scenes;
     editor_ = editor;
 }
@@ -48,7 +50,7 @@ void DebugTeleportEditor::Finalize() {
     lastDrawFrame_ = -2;
 }
 
-std::vector<DebugTeleportEditor::Point>& DebugTeleportEditor::GetPoints(const std::string& key, BaseScene& scene) {
+std::vector<DebugTeleportEditor::Point>& DebugTeleportEditor::GetPoints(const std::string& key, engine::BaseScene& scene) {
     // 保存済みの空配列も有効な設定とし、削除した初期地点を再生成しません。
     auto [entry, created] = pointsByScene_.try_emplace(key);
     auto& points = entry->second;
@@ -101,7 +103,7 @@ std::optional<engine::Vector3> DebugTeleportEditor::GetSelectedCheckpointPositio
     return chosen == checkpoints_.end() ? std::nullopt : std::optional{chosen->start.position};
 }
 
-void DebugTeleportEditor::DrawCheckpoints(BaseScene& scene, bool refresh) {
+void DebugTeleportEditor::DrawCheckpoints(engine::BaseScene& scene, bool refresh) {
     if (!binding_.checkpoints || !binding_.moveToCheckpoint) return;
 
     const bool playing = scenes_->IsPlaying();
@@ -258,4 +260,6 @@ void DebugTeleportEditor::DrawImGui() {
     // 保存や移動の結果が残っている場合だけ、操作欄の下に表示する。
     if (!status_.empty()) ImGui::TextUnformatted(status_.c_str());
 }
+
+} // namespace engine
 #endif

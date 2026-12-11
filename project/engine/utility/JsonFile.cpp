@@ -5,6 +5,8 @@
 #include <string>
 #include <system_error>
 
+namespace engine {
+
 bool jsonFile::UpdateObject(const std::filesystem::path& path, const nlohmann::json& values,
     std::initializer_list<const char*> removedKeys) {
     // キー単位の更新はオブジェクト同士に限ります。条件を満たさない場合はファイルを開く前に終了します。
@@ -76,3 +78,5 @@ bool jsonFile::UpdateObject(const std::filesystem::path& path, const nlohmann::j
     output.close();
     return output.good();
 }
+
+} // namespace engine

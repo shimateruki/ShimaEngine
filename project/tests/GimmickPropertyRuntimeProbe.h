@@ -37,9 +37,9 @@ private:
     std::string text_ = "保存互換";
 };
 
-inline void CheckSettings(engine::Object3DCommon* common, DebugEditor* editor, BaseScene* scene, std::ofstream& log) {
+inline void CheckSettings(engine::Object3DCommon* common, engine::DebugEditor* editor, engine::BaseScene* scene, std::ofstream& log) {
     using json = nlohmann::json;
-    auto* registry = EditorPropertyRegistry::GetInstance();
+    auto* registry = engine::EditorPropertyRegistry::GetInstance();
     const std::string prefix = "class.Game_SinkingFloor.";
     auto floor = GimmickFactory::GetInstance()->CreateGimmick("SinkingFloor", common);
     Require(dynamic_cast<GimmickSinkingFloor*>(floor.get()) != nullptr, "factory dynamic type");
@@ -99,7 +99,7 @@ inline void CheckSettings(engine::Object3DCommon* common, DebugEditor* editor, B
     Require(Near(registry->GetValue(raw, prefix + "sinkDepth_").get<float>(), 8.0f), "property undo");
     editor->PerformRedo();
     Require(Near(registry->GetValue(raw, prefix + "sinkDepth_").get<float>(), 9.0f), "property redo");
-    SceneSerializer serializer;
+    engine::SceneSerializer serializer;
     serializer.Initialize(editor);
     const auto targets = serializer.BuildSingleObjectSaveTargets(raw, "stage1");
     bool found = false;
@@ -134,13 +134,13 @@ inline void CheckSettings(engine::Object3DCommon* common, DebugEditor* editor, B
 
 
 // 既存IDは旧Factoryと比較し、全IDの保存・複製とEditorのプロパティを確認します。
-inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor, BaseScene* scene, std::ofstream& log) {
+inline void CheckAllGimmicks(engine::Object3DCommon* common, engine::DebugEditor* editor, engine::BaseScene* scene, std::ofstream& log) {
     using json = nlohmann::json;
     auto* factory = GimmickFactory::GetInstance();
-    auto* registry = EditorPropertyRegistry::GetInstance();
+    auto* registry = engine::EditorPropertyRegistry::GetInstance();
     const auto types = factory->GetRegisteredTypes();
     Require(types.size() == 33, "registered type count including Default and aliases");
-    Require(EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kGimmick).size() == types.size(), "editor type list drift");
+    Require(engine::EditorObjectFactoryRegistry::GetTypes(engine::EditorObjectFactoryRegistry::Kind::kGimmick).size() == types.size(), "editor type list drift");
     std::set<std::string> seen;
     std::size_t fieldCount = 0;
     for (const auto& type : types) {
@@ -172,9 +172,9 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
         const auto defaultParams = sceneEntityParameterCodec::Serialize(*object);
         auto presetWithValues = defaults;
         presetWithValues["param"]["speed"] = 77.0f;
-        editorPropertyJsonBinding::Restore(*object, defaults, presetWithValues);
+        engine::editorPropertyJsonBinding::Restore(*object, defaults, presetWithValues);
         Require(object->GetParameters() && Near(object->GetParameters()->speed, 77.0f), "preset context failed to load values");
-        editorPropertyJsonBinding::Restore(*object, defaults, json{{"type", "Gimmick"}, {"gimmickType", type.id}});
+        engine::editorPropertyJsonBinding::Restore(*object, defaults, json{{"type", "Gimmick"}, {"gimmickType", type.id}});
         Require(sceneEntityParameterCodec::Serialize(*object) == defaultParams, "preset context carried absent parameters from previous preset");
         const auto beforeRead = object->ExportToJson();
         for (const auto* component : registry->GetComponentsForObject(object.get())) {
@@ -210,7 +210,7 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
                 presetData["children"] = json::array({{{"name", "keep-child"}}});
                 presetData["components"]["FutureComponent"]["payload"] = 913;
                 // 同じ値の場合もあるため、Applyの返値ではなく実値と保存結果を確認します。
-                editorPropertyJsonBinding::Apply(*object, *property, presetData, edited);
+                engine::editorPropertyJsonBinding::Apply(*object, *property, presetData, edited);
                 Require(presetData["param"]["futureAuthoringSetting"] == "keep" &&
                     presetData["children"][0]["name"] == "keep-child" &&
                     presetData["components"]["FutureComponent"]["payload"] == 913, "preset adapter lost unknown data");
@@ -316,7 +316,7 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
     Require(Near(registry->GetValue(magmaRaw, boiling).get<float>(), 1.65f), "boiling undo");
     editor->PerformRedo();
     Require(Near(registry->GetValue(magmaRaw, boiling).get<float>(), 0.8f), "boiling redo");
-    SceneSerializer serializer;
+    engine::SceneSerializer serializer;
     serializer.Initialize(editor);
     const auto targets = serializer.BuildSingleObjectSaveTargets(magmaRaw, "stage1.json");
     bool materialSaved = false;
@@ -345,7 +345,7 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
         if (type.id == "Default") continue;
         const auto beforeType = typeid(*raw).name();
         const auto beforeParams = sceneEntityParameterCodec::Serialize(*raw);
-        Require(editor->ChangeObjectType(raw, EditorObjectFactoryRegistry::Kind::kGimmick, type.id), "registered type change failed");
+        Require(editor->ChangeObjectType(raw, engine::EditorObjectFactoryRegistry::Kind::kGimmick, type.id), "registered type change failed");
         raw = find();
         Require(raw && type.matches(*raw), "type change left wrong runtime class");
         editor->PerformUndo(); raw = find();
@@ -358,8 +358,8 @@ inline void CheckAllGimmicks(engine::Object3DCommon* common, DebugEditor* editor
         << ", copy legacy slots, phase numbering, alias visibility, volume guards, scene choices and all-type Undo/Redo" << std::endl;
 }
 
-inline std::string CheckTypeChange(engine::Object3DCommon* common, DebugEditor* editor, BaseScene* scene) {
-    using Registry = EditorObjectFactoryRegistry;
+inline std::string CheckTypeChange(engine::Object3DCommon* common, engine::DebugEditor* editor, engine::BaseScene* scene) {
+    using Registry = engine::EditorObjectFactoryRegistry;
     auto object = std::make_unique<engine::Object3D>();
     object->Initialize(common);
     object->SetModel("Stages/block");
@@ -421,7 +421,7 @@ inline std::string CheckTypeChange(engine::Object3DCommon* common, DebugEditor* 
     return guid;
 }
 
-inline void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, engine::DebugEditor* editor, const std::string& path) {
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase = 0;
     static std::string sGuid;
@@ -456,7 +456,7 @@ inline void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::str
         log << "FAIL: " << error.what() << std::endl;
     }
     sDone = true;
-    WinApp::CloseNow();
+    engine::WinApp::CloseNow();
 }
 } // namespace gimmickPropertyRuntimeProbe
 #endif

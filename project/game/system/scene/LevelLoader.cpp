@@ -43,7 +43,7 @@ using json = nlohmann::json;
 namespace {
 
 // 全配置物を生成した後で敵へシーン参照を結び、読み込み順に依存する参照を解決します。
-void ConfigureEnemyRuntimeReferencesInternal(BaseScene* scene) {
+void ConfigureEnemyRuntimeReferencesInternal(engine::BaseScene* scene) {
     // シーンが渡されていなければ、結び付ける参照が無いため終了します。
     if (!scene) {
         return;
@@ -306,13 +306,13 @@ bool RequiresLevelObjectNormalization(const json& sourceObjects) {
 
 // シーンJSONから配置物を生成し、参照を接続します。生成と紐付けを分け、読み込み順に依存する敵・ギミックを扱います。
 
-void LevelLoader::ConfigureEnemyRuntimeReferences(BaseScene* scene) {
+void LevelLoader::ConfigureEnemyRuntimeReferences(engine::BaseScene* scene) {
     // 読み込み側とシーン再構築側から同じ参照解決処理を使う。
     ConfigureEnemyRuntimeReferencesInternal(scene);
 }
 
 // 分割読込APIを完了まで進める同期入口です。全Objectと参照の準備が終わるまで戻りません。
-void LevelLoader::LoadObjectLayout(BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath) {
+void LevelLoader::LoadObjectLayout(engine::BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath) {
     BeginObjectLayoutLoad(scene, filename, resolveSceneAssetPath);
 
     // 同期の呼び出しでは件数上限を設けず、準備の各段階を同じ呼び出し中に終わらせます。
@@ -322,7 +322,7 @@ void LevelLoader::LoadObjectLayout(BaseScene* scene, const std::string& filename
 
 // SceneAssetの参照を解決し、分割JSONの存在を調べて段階読込の対象一覧を作ります。
 // 親子リンクは全ファイルのObject生成後まで保留します。
-void LevelLoader::BeginObjectLayoutLoad(BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath) {
+void LevelLoader::BeginObjectLayoutLoad(engine::BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath) {
     // Scene Assetから読むときは登録済みの配置パスを優先し、直接指定の読込では受け取ったパスを使う。
     const std::string resolvedFilename =
         scene && resolveSceneAssetPath ? scene->ResolvePrimaryObjectLayoutPath(filename) : filename;
@@ -395,7 +395,7 @@ void LevelLoader::BeginObjectLayoutLoad(BaseScene* scene, const std::string& fil
     }
 }
 
-bool LevelLoader::ContinueObjectLayoutLoad(BaseScene* scene, size_t maxObjects) {
+bool LevelLoader::ContinueObjectLayoutLoad(engine::BaseScene* scene, size_t maxObjects) {
     // 読み込み済み、または開始していない場合は呼び元へ完了を返す。
     if (!objectLayoutLoading_) {
         return true;
@@ -405,7 +405,7 @@ bool LevelLoader::ContinueObjectLayoutLoad(BaseScene* scene, size_t maxObjects) 
     if (preparationStep_ == 0) {
         const auto start = std::chrono::steady_clock::now();
         runtimePresets_.Load();
-        LogSlowLoadingOperation("LevelLoader preset initialization",
+        engine::LogSlowLoadingOperation("LevelLoader preset initialization",
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         ++preparationStep_;
         return false;
@@ -415,7 +415,7 @@ bool LevelLoader::ContinueObjectLayoutLoad(BaseScene* scene, size_t maxObjects) 
     if (preparationStep_ == 1) {
         const auto start = std::chrono::steady_clock::now();
         GameplayStatusManager::GetInstance()->Initialize();
-        LogSlowLoadingOperation("LevelLoader status initialization",
+        engine::LogSlowLoadingOperation("LevelLoader status initialization",
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         ++preparationStep_;
         return false;
@@ -483,7 +483,7 @@ float LevelLoader::GetObjectLayoutLoadProgress() const {
 }
 
 // 1ファイル分を割り当て件数内で進めます。未処理の要素が残る場合は false を返して次回に引き継ぎます。
-bool LevelLoader::LoadSingleJson(BaseScene* scene, const std::string& filename, size_t& remainingObjects) {
+bool LevelLoader::LoadSingleJson(engine::BaseScene* scene, const std::string& filename, size_t& remainingObjects) {
     auto& objects = scene->GetObjects();
     engine::Object3DCommon* object3dCommon = scene->GetObject3DCommon();
 
@@ -572,7 +572,7 @@ bool LevelLoader::LoadSingleJson(BaseScene* scene, const std::string& filename, 
 }
 
 engine::Object3D* LevelLoader::FindOrCreateLayoutObject(
-    BaseScene* scene, engine::Object3DCommon* object3dCommon, const std::vector<std::unique_ptr<engine::Object3D>>& objects,
+    engine::BaseScene* scene, engine::Object3DCommon* object3dCommon, const std::vector<std::unique_ptr<engine::Object3D>>& objects,
     const json& objData, const std::string& name) {
     // 同名の既存オブジェクトがあれば、シーン固有の実体を残して配置値だけ更新します。
     engine::Object3D* targetObject = nullptr;
@@ -857,7 +857,7 @@ void ApplyLayoutCollisionSettings(engine::Object3D& object, const json& objData)
 namespace {
 
 // 配置に書かれた項目だけを更新し、回転の基準は従来どおりクォータニオンを優先する。
-Transform ReadLayoutTransform(const json& layout, Transform transform) {
+engine::Transform ReadLayoutTransform(const json& layout, engine::Transform transform) {
     // 位置の指定がない配置では、生成時に設定されたローカル座標を保持する。
     if (layout.contains("position")) {
         const auto& position = layout["position"];
@@ -924,7 +924,7 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
 
         // カメラ固有の設定が保存されていれば、現行の値を基準に反映します。
         if (objData.contains("camera")) {
-            SceneCameraSettings settings = targetObject->GetSceneCameraSettings();
+            engine::SceneCameraSettings settings = targetObject->GetSceneCameraSettings();
             DeserializeSceneCameraSettings(objData["camera"], settings);
             targetObject->SetSceneCameraSettings(settings);
         }
@@ -949,7 +949,7 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
 
             // モデル名が空でなければ ModelManager で読み込んで割り当てます。
             if (!modelName.empty()) {
-                ModelManager::GetInstance()->LoadModel(modelName);
+                engine::ModelManager::GetInstance()->LoadModel(modelName);
                 targetObject->SetModel(modelName);
             // 空文字が明示されている場合はモデルを外します。
             } else {
@@ -965,7 +965,7 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
     targetObject->UpdateLocalMatrix();
     targetObject->UpdateWorldMatrix();
     if (objData.contains("blendMode"))
-        targetObject->SetBlendMode(static_cast<BlendMode>(objData["blendMode"].get<std::int32_t>()));
+        targetObject->SetBlendMode(static_cast<engine::BlendMode>(objData["blendMode"].get<std::int32_t>()));
     if (objData.contains("materialType"))
         targetObject->SetMaterialType(static_cast<engine::MaterialType>(objData["materialType"].get<std::int32_t>()));
     if (objData.contains("meshDrawIndex"))
@@ -973,7 +973,7 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
 
     // 3D色の保存形式はRGBA。欠損や型違いではモデル初期化後の色を使う。
     if (const auto color = objData.find("color"); color != objData.end() && color->is_array() && color->size() >= 4) {
-        targetObject->SetColor(spriteLayoutScaler::ReadColor(*color, targetObject->GetColor()));
+        targetObject->SetColor(engine::spriteLayoutScaler::ReadColor(*color, targetObject->GetColor()));
     }
 
     // PBRの設定と画像パスは、各キーがある場合だけ現在値を上書きします。
@@ -1047,12 +1047,12 @@ void LevelLoader::ApplyLayoutSettings(engine::Object3D* targetObject, const json
 
     // 水パラメーターが保存され、専用材質か登録された対応プロパティがある場合に復元対象にします。
     if (objData.contains("waterParam") &&
-        (materialRenderPolicy::IsSpecial(targetObject->GetMaterialType()) ||
-         EditorPropertyRegistry::GetInstance()->HasSerializedProperties(*targetObject, "waterParam."))) {
+        (engine::materialRenderPolicy::IsSpecial(targetObject->GetMaterialType()) ||
+         engine::EditorPropertyRegistry::GetInstance()->HasSerializedProperties(*targetObject, "waterParam."))) {
         // MeshRendererと水パラメーター領域がそろっている場合に、共有のJSON読込処理を呼びます。
         if (targetObject->GetMeshRenderer() && targetObject->GetMeshRenderer()->GetWaterParamData()) {
             auto* water = targetObject->GetMeshRenderer()->GetWaterParamData();
-            waterParamJsonCodec::Read(objData["waterParam"], *water);
+            engine::waterParamJsonCodec::Read(objData["waterParam"], *water);
         }
     }
 
@@ -1128,7 +1128,7 @@ void LevelLoader::QueueLayoutParent(engine::Object3D* targetObject, const json& 
     }
 }
 
-void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename) {
+void LevelLoader::LoadSpriteLayout(engine::BaseScene* scene, const std::string& filename) {
     // シーンごとの優先レイアウトを解決し、保存時に使うファイル名をシーンへ通知する。
     const std::string resolvedFilename = scene ? scene->ResolvePrimarySpriteLayoutPath(filename) : filename;
     std::string justName = resolvedFilename;
@@ -1157,7 +1157,7 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
             layoutData = json::parse(file);
         }
 
-        const auto layoutScale = spriteLayoutScaler::Make(layoutData);
+        const auto layoutScale = engine::spriteLayoutScaler::Make(layoutData);
 
         // スプライトの配列を取得できた場合だけ、配置と後段の親子リンクを更新します。
         if (layoutData.contains("sprites") && layoutData["sprites"].is_array()) {
@@ -1185,7 +1185,7 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
                 // 同名の実体が無く SpriteCommon がある場合に、新規スプライトを生成します。
                 if (!targetSprite && spriteCommon) {
                     // シーン配置の空パスはハンドル0とし、オーバーレイのように白画像で補わない。
-                    const std::string textureFile = spriteLayoutScaler::ReadString(spriteData, "texture", "");
+                    const std::string textureFile = engine::spriteLayoutScaler::ReadString(spriteData, "texture", "");
                     const uint32_t handle = textureFile.empty() ? 0 : engine::Sprite::LoadTexture(textureFile);
 
                     auto newSprite = std::make_unique<engine::Sprite>();
@@ -1198,10 +1198,10 @@ void LevelLoader::LoadSpriteLayout(BaseScene* scene, const std::string& filename
 
                 // 生成または取得できたスプライトだけに保存された配置値を反映します。
                 if (targetSprite) {
-                    spriteLayoutFactory::ApplyAuthoredGeometry(*targetSprite, spriteData, layoutScale);
+                    engine::spriteLayoutFactory::ApplyAuthoredGeometry(*targetSprite, spriteData, layoutScale);
                     // ハンドルを差し替えずに配置だけを復元する。発光が未指定なら現在値を使う。
                     targetSprite->SetEmissive(
-                        spriteLayoutScaler::ReadFloat(spriteData, "emissive", targetSprite->GetEmissive()));
+                        engine::spriteLayoutScaler::ReadFloat(spriteData, "emissive", targetSprite->GetEmissive()));
 
                     // 親が後続の項目にあっても解決できるよう名前を保留し、親指定がないものは以前のリンクを解除します。
                     if (spriteData.contains("parentName") && spriteData["parentName"].is_string()) {

@@ -43,7 +43,7 @@ void GimmickAppearingFloor::Update(float deltaTime) {
     bool isPlaying = false;
 
     // シーン管理があれば、その実行状態を使う。取得できなければ編集中として扱う。
-    if (SceneManager* sceneManager = SceneManager::GetInstance()) {
+    if (engine::SceneManager* sceneManager = engine::SceneManager::GetInstance()) {
         isPlaying = sceneManager->IsPlaying();
     }
 

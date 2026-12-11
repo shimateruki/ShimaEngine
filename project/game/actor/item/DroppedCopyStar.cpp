@@ -45,7 +45,7 @@ void DroppedCopyStar::Update(float deltaTime) {
     // 寿命切れや取得済みの星は、移動も寿命もこれ以上進めない。
     if (IsDead() || IsCollected())
         return;
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     // シーンを再生している間だけ、星の軌道と寿命を進める。
     if (!manager || !manager->IsPlaying())
         return;
@@ -78,7 +78,7 @@ void DroppedCopyStar::Collect(Player* player) {
     // プレイヤーが有効で、星が生存し、再取得の待ち時間後から寿命切れ前までの場合だけ処理を続ける。
     if (!player || IsCollected() || IsDead() || elapsed_ < kPickupDelay || elapsed_ >= lifetime_)
         return;
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     // 編集や停止中に拾い直しを成立させないため、実行中のシーンに限る。
     if (!manager || !manager->IsPlaying())
         return;
@@ -88,7 +88,7 @@ void DroppedCopyStar::Collect(Player* player) {
 
     // 成功した瞬間に消費し、同フレームの重複衝突でも二重取得させません。
     MarkCollected();
-    VfxSequencer::PlayOneShot("shared/copy_memory_station_activate_cue", player->GetWorldPosition(), {0.65f, 0.65f, 0.65f});
+    engine::VfxSequencer::PlayOneShot("shared/copy_memory_station_activate_cue", player->GetWorldPosition(), {0.65f, 0.65f, 0.65f});
 }
 
 std::unique_ptr<engine::Object3D> DroppedCopyStar::Clone() const {

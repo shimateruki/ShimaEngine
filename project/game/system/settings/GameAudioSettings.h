@@ -62,7 +62,7 @@ class GameAudioSettings {
     void SetVolume(const std::string& id, float volume);
 
     // id ごとに音声ファイルのハンドルを再利用する。ファイルがなければ無効ハンドルを返す。
-    AudioPlayer::AudioHandle LoadHandle(const SoundEntry& entry);
+    engine::AudioPlayer::AudioHandle LoadHandle(const SoundEntry& entry);
 
     // volumeScale は登録音量へ乗算する倍率。loopOverride はループ再生を追加指定する。
     void PlaySE(const std::string& id, float volumeScale = 1.0f, bool loopOverride = false);
@@ -82,7 +82,7 @@ class GameAudioSettings {
 
     // 同じ解析・ロード結果をSE/BGMそれぞれの再生口へ渡す。
     void PlayRegisteredSound(const std::string& id, float volumeScale, bool loopOverride,
-                             void (AudioPlayer::*play)(AudioPlayer::AudioHandle, bool, float));
+                             void (engine::AudioPlayer::*play)(engine::AudioPlayer::AudioHandle, bool, float));
 
     // 有限値を0〜1に収め、NaNまたは無限大では1.0を返す。
     static float ClampVolume(float value);
@@ -91,5 +91,5 @@ class GameAudioSettings {
     // 登録表の初回読み込みと演出サービスの設定を実施したかを保持する。
     bool initialized_ = false;
     std::vector<SoundEntry> entries_;                                   // 登録されている音声設定。
-    std::unordered_map<std::string, AudioPlayer::AudioHandle> handles_; // id ごとのロード済みハンドル。
+    std::unordered_map<std::string, engine::AudioPlayer::AudioHandle> handles_; // id ごとのロード済みハンドル。
 };

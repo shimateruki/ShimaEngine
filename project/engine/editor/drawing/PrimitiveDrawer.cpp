@@ -6,6 +6,8 @@
 #include "CameraManager.h"
 #include <cassert>
 
+namespace engine {
+
 PrimitiveDrawer::~PrimitiveDrawer() {
     Finalize();
 }
@@ -212,13 +214,15 @@ void PrimitiveDrawer::PreDraw(ID3D12GraphicsCommandList* commandList) {
     commandList->IASetIndexBuffer(&cubeIndexBufferView_);
 }
 
+} // namespace engine
+
 namespace {
 // 指定したスロットのWVPと色をGPUへ渡す。カメラが未設定なら描画できない。
 bool BindWireDrawConstants(ID3D12GraphicsCommandList* commandList, const engine::Matrix4x4& worldMatrix,
-    const engine::Vector4& color, std::int32_t instanceIndex, AlignedMatrix4x4* wvpData, AlignedVector4* colorData,
+    const engine::Vector4& color, std::int32_t instanceIndex, engine::AlignedMatrix4x4* wvpData, engine::AlignedVector4* colorData,
     ID3D12Resource* wvpBuffer, ID3D12Resource* colorBuffer) {
     engine::Math math;
-    const engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    const engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // メインカメラが無ければ描画に必要なビュー投影を作れないため、失敗を返す。
     if (!camera)
         return false;
@@ -231,14 +235,16 @@ bool BindWireDrawConstants(ID3D12GraphicsCommandList* commandList, const engine:
     colorData[instanceIndex].vector = opaqueColor;
 
     // 描画番号を256バイト間隔の定数バッファ位置へ換算し、行列と色の対応する範囲を指定します。
-    D3D12_GPU_VIRTUAL_ADDRESS wvpGpuAddress = wvpBuffer->GetGPUVirtualAddress() + (static_cast<UINT64>(instanceIndex) * sizeof(AlignedMatrix4x4));
-    D3D12_GPU_VIRTUAL_ADDRESS colorGpuAddress = colorBuffer->GetGPUVirtualAddress() + (static_cast<UINT64>(instanceIndex) * sizeof(AlignedVector4));
+    D3D12_GPU_VIRTUAL_ADDRESS wvpGpuAddress = wvpBuffer->GetGPUVirtualAddress() + (static_cast<UINT64>(instanceIndex) * sizeof(engine::AlignedMatrix4x4));
+    D3D12_GPU_VIRTUAL_ADDRESS colorGpuAddress = colorBuffer->GetGPUVirtualAddress() + (static_cast<UINT64>(instanceIndex) * sizeof(engine::AlignedVector4));
 
     commandList->SetGraphicsRootConstantBufferView(0, wvpGpuAddress);
     commandList->SetGraphicsRootConstantBufferView(1, colorGpuAddress);
     return true;
 }
 }
+
+namespace engine {
 
 void PrimitiveDrawer::DrawWireCube(ID3D12GraphicsCommandList* commandList, const engine::Matrix4x4& worldMatrix, const engine::Vector4& color, std::int32_t instanceIndex) {
     // インスタンスごとの行列・色を定数バッファへ書き、枠線用の24インデックスを描く。
@@ -291,3 +297,5 @@ void PrimitiveDrawer::DrawWireCylinder(ID3D12GraphicsCommandList* commandList, c
     commandList->IASetVertexBuffers(0, 1, &cubeVertexBufferView_);
     commandList->IASetIndexBuffer(&cubeIndexBufferView_);
 }
+
+} // namespace engine

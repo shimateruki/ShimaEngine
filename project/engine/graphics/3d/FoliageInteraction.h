@@ -7,6 +7,8 @@
 #include <array>
 #include <cmath>
 
+namespace engine {
+
 // 草を倒す現在位置と短い通過履歴。物理判定には影響しない。
 namespace foliageInteraction {
 // 8点分の (ワールドX, Y, Z, 倒れの強さ)。先頭は現在位置、後続は減衰する通過履歴。
@@ -49,3 +51,5 @@ inline void Update(float x, float y, float z, float deltaTime) {
     samples[3] = 1.0f;
 }
 }
+
+} // namespace engine

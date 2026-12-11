@@ -183,7 +183,7 @@ inline float DistanceSquaredToSegment(const engine::Vector3& point, const engine
 inline BulletVisualConfig MakePrismFireVisual() {
     BulletVisualConfig visual;
     visual.materialType = engine::MaterialType::kFire;
-    visual.blendMode = BlendMode::kNormal;
+    visual.blendMode = engine::BlendMode::kNormal;
     visual.color = {1.0f, 0.30f, 0.055f, 0.98f};
     visual.emissive = 3.0f;
     visual.visualScale = 1.22f;

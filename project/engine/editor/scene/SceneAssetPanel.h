@@ -3,7 +3,9 @@
 
 #include <string>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // Hierarchy内のScene Asset一覧と操作ダイアログを表示する。
 // ファイル操作・シーン切替はDebugEditorに委譲し、選択と入力内容を保持する。
@@ -55,3 +57,5 @@ private:
     char runtimeCameraPath_[260] = "";
     char runtimeSkyboxPath_[260] = "";
 };
+
+} // namespace engine

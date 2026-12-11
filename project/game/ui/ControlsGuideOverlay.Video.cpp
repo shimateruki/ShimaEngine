@@ -130,7 +130,7 @@ void SaveMoveAssets(const std::filesystem::path& path, const std::string& key, s
     target["previewPoster"] = poster;
     target["previewCrop"] = ReadPreviewCrop(&selected);
     // 一時ファイルの書き込み後に最新の内容を照合し、他の編集と競合した場合は置換しない。
-    if (!atomicFile::Write(path, latest.dump(2) + '\n', [&] {
+    if (!engine::atomicFile::Write(path, latest.dump(2) + '\n', [&] {
             return ReadJsonBytes(path) == original;
         })) {
         throw std::runtime_error("replace failed");
@@ -194,7 +194,7 @@ void ControlsGuideOverlay::UpdateMovePreview(float deltaTime) {
         if (!path.empty() && previewPlaybackEnabled_) {
             // 動画プレイヤーをまだ持たない場合は、再生要求を渡す前に作る。
             if (!videoPlayer_)
-                videoPlayer_ = std::make_unique<VideoSpritePlayer>();
+                videoPlayer_ = std::make_unique<engine::VideoSpritePlayer>();
             videoPlayer_->RequestOpen(path);
         }
     }

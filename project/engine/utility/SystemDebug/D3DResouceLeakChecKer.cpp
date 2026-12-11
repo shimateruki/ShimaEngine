@@ -3,6 +3,8 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <dxgidebug.h>
+namespace engine {
+
 D3DResourceLeakChecKer::~D3DResourceLeakChecKer() {
 	// DXGIのデバッグインターフェースを取得できる場合にだけ、終了時の生存リソースを確認する。
 	Microsoft::WRL::ComPtr<IDXGIDebug1> debug;
@@ -13,3 +15,5 @@ D3DResourceLeakChecKer::~D3DResourceLeakChecKer() {
 		debug->ReportLiveObjects(DXGI_DEBUG_D3D12, DXGI_DEBUG_RLO_ALL);
 	}
 }
+
+} // namespace engine

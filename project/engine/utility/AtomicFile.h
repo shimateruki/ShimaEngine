@@ -4,6 +4,8 @@
 #include <functional>
 #include <string_view>
 
+namespace engine {
+
 // 一時ファイルへの出力と同一ディレクトリ内の置換を担当する。保存形式や復旧候補は呼び出し元が決める。
 namespace atomicFile {
 
@@ -12,3 +14,5 @@ bool Write(const std::filesystem::path& destination, std::string_view bytes,
            const std::function<bool()>& canReplace = {});
 
 } // namespace atomicFile
+
+} // namespace engine

@@ -25,7 +25,7 @@ class EnemyBomber : public BaseEnemy {
     void SetCarried(bool isCarried) override;
 
     /// 爆弾生成先として現在のシーンを記録する。
-    void BindSceneSpawnContext(BaseScene* scene) override;
+    void BindSceneSpawnContext(engine::BaseScene* scene) override;
 
     /// 指定スケールを待機・投擲アニメーションの基準にする。
     void ApplyManagedScale(const engine::Vector3& scale) override {

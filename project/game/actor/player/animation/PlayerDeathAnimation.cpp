@@ -179,7 +179,7 @@ void PlayerDeathAnimation::ApplyPreBurstPose(Player* player) {
 
     const float hitT = Clamp01(timer_ / kHitStopTime);
     const float chargeT = Clamp01((timer_ - kHitStopTime) / (kBurstTime - kHitStopTime));
-    const float charge = Easing::SmoothStep01(chargeT);
+    const float charge = engine::Easing::SmoothStep01(chargeT);
     const float pulse = std::sin(chargeT * kPi);
     const float tinyShake = std::sin(timer_ * 84.0f) * (1.0f - chargeT) * 0.035f;
 
@@ -248,8 +248,8 @@ void PlayerDeathAnimation::EmitBurst(Player* player) {
     }
 
     // メッシュエフェクトを発生できる場合は、閃光・輪・周囲へ飛ぶ弧を重ねる。
-    if (MeshEffectManager::GetInstance()) {
-        MeshEffectManager* meshEffects = MeshEffectManager::GetInstance();
+    if (engine::MeshEffectManager::GetInstance()) {
+        engine::MeshEffectManager* meshEffects = engine::MeshEffectManager::GetInstance();
         meshEffects->SpawnEffectAt(kDeathCoreFlashEffect, center, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
         meshEffects->SpawnEffectAt(kDeathSplashRingEffect, foot, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
         meshEffects->SpawnRingWaveEffect(foot);
@@ -271,7 +271,7 @@ void PlayerDeathAnimation::EmitBurst(Player* player) {
         }
     }
 
-    GpuParticleManager* gpuParticles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* gpuParticles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が初期化済みの場合は、中心の飛散する筋と足元の霧を重ねる。
     if (gpuParticles && gpuParticles->IsInitialized()) {

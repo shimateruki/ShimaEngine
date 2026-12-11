@@ -22,8 +22,8 @@
 
 namespace gameEditorFactoryDetail {
 // 表示名と、用途ごとの公開範囲・順番はゲームが決める。未指定の新種は末尾へ自動追加する。
-inline EditorObjectFactoryRegistry::TypeInfo MakeEnemyTypeInfo(const std::string& type) {
-    using Registry = EditorObjectFactoryRegistry;
+inline engine::EditorObjectFactoryRegistry::TypeInfo MakeEnemyTypeInfo(const std::string& type) {
+    using Registry = engine::EditorObjectFactoryRegistry;
     const auto* preview = EnemyAttackPreviewRegistry::Find(type);
     Registry::TypeInfo info{type, preview ? preview->displayName : type,
         [type](const engine::Object3D& object) { return object.GetEnemyType() == type; }};
@@ -74,7 +74,7 @@ inline void RegisterGameEditorFactories() {
     GamePlayScene::RegisterDebugTeleportEditor();
 #endif
     // 生成を行う場面では、エディターが直接クラスを知らなくても本番と同じファクトリーを呼べるようにする。
-    using Registry = EditorObjectFactoryRegistry;
+    using Registry = engine::EditorObjectFactoryRegistry;
     Registry::Register(Registry::Kind::kEnemy, [](const std::string& type, engine::Object3DCommon* common) {
         return EnemyFactory::GetInstance()->CreateEnemy(type, common);
     });

@@ -37,7 +37,7 @@ inline bool Same(const engine::Matrix4x4& a,const engine::Matrix4x4& b,float tol
     for(std::int32_t i=0;i<4;++i)for(std::int32_t j=0;j<4;++j)if(std::abs(a.m[i][j]-b.m[i][j])>tolerance)return false;
     return true;
 }
-inline void FireCases(BaseScene* scene,std::ostream& log) {
+inline void FireCases(engine::BaseScene* scene,std::ostream& log) {
     auto* bullets=BulletManager::GetInstance();auto* collisions=engine::CollisionManager::GetInstance();bullets->Clear();
     auto floor=std::make_unique<engine::Object3D>();floor->Initialize(scene->GetObject3DCommon());
     floor->SetTranslate({0,1000,10});floor->SetScale({1,1,1});
@@ -71,7 +71,7 @@ inline void FireCases(BaseScene* scene,std::ostream& log) {
     collisions->RemoveObject(floor.get());
     log<<"PASS preview/disabled collision and cannon ground-pass unchanged"<<std::endl;
 }
-inline void BombPhysicsCases(BaseScene* scene,std::ostream& log) {
+inline void BombPhysicsCases(engine::BaseScene* scene,std::ostream& log) {
     auto* collisions=engine::CollisionManager::GetInstance();
     auto floor=std::make_unique<engine::Object3D>();floor->Initialize(scene->GetObject3DCommon());floor->SetTranslate({0,1000,0});
     engine::Object3D::ColliderConfig box;box.type=engine::ColliderType::kAabb;box.size={100,0.1f,100};box.center={0,0,0};floor->SetColliderConfig(box);floor->SetCollisionAttribute(engine::collisionCategories::Get("ground"));floor->SetCollisionMask(~0u);floor->UpdateWorldMatrix(true);collisions->AddObject(floor.get());
@@ -109,7 +109,7 @@ inline void BombPhysicsCases(BaseScene* scene,std::ostream& log) {
     log<<"PASS bomb wall contact, single gravity, stable placed/thrown physics and frame-rate range"<<std::endl;
 }
 // 爆弾モデルの縮小率・起爆経路が異なっても、同じワールド範囲へ一度だけ命中する。
-inline void BombExplosionCases(BaseScene* scene, std::ostream& log) {
+inline void BombExplosionCases(engine::BaseScene* scene, std::ostream& log) {
     auto* collisions = engine::CollisionManager::GetInstance();
     const engine::Vector3 origin{2000.0f, 1000.0f, 2000.0f};
     for (float scale : {0.16f, 0.30f, 2.0f}) for (bool direct : {false, true}) {
@@ -172,7 +172,7 @@ inline void BombExplosionCases(BaseScene* scene, std::ostream& log) {
                 "expired bomb applied a second blast");
         // 爆発した後に近づいた敵へ、表示用の膨張エフェクトが追加ダメージを出さない。
         BaseEnemy* late = addEnemy({0, 0, 0});
-        auto* meshes = MeshEffectManager::GetInstance();
+        auto* meshes = engine::MeshEffectManager::GetInstance();
         meshes->UpdateEditorPreviewStep(0.25f);
         for (const auto& visual : meshes->GetActiveEffects()) late->OnCollision(visual.get());
         Require(std::abs(late->GetParameters()->hp - 100.0f) < 0.01f, "visual blast applied delayed extra damage");
@@ -181,13 +181,13 @@ inline void BombExplosionCases(BaseScene* scene, std::ostream& log) {
             << " outsideHP=" << outside->GetParameters()->hp << " wallBroken=" << breakable->IsDead() << std::endl;
     }
 }
-inline void AfterDraw(SceneManager* manager,const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager,const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);static ULONGLONG sStart=GetTickCount64();
     static std::int32_t sPhase=0,sFrames=0;static bool sDone=false;static EnemyBomber* sBomber=nullptr;static EnemyBomb* sThrown=nullptr;
     static std::unique_ptr<engine::Camera> sCamera;static engine::Camera* sPrevious=nullptr;static engine::Vector3 sBase{},sTarget{},sRelease{};
     static engine::Matrix4x4 sInitialWvp{},sInitialViewProjection{};
     if(sDone || !manager)return;
-    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;CameraManager::GetInstance()->SetActiveCamera(sPrevious);WinApp::CloseNow();};
+    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;engine::CameraManager::GetInstance()->SetActiveCamera(sPrevious);engine::WinApp::CloseNow();};
     try {
         Require(GetTickCount64()-sStart<360000,"enemy projectile probe timeout");
         if(manager->IsTransitioning())return;
@@ -214,8 +214,8 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             sBomber->SetParameter(&engine::EntityParameter::hp, sBomber->SetParameter(&engine::EntityParameter::maxHp, 200));sBomber->SetVelocity({0,0,0});sBomber->UpdateWorldMatrix(true);
             sBomber->SetSpawnCallback([scene](std::unique_ptr<BaseEnemy> object){sThrown=dynamic_cast<EnemyBomb*>(object.get());scene->AddObject(std::move(object));});
             scene->AddObject(std::move(created));
-            sPrevious=CameraManager::GetInstance()->GetActiveCameraOverride();sCamera=std::make_unique<engine::Camera>();sCamera->Initialize();sCamera->SetFovY(0.65f);
-            engine::Camera::CameraOverrideParams view;view.duration=0;view.fixedEyePos=sBase+engine::Vector3{0,4,-13};view.fixedTargetPos=sBase+engine::Vector3{0,1,0};view.trackTargetX=view.trackTargetY=view.trackTargetZ=false;sCamera->StartOverride(view);sCamera->Update();CameraManager::GetInstance()->GetMainCamera()->StartOverride(view);CameraManager::GetInstance()->SetActiveCamera(sCamera.get());
+            sPrevious=engine::CameraManager::GetInstance()->GetActiveCameraOverride();sCamera=std::make_unique<engine::Camera>();sCamera->Initialize();sCamera->SetFovY(0.65f);
+            engine::Camera::CameraOverrideParams view;view.duration=0;view.fixedEyePos=sBase+engine::Vector3{0,4,-13};view.fixedTargetPos=sBase+engine::Vector3{0,1,0};view.trackTargetX=view.trackTargetY=view.trackTargetZ=false;sCamera->StartOverride(view);sCamera->Update();engine::CameraManager::GetInstance()->GetMainCamera()->StartOverride(view);engine::CameraManager::GetInstance()->SetActiveCamera(sCamera.get());
             Access::Hold(sBomber);sPhase=2;sFrames=0;return;
         }
         if(sPhase==2) {
@@ -225,15 +225,15 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             auto* resource=held->GetMeshRenderer()->GetWvpResource();void* address=nullptr;D3D12_RANGE range{0,sizeof(engine::MeshRenderer::TransformationMatrix)};
             Require(SUCCEEDED(resource->Map(0,&range,&address)),"held bomb render buffer map failed");engine::MeshRenderer::TransformationMatrix gpu;std::memcpy(&gpu,address,sizeof(gpu));D3D12_RANGE noWrite{0,0};resource->Unmap(0,&noWrite);
             Require(Same(gpu.world,held->GetWorldMatrix()),"held bomb world was not uploaded");
-            const auto wvp=engine::Math::Multiply(held->GetWorldMatrix(),CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix());
+            const auto wvp=engine::Math::Multiply(held->GetWorldMatrix(),engine::CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix());
             Require(Same(gpu.wvp,wvp,0.05f),"held bomb camera matrix was stale");
             if(++sFrames==8) {
-                sInitialWvp=gpu.wvp;sInitialViewProjection=CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix();gateEntryRuntimeProbe::Capture(path+".held-camera-a.png");
-                engine::Camera::CameraOverrideParams view;view.duration=0;view.fixedEyePos=sBase+engine::Vector3{6,5,-11};view.fixedTargetPos=sBase+engine::Vector3{0,1,0};view.trackTargetX=view.trackTargetY=view.trackTargetZ=false;sCamera->StartOverride(view);sCamera->Update();CameraManager::GetInstance()->GetMainCamera()->StartOverride(view);
+                sInitialWvp=gpu.wvp;sInitialViewProjection=engine::CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix();gateEntryRuntimeProbe::Capture(path+".held-camera-a.png");
+                engine::Camera::CameraOverrideParams view;view.duration=0;view.fixedEyePos=sBase+engine::Vector3{6,5,-11};view.fixedTargetPos=sBase+engine::Vector3{0,1,0};view.trackTargetX=view.trackTargetY=view.trackTargetZ=false;sCamera->StartOverride(view);sCamera->Update();engine::CameraManager::GetInstance()->GetMainCamera()->StartOverride(view);
                 sBomber->SetTranslate(sBase+engine::Vector3{2,0,0});
             }
             if(sFrames==16) {
-                Require(!Same(sInitialViewProjection,CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix(),0.01f),"test camera did not move");
+                Require(!Same(sInitialViewProjection,engine::CameraManager::GetInstance()->GetActiveCamera()->GetViewProjectionMatrix(),0.01f),"test camera did not move");
                 Require(!Same(sInitialWvp,gpu.wvp,0.05f),"held bomb stayed fixed on screen after camera moved");
                 gateEntryRuntimeProbe::Capture(path+".held-camera-b.png");
                 log<<"PASS held bomb GPU world/WVP follow final owner and moving camera"<<std::endl;

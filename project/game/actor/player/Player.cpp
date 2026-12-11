@@ -185,7 +185,7 @@ void Player::ResetRidingNotifications(float deltaTime) {
     // 接地通知は毎更新で消去する。死亡や演出の早期returnでも乗車が残らないようにする。
     if (!copyPreviewActive_ && deltaTime > 0.0f) {
         // 本編の時間が進む場合だけ、現シーンの録画パスに残った前フレームの乗車通知を外す。
-        if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+        if (auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
             for (const auto& object : scene->GetObjects()) {
                 // 今フレームに再度接地した床だけ、移動後に通知を立て直す。
                 if (object && object->GetRecorder()) {
@@ -383,9 +383,9 @@ void Player::UpdateControlState(float deltaTime, bool hookTriggered) {
 
         // 生存中でHPが0より大きく1以下なら赤い画面枠を出し、範囲から外れたフレームで消す。
         if (!IsDead() && GetHp() <= 1.0f && GetHp() > 0.0f) {
-            PostEffect::GetInstance()->GetParams()->dangerVignette = 0.8f;
+            engine::PostEffect::GetInstance()->GetParams()->dangerVignette = 0.8f;
         } else {
-            PostEffect::GetInstance()->GetParams()->dangerVignette = 0.0f;
+            engine::PostEffect::GetInstance()->GetParams()->dangerVignette = 0.0f;
         }
     }
 }
@@ -729,7 +729,7 @@ void Player::UpdateFrameAnimation(float deltaTime) {
     RefreshWhipVisual();
 
     // 能力による跳ね上がりも含めて接地確定後の状態を渡し、ゲーム固有の型はカメラへ持ち込まない。
-    if (auto* camera = CameraManager::GetInstance()->GetMainCamera(); camera && camera->GetFollowTarget() == this)
+    if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera(); camera && camera->GetFollowTarget() == this)
         camera->SetFollowTargetGrounded(IsGrounded());
 }
 
@@ -741,7 +741,7 @@ void Player::ThrowCarriedEnemy() {
         CancelEnemyMorph();
 
         // カメラの水平方向を投擲方向に使い、見下ろし角に応じて上向きの初速を調整します。
-        engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+        engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
         engine::Vector3 throwForward = GetForwardDirection();
         float throwUpSpeed = 17.0f;
 
@@ -797,7 +797,7 @@ void Player::ThrowCarriedEnemy() {
 
     // プレイヤーの所有参照を最後に外し、敵の投擲更新へ引き継ぎます。
     SetCarriedEnemy(nullptr);
-    DebugConsole::GetInstance()->AddLog("Throw Enemy!");
+    engine::DebugConsole::GetInstance()->AddLog("Throw Enemy!");
 }
 
 void Player::DrawUi() {
@@ -1208,7 +1208,7 @@ void Player::SetAbilityAirImpulse(const engine::Vector3& velocity) {
 
 // Playerの状態遷移と、描画に使うSlimeAnimatorへの操作。
 
-void Player::ChangeState(std::unique_ptr<IAnimationState> newState) {
+void Player::ChangeState(std::unique_ptr<engine::IAnimationState> newState) {
     // 入力以外の経路でも、保持中の敵を離してフックへ切り替えない。
     // 現在状態のExitより前に拒否し、運搬側の解除処理も発生させない。
     if (carriedEnemy_ && (dynamic_cast<PlayerStateWhip*>(newState.get()) ||
@@ -1233,7 +1233,7 @@ void Player::ChangeState(std::unique_ptr<IAnimationState> newState) {
         state_->Enter(this);
         UpdateWhipReturn(0.0f);
     } else {
-        DebugConsole::GetInstance()->AddLog("[ERROR] Failed to set new state.");
+        engine::DebugConsole::GetInstance()->AddLog("[ERROR] Failed to set new state.");
     }
 }
 

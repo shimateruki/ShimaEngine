@@ -15,7 +15,7 @@ class CrownMeleeTrail {
     struct Sample { Vec inner, outer; float age; std::uint32_t segment; };
     static constexpr size_t kCapacity = 256;
     std::unique_ptr<engine::Model> model_;
-    std::unique_ptr<EffectObject3D> visual_;
+    std::unique_ptr<engine::EffectObject3D> visual_;
     std::deque<Sample> samples_;
     std::vector<engine::Model::VertexData> vertices_;
     float lifetime_ = 0.22f; // 一標本を残す秒数。経過した標本はTickで捨てる。
@@ -34,13 +34,13 @@ public:
         }
         model_ = std::make_unique<engine::Model>();
         // 予約済みの頂点で専用モデルを作り、衝突を持たない描画用Objectへ結び付ける。
-        model_->CreateFromVertices(ModelManager::GetInstance()->GetModelCommon(), vertices_, indices);
-        visual_ = std::make_unique<EffectObject3D>();
+        model_->CreateFromVertices(engine::ModelManager::GetInstance()->GetModelCommon(), vertices_, indices);
+        visual_ = std::make_unique<engine::EffectObject3D>();
         visual_->Initialize(common);
         visual_->SetModel(model_.get());
         visual_->SetColliderType(engine::ColliderType::kNone);
         visual_->SetProceduralType(16);
-        visual_->SetBlendMode(BlendMode::kNormal);
+        visual_->SetBlendMode(engine::BlendMode::kNormal);
         visual_->SetColor({1.0f, 0.79f, 0.36f, 0.88f});
         visual_->SetDistortionStrength(0.24f);
     }

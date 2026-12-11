@@ -5,7 +5,7 @@
 #include <wrl.h>
 
 namespace engine { class DirectXCommon; }
-enum class BlendMode;
+namespace engine { enum class BlendMode; }
 
 namespace engine {
 

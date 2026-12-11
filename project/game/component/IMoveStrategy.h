@@ -3,7 +3,7 @@
 
 namespace engine { class InputManager; }
 namespace engine { class Camera; }
-struct Transform;
+namespace engine { struct Transform; }
 class Player;
 
 /// <summary>

@@ -1,7 +1,9 @@
 #include <cstdint>
 #include "engine/editor/graphics/camera/CameraEditor.Internal.h"
 
-using namespace cameraEditorImplementation;
+using namespace engine::cameraEditorImplementation;
+
+namespace engine {
 
 // 視点のモード・保存ファイル・Camera Objectの編集入口と、別視点プレビューを描画する。
 void CameraEditor::DrawImGui() {
@@ -351,8 +353,8 @@ void CameraEditor::DrawImGui() {
     // Camera Objectが演出カメラ設定の唯一の編集・保存単位です。
     // 一覧を開いた場合だけ、現在シーンのカメラを列挙してテスト操作を出す。
     if (ImGui::CollapsingHeader(ICON_FA_VIDEO " Camera Objects", ImGuiTreeNodeFlags_DefaultOpen)) {
-        SceneManager* sceneManager = SceneManager::GetInstance();
-        BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+        engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+        engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
         std::int32_t cameraCount = 0;
 
         // 編集中のシーンがあり、リストを開けた場合だけ、シーンに属する候補を探す。
@@ -583,7 +585,7 @@ void CameraEditor::DrawImGui() {
 
                 // 視点候補を展開したときだけ、現在シーンのカメラを調べる。
                 if (ImGui::BeginCombo("Camera Object##Eye", eyeObjectLabel)) {
-                    SceneManager* sceneManager = SceneManager::GetInstance();
+                    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
                     // シーンが取得できる場合だけ、一覧に入れる候補を列挙する。
                     if (sceneManager && sceneManager->GetCurrentScene()) {
@@ -658,7 +660,7 @@ void CameraEditor::DrawImGui() {
 
                 // 対象一覧を開いた場合だけ、シーンにある候補を列挙する。
                 if (ImGui::BeginCombo("追従Object##Target", targetObjectLabel)) {
-                    SceneManager* sceneManager = SceneManager::GetInstance();
+                    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
                     // 現在シーンを参照できる場合に限って物体を探す。
                     if (sceneManager && sceneManager->GetCurrentScene()) {
@@ -754,8 +756,12 @@ void CameraEditor::DrawImGui() {
 #endif
 }
 
+} // namespace engine
+
 
 #ifdef USE_IMGUI
+namespace engine {
+
 void CameraEditor::DrawRailPreviewControls() {
     RailPreviewPath path;
     // 対応ショットだけ、固定カメラの確認と道の確認を切り替えられる。
@@ -788,7 +794,11 @@ void CameraEditor::DrawRailPreviewMarker(const engine::Vector2& imageOrigin, con
     draw->AddCircle(pixel, 6.0f, IM_COL32(22,37,51,255), 0, 2.0f);
     draw->PopClipRect();
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 void CameraEditor::DrawCameraPreviewPanel() {
 #ifdef USE_IMGUI
@@ -944,3 +954,5 @@ void CameraEditor::DrawCameraPreviewPanel() {
     cameraPreviewPanelVisibleThisFrame_ = ImGui::IsItemVisible();
 #endif
 }
+
+} // namespace engine

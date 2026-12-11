@@ -78,7 +78,7 @@ void GimmickLiquidLevel::Update(float deltaTime) {
     bool isPlaying = false;
 
     // シーン管理を取得できた場合にプレイ状態を参照する。
-    if (SceneManager* sceneManager = SceneManager::GetInstance()) {
+    if (engine::SceneManager* sceneManager = engine::SceneManager::GetInstance()) {
         isPlaying = sceneManager->IsPlaying();
     }
 
@@ -167,7 +167,7 @@ std::unique_ptr<engine::Object3D> GimmickLiquidLevel::Clone() const {
 // 脱出モードは、Target IDから順に開始・終了・復帰マーカーを参照します。
 // マーカーは中心とScaleを半径として使い、Editorから範囲を調整できます。
 void GimmickLiquidLevel::UpdateEscape(float deltaTime) {
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
 
     // プレイを終えたら開始高さと脱出の進行を戻し、編集時に上昇を継続しません。
     if (!manager || !manager->IsPlaying()) {
@@ -226,7 +226,7 @@ void GimmickLiquidLevel::UpdateEscape(float deltaTime) {
                 player->ActivateCheckpoint(checkpoint->GetTranslate());
             ResetEscapeObjects(true);
             // アクティブカメラが存在する場合にだけ、脱出開始を知らせる揺れを加える。
-            if (auto* camera = CameraManager::GetInstance()->GetActiveCamera())
+            if (auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera())
                 camera->StartShake(0.65f, 0.10f, 18.0f, {0.4f, 1.0f, 0.4f});
         }
 
@@ -265,7 +265,7 @@ void GimmickLiquidLevel::UpdateEscape(float deltaTime) {
 
 // 接続先の種類に応じて走行・噴火・発射を初期状態にし、スイッチと入口の連番イベントも処理する。
 void GimmickLiquidLevel::ResetEscapeObjects(bool active) {
-    auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+    auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
     // シーンがなければ接続先を取得できないため、開始状態を適用しない。
     if (!scene)
         return;

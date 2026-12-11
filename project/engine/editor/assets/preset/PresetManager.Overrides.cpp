@@ -1,7 +1,9 @@
 ﻿#include <cstdint>
 #include "engine/editor/assets/preset/PresetManager.Internal.h"
 
-using namespace presetManagerImplementation;
+using namespace engine::presetManagerImplementation;
+
+namespace engine {
 
 std::vector<PresetManager::PrefabPropertyOverride> PresetManager::GetPrefabOverrides(const engine::Object3D* object) const {
     // 配置位置と名前は個体固有として除き、元ノードと異なる編集可能 Property だけ拾う。
@@ -961,3 +963,5 @@ std::int32_t PresetManager::UnpackPrefabInstance(engine::Object3D* object, const
 
     return unpacked;
 }
+
+} // namespace engine

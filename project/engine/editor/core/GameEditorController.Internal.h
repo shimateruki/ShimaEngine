@@ -68,6 +68,8 @@
 #include <cmath>
 #include <filesystem>
 
+namespace engine {
+
 namespace gameEditorControllerImplementation {
 inline constexpr float kEditorViewportAspect = 16.0f / 9.0f;
 
@@ -79,7 +81,7 @@ void DrawViewportLetterbox(const ImVec2& canvasScreenPos, const ImVec2& canvasSi
 
 // 選択中オブジェクトが現在シーンにまだ存在しているか確認する。
 
-bool IsObjectInCurrentScene(SceneManager* sceneManager, engine::Object3D* object);
+bool IsObjectInCurrentScene(engine::SceneManager* sceneManager, engine::Object3D* object);
 
 // 2Dベクトルの長さを計算する。
 
@@ -119,6 +121,8 @@ void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* cam
     ImDrawList* drawList = nullptr);
 
 }
+
+} // namespace engine
 
 
 

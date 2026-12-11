@@ -25,7 +25,7 @@ bool GamePlayScene::StartCrownDefeat(EnemyFalseKingSlime* boss) {
     }
 
     // 最終闘技場へ移動済みの報酬Objectを、撃破中も同じインスタンスのまま使う。
-    auto* reward = CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1});
+    auto* reward = engine::CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1});
     auto& clips = crownDefeatVfxSequence_.presentation.objects;
     const auto crown =
         std::find_if(clips.begin(), clips.end(), [](const auto& clip) { return clip.name == kFalseKingRewardName; });
@@ -52,9 +52,9 @@ bool GamePlayScene::StartCrownDefeat(EnemyFalseKingSlime* boss) {
     }
 
     // シーケンスの役割名を、この場で受け取ったボスと現プレイヤーへ結び付けます。
-    crownDefeatVfxPlayer_.Initialize(SceneManager::GetInstance());
+    crownDefeatVfxPlayer_.Initialize(engine::SceneManager::GetInstance());
     crownDefeatVfxPlayer_.SetBindingResolver(
-        [this, boss, reward](const CinematicObjectBinding& binding) -> engine::Object3D* {
+        [this, boss, reward](const engine::CinematicObjectBinding& binding) -> engine::Object3D* {
             // 演出内で $Actor を参照するトラックは、今回のボスへ結び付ける。
             if (binding.targetName == "$Actor") {
                 return boss;
@@ -177,12 +177,12 @@ void GamePlayScene::FinishCrownDefeat() {
     player_->UpdateWorldMatrix(true);
 
     // 着地済みの王冠は姿勢を保つ。イベント受信側の落下を再生せず、取得判定だけを有効にする。
-    auto* reward = CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1});
+    auto* reward = engine::CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1});
     if (reward && reward->GetIsVisible()) {
         reward->SetCollisionAttribute(engine::collisionCategories::Get("trigger"));
         reward->SetCollisionMask(engine::collisionCategories::Get("player"));
-        CameraManager::GetInstance()->SetActiveCamera(nullptr);
-        PostEffect::GetInstance()->GetParams()->cinemaBarHeight = 0.0f;
+        engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
+        engine::PostEffect::GetInstance()->GetParams()->cinemaBarHeight = 0.0f;
         player_->SetVelocity({});
         player_->EndCinematicLock(s.hadControl);
         RefreshRenderCameraData();
@@ -200,8 +200,8 @@ void GamePlayScene::FinishCrownDefeat() {
     goalPresentationTimer_.Seek((std::max)(0.0f, GetGoalResultTitleStartTime() - 0.50f));
     goalPresentationTimer_.Resume();
     goalCinematicPlayer_.Stop(false);
-    goalCameraRestoreOverride_ = CameraManager::GetInstance()->GetActiveCameraOverride();
-    goalDefeatResultBars_ = PostEffect::GetInstance()->GetParams()->cinemaBarHeight;
+    goalCameraRestoreOverride_ = engine::CameraManager::GetInstance()->GetActiveCameraOverride();
+    goalDefeatResultBars_ = engine::PostEffect::GetInstance()->GetParams()->cinemaBarHeight;
     SetupGoalPresentationCamera();
     UpdateGoalPresentationOverlay();
 }
@@ -221,7 +221,7 @@ void GamePlayScene::ResetCrownDefeat() {
 
     // 共通再生器が保存した姿勢・材質・表示・カメラを戻してから、ゲームのロックを解除する。
     crownDefeatVfxPlayer_.Stop(true);
-    if (auto* reward = CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1})) {
+    if (auto* reward = engine::CinematicPlayer::ResolveSceneTarget(this, {kFalseKingRewardName, -1})) {
         // エディターへ戻る場合は取得判定と、イベント受信を止めていた状態を解除する。
         if (auto* receiver = dynamic_cast<GimmickEventReceiver*>(reward)) {
             receiver->SetCinematicRewardOwned(false);

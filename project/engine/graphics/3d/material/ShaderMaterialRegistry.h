@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：通常3D描画へ追加するPixel ShaderのIDと定義をJSONから管理する。
 // 関連：Object3DCommon（パイプライン）、MeshRenderer（材質指定）
 // 主な入口：Instance / Find / Reload / Generation
@@ -128,3 +130,5 @@ private:
     std::map<std::string, Definition> definitions_;
     std::vector<std::string> errors_;
 };
+
+} // namespace engine

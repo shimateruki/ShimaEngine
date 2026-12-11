@@ -29,6 +29,8 @@
 
 namespace fs = std::filesystem;
 
+namespace engine {
+
 namespace presetManagerImplementation {
 
 std::string ReadString(const json& source, const char* key, const std::string& fallback = "");
@@ -180,3 +182,5 @@ void RegisterPrefabAssetTransaction(
     const std::string& label);
 
 }
+
+} // namespace engine

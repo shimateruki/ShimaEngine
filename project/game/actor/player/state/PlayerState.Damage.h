@@ -6,7 +6,7 @@
 /// <summary>被弾時のノックバックと姿勢の復元を管理します。</summary>
 // 関連：Playerの被ダメージ時に入り、通常操作へ戻るまでの硬直を扱う。
 // 主な入口：Enter / Update / Exit
-class PlayerStateDamage : public IAnimationState {
+class PlayerStateDamage : public engine::IAnimationState {
   public:
     // 水平の押し出しへ使う方向を保持する。Enterで高さ成分を除いて方向をそろえる。
     explicit PlayerStateDamage(const engine::Vector3& knockbackDir) : knockbackDir_(knockbackDir) {}

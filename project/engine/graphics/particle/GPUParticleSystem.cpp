@@ -15,6 +15,8 @@
 
 #pragma comment(lib, "d3dcompiler.lib")
 
+namespace engine {
+
 // 粒子数を対応範囲に収め、描画と計算が参照するGPU資源を作成する。
 void GpuParticleSystem::Initialize(engine::DirectXCommon* dxCommon, uint32_t maxParticles) {
     assert(dxCommon);
@@ -274,9 +276,9 @@ void GpuParticleSystem::CreateGraphicsPipeline() {
     psoBuilder.SetRenderTargets(1, rtvFormats, DXGI_FORMAT_UNKNOWN);
 
     // 加算と通常のアルファ合成でパイプラインを分け、歪みの描画も通常のブレンド設定を使う。
-    psoBuilder.SetBlendMode(::BlendMode::kAdd);
+    psoBuilder.SetBlendMode(engine::BlendMode::kAdd);
     psoBuilder.Build(device, graphicsPipelineStateAdd_.GetAddressOf());
-    psoBuilder.SetBlendMode(::BlendMode::kNormal);
+    psoBuilder.SetBlendMode(engine::BlendMode::kNormal);
     psoBuilder.Build(device, graphicsPipelineStateAlpha_.GetAddressOf());
     psoBuilder.Build(device, graphicsPipelineStateDistortion_.GetAddressOf());
 
@@ -758,3 +760,5 @@ void GpuParticleSystem::SetCurrentTexture(const std::string& path) {
         }
     }
 }
+
+} // namespace engine

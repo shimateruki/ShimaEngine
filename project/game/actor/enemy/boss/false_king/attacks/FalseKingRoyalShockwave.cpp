@@ -163,7 +163,7 @@ void FalseKingRoyalShockwave::FinishShockwaveLanding() {
                    {boss_.lockedDirection_.x * 6.5f, 7.2f, boss_.lockedDirection_.z * 6.5f});
 
     // カメラを取得できる場合は、着地の衝撃を短い画面揺れで伝えます。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->StartShake(0.24f, boss_.battlePhase_ >= 3 ? 0.085f : 0.065f, 27.0f, {0.58f, 0.38f, 0.20f});
     }
 }

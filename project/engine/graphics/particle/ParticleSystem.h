@@ -11,12 +11,16 @@
 #include <random>
 #include <string>
 
+namespace engine {
+
 /// <summary>CPUパーティクルの発生領域の形。</summary>
 enum class EmitterType {
     kBox,
     kSphere,
     kCone,
 };
+
+} // namespace engine
 
 /// <summary>
 /// CPUで粒子を更新し、GPUインスタンシングで描画する。

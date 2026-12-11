@@ -76,7 +76,7 @@ class CopyStyleHud {
         // シーンが設定した基準位置と寸法を保ち、能力の切替から0.16秒で不透明にする。
         revealTime_ += (std::max)(deltaTime, 0.0f);
         const float t = std::clamp(revealTime_ / 0.16f, 0.0f, 1.0f);
-        const float smooth = Easing::SmoothStep(t);
+        const float smooth = engine::Easing::SmoothStep(t);
         sprite_->SetVisible(true);
         sprite_->SetPosition(basePosition_);
         sprite_->SetSize(baseSize_);

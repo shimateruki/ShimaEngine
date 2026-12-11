@@ -69,7 +69,7 @@ inline CrownBarrageCameraPose EvaluateCrownBarrageCamera(float seconds, const en
     // 切替直後の0.16秒だけ、視点・注視点・画角を前カットから一緒に補間します。
     const float blend = std::clamp((seconds - boundaries[shot]) / 0.16f, 0.0f, 1.0f);
     // 補間の始点と終点で速度を緩め、視点と注視点の位置、およびラジアンの画角を同じ進行率で合わせる。
-    const float eased = Easing::SmoothStep(blend);
+    const float eased = engine::Easing::SmoothStep(blend);
     return {shots[shot - 1].eye + (shots[shot].eye - shots[shot - 1].eye) * eased,
             shots[shot - 1].target + (shots[shot].target - shots[shot - 1].target) * eased,
             shots[shot - 1].fov + (shots[shot].fov - shots[shot - 1].fov) * eased};

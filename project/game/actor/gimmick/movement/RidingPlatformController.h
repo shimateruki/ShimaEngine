@@ -4,7 +4,7 @@
 #include <vector>
 
 class GimmickMovingFloor;
-class BaseScene;
+namespace engine { class BaseScene; }
 class BaseEnemy;
 
 // 乗車開始と乗員の追従を担当する。床の軌道と敵の登場時刻はタイムラインから取得し、停止条件をこのクラスで評価する。
@@ -34,13 +34,13 @@ class RidingPlatformController {
     };
 
     // 指定名でリプレイ除外されていない最初のオブジェクトを敵として解決する。該当しなければnullptr。
-    BaseEnemy* FindEnemy(BaseScene& scene, const std::string& name) const;
+    BaseEnemy* FindEnemy(engine::BaseScene& scene, const std::string& name) const;
 
     // 床・敵・当たり判定を演出開始前の配置へ戻し、再乗車できる状態にする。
-    void Reset(GimmickMovingFloor& floor, BaseScene& scene);
+    void Reset(GimmickMovingFloor& floor, engine::BaseScene& scene);
 
-    CinematicSequence sequence_;
-    CinematicPlayer player_;
+    engine::CinematicSequence sequence_;
+    engine::CinematicPlayer player_;
     std::vector<Boarder> boarders_;
     std::string loadedPath_;
     engine::Vector3 start_{};

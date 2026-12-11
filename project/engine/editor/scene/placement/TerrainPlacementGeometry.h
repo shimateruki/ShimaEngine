@@ -13,6 +13,8 @@
 #include <span>
 #include <vector>
 
+namespace engine {
+
 // 配置エディターの道と散布範囲をワールド座標で計算する。地面の選択と投影は呼出側が担当する。
 // 主な入口は SampleRoad / SampleScatter。描画、シーン変更、保存は行わない。
 namespace terrainPlacementGeometry {
@@ -310,3 +312,5 @@ inline std::vector<ScatterPoint> SampleScatter(std::span<const engine::Vector3> 
 }
 
 } // namespace terrainPlacementGeometry
+
+} // namespace engine

@@ -3,6 +3,8 @@
 #include <numbers>
 #include <algorithm>
 
+namespace engine {
+
 // 担当：0～1の進行割合を、演出用の加速・減速曲線へ変換する。
 // 関連：Camera / EffectObject3D / GhostRecorderなど（補間に利用）
 class Easing {
@@ -118,3 +120,5 @@ public:
     // 跳ね返りで開始側を加速し、終了側を減速する。
     static float InOutBounce(float t);
 };
+
+} // namespace engine

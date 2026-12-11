@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：現在シーンを所有し、更新描画・事前ロード・フェード付き遷移を管理する。
 // 関連：BaseScene（所有）、AbstractSceneFactory（生成）、ScenePreloader（準備）、Fade（遷移演出）
@@ -266,3 +268,5 @@ private:
     bool directTransitionPending_ = false;
     bool directDestinationHandlesReveal_ = false;
 };
+
+} // namespace engine

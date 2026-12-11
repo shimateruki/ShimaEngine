@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // ゴースト再生用の1サンプル分のTransformとイベントを保持する。再生時は60サンプルを1秒として扱う。
 // 関連：GhostRecorder（この型を使う機能の本体）
@@ -77,7 +79,7 @@ public:
 
 public:
     /// <summary>記録内容と再生状態を初期化する。既存のメモリ上の記録は破棄される。</summary>
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
     // 記録・再生を進め、参照中の対象がシーンから消えた場合は解除する。
     void Update(float deltaTime = 1.0f / 60.0f);
@@ -101,7 +103,7 @@ public:
 
     engine::Object3D* GetTarget() const { return target_; }
 
-    void SetSceneManager(SceneManager* sceneManager) { sceneManager_ = sceneManager; }
+    void SetSceneManager(engine::SceneManager* sceneManager) { sceneManager_ = sceneManager; }
 
     // 軌跡プレビューへ渡せる記録があるかを返す。
     bool HasPreviewData() const;
@@ -215,7 +217,7 @@ private:
     void ClearTargetIfMissingFromScene();
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     engine::Object3D* target_ = nullptr; // 記録・再生するObject。借用参照。
 
     std::vector<GhostFrame> frames_;
@@ -268,3 +270,5 @@ private:
     std::shared_ptr<std::int32_t> historyLifetime_ = std::make_shared<std::int32_t>(0);
     bool isDraggingGizmo_ = false;
 };
+
+} // namespace engine

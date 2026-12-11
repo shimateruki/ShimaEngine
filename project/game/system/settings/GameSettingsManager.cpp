@@ -142,7 +142,7 @@ void GameSettingsManager::Load() {
 
 bool GameSettingsManager::Save() const {
     // この画面の設定キーを書き、廃止した明るさ・解像度番号・フルスクリーンのキーを削除する。
-    return jsonFile::UpdateObject(filePath_, {
+    return engine::jsonFile::UpdateObject(filePath_, {
         {"bgmVolume", bgmVolume_},
         {"seVolume", seVolume_},
         {"cameraSensitivity", cameraSensitivity_},
@@ -155,13 +155,13 @@ bool GameSettingsManager::Save() const {
 void GameSettingsManager::SetBGMVolume(float volume) {
     // 音量調整は保存前でも再生中の BGM に即時適用する。
     bgmVolume_ = ClampVolume(volume);
-    AudioPlayer::GetInstance()->SetBGMMasterVolume(bgmVolume_);
+    engine::AudioPlayer::GetInstance()->SetBGMMasterVolume(bgmVolume_);
 }
 
 void GameSettingsManager::SetSEVolume(float volume) {
     // 音量調整は保存前でも再生中の SE に即時適用する。
     seVolume_ = ClampVolume(volume);
-    AudioPlayer::GetInstance()->SetSEMasterVolume(seVolume_);
+    engine::AudioPlayer::GetInstance()->SetSEMasterVolume(seVolume_);
 }
 
 void GameSettingsManager::SetCameraSensitivity(float sensitivity) {
@@ -176,6 +176,6 @@ void GameSettingsManager::SetStageSelectWeatherMode(StageSelectWeatherMode mode)
 
 void GameSettingsManager::ApplyAudioSettings() const {
     // 起動時の読込と再初期化で、保持値を音声ミキサーへ同期する。
-    AudioPlayer::GetInstance()->SetBGMMasterVolume(bgmVolume_);
-    AudioPlayer::GetInstance()->SetSEMasterVolume(seVolume_);
+    engine::AudioPlayer::GetInstance()->SetBGMMasterVolume(bgmVolume_);
+    engine::AudioPlayer::GetInstance()->SetSEMasterVolume(seVolume_);
 }

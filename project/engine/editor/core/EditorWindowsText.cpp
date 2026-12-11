@@ -4,6 +4,8 @@
 
 #include <Windows.h>
 
+namespace engine {
+
 namespace editorWindowsText {
 
 // Win32の広文字APIへ渡すためUTF-8を変換し、無効な入力では空文字を返します。
@@ -58,3 +60,5 @@ std::string WideToUtf8(const std::wstring& text) {
 }
 
 } // namespace editorWindowsText
+
+} // namespace engine

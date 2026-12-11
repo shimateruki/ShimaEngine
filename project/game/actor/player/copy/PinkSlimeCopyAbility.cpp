@@ -12,7 +12,7 @@ class PinkSlimeCopyAbility final : public ICopyAbilitySession {
     explicit PinkSlimeCopyAbility(EnemyAttackProfile profile) : ICopyAbilitySession(std::move(profile)) {
         // ガードの膜と輪を同じスコープに入れ、解除時に一括停止できるようにする。
         // メッシュ演出の管理が使える場合に限り、このセッション専用の停止単位を確保する。
-        if (auto* effects = MeshEffectManager::GetInstance())
+        if (auto* effects = engine::MeshEffectManager::GetInstance())
             guardScope_ = effects->CreateEffectScope();
     }
 
@@ -283,7 +283,7 @@ class PinkSlimeCopyAbility final : public ICopyAbilitySession {
         if (moveInput.x * moveInput.x + moveInput.z * moveInput.z > 0.001f) {
             const float currentYaw = std::atan2(direction_.x, direction_.z);
             const float targetYaw = std::atan2(moveInput.x, moveInput.z);
-            const float yaw = animationInterpolation::DampAngle(currentYaw, targetYaw, 14.0f, deltaTime);
+            const float yaw = engine::animationInterpolation::DampAngle(currentYaw, targetYaw, 14.0f, deltaTime);
             direction_ = {std::sin(yaw), 0.0f, std::cos(yaw)};
         }
 
@@ -445,7 +445,7 @@ class PinkSlimeCopyAbility final : public ICopyAbilitySession {
         // セッションが専用の停止単位を取得できていた場合だけ、対応する表示を止める。
         if (guardScope_ != 0) {
             // 停止要求を受け取るメッシュ演出の管理が生きている場合にだけ操作する。
-            if (auto* effects = MeshEffectManager::GetInstance())
+            if (auto* effects = engine::MeshEffectManager::GetInstance())
                 effects->StopEffectScope(guardScope_);
         }
     }
@@ -661,7 +661,7 @@ class PinkSlimeCopyAbility final : public ICopyAbilitySession {
 
     State state_ = State::kIdle;
     // ガードの膜と輪を一括停止する識別子。0は専用スコープ未作成。
-    MeshEffectManager::EffectScopeId guardScope_ = 0;
+    engine::MeshEffectManager::EffectScopeId guardScope_ = 0;
     engine::Vector3 direction_{0.0f, 0.0f, 1.0f};
     std::unordered_set<engine::Object3D*> hitTargets_;
     float timer_ = 0.0f;

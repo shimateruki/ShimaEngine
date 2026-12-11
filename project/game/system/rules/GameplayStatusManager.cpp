@@ -166,7 +166,7 @@ bool LoadEnemyParameters(const std::string& path, GameplayStatusManager::Charact
 bool SaveStatusJson(const fs::path& path, const json& settings) {
     try {
         fs::create_directories(path.parent_path());
-        return atomicFile::Write(path, settings.dump(4));
+        return engine::atomicFile::Write(path, settings.dump(4));
     } catch (const std::exception&) {
         // ディレクトリ作成やJSON変換の失敗時は保存先を変更しない。
         return false;

@@ -24,7 +24,7 @@ bool AttackSequence::Start(const EnemyAttackDefinition& definition, const Attack
         const auto& track = definition.sequence.tracks[i];
         // 有効な本体アニメーションだけ先読みし、クリップを開けない場合は診断を残して開始を止める。
         if (track.enabled && track.type == "body_animation" &&
-            !prepared[i].bodyClip.Load(BodyAnimationClip::ResolveAssetPath(track.preset))) {
+            !prepared[i].bodyClip.Load(engine::BodyAnimationClip::ResolveAssetPath(track.preset))) {
             label_ = "本体アニメーションを読み込めません: " + track.preset;
             labelDirty_ = false;
             return false; // 一部分だけを実行せず、開始前に失敗させます。
@@ -129,7 +129,7 @@ void AttackSequence::ReleaseTrackEffects() {
     for (auto& state : trackStates_) {
         // このトラックに割り当てたスコープがあれば、その演出の実行だけを止める。
         if (state.effectScope)
-            MeshEffectManager::GetInstance()->StopEffectScope(state.effectScope);
+            engine::MeshEffectManager::GetInstance()->StopEffectScope(state.effectScope);
         state.effectScope = 0;
     }
 }
@@ -233,7 +233,7 @@ void AttackSequence::UpdateTracks(float previous, const AttackSequenceContext& c
             // 終了時刻以降や姿勢の反映先がない場合は、クリップ評価を省く。
             if (now >= track.end || !bodyPose_)
                 continue;
-            BodyAnimationClip::Sample sample;
+            engine::BodyAnimationClip::Sample sample;
             // 指定したクリップ秒数の姿勢を取得できない場合、そのトラックの変形を適用しない。
             if (!state.bodyClip.Evaluate(track.clipOffset + localTime * track.playbackSpeed, track.loop, sample))
                 continue;
@@ -248,7 +248,7 @@ void AttackSequence::UpdateTracks(float previous, const AttackSequenceContext& c
             *bodyPose_ = engine::Math::Multiply(shear, engine::Math::MakeAffineMatrix(scale, sample.rotate * weight, sample.translate * weight));
         } else if (track.type == "mesh_vfx") {
             // 継続するメッシュ演出は専用の発生枠を持ち、トラックが終わったらその枠だけ停止します。
-            auto* effects = MeshEffectManager::GetInstance();
+            auto* effects = engine::MeshEffectManager::GetInstance();
 
             // トラック終端に達したら、表示の評価を行わずスコープを片付ける。
             if (now >= track.end) {
@@ -365,7 +365,7 @@ void AttackSequence::Execute(const AttackSequenceEvent& event, const AttackSeque
 
     if (event.operation == "gpu_vfx") {
         // 見た目だけのイベントは弾と当たり判定を作らず、その場で発生を終える。
-        auto* particles = GpuParticleManager::GetInstance();
+        auto* particles = engine::GpuParticleManager::GetInstance();
 
         // 粒子管理が初期化され、プリセット名が指定されている場合にだけ生成要求を出す。
         if (particles->IsInitialized() && !event.preset.empty()) {

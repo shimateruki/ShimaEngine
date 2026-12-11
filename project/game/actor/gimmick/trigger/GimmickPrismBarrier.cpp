@@ -35,7 +35,7 @@ void GimmickPrismBarrier::Initialize(engine::Object3DCommon* common, const std::
     SetStatic(false);
     SetCastShadow(false);
     SetMaterialType(engine::MaterialType::kGatePortal);
-    SetBlendMode(BlendMode::kNormal);
+    SetBlendMode(engine::BlendMode::kNormal);
     SetEnableEnvMap(false);
     SetColor({0.30f, 0.86f, 1.0f, 0.84f});
     SetEmissive(2.4f);
@@ -74,7 +74,7 @@ void GimmickPrismBarrier::Initialize(engine::Object3DCommon* common, const std::
 
 // 編集時の配置値を基準にして開閉を補間します。再生を止めた後も元の配置へ戻せるようにします。
 void GimmickPrismBarrier::Update(float deltaTime) {
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // プレイ中でなければ編集値を復元する。開閉の進行と発光時刻は進めない。
@@ -220,7 +220,7 @@ void GimmickPrismBarrier::ResetForEditor() {
 
 void GimmickPrismBarrier::ApplyRuntimeVisual() {
     // 補間後の高さに合わせて原点も上下させ、配置時の底辺を固定する。衝突の有効化は後で条件を評価する。
-    const float eased = Easing::SmoothStep01(activation_);
+    const float eased = engine::Easing::SmoothStep01(activation_);
     const float minimumScaleY = (std::max)(0.015f, authoredScale_.y * 0.012f);
     const float currentScaleY = engine::Math::Lerp(minimumScaleY, authoredScale_.y, eased);
     const float authoredBottom = authoredPosition_.y - authoredScale_.y;

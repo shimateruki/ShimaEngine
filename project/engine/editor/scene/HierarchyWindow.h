@@ -6,9 +6,11 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
-class BaseScene;
+namespace engine { class DebugEditor; }
+namespace engine { class BaseScene; }
 namespace engine { class Object3D; }
+
+namespace engine {
 
 // 担当：シーンの親子階層・選択・Object生成を表示し、Scene Asset操作はSceneAssetPanelに渡す。
 // 関連：DebugEditor（選択・操作）、InspectorWindow（詳細表示）、SceneManager（配置）
@@ -32,7 +34,7 @@ public:
     /// <summary>
     /// シーンまたはGameView上で使う生成コンテキストメニューを描画する。
     /// </summary>
-    void DrawCreateContextMenu(BaseScene* scene, bool useGameViewCursor);
+    void DrawCreateContextMenu(engine::BaseScene* scene, bool useGameViewCursor);
 
     // メインメニューからも同じ新規Sceneダイアログを開けるようにします。
     void OpenCreateSceneDialog();
@@ -54,7 +56,7 @@ private:
 
     // 選択変更時だけ展開・スクロールし、通常の一覧操作を妨げない。
     engine::Object3D* lastHierarchySelection_ = nullptr;
-    BaseScene* lastHierarchyScene_ = nullptr;
+    engine::BaseScene* lastHierarchyScene_ = nullptr;
     std::vector<engine::Object3D*> revealPath_;
     std::int32_t revealFrames_ = 0;
 
@@ -64,3 +66,5 @@ private:
 
     SceneAssetPanel sceneAssetPanel_;
 };
+
+} // namespace engine

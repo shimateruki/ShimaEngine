@@ -19,7 +19,7 @@ struct BulletVisualConfig {
     float explosionRadius = 0.0f; // 0なら爆発範囲を付けない。正値は爆風判定の半径。
 
     engine::MaterialType materialType = engine::MaterialType::kStandard;
-    BlendMode blendMode = BlendMode::kNormal;
+    engine::BlendMode blendMode = engine::BlendMode::kNormal;
     engine::Vector4 color = engine::colors::kWhite;
     float emissive = 1.0f;
     float visualScale = 1.0f;

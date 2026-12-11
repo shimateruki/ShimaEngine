@@ -335,7 +335,7 @@ void Object3D::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLigh
 #endif
     // シーンに置いたカメラは編集用の物体としてのみ通常パスに出す。
     if (IsCameraObject()) {
-        SceneManager* sceneManager = SceneManager::GetInstance();
+        engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
         // 本編の再生中やカメラプレビューへの描画中は、カメラの筐体を映像に重ねない。
         if ((sceneManager && sceneManager->IsPlaying()) || engine::DirectXCommon::GetInstance()->IsCameraPreviewRendering()) {

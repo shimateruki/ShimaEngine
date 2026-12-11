@@ -21,14 +21,14 @@ struct GimmickGuideSign::Layout {
     /// <summary>看板に表示するスプライト一枚を所有し、設計ピクセルでの位置・サイズとコマ再生設定を保持する。</summary>
     struct Item {
         std::unique_ptr<engine::Sprite> sprite;
-        spriteLayoutAnimation::Settings animation;
+        engine::spriteLayoutAnimation::Settings animation;
         engine::Vector2 position; // JSONの設計ピクセルでの基準位置。
         engine::Vector2 size; // JSONの設計ピクセルでの基準サイズ。
     };
     std::vector<Item> items;
     engine::Vector2 canvas;
     std::filesystem::path videoPath;
-    std::unique_ptr<VideoSpritePlayer> video;
+    std::unique_ptr<engine::VideoSpritePlayer> video;
     engine::Sprite* videoSprite = nullptr;
     engine::SpriteCommon* common = nullptr;
     uint32_t poster = 0;
@@ -41,7 +41,7 @@ struct GimmickGuideSign::Layout {
         if (!videoOpen)
             return;
         video->Close();
-        spriteLayoutVideo::SetTexture(*videoSprite, poster);
+        engine::spriteLayoutVideo::SetTexture(*videoSprite, poster);
         videoOpen = false;
     }
 };
@@ -78,7 +78,7 @@ void GimmickGuideSign::Initialize(engine::Object3DCommon* common, const std::str
 // プレイヤーの接近範囲を調べ、案内を開き、必要に応じて動画の更新と停止を行う。
 void GimmickGuideSign::Update(float deltaTime) {
     BaseGimmick::Update(deltaTime);
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* scene = manager && manager->IsPlaying() ? manager->GetCurrentScene() : nullptr;
     const auto* player = GetScenePlayer(scene);
 
@@ -156,7 +156,7 @@ void GimmickGuideSign::LoadLayout(engine::SpriteCommon* common) {
 
         // World UIの幅に合わせるため、Spriteは元の設計ピクセルで生成して親子関係を復元します。
         auto layout = std::make_unique<Layout>();
-        layout->canvas = spriteLayoutScaler::Make(data).designResolution;
+        layout->canvas = engine::spriteLayoutScaler::Make(data).designResolution;
         layout->common = common;
         std::unordered_map<std::string, engine::Sprite*> byName;
         std::vector<std::pair<engine::Sprite*, std::string>> parents;
@@ -164,16 +164,16 @@ void GimmickGuideSign::LoadLayout(engine::SpriteCommon* common) {
             // 画像の項目がオブジェクトでなければ、レイアウト全体を無効にする。
             if (!row.is_object())
                 return;
-            auto sprite = spriteLayoutFactory::Create(common, row, {}, "sprite");
+            auto sprite = engine::spriteLayoutFactory::Create(common, row, {}, "sprite");
             // 同名の画像があると親へ一意に結び付けられないため、レイアウト全体を無効にする。
             if (!byName.emplace(sprite->GetName(), sprite.get()).second)
                 return;
-            sprite->SetRotation(spriteLayoutScaler::ReadFloat(row, "rotation", 0.0f));
+            sprite->SetRotation(engine::spriteLayoutScaler::ReadFloat(row, "rotation", 0.0f));
             sprite->SetVisible(true);
-            parents.emplace_back(sprite.get(), spriteLayoutScaler::ReadString(row, "parentName", ""));
+            parents.emplace_back(sprite.get(), engine::spriteLayoutScaler::ReadString(row, "parentName", ""));
             // 最初に有効な動画パスを取得できた画像を再生先とし、元のテクスチャを停止時のポスターとして保存する。
             if (!layout->videoSprite) {
-                auto path = spriteLayoutVideo::Resolve(spriteLayoutScaler::ReadString(row, "video", ""));
+                auto path = engine::spriteLayoutVideo::Resolve(engine::spriteLayoutScaler::ReadString(row, "video", ""));
                 // 対象の動画ファイルが解決できた場合に、パスと描画先を確定する。
                 if (!path.empty()) {
                     layout->videoPath = std::move(path);
@@ -183,7 +183,7 @@ void GimmickGuideSign::LoadLayout(engine::SpriteCommon* common) {
             }
             const auto pos = sprite->GetPosition();
             const auto size = sprite->GetSize();
-            layout->items.push_back({std::move(sprite), spriteLayoutAnimation::Read(row), pos, size});
+            layout->items.push_back({std::move(sprite), engine::spriteLayoutAnimation::Read(row), pos, size});
         }
         // 全オブジェクトを生成した後で親名を解決する。出現順に依存せず親子を復元できる。
         for (const auto& [sprite, name] : parents) {
@@ -236,8 +236,8 @@ void GimmickGuideSign::DrawGuide(engine::Camera* camera) {
     }
 
     // キャンバスの下辺中央を看板の上に合わせ、縦横比を維持します。
-    const float width = static_cast<float>(WinApp::GetClientWidth());
-    const float height = static_cast<float>(WinApp::GetClientHeight());
+    const float width = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float height = static_cast<float>(engine::WinApp::GetClientHeight());
     float scale = width * std::clamp(displayWidth_, 0.06f, 0.6f) / layout_->canvas.x;
     const float offsetX = opensFromSign_ ? 0.0f : std::clamp(displayOffsetX_, -0.35f, 0.35f);
     const float anchoredX = ((ndc.x + 1.0f) * 0.5f + offsetX) * width;
@@ -263,7 +263,7 @@ void GimmickGuideSign::DrawGuide(engine::Camera* camera) {
         if (inRange_ && !layout_->videoOpen) {
             // 動画にアクセスするプレーヤーは最初に必要になったときだけ作る。
             if (!layout_->video)
-                layout_->video = std::make_unique<VideoSpritePlayer>();
+                layout_->video = std::make_unique<engine::VideoSpritePlayer>();
             layout_->video->RequestOpen(layout_->videoPath);
             layout_->videoOpen = true;
         }
@@ -287,7 +287,7 @@ void GimmickGuideSign::DrawGuide(engine::Camera* camera) {
         sprite.SetSize({item.size.x * scale, item.size.y * scale});
         // 動画を表示する画像にはコマアニメーションを適用せず、動画またはポスターを保つ。
         if (&sprite != layout_->videoSprite)
-            spriteLayoutAnimation::Apply(sprite, item.animation, elapsed_);
+            engine::spriteLayoutAnimation::Apply(sprite, item.animation, elapsed_);
     }
     for (const auto& item : layout_->items) {
         item.sprite->Update();

@@ -176,7 +176,7 @@ class EnemyThunderSlime : public BaseEnemy {
     engine::Vector3 baseScale_ = {1.0f, 1.0f, 1.0f};
     engine::Vector3 lastShockDirection_ = {0.0f, 0.0f, 1.0f};
 
-    std::unique_ptr<EffectObject3D> auraEffect_;
+    std::unique_ptr<engine::EffectObject3D> auraEffect_;
 
     bool hasBaseScale_ = false;
     bool isCharging_ = false;

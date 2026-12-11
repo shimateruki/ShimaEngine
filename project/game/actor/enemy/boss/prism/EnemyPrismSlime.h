@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-class EffectObject3D;
+namespace engine { class EffectObject3D; }
 class BossChantVisual;
 
 class PrismAttack;
@@ -62,7 +62,7 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
                                               std::int32_t previewBufferIndex = 0) override;
 
     /// 共通の追跡対象を接続し、召喚した敵の所有権を同じシーンへ渡す経路を設定する。
-    void BindSceneSpawnContext(BaseScene* scene) override;
+    void BindSceneSpawnContext(engine::BaseScene* scene) override;
 
     /// 配置用の中ボス複製を作る。
     std::unique_ptr<engine::Object3D> Clone() const override;
@@ -189,9 +189,9 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     // 召喚口の表示と出現させる敵種。spawned により同じ口からの重複生成を防ぐ。
     struct SummonPortalVisual {
         // 召喚口の本体表示。
-        std::unique_ptr<EffectObject3D> effect;
+        std::unique_ptr<engine::EffectObject3D> effect;
         // 本体に重ねる発光表示。
-        std::unique_ptr<EffectObject3D> glow;
+        std::unique_ptr<engine::EffectObject3D> glow;
         // 召喚口と敵の出現位置の基準になるワールド座標。
         engine::Vector3 groundPosition{};
         engine::Vector4 color{1.0f, 1.0f, 1.0f, 1.0f};
@@ -215,13 +215,13 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
         engine::Vector3 direction{};
         // 風渦が次に移動方向を変えるまでの残り秒数。
         float driftTimer = 0.0f;
-        std::unique_ptr<EffectObject3D> circle;
+        std::unique_ptr<engine::EffectObject3D> circle;
         // 足元の輪に重ねる発光表示。
-        std::unique_ptr<EffectObject3D> circleGlow;
+        std::unique_ptr<engine::EffectObject3D> circleGlow;
         // 外周で回転する輪の表示。
-        std::array<std::unique_ptr<EffectObject3D>, 4> outer;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 4> outer;
         // 内側の輪の表示。
-        std::array<std::unique_ptr<EffectObject3D>, 1> inner;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 1> inner;
     };
 
     enum class EncounterState {
@@ -378,10 +378,10 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     void SpawnSummonedSlime(std::unique_ptr<BaseEnemy> enemy);
 
     // 同じ JSON を通常層と加算発光層で使い、後段で別々の透明度を制御する。
-    std::unique_ptr<EffectObject3D> CreateCrystalCircleEffect(bool glow) const;
+    std::unique_ptr<engine::EffectObject3D> CreateCrystalCircleEffect(bool glow) const;
 
     // 演出データの再生状態だけ準備し、実際の表示時刻は攻撃状態が決める。
-    std::unique_ptr<EffectObject3D> CreateSpellEffect(const char* path) const;
+    std::unique_ptr<engine::EffectObject3D> CreateSpellEffect(const char* path) const;
 
     // 詠唱陣の中心を、攻撃開始時に固定した方向に沿う本体前方のワールド座標で返す。
     engine::Vector3 GetChantSigilCenter() const;
@@ -484,14 +484,14 @@ class EnemyPrismSlime : public BaseEnemy, public ISequencePreviewEnemy {
     std::vector<CrystalLanceVisual> crystalLanceVisuals_;
 
     // 結晶槍を並べる魔法陣の本体。
-    std::unique_ptr<EffectObject3D> crystalCircle_;
+    std::unique_ptr<engine::EffectObject3D> crystalCircle_;
     // 結晶槍の魔法陣に重ねる発光表示。
-    std::unique_ptr<EffectObject3D> crystalCircleGlow_;
+    std::unique_ptr<engine::EffectObject3D> crystalCircleGlow_;
 
     // 結晶が立ち上がる範囲を示す扇形の演出。
-    std::unique_ptr<EffectObject3D> prismSpikeSector_;
+    std::unique_ptr<engine::EffectObject3D> prismSpikeSector_;
     // 結晶の発生に使う複数の魔法陣。
-    std::array<std::unique_ptr<EffectObject3D>, 5> prismSpikeSigil_{};
+    std::array<std::unique_ptr<engine::EffectObject3D>, 5> prismSpikeSigil_{};
 
     // 同時に動く風渦3つの位置と表示部品。
     std::array<WindVortexVisual, 3> windVortices_{};

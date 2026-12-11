@@ -101,7 +101,7 @@ engine::PhysicsQueryFilter MakeCameraObstacleFilter(engine::Object3D* subject) {
     filter.mask = engine::collisionCategories::Get("ground");
     filter.ignoredObject = subject;
     filter.includeTriggers = true;
-    const auto* sceneManager = SceneManager::GetInstance();
+    const auto* sceneManager = engine::SceneManager::GetInstance();
     // エディターで別の実行クラスからstageSelectを開いた場合も同じ条件にする。
     const bool isStageSelect = sceneManager->GetCurrentSceneName() == "SELECT" ||
         sceneManager->GetActiveSceneLoadContext().sceneAssetId == "stageSelect";

@@ -196,7 +196,7 @@ bool WriteCsv(const fs::path& path, const GameplayStatusManager& manager) {
         bytes += "\r\n";
     }
 
-    return atomicFile::Write(path, bytes);
+    return engine::atomicFile::Write(path, bytes);
 }
 
 // 現在値を記録し、値が一致する敵タイプを確認対象から除く。
@@ -214,7 +214,7 @@ std::vector<StatusChange> BuildChanges(const std::vector<CsvEnemy>& rows, const 
 }
 
 // 適用直前に照合した差分だけを書き戻す。モデル、技設定、現在HPはCSVに含めない。
-std::int32_t ApplyChanges(BaseScene* scene, GameplayStatusManager& manager, const std::vector<StatusChange>& changes) {
+std::int32_t ApplyChanges(engine::BaseScene* scene, GameplayStatusManager& manager, const std::vector<StatusChange>& changes) {
     std::int32_t appliedObjects = 0;
     for (const auto& change : changes) {
         auto* status = manager.FindMutableEnemyStatus(change.row.type);
@@ -300,7 +300,7 @@ void DrawChanges(const std::vector<StatusChange>& changes) {
 }
 } // namespace
 
-bool characterStatusEditor::DrawEnemyStatusCsv(BaseScene* scene, GameplayStatusManager& manager) {
+bool characterStatusEditor::DrawEnemyStatusCsv(engine::BaseScene* scene, GameplayStatusManager& manager) {
     // 読み込んだ行は適用か取り消しまで保持する。プレビュー表示だけではゲームの設定を触らない。
     static std::vector<CsvEnemy> rows;
     static std::vector<StatusChange> changes;

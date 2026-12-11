@@ -96,12 +96,12 @@ void DestinationGuide::Update(engine::Object3D& arrow, const engine::Vector3& fo
         poseInitialized_ = true;
     // すでに近くへ表示している場合は、経過時間に応じて追従位置をなめらかに移す。
     } else {
-        position_ = animationInterpolation::Damp(position_, desired, settings_.followResponse, deltaTime);
+        position_ = engine::animationInterpolation::Damp(position_, desired, settings_.followResponse, deltaTime);
     }
     const auto toTarget = targetPosition - position_;
     // 矢印の基準点から目的地までの水平距離が十分あれば、その方角へ旋回させる。
     if (std::hypot(toTarget.x, toTarget.z) > 0.001f)
-        yaw_ = animationInterpolation::DampAngle(yaw_, std::atan2(toTarget.x, toTarget.z), settings_.turnResponse, deltaTime);
+        yaw_ = engine::animationInterpolation::DampAngle(yaw_, std::atan2(toTarget.x, toTarget.z), settings_.turnResponse, deltaTime);
     // 上下の揺れは経過秒に角速度を掛けて求める。時計は一時間で折り返して値の増大を防ぐ。
     animationTime_ = std::fmod(animationTime_ + deltaTime, 3600.0f);
     auto displayPosition = position_;
@@ -162,7 +162,7 @@ bool DestinationGuide::SaveSettings(const std::string& path) const {
         data["bobSpeed"] = settings_.bobSpeed;
         data["arrivalDistance"] = settings_.arrivalDistance;
         data["arrivalHeight"] = settings_.arrivalHeight;
-        return atomicFile::Write(destination, data.dump(2) + '\n');
+        return engine::atomicFile::Write(destination, data.dump(2) + '\n');
     // パスや書き込みの処理で例外が出た場合は、呼び出し側に失敗を伝える。
     } catch (...) {
         return false;

@@ -8,12 +8,12 @@
 
 bool GamePlayScene::CanSkipMovie() const {
     // エディター停止中や時刻指定のプレビューでは再生器の操作を奪わない。
-    if (!movieSkip_ || !SceneManager::GetInstance()->IsPlaying() || SceneManager::GetInstance()->IsTransitioning() ||
+    if (!movieSkip_ || !engine::SceneManager::GetInstance()->IsPlaying() || engine::SceneManager::GetInstance()->IsTransitioning() ||
         crownMoviePreview_.active || goalEditorPreviewMode_)
         return false;
     // フェードはUIの後に描くため、画面の覆いが外れてから表示と入力を同時に有効にする。
-    const auto fade = Fade::GetInstance()->GetStatus();
-    if (fade != Fade::Status::kNone && fade != Fade::Status::kFinished) {
+    const auto fade = engine::Fade::GetInstance()->GetStatus();
+    if (fade != engine::Fade::Status::kNone && fade != engine::Fade::Status::kFinished) {
         return false;
     }
 
@@ -47,7 +47,7 @@ bool GamePlayScene::UpdateMovieSkip() {
 void GamePlayScene::FixedUpdate(float fixedDeltaTime) {
     // 確認中は衝突や移動も停止し、取消で同じ場面から続行する。
     if (movieSkip_ && movieSkip_->IsOpen()) return;
-    BaseScene::FixedUpdate(fixedDeltaTime);
+    engine::BaseScene::FixedUpdate(fixedDeltaTime);
 }
 
 void GamePlayScene::CompleteSkippedMovie() {

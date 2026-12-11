@@ -33,9 +33,9 @@ class PlayerSlimeAnimator {
         // 溜めや振り抜きの途中は通常の鞭姿勢を優先し、戻り演出のフラグを外します。
         whipReturnPoseActive_ = false; whipPoseActive_ = true; whipPose_.scale = scale; whipPose_.rotate = rotation; whipPose_.shear = shear;
     }
-    const BodyAnimationClip::Sample& GetWhipPose() const { return whipPose_; }
+    const engine::BodyAnimationClip::Sample& GetWhipPose() const { return whipPose_; }
     float GetPullProgress() const { return pullProgress_; }
-    void SetWhipReturnPose(const BodyAnimationClip::Sample& pose) {
+    void SetWhipReturnPose(const engine::BodyAnimationClip::Sample& pose) {
         // 振り抜き後は鞭の状態を抜けても、終了の合図までは描画姿勢の復帰を続けます。
         whipReturnPoseActive_ = true; whipPoseActive_ = true; whipPose_ = pose;
     }
@@ -83,12 +83,12 @@ class PlayerSlimeAnimator {
     // 編集済み Controller と BodyClip を再読込する。失敗時は旧データを保持せず未読込状態にする。
     bool ReloadController();
 
-    const AnimatorControllerAsset* GetControllerAsset() const {
+    const engine::AnimatorControllerAsset* GetControllerAsset() const {
         return controllerLoaded_ ? &controllerAsset_ : nullptr;
     }
 
     // エディターがゲーム本編の現在StateとParameterを確認するための参照です。
-    AnimatorControllerRuntime* GetControllerRuntime() { return controllerLoaded_ ? &controllerRuntime_ : nullptr; }
+    engine::AnimatorControllerRuntime* GetControllerRuntime() { return controllerLoaded_ ? &controllerRuntime_ : nullptr; }
 
   private:
     // XZ平面の単位方向を返し、ほぼゼロの場合は+Zへ置き換えます。
@@ -118,7 +118,7 @@ class PlayerSlimeAnimator {
     // 通常移動、着地反動、能力モーションの時間は独立して進めます。
     bool whipReturnPoseActive_ = false;
     bool whipPoseActive_ = false;
-    BodyAnimationClip::Sample whipPose_;
+    engine::BodyAnimationClip::Sample whipPose_;
     Mode mode_ = Mode::kIdle;
     float modeTimer_ = 0.0f; // アニメーションモードに使う経過秒数。
     float runMotionTime_ = 0.0f;
@@ -153,11 +153,11 @@ class PlayerSlimeAnimator {
     engine::Vector3 impulseScale_ = {2.0f, 2.0f, 2.0f};
 
     // 読み込んだ Controller と BodyClip。ファイル再読み込み時に差し替えます。
-    AnimatorControllerAsset controllerAsset_;
-    AnimatorControllerRuntime controllerRuntime_;
-    std::unordered_map<std::string, BodyAnimationClip> bodyClips_;
+    engine::AnimatorControllerAsset controllerAsset_;
+    engine::AnimatorControllerRuntime controllerRuntime_;
+    std::unordered_map<std::string, engine::BodyAnimationClip> bodyClips_;
 
-    BodyAnimationClip abilityMotionClip_;
+    engine::BodyAnimationClip abilityMotionClip_;
     std::string abilityMotionName_;
     std::string abilityMotionClipAssetName_; // Stateの参照先変更後に同名攻撃を再読込するための実ファイル名。
 

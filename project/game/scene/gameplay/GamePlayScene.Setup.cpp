@@ -399,10 +399,10 @@ constexpr const char* kGameplayDebrisPresetsToPreload[] = {"shared/bomb_hit_frag
 
 // 非同期ロードは段階ごとに依存を満たしてから進めます。再入場時の状態復元はロード完了後に行います。
 
-SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
     // Scene Assetの空でない配置パスを優先する。通常のステージ入場ではStageManagerの有効な番号から選ぶ。
     // ここで列挙するのは「ロード画面中に読ませる」対象で、ゲーム中の使用可否ではありません。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
 
     bool preloadMovieSkip = GetSceneLoadContext().sceneAssetId == "stage3";
     std::string objectLayoutPath = "Resources/json/3Dobject/stage1.json";
@@ -607,7 +607,7 @@ bool GamePlayScene::InitializeLoadingStep() {
         case LoadingPhase::kGpuParticlePresets:
             // GPU粒子は通常のプリセットを1件ずつ準備し、リストが尽きたらマグマの技設定からも取り込む。
             if (loadingInitializeItemIndex_ < std::size(kGameplayGpuParticlePresetsToPreload)) {
-                GpuParticleManager::GetInstance()->PreloadPresetSystem(
+                engine::GpuParticleManager::GetInstance()->PreloadPresetSystem(
                     kGameplayGpuParticlePresetsToPreload[loadingInitializeItemIndex_++]);
                 completeUnit();
                 return false;
@@ -615,14 +615,14 @@ bool GamePlayScene::InitializeLoadingStep() {
 
             loadingInitializePhase_ = LoadingPhase::kMeshEffects;
             loadingInitializeItemIndex_ = 0;
-            GpuParticleManager::GetInstance()->PreloadPresetSystems(LoadMagmaAttackPresets());
+            engine::GpuParticleManager::GetInstance()->PreloadPresetSystems(LoadMagmaAttackPresets());
             completeUnit();
             return false;
 
         case LoadingPhase::kMeshEffects:
             // メッシュエフェクトを1件ずつ先読みする。リスト終了時は作業件数を増やさず次の段階へ渡す。
             if (loadingInitializeItemIndex_ < std::size(kGameplayMeshEffectsToPreload)) {
-                MeshEffectManager::GetInstance()->PreloadEffect(
+                engine::MeshEffectManager::GetInstance()->PreloadEffect(
                     kGameplayMeshEffectsToPreload[loadingInitializeItemIndex_++]);
                 completeUnit();
                 return false;
@@ -643,7 +643,7 @@ bool GamePlayScene::InitializeLoadingStep() {
         case LoadingPhase::kDebrisPresets:
             // 破片の予熱は1件ずつ数え、一覧が終わったら同じ呼び出しで次の段階へ進む。
             if (loadingInitializeItemIndex_ < std::size(kGameplayDebrisPresetsToPreload)) {
-                DebrisEffectManager::GetInstance()->PrewarmPreset(
+                engine::DebrisEffectManager::GetInstance()->PrewarmPreset(
                     kGameplayDebrisPresetsToPreload[loadingInitializeItemIndex_++]);
                 completeUnit();
                 return false;
@@ -656,7 +656,7 @@ bool GamePlayScene::InitializeLoadingStep() {
         case LoadingPhase::kVfxSequences:
             // VFXシーケンスを一覧の末尾まで1件ずつ読み、すべて終えたらSkyboxの準備へ進む。
             if (loadingInitializeItemIndex_ < std::size(GameplayVfxSequencesToPreload())) {
-                VfxSequencer sequence;
+                engine::VfxSequencer sequence;
                 sequence.Load(GameplayVfxSequencesToPreload()[loadingInitializeItemIndex_++]);
                 completeUnit();
                 return false;
@@ -772,12 +772,12 @@ void GamePlayScene::OnActivated() {
     // 非同期ロード中はLoadingSceneも共有のライト状態を使用するため、
     // 現在シーンへ切り替わった時点でゲーム用の状態をもう一度確定します。
     ApplyGameplayRenderState(StageManager::GetInstance()->GetCurrentStage());
-    BaseScene::OnActivated();
+    engine::BaseScene::OnActivated();
 
 #ifdef USE_IMGUI
     // 編集停止中はdeltaTimeが0になるため、開始演出を再生するとカメラ固定が解除されません。
     // 残っている演出カメラも解除し、保存済みの自由カメラへ確実に戻します。
-    SceneManager* sceneManager = GetSceneManager();
+    engine::SceneManager* sceneManager = GetSceneManager();
 
     // シーン管理があり編集停止中なら、通常カメラへ操作を戻して入場演出を次の再生まで待つ。
     if (sceneManager && !sceneManager->IsPlaying()) {
@@ -787,15 +787,15 @@ void GamePlayScene::OnActivated() {
         }
 
         // 主カメラがあれば追従・ロックオン・一時上書きを外し、入力を許可する。
-        if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+        if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
             camera->EndOverride(0.0f);
             camera->SetInputEnabled(true);
             camera->SetFollowTarget(nullptr);
             camera->SetLockOnTarget(nullptr);
         }
 
-        CameraEditor* cameraEditor = CameraEditor::GetInstance();
-        cameraEditor->SetMode(CameraEditor::Mode::kEditor);
+        engine::CameraEditor* cameraEditor = engine::CameraEditor::GetInstance();
+        cameraEditor->SetMode(engine::CameraEditor::Mode::kEditor);
         cameraEditor->Update(player_, false);
         // 入場演出の開始は次のプレイまで保留し、再生再開として検出できる状態にする。
         stageEntryPresentationPending_ = true;
@@ -843,19 +843,19 @@ void GamePlayScene::InitializeCoreSystems(const StageData& currentStage) {
 
     LOG("Game Initialized!");
 
-    CameraManager::GetInstance()->Initialize();
-    CameraManager::GetInstance()->SetInputManager(inputManager_);
+    engine::CameraManager::GetInstance()->Initialize();
+    engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
 }
 
 void GamePlayScene::InitializeSceneParticles() {
     // 生成済みの描画基盤を借用して、シーン所有のCPU粒子とGameRuleを作る。
     particleSystem_ = std::make_unique<engine::ParticleSystem>();
     particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/circle2.png");
-    ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+    engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
     // ステージイベントを扱うGameRuleを初期化し、ライト編集からも同じ3D基盤を参照できるようにする。
     gameRule_ = std::make_unique<GameRule>();
     gameRule_->Initialize(this);
-    LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+    engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
 }
 
 void GamePlayScene::InitializeGameplayObjectSystems() {
@@ -885,8 +885,8 @@ void GamePlayScene::InitializeGameplayParticleRuntime() {
 
 void GamePlayScene::InitializeGameplayDebrisRuntime() {
     // 破片演出を現在の 3D 描画器へ結び、プリセットを読み込む。
-    DebrisEffectManager::GetInstance()->Initialize(GetObject3DCommon());
-    DebrisEffectManager::GetInstance()->LoadAllPresets("Resources/json/debris/");
+    engine::DebrisEffectManager::GetInstance()->Initialize(GetObject3DCommon());
+    engine::DebrisEffectManager::GetInstance()->LoadAllPresets("Resources/json/debris/");
 }
 
 void GamePlayScene::InitializeGameplaySkybox() {
@@ -904,7 +904,7 @@ void GamePlayScene::InitializeGameplaySkybox() {
     }
 
     skyboxTextureHandle_ = engine::TextureManager::GetInstance()->Load(skyboxPath, engine::TextureManager::TextureColorSpace::kSRGB);
-    skybox_ = std::make_unique<Skybox>();
+    skybox_ = std::make_unique<engine::Skybox>();
     skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
 }
 
@@ -936,10 +936,10 @@ void GamePlayScene::LoadCurrentStageSpritesAndView(const StageData& currentStage
     levelLoader_->LoadSpriteLayout(this, currentStage.spritePath);
 
     ApplyGameplayRenderState(currentStage);
-    CameraEditor::GetInstance()->Initialize();
+    engine::CameraEditor::GetInstance()->Initialize();
     // Editorのシーン指定を優先し、通常起動ではステージ一覧の指定へそろえる。
     const std::string defaultCameraPath = currentStage.cameraPath.empty() ? "game_camera.json" : currentStage.cameraPath;
-    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath(defaultCameraPath));
+    engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath(defaultCameraPath));
 }
 
 void GamePlayScene::InitializeGameplayOverlays() {
@@ -1055,7 +1055,7 @@ bool GamePlayScene::StartRespawnIrisInIfNeeded() {
     }
 
     // 復活したプレイヤーの周辺から画面を開く。投影できない場合は画面中央を使う。
-    engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
     engine::Vector2 irisCenter = {0.5f, 0.5f};
 
     // カメラとPlayerが揃ったら、復活位置の少し上をアイリスの中心候補として投影する。
@@ -1073,7 +1073,7 @@ bool GamePlayScene::StartRespawnIrisInIfNeeded() {
         }
     }
 
-    Fade::GetInstance()->StartIrisIn(1.25f, irisCenter);
+    engine::Fade::GetInstance()->StartIrisIn(1.25f, irisCenter);
     return true;
 }
 
@@ -1113,7 +1113,7 @@ void GamePlayScene::FinalizeGameplayResources() {
     stageEntryRuntimeWasPlaying_ = false;
     stageEntryPresentationRetryTimer_ = 0.0f;
 
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         // シーン演出が入力を止めたまま次のシーンへ渡さない。
         camera->SetInputEnabled(true);
     }
@@ -1125,12 +1125,12 @@ void GamePlayScene::FinalizeGameplayResources() {
     RestoreGoalPresentationCameraInput();
     goalPresentationCamera_.reset();
     goalCameraSnapshotValid_ = false;
-    CameraManager::GetInstance()->SetActiveCamera(nullptr);
+    engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
 
     // 演出が参照していたステージ資産を破棄する前に、共有の一時エフェクトを止める。
-    MeshEffectManager::GetInstance()->Clear();
-    VfxSequencer::ClearOneShots();
-    GpuParticleManager::GetInstance()->ClearSceneRuntime();
+    engine::MeshEffectManager::GetInstance()->Clear();
+    engine::VfxSequencer::ClearOneShots();
+    engine::GpuParticleManager::GetInstance()->ClearSceneRuntime();
 
     // Managerが保持する参照を先に外し、その後でScene所有のObjectとSpriteを破棄する。
     engine::CollisionManager::GetInstance()->ClearObjects();

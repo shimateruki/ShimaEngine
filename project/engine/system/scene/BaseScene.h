@@ -11,20 +11,22 @@
 #include "Sprite.h"
 
 // 前方宣言
-class SceneManager;
+namespace engine { class SceneManager; }
 namespace engine { class Object3DCommon; }
 namespace engine { class SpriteCommon; }
 namespace engine { class ParticleSystem; }
 namespace engine { class SceneRenderCommands; }
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Camera; }
 class BulletManager;
-class Skybox;
-struct ScenePreloadData;
-struct SceneLoadManifest;
+namespace engine { class Skybox; }
+namespace engine { struct ScenePreloadData; }
+namespace engine { struct SceneLoadManifest; }
 
 #include "engine/editor/core/IEditable.h"
 #include "SceneLoadContext.h"
+
+namespace engine {
 
 // 担当：シーンの初期化・更新・描画と、Editor・保存・ロード連携の共通入口を定義する。
 // 関連：SceneManager（切替と呼出し）、SceneLoadContext（初期設定）、Object3D / Sprite（配置）
@@ -358,3 +360,5 @@ private:
     bool sceneAssetObjectLayoutConsumed_ = false;
     bool sceneAssetSpriteLayoutConsumed_ = false;
 };
+
+} // namespace engine

@@ -1,6 +1,8 @@
 #pragma once
 #include "IEditable.h"
 
+namespace engine {
+
 // 担当：選択対象を共有し、Inspector描画を仲介する。
 // 関連：IEditable（選択対象の共通契約）。対象を所有せず、編集UIの呼出しを仲介する。
 // 主な入口：SetSelectedObject / GetSelectedObject / ClearSelection / DrawInspector
@@ -41,3 +43,5 @@ public:
         // 選択中オブジェクトの編集UIを描画します。
 void DrawInspector();
 };
+
+} // namespace engine

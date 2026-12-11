@@ -5,6 +5,8 @@
 #include "TextureManager.h"
 #include "engine/graphics/2d/SpriteLayoutScaler.h"
 
+namespace engine {
+
 // スプライトレイアウトのコマ設定を、Editorプレビューとゲームで同じ時刻から再生します。
 namespace spriteLayoutAnimation {
 
@@ -51,3 +53,5 @@ inline void Apply(engine::Sprite& sprite, const Settings& settings, double secon
 }
 
 } // namespace spriteLayoutAnimation
+
+} // namespace engine

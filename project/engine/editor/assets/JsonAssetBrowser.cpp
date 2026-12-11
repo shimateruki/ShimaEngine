@@ -84,6 +84,8 @@ bool HasReference(const fs::path& target, const fs::path& rootDirectory, const f
 }
 #endif
 
+namespace engine {
+
 std::vector<std::string> JsonAssetBrowser::ListKeys(const Path& root) {
     std::vector<std::string> keys;
     std::error_code error;
@@ -396,3 +398,5 @@ void JsonAssetBrowser::Draw(const char* title, const Path& root, const Read& rea
     ImGui::End();
 #endif
 }
+
+} // namespace engine

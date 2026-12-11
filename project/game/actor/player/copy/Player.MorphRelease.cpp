@@ -108,7 +108,7 @@ bool Player::ApplyStoredCopy(const std::string& enemyType, bool unlimitedDuratio
     SetColor(descriptor->displayColor);
     EmitEnemyMorphStartEffects();
 
-    DebugConsole::GetInstance()->AddLog("Stored copy applied: " + enemyType);
+    engine::DebugConsole::GetInstance()->AddLog("Stored copy applied: " + enemyType);
     return true;
 }
 
@@ -211,7 +211,7 @@ void Player::BeginEnemyMorphRelease(bool expired) {
     // 解除中に前形態の攻撃を実行しないよう保留入力を破棄します。
     pendingAttack2_ = false;
     attackInputBuffer_.ClearPendingInput();
-    DebugConsole::GetInstance()->AddLog(expired ? "Enemy morph release: expired." : "Enemy morph release: manual.");
+    engine::DebugConsole::GetInstance()->AddLog(expired ? "Enemy morph release: expired." : "Enemy morph release: manual.");
 }
 
 void Player::EmitEnemyMorphReleaseBurst() {
@@ -276,7 +276,7 @@ void Player::EmitEnemyMorphReleaseBurst() {
 
     // 型情報を失う前に、任意解除分だけ回収可能な星へ移します。
     const std::string droppedType = GetEnemyTypeForCurrentMorph();
-    auto* sceneManager = SceneManager::GetInstance();
+    auto* sceneManager = engine::SceneManager::GetInstance();
     // 任意解除・保存可能な能力・描画基盤・プレイ中のシーンがすべて揃った場合だけ、背後の接地位置へ回収用の星を追加する。
     if (!enemyMorphReleaseExpired_ && !droppedType.empty() && GetObjectCommon() && sceneManager && sceneManager->IsPlaying() &&
         sceneManager->GetCurrentScene()) {
@@ -307,7 +307,7 @@ void Player::UpdateEnemyMorphRelease(float deltaTime) {
     if (!enemyMorphReleaseBurstStarted_ && enemyMorphReleaseTimer_ < enemyMorphReleaseBurstTime_) {
         const float t =
             std::clamp(enemyMorphReleaseTimer_ / (std::max)(enemyMorphReleaseBurstTime_, 0.001f), 0.0f, 1.0f);
-        const float eased = Easing::SmoothStep(t);
+        const float eased = engine::Easing::SmoothStep(t);
         SetScale({enemyMorphReleasePlayerScale_.x * (1.0f + eased * 0.18f),
                   enemyMorphReleasePlayerScale_.y * (1.0f - eased * 0.38f),
                   enemyMorphReleasePlayerScale_.z * (1.0f + eased * 0.18f)});
@@ -326,7 +326,7 @@ void Player::UpdateEnemyMorphRelease(float deltaTime) {
     const float flightDuration = (std::max)(enemyMorphReleaseDuration_ - enemyMorphReleaseBurstTime_, 0.001f);
     const float flightTime = (std::max)(0.0f, enemyMorphReleaseTimer_ - enemyMorphReleaseBurstTime_);
     const float t = std::clamp(flightTime / flightDuration, 0.0f, 1.0f);
-    const float eased = Easing::OutCubic(t);
+    const float eased = engine::Easing::OutCubic(t);
     const float wobble = std::sin(t * kPi * 4.0f) * std::pow(1.0f - t, 1.35f);
 
     SetScale({savedMorphScale_.x * (1.0f + wobble * 0.11f), savedMorphScale_.y * (1.0f - wobble * 0.09f),
@@ -469,13 +469,13 @@ void Player::RestoreEnemyMorphAppearance() {
     savedMorphSourceVisible_ = true;
 
     // 本編のプレイヤーを元へ戻した場合だけ、共有メインカメラの照準制限を外す。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
         camera->SetAimCameraSuppressed(false);
     }
 
     // 通常形態へ戻した後で移動角を適用し、通常モデルの正面補正で見た目の角度を再計算します。
     SetMoveYaw(currentMoveYaw);
-    DebugConsole::GetInstance()->AddLog("Enemy morph end.");
+    engine::DebugConsole::GetInstance()->AddLog("Enemy morph end.");
 }
 
 void Player::ResetEnemyMorphRelease() {

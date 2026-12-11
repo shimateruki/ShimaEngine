@@ -5,9 +5,9 @@
 #include <unordered_map>
 #include <utility>
 
-class AnimatorControllerRuntime;
-struct AnimatorStateDefinition;
-struct AnimatorParameterDefinition;
+namespace engine { class AnimatorControllerRuntime; }
+namespace engine { struct AnimatorStateDefinition; }
+namespace engine { struct AnimatorParameterDefinition; }
 
 namespace engine {
 class Object3D;

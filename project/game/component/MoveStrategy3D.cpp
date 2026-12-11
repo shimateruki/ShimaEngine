@@ -11,7 +11,7 @@ engine::Vector3 MoveStrategy3D::CalculateVelocity(Player* player) {
     float moveSpeed = player->GetMoveSpeed();
 
     engine::InputManager* input = player->GetInputManager();
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 視点と入力の両方が揃うまでは、移動の基準を作れないため速度ゼロを返す。
     if (!camera || !input) {

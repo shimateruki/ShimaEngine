@@ -24,6 +24,8 @@ engine::Object3D* FindModelObject(engine::Object3D* obj) {
 }
 } // namespace
 
+namespace engine {
+
 // 発生設定名と追従先を保持し、停止状態から開始します。
 void GpuParticleEmitter::Initialize(const std::string& presetName, engine::Object3D* targetObject) {
     presetName_ = presetName;
@@ -113,3 +115,5 @@ void GpuParticleEmitter::EmitOnce() {
     GpuParticleManager::GetInstance()->SetEmitterMesh(vb, vCount, vStride, boneSrv);
     GpuParticleManager::GetInstance()->Emit(presetName_, spawnPos, worldMat);
 }
+
+} // namespace engine

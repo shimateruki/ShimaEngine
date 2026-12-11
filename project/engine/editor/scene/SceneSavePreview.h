@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：保存予定のJSONを既存ファイルと比較し、差分と確認UIを表示する。
 // 関連：SceneSerializer（保存対象の作成・書込）、DebugEditor（操作）
 // 主な入口：Build / Open / Draw / Close
@@ -146,3 +148,5 @@ private:
     bool requestOpenPopup_ = false;
     bool showUnchanged_ = false;
 };
+
+} // namespace engine

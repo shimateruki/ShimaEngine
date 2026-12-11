@@ -91,14 +91,14 @@ void LoadColorWorkflowSetting() {
 
 #ifdef USE_IMGUI
 // 現在シーンの描画用カメラ情報を再反映し、プレビュー描画後の状態ずれを防ぐ。
-void RefreshSceneRenderCameraData(SceneManager* sceneManager) {
+void RefreshSceneRenderCameraData(engine::SceneManager* sceneManager) {
 	// プレビューのカメラ更新が通常シーンの描画定数へ残らないよう再反映する。
 	// シーン管理が用意されていなければ、通常のカメラ情報を取得できない。
 	if (!sceneManager) {
 		return;
 	}
 
-	BaseScene* currentScene = sceneManager->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager->GetCurrentScene();
 
 	// 現在のシーンがなければ、描画定数を戻す相手がいない。
 	if (!currentScene) {
@@ -112,58 +112,58 @@ void RefreshSceneRenderCameraData(SceneManager* sceneManager) {
 
 void Game::Initialize() {
 	// エンジン基盤、シーン、ポストエフェクト、エディタ、初期プレイ状態を順番に準備する。
-	StartupProfileScope startupScope("Game::Initialize");
+	engine::StartupProfileScope startupScope("Game::Initialize");
 	{
-		StartupProfileScope phase("engine services");
+		engine::StartupProfileScope phase("engine services");
 		InitializeEngineServices();
 	}
 
 	{
-		StartupProfileScope phase("post effects");
+		engine::StartupProfileScope phase("post effects");
 		InitializePostProcess();
 	}
 
 	{
-		StartupProfileScope phase("first scene");
+		engine::StartupProfileScope phase("first scene");
 		InitializeScene();
 	}
 
 	{
-		StartupProfileScope phase("editor tools");
+		engine::StartupProfileScope phase("editor tools");
 		InitializeEditorTools();
 	}
 
 	// 基盤・シーン・各ツールが揃ってから、編集か通常再生かの入力状態を決める。
 	ConfigureInitialPlayState();
 
-	CameraEditor::GetInstance()->Initialize();
+	engine::CameraEditor::GetInstance()->Initialize();
 	GetDirectX()->CreateRenderTexture();
 	lastTime_ = std::chrono::high_resolution_clock::now();
-	LogStartupProfileCheckpoint("Game::Initialize complete");
+	engine::LogStartupProfileCheckpoint("Game::Initialize complete");
 }
 
 void Game::InitializeEngineServices() {
 	// ゲーム全体で使うマネージャやアセットを初期化し、シーン生成の準備を行う。
 	{
-		StartupProfileScope phase("Framework::Initialize call");
+		engine::StartupProfileScope phase("Framework::Initialize call");
 		engine::Framework::Initialize();
 	}
 
 	// ゲーム内の進行、セーブ、操作と音量設定を、最初のシーン生成より先に準備する。
-	ProfilerManager::GetInstance()->Initialize();
+	engine::ProfilerManager::GetInstance()->Initialize();
 	StageManager::GetInstance()->Initialize();
 	GameDataManager::GetInstance()->Initialize();
 	GameSettingsManager::GetInstance()->Initialize();
 	GameAudioSettings::GetInstance()->Initialize();
 
 	// ゲーム固有のシーンを登録し、共通描画資源をSceneManagerへ渡す。
-	auto gameSceneFactory = std::make_unique<SceneFactory>();
+	auto gameSceneFactory = std::make_unique<engine::SceneFactory>();
 	RegisterGameScenes(*gameSceneFactory);
 #ifdef USE_IMGUI
 	RegisterGameEditorFactories();
 #endif
 	sceneFactory_ = std::move(gameSceneFactory);
-	sceneManager_ = std::make_unique<SceneManager>();
+	sceneManager_ = std::make_unique<engine::SceneManager>();
 	sceneManager_->SetRenderCommonResources(GetRenderCommonResources());
 }
 
@@ -206,7 +206,7 @@ void Game::ApplyInitialSceneOverrides() {
 		return;
 	}
 
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
 	// 読み込みが完了して現在のシーンを取得できるまで、上書きを保留する。
 	if (!currentScene) {
@@ -218,7 +218,7 @@ void Game::ApplyInitialSceneOverrides() {
 		if (object && object->GetName() == "Skydome") {
 			object->SetSelectedLighting(0);
 #ifdef USE_IMGUI
-			DebugConsole::GetInstance()->AddLog("Skydome settings have been overwritten.");
+			engine::DebugConsole::GetInstance()->AddLog("Skydome settings have been overwritten.");
 #endif
 			break;
 		}
@@ -232,21 +232,21 @@ void Game::InitializePostProcess() {
 	LoadColorWorkflowSetting();
 	engine::LightManager::GetInstance()->ApplySceneClearColor();
 	// 色空間とクリア色を先に読み、後処理の作成時点から同じ描画設定を使う。
-	PostEffect::GetInstance()->Initialize(GetDirectX());
-	PostEffect::GetInstance()->SetLUTTexturePath(
+	engine::PostEffect::GetInstance()->Initialize(GetDirectX());
+	engine::PostEffect::GetInstance()->SetLUTTexturePath(
 		"Resources/texture/lut/soft_adventure_lut.png");
 
-	Fade::GetInstance()->Initialize();
+	engine::Fade::GetInstance()->Initialize();
 #ifndef USE_IMGUI
-	PostEffect::GetInstance()->ResetToNeutral();
+	engine::PostEffect::GetInstance()->ResetToNeutral();
 #endif
-	KeyConfig::GetInstance()->Initialize();
+	engine::KeyConfig::GetInstance()->Initialize();
 }
 
 void Game::InitializeEditorTools() {
 	// USE_IMGUI時に、ゲームビューや各種エディタを束ねるコントローラを初期化する。
 #ifdef USE_IMGUI
-	editorController_ = std::make_unique<GameEditorController>();
+	editorController_ = std::make_unique<engine::GameEditorController>();
 	editorController_->Initialize(sceneManager_.get(), GetDirectX());
 
 	// 現在のシーンを取得できる場合は、その描画資源を使う編集用生成項目を登録する。
@@ -260,10 +260,10 @@ void Game::ConfigureInitialPlayState() {
 	// エディタ起動か通常実行かに応じて、再生状態とカメラ入力モードを設定する。
 #ifdef USE_IMGUI
 	isPlaying_ = false;
-	CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+	engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
 #else
 	isPlaying_ = true;
-	CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
+	engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kGame);
 #endif
 }
 
@@ -276,7 +276,7 @@ void Game::Finalize() {
 		sceneManager_->Finalize();
 	}
 
-	DebrisEffectManager::GetInstance()->Clear();
+	engine::DebrisEffectManager::GetInstance()->Clear();
 
 #ifdef USE_IMGUI
 	// 編集ツールを作成できていた場合は基盤が生きている間に終了して解放する。
@@ -298,7 +298,7 @@ void Game::Update() {
 	engine::InputManager::GetInstance()->Update();
 
 	// ウィンドウ操作とタイトルの終了項目からの要求を処理する。Escは各画面の取消に使う。
-	if (WinApp::ConsumeCloseRequest()) {
+	if (engine::WinApp::ConsumeCloseRequest()) {
 #ifdef USE_IMGUI
 		// 保存の確認を担当するエディターがいれば、ウィンドウを閉じる前に要求を渡す。
 		if (editorController_) {
@@ -306,10 +306,10 @@ void Game::Update() {
 		}
 		// エディターが未生成の場合は、その確認を経ずウィンドウを閉じる。
 		else {
-			WinApp::CloseNow();
+			engine::WinApp::CloseNow();
 		}
 #else
-		WinApp::CloseNow();
+		engine::WinApp::CloseNow();
 #endif
 	}
 
@@ -319,21 +319,21 @@ void Game::Update() {
 	}
 
 	// 音声回収・振動・ヒットストップの時計は実時間で進めてから、Scene用の時間に換算する。
-	AudioEventSystem::GetInstance()->Update();
+	engine::AudioEventSystem::GetInstance()->Update();
 	float deltaTime = CalculateDeltaTime();
 	engine::InputManager::GetInstance()->UpdateRumble(deltaTime);
-	VfxSequencer::UpdateFeedbackRuntime(deltaTime);
+	engine::VfxSequencer::UpdateFeedbackRuntime(deltaTime);
 	const bool sceneTransitioning = sceneManager_ && sceneManager_->IsTransitioning();
 
 	// シーン切替が進んでいないフレームだけ、VFX管理に新しいフレームの境界を知らせる。
 	if (!sceneTransitioning) {
-		GpuParticleManager::GetInstance()->BeginFrame();
-		MeshEffectManager::GetInstance()->BeginFrame();
+		engine::GpuParticleManager::GetInstance()->BeginFrame();
+		engine::MeshEffectManager::GetInstance()->BeginFrame();
 	}
 
 	// 再生中はプレビュー等で指定したGPU粒子の倍率を通常の1倍に戻す。
 	if (isPlaying_) {
-		GpuParticleManager::GetInstance()->SetTimeScale(1.0f);
+		engine::GpuParticleManager::GetInstance()->SetTimeScale(1.0f);
 	}
 
 #ifdef USE_IMGUI
@@ -356,7 +356,7 @@ void Game::Update() {
     if (gateEntryRuntimeProbe::Enabled()) {
         isPlaying_ = gateEntryRuntimeProbe::WantsPlay();
         sceneManager_->SetIsPlaying(isPlaying_);
-        CameraEditor::GetInstance()->SetMode(isPlaying_ ? CameraEditor::Mode::kGame : CameraEditor::Mode::kEditor);
+        engine::CameraEditor::GetInstance()->SetMode(isPlaying_ ? engine::CameraEditor::Mode::kGame : engine::CameraEditor::Mode::kEditor);
     }
 #endif
 #ifdef USE_IMGUI
@@ -366,7 +366,7 @@ void Game::Update() {
         sceneManager_->SetIsPlaying(isPlaying_);
     }
 #endif
-	const float feedbackTimeScale = VfxSequencer::GetGameplayTimeScale();
+	const float feedbackTimeScale = engine::VfxSequencer::GetGameplayTimeScale();
 	// 実時間からゲーム時間を作る。停止中は0秒、再生中は編集側の倍率とヒットストップ側の倍率を掛ける。
 	float finalDeltaTime = isPlaying_ ? deltaTime * timeScale_ * feedbackTimeScale : 0.0f;
 #ifdef USE_IMGUI
@@ -383,11 +383,11 @@ void Game::Update() {
 	UpdateGameSystems(deltaTime, finalDeltaTime);
 
 	// 演出やメニューでシーン更新が早期終了したフレームも、次の操作に見回し角を持ち越さない。
-	const BaseScene* scene = sceneManager_->GetCurrentScene();
+	const engine::BaseScene* scene = sceneManager_->GetCurrentScene();
 	const bool wantsMouseLook = scene && !sceneManager_->IsTransitioning() &&
 		!SettingsMenuOverlay::IsAnyActive() && scene->WantsMouseLook();
-	if (!isPlaying_ || !wantsMouseLook || CameraManager::GetInstance()->GetActiveCameraOverride()) {
-		if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) camera->ResetGuidedPeek();
+	if (!isPlaying_ || !wantsMouseLook || engine::CameraManager::GetInstance()->GetActiveCameraOverride()) {
+		if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera()) camera->ResetGuidedPeek();
 	}
 #ifndef USE_IMGUI
 	// メニューを開いたフレームからポインターを使えるよう、シーン更新後に入力先を切り替える。
@@ -425,7 +425,7 @@ void Game::UpdateEditorFrame(float deltaTime) {
 
 	// F10を新たに押したフレームは、ポートフォリオ表示の切替を共有コマンドへ渡す。
 	if (engine::InputManager::GetInstance()->IsKeyTriggered(DIK_F10)) {
-		editorController_->ExecuteEditorCommand(editorCommandId::kViewPortfolio);
+		editorController_->ExecuteEditorCommand(engine::editorCommandId::kViewPortfolio);
 	}
 
 	// 撮影表示では通常のメニューバーを組み立てず、ツール更新と入力状態だけを維持する。
@@ -499,9 +499,9 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
 #ifdef USE_IMGUI
     // 停止中の編集画面では、一部の表示と砲台のプレビューだけを実時間で進める。選択アクター専用の再生中はその処理に任せる。
     if (!isPlaying_ && !simulationPaused && !sceneTransitioning && sceneManager_ &&
-        !(SelectedActorSession::Current() && SelectedActorSession::Current()->IsActive())) {
+        !(engine::SelectedActorSession::Current() && engine::SelectedActorSession::Current()->IsActive())) {
         // 現在のシーンが取得できた場合だけ、プレビュー対象のオブジェクトを探す。
-        if (BaseScene* scene = sceneManager_->GetCurrentScene()) {
+        if (engine::BaseScene* scene = sceneManager_->GetCurrentScene()) {
             for (auto& object : scene->GetObjects()) {
                 // ゲーム時間が0で、再生から取り除かれていない砲台の実体だけを、実時間で更新する。
                 if (auto* cannon = finalDeltaTime == 0.0f && object && !object->IsReplayRemoved()
@@ -526,7 +526,7 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
                 // プレビュー弾が残っている場合に限り、同じフレーム内の粒子も専用経路で進める。
                 if (BulletManager::GetInstance()->HasPreviewBullets()) {
                     // シーン側の時間0更新後でも、このプレビューだけは粒子の寿命を進めます。
-                    GpuParticleManager::GetInstance()->UpdateEditorPreviewStep(deltaTime);
+                    engine::GpuParticleManager::GetInstance()->UpdateEditorPreviewStep(deltaTime);
                 }
             }
         }
@@ -538,12 +538,12 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
 #endif
     // シーン変更時は草への接触履歴を消し、現プレイヤーだけ反映する。
     {
-        static const BaseScene* sFoliageScene = nullptr;
-        BaseScene* scene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+        static const engine::BaseScene* sFoliageScene = nullptr;
+        engine::BaseScene* scene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
         // シーンが変わったか切替中になったら、前のシーンの草の押し分け履歴を消す。
         if (scene != sFoliageScene || sceneTransitioning) {
-            foliageInteraction::Reset();
+            engine::foliageInteraction::Reset();
             sFoliageScene = scene;
         }
 
@@ -560,7 +560,7 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
                     if (!simulationPaused) {
                         foliageDeltaTime = isPlaying_ ? finalDeltaTime : deltaTime;
                     }
-                    foliageInteraction::Update(pos.x, pos.y, pos.z, foliageDeltaTime);
+                    engine::foliageInteraction::Update(pos.x, pos.y, pos.z, foliageDeltaTime);
                     found = true;
                     break;
                 }
@@ -569,7 +569,7 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
 
         // 対象のPlayerがいないフレームでは、古い接触点が残らないようリセットする。
         if (!found)
-            foliageInteraction::Reset();
+            engine::foliageInteraction::Reset();
     }
 
 	// 遷移中は通常のシーン照明を更新せず、それ以外で現在のライトを反映する。
@@ -582,35 +582,35 @@ void Game::UpdateGameSystems(float deltaTime, float finalDeltaTime) {
 	if (!sceneTransitioning) {
 		PROFILE_SCOPE("パーティクル");
 		const float effectDeltaTime = isPlaying_ && !simulationPaused ? finalDeltaTime : 0.0f;
-		VfxSequencer::UpdateOneShots(effectDeltaTime);
-		GpuParticleManager::GetInstance()->Update(effectDeltaTime);
+		engine::VfxSequencer::UpdateOneShots(effectDeltaTime);
+		engine::GpuParticleManager::GetInstance()->Update(effectDeltaTime);
 #ifndef USE_IMGUI
-		MeshEffectManager::GetInstance()->Update(effectDeltaTime);
+		engine::MeshEffectManager::GetInstance()->Update(effectDeltaTime);
 #endif
 	}
 
 	// 通常シーンが利用できる間にだけ、破片の共通資源と再生を更新する。
 	if (sceneManager_ && !sceneManager_->IsTransitioning()) {
 		// 現在のシーンを取得できれば、破片が借りる共通資源をそのシーンに揃える。
-		if (BaseScene* currentScene = sceneManager_->GetCurrentScene()) {
-			DebrisEffectManager::GetInstance()->Initialize(currentScene->GetObject3DCommon());
+		if (engine::BaseScene* currentScene = sceneManager_->GetCurrentScene()) {
+			engine::DebrisEffectManager::GetInstance()->Initialize(currentScene->GetObject3DCommon());
 		}
 
 		#ifdef USE_IMGUI
         // 選択アクターの専用セッションが動いている場合は、破片の時計をそちらに任せる。
-        if (!(SelectedActorSession::Current() && SelectedActorSession::Current()->IsActive()))
+        if (!(engine::SelectedActorSession::Current() && engine::SelectedActorSession::Current()->IsActive()))
 #endif
-        DebrisEffectManager::GetInstance()->Update(simulationPaused ? 0.0f : deltaTime);
+        engine::DebrisEffectManager::GetInstance()->Update(simulationPaused ? 0.0f : deltaTime);
 	}
 
 	// 別スレッドでシーン初期化中のときはフェードの時刻を進めない。
 	if (!sceneManager_ || !sceneManager_->IsSceneInitializingAsync()) {
 		PROFILE_SCOPE("フェード");
-		Fade::GetInstance()->Update(simulationPaused ? 0.0f : deltaTime);
+		engine::Fade::GetInstance()->Update(simulationPaused ? 0.0f : deltaTime);
 	}
 
 	// 後処理の見た目の時計は実時間で進めるが、シミュレーション停止時は保持する。
-	PostEffect::GetInstance()->GetParams()->time += simulationPaused ? 0.0f : deltaTime;
+	engine::PostEffect::GetInstance()->GetParams()->time += simulationPaused ? 0.0f : deltaTime;
 
 	// 現在の管理に同じ再生フラグを渡し、次のシーン処理へ反映する。
 	if (sceneManager_) {
@@ -634,7 +634,7 @@ void Game::RunFixedUpdates(float finalDeltaTime, bool simulationPaused, bool sce
 		return;
 	}
 
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
 	// 管理は存在しても現在のシーンがなければ、累積時間を破棄し物理更新を呼ばない。
 	if (!currentScene) {
@@ -667,12 +667,12 @@ void Game::RecordUpdateProfile(const std::chrono::high_resolution_clock::time_po
 	updateTimeHistory_[timeHistoryIndex_] = sceneUpdateTimeMs_;
 	timeHistoryIndex_ = (timeHistoryIndex_ + 1) % kHistorySampleCount;
 
-	ProfilerManager::GetInstance()->RecordCpuTime("更新処理", sceneUpdateTimeMs_);
+	engine::ProfilerManager::GetInstance()->RecordCpuTime("更新処理", sceneUpdateTimeMs_);
 }
 
 void Game::Draw() {
 	// GPUプロファイルを読み戻し、エディタまたは通常実行の描画フローを実行する。
-	PostEffect* postEffect = PostEffect::GetInstance();
+	engine::PostEffect* postEffect = engine::PostEffect::GetInstance();
 	// 描画指示を記録する前に、GPUから回収できる計測結果を更新する。
 	GetDirectX()->ReadAllGpuProfiles();
 #ifdef USE_IMGUI
@@ -700,7 +700,7 @@ void Game::Draw() {
 
 	// CSVが使用可能な場合は30描画ごとに、取得済みの区間計測を一行書き出す。
 	if (sGpuTrace && ++sGpuTraceFrame % 30 == 0) {
-		const auto* profiler = ProfilerManager::GetInstance();
+		const auto* profiler = engine::ProfilerManager::GetInstance();
 		sGpuTrace << sGpuTraceFrame << ','
 			<< profiler->GetLatestGpuTime("Total") << ','
 			<< profiler->GetLatestGpuTime("プリセット撮影") << ','
@@ -747,7 +747,7 @@ void Game::Draw() {
 #endif
 }
 
-void Game::DrawEditorFrame(PostEffect* postEffect) {
+void Game::DrawEditorFrame(engine::PostEffect* postEffect) {
 	// エディタ用にシーン、ポストエフェクト、カメラプレビュー、ImGuiを描画する。
 #ifdef USE_IMGUI
 	// ポートフォリオ表示中はエディターUIを重ねず、通常画面を作って終了する。
@@ -789,7 +789,7 @@ void Game::DrawEditorFrame(PostEffect* postEffect) {
 #endif
 }
 
-void Game::DrawRuntimeFrame(PostEffect* postEffect) {
+void Game::DrawRuntimeFrame(engine::PostEffect* postEffect) {
 	// 通常実行用にシーンとポストエフェクトを描画し、バックバッファへ表示する。
 	DrawSceneToRenderTexture(false);
 	ApplyPostEffectPipeline(postEffect, false);
@@ -813,7 +813,7 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 		const auto thumbnailStart = std::chrono::high_resolution_clock::now();
 		editorController_->CapturePendingThumbnails();
 		const auto thumbnailEnd = std::chrono::high_resolution_clock::now();
-		ProfilerManager::GetInstance()->RecordCpuTime("プリセット撮影 CPU",
+		engine::ProfilerManager::GetInstance()->RecordCpuTime("プリセット撮影 CPU",
 			std::chrono::duration<float, std::milli>(thumbnailEnd - thumbnailStart).count());
 		GetDirectX()->EndGpuProfile("プリセット撮影");
 	}
@@ -861,14 +861,14 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 
 			// 通常シーンの描画中は、破片とメッシュエフェクトを3D描画へ追加する。
 			if (!sceneManager_ || !sceneManager_->IsTransitioning()) {
-				DebrisEffectManager::GetInstance()->Draw(pointLight, spotLight);
+				engine::DebrisEffectManager::GetInstance()->Draw(pointLight, spotLight);
 
 				// 描画済みの背景色を読むエフェクトがある場合にだけ、その手前までの画面をコピーする。
-				if (MeshEffectManager::GetInstance()->RequiresSceneColorCopy()) {
+				if (engine::MeshEffectManager::GetInstance()->RequiresSceneColorCopy()) {
 					GetDirectX()->UpdateGrabTexture();
 				}
 
-				MeshEffectManager::GetInstance()->Draw(pointLight, spotLight);
+				engine::MeshEffectManager::GetInstance()->Draw(pointLight, spotLight);
 			}
 		}
 
@@ -917,14 +917,14 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 				if (!sceneManager_->IsTransitioning()) {
 					pointLight = engine::LightManager::GetInstance()->GetPointLightResource();
 					spotLight = engine::LightManager::GetInstance()->GetSpotLightResource();
-					DebrisEffectManager::GetInstance()->Draw(pointLight, spotLight);
+					engine::DebrisEffectManager::GetInstance()->Draw(pointLight, spotLight);
 
 					// 先に描いたシーン色を使う演出があれば、演出を出す前にコピーを更新する。
-					if (MeshEffectManager::GetInstance()->RequiresSceneColorCopy()) {
+					if (engine::MeshEffectManager::GetInstance()->RequiresSceneColorCopy()) {
 						GetDirectX()->UpdateGrabTexture();
 					}
 
-					MeshEffectManager::GetInstance()->Draw(pointLight, spotLight);
+					engine::MeshEffectManager::GetInstance()->Draw(pointLight, spotLight);
 				}
 			}
 
@@ -940,7 +940,7 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 	// シーンの非同期初期化中を除き、フェードをゲームUIと同じ系統の描画へ重ねる。
 	if (!sceneManager_ || !sceneManager_->IsSceneInitializingAsync()) {
 		engine::ScopedRenderPass renderPass(engine::RenderPass::kGameUi);
-		Fade::GetInstance()->Draw();
+		engine::Fade::GetInstance()->Draw();
 	}
 
 	GetDirectX()->EndGpuProfile("Fade");
@@ -949,7 +949,7 @@ void Game::DrawSceneToRenderTexture(bool editorMode) {
 	GetDirectX()->PostDrawRenderTexture();
 }
 
-void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
+void Game::DrawCameraEditorPreview(engine::PostEffect* postEffect) {
 	// カメラエディタ用の別視点プレビューを専用テクスチャへ描画する。
 #ifdef USE_IMGUI
 	// 後処理かシーン管理が欠けていれば、別カメラの描画先を確定できない。
@@ -957,7 +957,7 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 		return;
 	}
 
-	CameraEditor* cameraEditor = CameraEditor::GetInstance();
+	engine::CameraEditor* cameraEditor = engine::CameraEditor::GetInstance();
 
 	// カメラエディターを参照できなければ、プレビューに必要なカメラを作れない。
 	if (!cameraEditor) {
@@ -985,7 +985,7 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 
 		postEffect->PreDrawSceneWithDepth(commandList, textureIndex, true);
 		// 現在シーンを取得できる場合だけ、開始済みのプレビュー描画先へ専用視点の映像を出す。
-		if (BaseScene* currentScene = sceneManager_->GetCurrentScene()) {
+		if (engine::BaseScene* currentScene = sceneManager_->GetCurrentScene()) {
 			currentScene->DrawCameraPreview(camera, viewIndex);
 		}
 		postEffect->TransitionToSrv(commandList, textureIndex);
@@ -994,11 +994,11 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 
 	// 固定構図は通常プレビューとカメラを共有する。先に選択側を描いて、模型と同じ回転を使う。
 	if (sceneCameraPreview) {
-		drawPreview(sceneCameraPreview, PostEffect::kCinematicCameraPreviewTextureIndex, 1);
+		drawPreview(sceneCameraPreview, engine::PostEffect::kCinematicCameraPreviewTextureIndex, 1);
 	}
 	// エディター内の通常プレビューは、別のテクスチャへ描く。
 	if (renderEditorPreview) {
-		drawPreview(cameraEditor->PreparePreviewCamera(16.0f / 9.0f), PostEffect::kCameraPreviewTextureIndex, 0);
+		drawPreview(cameraEditor->PreparePreviewCamera(16.0f / 9.0f), engine::PostEffect::kCameraPreviewTextureIndex, 0);
 	}
 
 	// 二つのプレビューで使った描画フラグを戻し、後続のバックバッファ描画へ持ち越さない。
@@ -1008,7 +1008,7 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 #endif
 }
 
-void Game::ApplyPostEffectPipeline(PostEffect* postEffect, bool outputForEditorGameView) {
+void Game::ApplyPostEffectPipeline(engine::PostEffect* postEffect, bool outputForEditorGameView) {
 	// レンダーテクスチャへ複数段のポストエフェクトを適用し、最終出力先へ渡す。
 	GetDirectX()->StartGpuProfile("後処理");
 	engine::ScopedRenderPass renderPass(engine::RenderPass::kPostProcess);
@@ -1020,16 +1020,16 @@ void Game::ApplyPostEffectPipeline(PostEffect* postEffect, bool outputForEditorG
 		// Game Viewで使う画像は専用の後処理テクスチャへ描き、UIが読めるSRVへ戻す。
 		if (outputForEditorGameView) {
 			postEffect->PreDrawScene(commandList, 1);
-			postEffect->Draw(commandList, sourceHandle, PostEffect::CompositeHdrPipeline);
+			postEffect->Draw(commandList, sourceHandle, engine::PostEffect::CompositeHdrPipeline);
 			postEffect->TransitionToSrv(commandList, 1);
 		// 通常表示では完成画像をウィンドウのバックバッファへ直接合成する。
 		} else {
 			GetDirectX()->PreDraw();
 			// 黒帯は後処理を掛けず、完成したゲーム映像だけを等比で配置します。
-			const auto area = WinApp::CalculateGameViewRect(WinApp::GetWindowWidth(), WinApp::GetWindowHeight());
+			const auto area = engine::WinApp::CalculateGameViewRect(engine::WinApp::GetWindowWidth(), engine::WinApp::GetWindowHeight());
 			D3D12_VIEWPORT viewport{area.x, area.y, area.width, area.height, 0.0f, 1.0f};
 			commandList->RSSetViewports(1, &viewport);
-			postEffect->Draw(commandList, sourceHandle, PostEffect::CompositeBackBufferPipeline);
+			postEffect->Draw(commandList, sourceHandle, engine::PostEffect::CompositeBackBufferPipeline);
 		}
 	};
 
@@ -1046,19 +1046,19 @@ void Game::ApplyPostEffectPipeline(PostEffect* postEffect, bool outputForEditorG
 	const std::int32_t bloomLevelCount = postEffect->GetBloomLevelCount();
 
 	postEffect->PreDrawScene(commandList, kBloomTextureIndices[0]);
-	postEffect->Draw(commandList, renderTextureHandle, PostEffect::ExtractPipeline);
+	postEffect->Draw(commandList, renderTextureHandle, engine::PostEffect::ExtractPipeline);
 	postEffect->TransitionToSrv(commandList, kBloomTextureIndices[0]);
 
 	for (std::int32_t level = 1; level < bloomLevelCount; ++level) {
 		const std::int32_t sourceIndex = kBloomTextureIndices[level - 1];
 		const std::int32_t targetIndex = kBloomTextureIndices[level];
 		postEffect->PreDrawScene(commandList, targetIndex);
-		postEffect->Draw(commandList, postEffect->GetSrvHandle(sourceIndex), PostEffect::DownsamplePipeline);
+		postEffect->Draw(commandList, postEffect->GetSrvHandle(sourceIndex), engine::PostEffect::DownsamplePipeline);
 		postEffect->TransitionToSrv(commandList, targetIndex);
 	}
 
 	postEffect->PreDrawScene(commandList, 0);
-	postEffect->Draw(commandList, renderTextureHandle, PostEffect::CopyPipeline);
+	postEffect->Draw(commandList, renderTextureHandle, engine::PostEffect::CopyPipeline);
 
 	// シーン色を入れた合成先をクリアせず、各段の明部を加算するために描画先として開き直す。
 	postEffect->PreDrawScene(commandList, 0, false);
@@ -1067,7 +1067,7 @@ void Game::ApplyPostEffectPipeline(PostEffect* postEffect, bool outputForEditorG
 		postEffect->Draw(
 			commandList,
 			postEffect->GetSrvHandle(kBloomTextureIndices[level]),
-			PostEffect::AddPipeline);
+			engine::PostEffect::AddPipeline);
 	}
 
 	postEffect->TransitionToSrv(commandList, 0);
@@ -1086,7 +1086,7 @@ void Game::RecordDrawProfile(const std::chrono::high_resolution_clock::time_poin
 	drawTimeMs_ = drawDuration.count();
 	drawTimeHistory_[timeHistoryIndex_] = drawTimeMs_;
 
-	ProfilerManager::GetInstance()->RecordCpuTime("描画 (合計)", drawTimeMs_);
+	engine::ProfilerManager::GetInstance()->RecordCpuTime("描画 (合計)", drawTimeMs_);
 
 	std::chrono::duration<float, std::milli> cmdDuration = prePostDrawTime_ - startDraw;
 	// PostDrawの直前までを命令発行とし、Presentや後続UI処理を含む残り時間を「GPU待機」欄へ記録する。
@@ -1095,8 +1095,8 @@ void Game::RecordDrawProfile(const std::chrono::high_resolution_clock::time_poin
 
 	// 命令発行の計測値が全体時間の内側に収まるフレームだけ、二つの内訳を記録する。
 	if (cmdTimeMs > 0.0f && cmdTimeMs < drawTimeMs_) {
-		ProfilerManager::GetInstance()->RecordCpuTime("  命令発行", cmdTimeMs);
-		ProfilerManager::GetInstance()->RecordCpuTime("  GPU待機", drawTimeMs_ - cmdTimeMs);
+		engine::ProfilerManager::GetInstance()->RecordCpuTime("  命令発行", cmdTimeMs);
+		engine::ProfilerManager::GetInstance()->RecordCpuTime("  GPU待機", drawTimeMs_ - cmdTimeMs);
 	}
 }
 
@@ -1112,9 +1112,9 @@ void Game::RecordFixedFpsProfile() {
 
 	// 最初の未初期化の時間差や長い中断を除き、通常のフレーム間隔だけを履歴へ入れる。
 	if (frameDelta > 0.0f && frameDelta < 200.0f) {
-		ProfilerManager::GetInstance()->RecordCpuTime("フレーム間隔", frameDelta);
+		engine::ProfilerManager::GetInstance()->RecordCpuTime("フレーム間隔", frameDelta);
 	}
 
 	float fixFpsWait = std::chrono::duration<float, std::milli>(postFixFps - preFixFps).count();
-	ProfilerManager::GetInstance()->RecordCpuTime("  FPS固定待ち", fixFpsWait);
+	engine::ProfilerManager::GetInstance()->RecordCpuTime("  FPS固定待ち", fixFpsWait);
 }

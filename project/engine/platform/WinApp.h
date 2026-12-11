@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+namespace engine {
+
 // 担当：Win32ウィンドウ、メッセージ、表示モードとカーソルを管理する。
 // 関連：Framework（寿命とループ）、DirectXCommon（描画先）、InputManager（入力）
 // 主な入口：Initialize / Update / RequestClose
@@ -108,3 +110,5 @@ private:
     HINSTANCE hInstance_ = nullptr;
     inline static bool sCloseRequested = false;
 };
+
+} // namespace engine

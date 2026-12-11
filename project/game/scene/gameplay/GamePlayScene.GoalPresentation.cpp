@@ -159,7 +159,7 @@ void GamePlayScene::InitializeGoalCinematicTimeline() {
         }
     });
     goalCinematicPlayer_.SetSignalCallback(
-        [this](engine::Object3D* target, const CinematicSignalMarker& signal, bool isPreview) {
+        [this](engine::Object3D* target, const engine::CinematicSignalMarker& signal, bool isPreview) {
             HandleGoalCinematicSignal(target, signal, isPreview);
         });
 
@@ -169,7 +169,7 @@ float GamePlayScene::GetGoalPresentationTime() const {
     return goalTimelineClock_.Elapsed();
 }
 
-void GamePlayScene::HandleGoalCinematicSignal(engine::Object3D* target, const CinematicSignalMarker& signal, bool isPreview) {
+void GamePlayScene::HandleGoalCinematicSignal(engine::Object3D* target, const engine::CinematicSignalMarker& signal, bool isPreview) {
     // 祝福演出中にgoal.readyを受け取った場合だけ、帰還待ちへ進む。プレビューも同じ合図を使う。
     (void)target;
     (void)isPreview;
@@ -303,11 +303,11 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
     const bool hasStars = StageManager::GetInstance()->GetCurrentStage().hasStarCoins;
     const float coinStart = GetGoalRewardCoinStartTime();
     const float starStart = coinStart - kRewardStarSequenceSeconds;
-    const float appear = Easing::OutCubic01((time - starStart) / 0.18f);
+    const float appear = engine::Easing::OutCubic01((time - starStart) / 0.18f);
     const bool hasCrown = HasFalseKingGoalReward();
     const bool hasTopReward = hasStars || hasCrown;
     const float panelStart = hasTopReward ? starStart : coinStart;
-    const float panelIn = Easing::OutCubic01((time - panelStart) / 0.24f);
+    const float panelIn = engine::Easing::OutCubic01((time - panelStart) / 0.24f);
     const float panelTop = rewardTop + (1.0f - panelIn) * 12.0f * scale;
     const float panelHeight = hasTopReward ? kRewardPanelStarHeight : kRewardPanelCompactHeight;
     const float starY = panelTop + 77.0f * scale;
@@ -348,7 +348,7 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
         reward->SetVisible(showStars && earned == GoalResultStar::kNew && arrivalTime >= 0.0f);
         reward->SetPosition({x, starY - (55.0f * (1.0f - fall * fall) + 8.0f * pulse) * scale});
         reward->SetSize({(kRewardStarSize + 14.0f * pulse) * scale, (kRewardStarSize + 14.0f * pulse) * scale});
-        reward->SetColor({1.0f, 1.0f, 1.0f, appear * Easing::OutCubic01(arrivalTime / 0.08f)});
+        reward->SetColor({1.0f, 1.0f, 1.0f, appear * engine::Easing::OutCubic01(arrivalTime / 0.08f)});
         reward->SetEmissive(1.0f + 0.65f * pulse);
         reward->Update();
     }
@@ -367,7 +367,7 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
             const float width = (150.0f + 10.0f * pulse) * scale;
             crown.SetPosition({centerX, starY - (48.0f * (1.0f - fall * fall) + 6.0f * pulse) * scale});
             crown.SetSize({width, width * (2.0f / 3.0f)});
-            crown.SetColor({1.0f, 1.0f, 1.0f, appear * Easing::OutCubic01(arrival / 0.08f)});
+            crown.SetColor({1.0f, 1.0f, 1.0f, appear * engine::Easing::OutCubic01(arrival / 0.08f)});
             crown.Update();
             if (age >= 0.0f) latestStarImpactAge = age;
         }
@@ -408,7 +408,7 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
     const float duration = goalPresentationTuning_.resultCoinCountDuration;
     const float countRate = GoalClamp01(coinTime / duration);
     const std::int32_t count = countRate >= 1.0f ? totalCoins
-        : static_cast<std::int32_t>(static_cast<double>(totalCoins) * Easing::OutCubic01(countRate));
+        : static_cast<std::int32_t>(static_cast<double>(totalCoins) * engine::Easing::OutCubic01(countRate));
     const std::string digits = std::to_string(count);
     const auto maxDigits = std::to_string(totalCoins).size();
     const float digitStep = std::min(25.0f, 109.0f / static_cast<float>(maxDigits));
@@ -417,7 +417,7 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
     const float width = 0.20f + 0.80f * std::abs(std::cos((spin - 1.0f) * std::numbers::pi_v<float>));
     const float pop = totalCoins > 0 ? std::sin(GoalClamp01((coinTime - duration) / kRewardSettleSeconds) *
                                std::numbers::pi_v<float>) : 0.0f;
-    const float alpha = Easing::OutCubic01(coinTime / 0.12f);
+    const float alpha = engine::Easing::OutCubic01(coinTime / 0.12f);
     const bool coinVisible = visible && coinTime >= 0.0f;
 
     // 獲得枚数の範囲内にある残像だけを時差で飛ばし、0.26秒でコインへ合流させる。
@@ -507,8 +507,8 @@ void GamePlayScene::UpdateGoalRewardOverlay(float time, float centerX, float rew
 void GamePlayScene::UpdateGoalPresentationOverlay() {
     // ワールドの演出時計から、見出し・獲得欄・帰還案内の表示順を決める。
     const bool visible = isGoal_ && goalPresentationState_ != GoalPresentationState::kInactive;
-    const float screenW = static_cast<float>(WinApp::GetClientWidth());
-    const float screenH = static_cast<float>(WinApp::GetClientHeight());
+    const float screenW = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float screenH = static_cast<float>(engine::WinApp::GetClientHeight());
     const float returnStartTime = GetGoalRewardReadyTime();
     // 早送りは表示用の時刻に限定し、カメラやプレイヤーの演出時計には触れない。
     const float t = goalResultRevealed_ ? std::max(GetGoalPresentationTime(), returnStartTime + kReturnPromptRevealSeconds)
@@ -543,14 +543,14 @@ void GamePlayScene::UpdateGoalPresentationOverlay() {
 
         // 文字ごとの開始時刻より前は透明を保ち、開始後にだけ落下と着地反応を計算する。
         if (localTime >= 0.0f) {
-            letterAlpha = Easing::OutCubic01(localTime / 0.10f);
+            letterAlpha = engine::Easing::OutCubic01(localTime / 0.10f);
 
             // 落下時間内は下方向へ加速させながら、最終の大きさと傾きへ近づける。
             if (localTime < presentation.resultLetterFallDuration) {
                 const float fallRate = GoalClamp01(localTime / presentation.resultLetterFallDuration);
                 const float acceleratedFall = fallRate * fallRate;
                 letterY = settledY - presentation.resultLetterDropHeight * 0.44f * (1.0f - acceleratedFall) * uiScale;
-                const float approach = Easing::SmoothStep01(fallRate);
+                const float approach = engine::Easing::SmoothStep01(fallRate);
                 scaleX = 0.82f + 0.18f * approach;
                 scaleY = 1.18f - 0.18f * approach;
                 rotation = pose.tilt * (2.0f - approach);
@@ -588,7 +588,7 @@ void GamePlayScene::UpdateGoalPresentationOverlay() {
                              goalPresentationState_ != GoalPresentationState::kReturning &&
                              (goalResultRevealed_ || t >= returnStartTime);
     const float reveal = GoalClamp01((t - returnStartTime) / kReturnPromptRevealSeconds);
-    const float fade = Easing::OutCubic01(reveal);
+    const float fade = engine::Easing::OutCubic01(reveal);
     const float pop = std::sin(std::numbers::pi_v<float> * reveal);
     const float promptScale = uiScale * (1.0f + 0.031f * pop);
     const float promptY = rewardTop + (panelHeight + 39.0f + (1.0f - fade) * 10.0f - pop * 4.0f) * uiScale;
@@ -729,7 +729,7 @@ void GamePlayScene::LoadGoalPresentationTuning() {
         goalClearPlayerAnimator_.SetTuning(animation);
         SanitizeGoalPresentationTuning();
     } catch (const std::exception& e) {
-        DebugConsole::GetInstance()->AddLog(std::string("Goal presentation settings load failed: ") + e.what());
+        engine::DebugConsole::GetInstance()->AddLog(std::string("Goal presentation settings load failed: ") + e.what());
         SanitizeGoalPresentationTuning();
     }
 }
@@ -776,7 +776,7 @@ void GamePlayScene::StartGoalPresentationPreview() {
     // 本編のゴール進行中は重ねて開始せず、編集プレビューだけ再始動を許す。
     if (isGoal_) {
         if (!goalEditorPreviewMode_) {
-            DebugConsole::GetInstance()->AddLog("Goal presentation is already running in gameplay.");
+            engine::DebugConsole::GetInstance()->AddLog("Goal presentation is already running in gameplay.");
             return;
         }
 
@@ -788,7 +788,7 @@ void GamePlayScene::StartGoalPresentationPreview() {
 
     // 王冠かPlayerを取得できなければ、開始せずログに必要な対象を示す。
     if (!crown || !player_) {
-        DebugConsole::GetInstance()->AddLog("Goal presentation preview requires player and crown.");
+        engine::DebugConsole::GetInstance()->AddLog("Goal presentation preview requires player and crown.");
         return;
     }
 

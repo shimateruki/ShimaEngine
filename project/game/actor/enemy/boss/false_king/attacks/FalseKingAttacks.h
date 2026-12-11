@@ -155,7 +155,7 @@ class FalseKingUmbraFlame final : public FalseKingAttack {
 
     // 地面の予告印と炎を所有し、全体の経過と発動後の経過・ダメージ間隔を分けて保持する。
     struct UmbraFlamePortal {
-        std::unique_ptr<EffectObject3D> sigil;
+        std::unique_ptr<engine::EffectObject3D> sigil;
         std::unique_ptr<engine::Object3D> flame;
         engine::Vector3 groundPosition{};
         float delay = 0.0f;
@@ -166,7 +166,7 @@ class FalseKingUmbraFlame final : public FalseKingAttack {
     };
 
     std::vector<UmbraFlamePortal> umbraFlames_;
-    std::unique_ptr<EffectObject3D> umbraFlameNetwork_;
+    std::unique_ptr<engine::EffectObject3D> umbraFlameNetwork_;
     bool umbraFlameFanHit_ = false;
 };
 
@@ -194,10 +194,10 @@ class FalseKingAstralReaver final : public FalseKingAttack {
 
     // 飛翔エフェクト一組と始終点。launchDelay・flightDuration・trailTimer は秒で扱う。
     struct AstralReaverOrb {
-        std::unique_ptr<EffectObject3D> halo;
-        std::unique_ptr<EffectObject3D> blade;
-        std::unique_ptr<EffectObject3D> arc;
-        std::unique_ptr<EffectObject3D> core;
+        std::unique_ptr<engine::EffectObject3D> halo;
+        std::unique_ptr<engine::EffectObject3D> blade;
+        std::unique_ptr<engine::EffectObject3D> arc;
+        std::unique_ptr<engine::EffectObject3D> core;
         engine::Vector3 origin{};
         engine::Vector3 destination{};
         float launchDelay = 0.0f;
@@ -206,9 +206,9 @@ class FalseKingAstralReaver final : public FalseKingAttack {
     };
 
     std::array<AstralReaverOrb, 3> astralReaverOrbs_;
-    std::array<std::unique_ptr<EffectObject3D>, 3> astralReaverImpactRings_;
-    std::unique_ptr<EffectObject3D> astralReaverTargetRing_;
-    std::unique_ptr<EffectObject3D> astralReaverImpactCore_;
+    std::array<std::unique_ptr<engine::EffectObject3D>, 3> astralReaverImpactRings_;
+    std::unique_ptr<engine::EffectObject3D> astralReaverTargetRing_;
+    std::unique_ptr<engine::EffectObject3D> astralReaverImpactCore_;
     float astralReaverElapsed_ = 0.0f;
     float astralReaverImpactAge_ = -1.0f; // 主弾が着弾してからの秒数。負値なら未着弾。
     bool astralReaverDamageApplied_ = false;
@@ -239,30 +239,30 @@ class FalseKingNightfallLances final : public FalseKingAttack {
     // 大槍の着弾演出を構成する表示部品をまとめて所有し、攻撃終了時の片付けを揃える。
     struct NightfallLancesVisual {
         // 一本の大槍が着地した後、エネルギーを収束させて範囲攻撃を放ちます。
-        std::unique_ptr<EffectObject3D> skySigil;
-        std::unique_ptr<EffectObject3D> skyCounterSigil;
-        std::unique_ptr<EffectObject3D> skyOuterRing;
-        std::unique_ptr<EffectObject3D> skyInnerRing;
+        std::unique_ptr<engine::EffectObject3D> skySigil;
+        std::unique_ptr<engine::EffectObject3D> skyCounterSigil;
+        std::unique_ptr<engine::EffectObject3D> skyOuterRing;
+        std::unique_ptr<engine::EffectObject3D> skyInnerRing;
 
-        std::unique_ptr<EffectObject3D> targetSigil;
-        std::unique_ptr<EffectObject3D> targetRing;
-        std::unique_ptr<EffectObject3D> innerRing;
+        std::unique_ptr<engine::EffectObject3D> targetSigil;
+        std::unique_ptr<engine::EffectObject3D> targetRing;
+        std::unique_ptr<engine::EffectObject3D> innerRing;
 
-        std::unique_ptr<EffectObject3D> spearCore;
-        std::unique_ptr<EffectObject3D> spearGlow;
-        std::array<std::unique_ptr<EffectObject3D>, 3> barbs;
+        std::unique_ptr<engine::EffectObject3D> spearCore;
+        std::unique_ptr<engine::EffectObject3D> spearGlow;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 3> barbs;
 
-        std::unique_ptr<EffectObject3D> impactRing;
-        std::unique_ptr<EffectObject3D> impactCore;
-        std::unique_ptr<EffectObject3D> groundArc;
-        std::array<std::unique_ptr<EffectObject3D>, 6> groundLightning;
+        std::unique_ptr<engine::EffectObject3D> impactRing;
+        std::unique_ptr<engine::EffectObject3D> impactCore;
+        std::unique_ptr<engine::EffectObject3D> groundArc;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 6> groundLightning;
 
-        std::unique_ptr<EffectObject3D> impactBeam;
-        std::unique_ptr<EffectObject3D> impactBeamHalo;
-        std::array<std::unique_ptr<EffectObject3D>, 3> impactLightning;
+        std::unique_ptr<engine::EffectObject3D> impactBeam;
+        std::unique_ptr<engine::EffectObject3D> impactBeamHalo;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 3> impactLightning;
 
-        std::unique_ptr<EffectObject3D> blastRing;
-        std::unique_ptr<EffectObject3D> blastShell;
+        std::unique_ptr<engine::EffectObject3D> blastRing;
+        std::unique_ptr<engine::EffectObject3D> blastShell;
 
         float activeAge = 0.0f;
         float particleTimer = 0.0f;

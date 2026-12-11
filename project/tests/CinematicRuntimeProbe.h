@@ -18,7 +18,7 @@
 // 明示した検証起動だけで、実Stage3の複製を生成しGPU描画・巻戻し・片付けを通す。
 namespace cinematicRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_CINEMATIC_TEST",nullptr,0)>0; }
-inline void AfterDraw(SceneManager* manager,const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager,const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);
     static ULONGLONG sStarted=GetTickCount64();
     static std::int32_t sPhase=0,sFrames=0;
@@ -33,7 +33,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     // 撮影時は指定した撃破演出から開始し、通常の回帰試験では継承から両方を通す。
     static bool sDefeat=captureDefeat;
     if (sDone || !manager) return;
-    auto finish=[&](const char* message) { log<<message<<std::endl;sDone=true;WinApp::CloseNow(); };
+    auto finish=[&](const char* message) { log<<message<<std::endl;sDone=true;engine::WinApp::CloseNow(); };
     if (GetTickCount64()-sStarted>240000) { finish("FAIL: cinematic timeout");return; }
     if (manager->IsTransitioning()) return;
     if (sPhase==0) {
@@ -44,8 +44,8 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     if (sPhase==1) {
         if (++sFrames<5) return;
         sObjectCount=game->GetObjects().size(); sOriginalPlayer=GetScenePlayer(game);
-        sOriginalCamera=CameraManager::GetInstance()->GetActiveCameraOverride();
-        sBars=PostEffect::GetInstance()->GetParams()->cinemaBarHeight;
+        sOriginalCamera=engine::CameraManager::GetInstance()->GetActiveCameraOverride();
+        sBars=engine::PostEffect::GetInstance()->GetParams()->cinemaBarHeight;
         sCrowns=GameDataManager::GetInstance()->GetClearedStageCount();
         // 準備後の再生・プレビュー開始で、部品の対象解決が繰り返されないことを確かめる。
         engine::CinematicSequence fixture;
@@ -113,7 +113,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
         if (!game->BeginCrownMoviePreview(sDefeat)) { finish("FAIL: could not begin crown preview");return; }
         const float duration=sDefeat?game->GetCrownDefeatDuration():game->GetCrownFinaleTiming().movieDuration;
         if (duration<9) { finish("FAIL: wrong cinematic duration");return; }
-        sInitialEye=CameraManager::GetInstance()->GetActiveCamera()->GetEye();
+        sInitialEye=engine::CameraManager::GetInstance()->GetActiveCamera()->GetEye();
         sInitialPlayer=GetScenePlayer(game)->GetTranslate();
         log<<(sDefeat?"DEFEAT":"INHERITANCE")<<" BEGIN duration="<<duration<<" objects="<<game->GetObjects().size()<<std::endl;
         sPhase=2;sFrames=0;return;
@@ -121,10 +121,10 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     if (sPhase==2) {
         game->StepCrownMoviePreview(1.0f/60.0f);
         if (++sFrames<(sDefeat?300:900)) return;
-        auto delta=CameraManager::GetInstance()->GetActiveCamera()->GetEye()-sInitialEye;
+        auto delta=engine::CameraManager::GetInstance()->GetActiveCamera()->GetEye()-sInitialEye;
         if (delta.x*delta.x+delta.y*delta.y+delta.z*delta.z<0.01f) { finish("FAIL: cinematic camera did not move");return; }
         game->RewindCrownMoviePreview();
-        delta=CameraManager::GetInstance()->GetActiveCamera()->GetEye()-sInitialEye;
+        delta=engine::CameraManager::GetInstance()->GetActiveCamera()->GetEye()-sInitialEye;
         const auto playerDelta=GetScenePlayer(game)->GetTranslate()-sInitialPlayer;
         if (delta.x*delta.x+delta.y*delta.y+delta.z*delta.z>0.001f ||
             playerDelta.x*playerDelta.x+playerDelta.y*playerDelta.y+playerDelta.z*playerDelta.z>0.001f) {
@@ -148,8 +148,8 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
         if (GameDataManager::GetInstance()->GetClearedStageCount()!=sCrowns) { finish("FAIL: preview changed game progress");return; }
         game->EndCrownMoviePreview();
         if (game->GetObjects().size()!=sObjectCount || GetScenePlayer(game)!=sOriginalPlayer ||
-            CameraManager::GetInstance()->GetActiveCameraOverride()!=sOriginalCamera ||
-            std::abs(PostEffect::GetInstance()->GetParams()->cinemaBarHeight-sBars)>0.0001f) {
+            engine::CameraManager::GetInstance()->GetActiveCameraOverride()!=sOriginalCamera ||
+            std::abs(engine::PostEffect::GetInstance()->GetParams()->cinemaBarHeight-sBars)>0.0001f) {
             finish("FAIL: preview cleanup did not restore scene/player/camera/bars");return;
         }
         log<<"END restored objects="<<sObjectCount<<std::endl;sPhase=4;return;

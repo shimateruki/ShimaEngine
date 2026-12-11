@@ -15,7 +15,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
   public:
     explicit FireSlimeCopyAbility(EnemyAttackProfile profile) : ICopyAbilitySession(std::move(profile)) {
         // この能力が生成したメッシュ演出を、解除時にまとめて停止できるようスコープを確保する。
-        if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+        if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
             effectScope_ = effects->CreateEffectScope();
         }
     }
@@ -198,7 +198,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
             return;
         // 描画カメラが渡されていない場合は、アクティブカメラで代用する。
         if (!camera)
-            camera = CameraManager::GetInstance()->GetActiveCamera();
+            camera = engine::CameraManager::GetInstance()->GetActiveCamera();
         // 代用できるビューも無ければ、描画用定数を確定できないため戻る。
         if (!camera)
             return;
@@ -230,7 +230,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
 
         // まだ表示用 Object が無い場合だけ生成する。一度作ったら位置と色の更新に使い回す。
         if (!headVisual_) {
-            auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+            auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
             // シーンや描画の共通部が無ければ、生成できるフレームまで見送る。
             if (!scene || !scene->GetObject3DCommon())
                 return;
@@ -241,7 +241,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
             headVisual_->SetCollisionAttribute(0);
             headVisual_->SetCollisionMask(0);
             headVisual_->SetMaterialType(engine::MaterialType::kFire);
-            headVisual_->SetBlendMode(BlendMode::kNormal);
+            headVisual_->SetBlendMode(engine::BlendMode::kNormal);
             headVisual_->SetEnableLighting(false);
             headVisual_->SetEmissive(1.7f);
 
@@ -285,7 +285,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
             return;
         // 表示用の炎が未生成の場合だけ、七つの Object と固有の材質を確保する。
         if (breathVisuals_.empty()) {
-            auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+            auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
             // シーンか描画共通部を取得できなければ、表示の生成を見送る。
             if (!scene || !scene->GetObject3DCommon())
                 return;
@@ -299,7 +299,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
                 flame->SetCollisionAttribute(0);
                 flame->SetCollisionMask(0);
                 flame->SetMaterialType(engine::MaterialType::kFire);
-                flame->SetBlendMode(BlendMode::kNormal);
+                flame->SetBlendMode(engine::BlendMode::kNormal);
                 flame->SetEnableLighting(false);
                 flame->SetEmissive(1.8f);
 
@@ -488,7 +488,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
 
     void StopDashEffects() {
         // この能力が所有する突進演出スコープだけを停止する。
-        if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+        if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
             effects->StopEffectScope(effectScope_);
         }
     }
@@ -522,7 +522,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
             const EnemyAttackDefinition& attack = FindAttackOrFallback(GetProfile(), "flame_breath", fallback);
             DamageEnemy(player, target, 12.0f, DamageType::kFire,
                         {dashDirection_.x * 11.0f, 5.5f, dashDirection_.z * 11.0f}, MakeBurnStatus(attack));
-            VfxSequencer::PlayOneShot("player/copy/fire/player_fire_dash_hit_cue",
+            engine::VfxSequencer::PlayOneShot("player/copy/fire/player_fire_dash_hit_cue",
                                       target->GetWorldPosition() + engine::Vector3{0.0f, 0.58f, 0.0f});
         }
     }
@@ -555,7 +555,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
     AttackSequence fireballSequence_;
     std::string previewAttackId_;
     // 表示Objectより先に確保し、親参照より長く生存させる。
-    Transform headVisualAnchor_;
+    engine::Transform headVisualAnchor_;
     std::unique_ptr<engine::Object3D> headVisual_;
     std::vector<std::unique_ptr<engine::Object3D>> breathVisuals_;
     bool breathVisible_ = false;
@@ -570,7 +570,7 @@ class FireSlimeCopyAbility final : public ICopyAbilitySession {
     float dashGroundWakeTimer_ = 0.0f;
     CopyAttackRecovery recovery_;
     float actionMotionTimer_ = 0.0f;
-    MeshEffectManager::EffectScopeId effectScope_ = MeshEffectManager::kInvalidEffectScope;
+    engine::MeshEffectManager::EffectScopeId effectScope_ = engine::MeshEffectManager::kInvalidEffectScope;
     bool dashActive_ = false;
     bool primaryHeld_ = false;
     bool breathMotionActive_ = false;

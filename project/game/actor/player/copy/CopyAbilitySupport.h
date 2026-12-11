@@ -70,22 +70,22 @@ inline float SmoothStep(float value) { return combatMath::SmoothStep01(value); }
 inline void SpawnEffect(const char* path, const engine::Vector3& position, const engine::Vector3& rotation = {},
                         const engine::Vector3& scale = {1.0f, 1.0f, 1.0f}) {
     // エフェクト管理が利用できる場合に限り、開始した再生のIDを受け取る。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
         effects->SpawnEffectAt(path, position, rotation, scale);
     }
 }
 
-inline void SpawnScopedEffect(MeshEffectManager::EffectScopeId scopeId, const char* path, const engine::Vector3& position,
+inline void SpawnScopedEffect(engine::MeshEffectManager::EffectScopeId scopeId, const char* path, const engine::Vector3& position,
                               const engine::Vector3& rotation = {}, const engine::Vector3& scale = {1.0f, 1.0f, 1.0f}) {
     // 管理側が利用できる場合は、後で一括停止するために再生をこのコピー能力の管理範囲へ登録する。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
         effects->SpawnEffectAtScoped(scopeId, path, position, rotation, scale);
     }
 }
 
 inline void EmitPreset(const char* preset, const engine::Vector3& position) {
     // 初期化前に能力演出が要求されても GPU エミッタへは渡さない。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
     // 管理側が利用できる場合に限り、登録していた再生を停止する。
     if (particles && particles->IsInitialized()) {
         particles->Emit(preset, position);
@@ -94,7 +94,7 @@ inline void EmitPreset(const char* preset, const engine::Vector3& position) {
 
 inline void EmitDirectedPreset(const char* preset, const engine::Vector3& position, const engine::Vector3& direction,
                                float scale = 1.0f) {
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
     // 管理側が存在し、初期化も済んでいる場合だけ、エフェクトの生成を依頼する。
     if (particles && particles->IsInitialized()) {
         particles->EmitDirected(preset, position, direction, scale);
@@ -107,7 +107,7 @@ inline void SpawnDebrisOnGround(const char* presetName, const engine::Vector3& p
     engine::Vector3 effectPosition = groundPosition;
     effectPosition.y += lift;
     // 破片エフェクトの管理側を取得できた場合に限り、地面から浮かせた位置へ生成する。
-    if (DebrisEffectManager* debris = DebrisEffectManager::GetInstance()) {
+    if (engine::DebrisEffectManager* debris = engine::DebrisEffectManager::GetInstance()) {
         debris->SpawnOnGround(presetName, effectPosition, groundPosition.y);
     }
 }

@@ -308,7 +308,7 @@ void EnemyThunderSlime::StartWildLightning(const engine::Vector3& direction) {
     HideAttackTelegraph();
 
     const engine::Vector3 origin = GetWorldPosition();
-    MeshEffectManager* meshEffects = MeshEffectManager::GetInstance();
+    engine::MeshEffectManager* meshEffects = engine::MeshEffectManager::GetInstance();
 
     // 発生順に候補位置を並べ、各地点で地面を探して予告と着弾の共通座標にする。
     for (std::size_t index = 0; index < wildStrikePositions_.size(); ++index) {
@@ -564,7 +564,7 @@ void EnemyThunderSlime::SpawnLightningStrikeVisual(const engine::Vector3& ground
     const float strikeYaw = std::atan2(direction.x, direction.z);
 
     // メッシュ演出が使える場合は、雷の柱・枝・中心を同じ着弾点に揃える。
-    if (MeshEffectManager* meshEffects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* meshEffects = engine::MeshEffectManager::GetInstance()) {
         meshEffects->SpawnEffectAt(kLightningBoltEffectPath, strikeCenter, {kHalfPi, strikeYaw, 0.0f});
         meshEffects->SpawnEffectAt(kLightningBoltEffectPath, strikeCenter, {kHalfPi, strikeYaw + kHalfPi, 0.0f},
                                    {0.82f, 1.0f, 0.94f});
@@ -597,7 +597,7 @@ void EnemyThunderSlime::SpawnLightningStrikeVisual(const engine::Vector3& ground
 void EnemyThunderSlime::SpawnChargeGroundEffect(const engine::Vector3& groundPosition, float scale) {
     // 地面との重なりを避ける小さな高さ補正を加えて詠唱模様を置く。
     // 描画管理が使える場合だけ、接点よりわずかに浮かせて模様を置く。
-    if (MeshEffectManager* meshEffects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* meshEffects = engine::MeshEffectManager::GetInstance()) {
         engine::Vector3 effectPosition = groundPosition;
         effectPosition.y += 0.035f;
         meshEffects->SpawnEffectAt(kChargeGroundEffectPath, effectPosition, {0.0f, idleTimer_ * 0.8f, 0.0f},
@@ -687,7 +687,7 @@ void EnemyThunderSlime::ReleaseShock(const engine::Vector3& direction) {
     EmitOuterThunderEffect(attack.activeVfx.empty() ? kDischargePreset : attack.activeVfx.c_str(), 5, 0.35f);
 
     // メッシュ演出を生成できる場合は、地面の接点へ焦げ跡を残す。
-    if (MeshEffectManager* meshEffects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* meshEffects = engine::MeshEffectManager::GetInstance()) {
         const engine::Vector3 origin = GetWorldPosition();
         engine::Vector3 scorchPosition = FindStrikeGround(origin, this, origin.y);
         scorchPosition.y += 0.045f;
@@ -760,7 +760,7 @@ void EnemyThunderSlime::InitializeAuraEffect() {
         return;
     }
 
-    auraEffect_ = std::make_unique<EffectObject3D>();
+    auraEffect_ = std::make_unique<engine::EffectObject3D>();
     auraEffect_->Initialize(GetObjectCommon());
     auraEffect_->SetName("ThunderSlime_RoundAura");
 
@@ -806,7 +806,7 @@ void EnemyThunderSlime::UpdateAuraEffect(float deltaTime) {
 
     // 水平面でだけカメラへ向け、正面を求められない場合は本体の向きを使う。
     float yaw = GetRotation().y;
-    engine::Camera* camera = CameraManager::GetInstance() ? CameraManager::GetInstance()->GetActiveCamera() : nullptr;
+    engine::Camera* camera = engine::CameraManager::GetInstance() ? engine::CameraManager::GetInstance()->GetActiveCamera() : nullptr;
 
     // 描画カメラを取得できれば、その視点への水平方向を求める。
     if (camera) {
@@ -912,7 +912,7 @@ void EnemyThunderSlime::EmitLineChargeEffect(const char* presetName, float progr
 
 void EnemyThunderSlime::EmitThunderPreset(const char* presetName, const engine::Vector3& position) {
     // GPU粒子が未初期化のプレビューでも本体の攻撃は継続する。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 管理オブジェクトが無いか初期化前の場合は、粒子の発生だけを省く。
     if (!particles || !particles->IsInitialized()) {
@@ -931,7 +931,7 @@ void EnemyThunderSlime::ApplySlimeAnimation(float deltaTime) {
         // 近距離放電は溜めが深くなるほど体をつぶし、細かい色と傾きの変化を重ねる。
         const float windupDuration = (std::max)(0.01f, GetAttackDefinition(kShockAttackId).windupDuration);
         const float t = std::clamp(1.0f - (chargeTimer_ / windupDuration), 0.0f, 1.0f);
-        const float slam = Easing::SmoothStep(t);
+        const float slam = engine::Easing::SmoothStep(t);
         const float chargePulse = std::sin(t * kTwoPi * 3.0f) * (0.018f + slam * 0.035f);
         const float finalClamp = std::clamp((t - 0.76f) / 0.24f, 0.0f, 1.0f);
         targetScale.x = baseScale_.x * (1.0f + slam * 0.30f + finalClamp * 0.18f + chargePulse);
@@ -951,7 +951,7 @@ void EnemyThunderSlime::ApplySlimeAnimation(float deltaTime) {
                 : std::clamp(static_cast<float>(wildStrikeIndex_) / static_cast<float>(wildStrikePositions_.size()),
                              0.0f, 1.0f);
         const float pulse = std::sin(progress * kTwoPi * (isWindup ? 3.5f : 5.0f));
-        const float gather = Easing::SmoothStep(progress);
+        const float gather = engine::Easing::SmoothStep(progress);
         targetScale = {
             baseScale_.x * (1.0f + gather * 0.24f + pulse * 0.045f),
             baseScale_.y * (1.0f - gather * 0.17f - std::abs(pulse) * 0.025f),
@@ -971,19 +971,19 @@ void EnemyThunderSlime::ApplySlimeAnimation(float deltaTime) {
         // 反動の序盤では、横につぶれた姿勢から一度縦に伸びる。
         if (elapsed < 0.28f) {
             const float phase = elapsed / 0.28f;
-            const float eased = Easing::SmoothStep(phase);
+            const float eased = engine::Easing::SmoothStep(phase);
             multiplier = {1.82f + (0.90f - 1.82f) * eased, 0.48f + (1.25f - 0.48f) * eased,
                           1.76f + (0.94f - 1.76f) * eased};
         // 中盤は反発で縦の伸びを戻し、横を少し広げる。
         } else if (elapsed < 0.64f) {
             const float phase = (elapsed - 0.28f) / 0.36f;
-            const float eased = Easing::SmoothStep(phase);
+            const float eased = engine::Easing::SmoothStep(phase);
             multiplier = {0.90f + (1.12f - 0.90f) * eased, 1.25f + (0.86f - 1.25f) * eased,
                           0.94f + (1.10f - 0.94f) * eased};
         // 反動の後半は全軸を基準の1倍へ戻す。
         } else {
             const float phase = (elapsed - 0.64f) / 0.36f;
-            const float eased = Easing::SmoothStep(phase);
+            const float eased = engine::Easing::SmoothStep(phase);
             multiplier = {1.12f + (1.0f - 1.12f) * eased, 0.86f + (1.0f - 0.86f) * eased,
                           1.10f + (1.0f - 1.10f) * eased};
         }

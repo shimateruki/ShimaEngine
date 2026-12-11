@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <vector>
 
-class BaseScene;
-class SceneManager;
+namespace engine { class BaseScene; }
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：Play開始前の編集状態を控え、同じシーンの停止時に復元する。
 // 関連：SceneManager（現シーン）、Object3D / Sprite / Camera（復元対象）
@@ -17,7 +19,7 @@ class SceneManager;
 class PlayModeSnapshot {
 public:
     // 現在シーンの取得元を借用する。記録の取得はCaptureで行う。
-    void Initialize(SceneManager* sceneManager) { sceneManager_ = sceneManager; }
+    void Initialize(engine::SceneManager* sceneManager) { sceneManager_ = sceneManager; }
     // 編集時のObject・Sprite・シーン・視点をメモリへ控える。Scene JSONへは保存しない。
     bool Capture();
     // 同じシーンと世代の場合だけ復元する。Play中の追加物を撤去し、復元後は記録を消費する。
@@ -51,10 +53,10 @@ private:
     };
 
     // SceneManagerから現在のシーンを借用参照で返す。
-    BaseScene* CurrentScene() const;
+    engine::BaseScene* CurrentScene() const;
 
-    SceneManager* sceneManager_ = nullptr; // シーンの取得元。借用参照。
-    BaseScene* scene_ = nullptr; // 記録したシーン。世代確認後に参照する。
+    engine::SceneManager* sceneManager_ = nullptr; // シーンの取得元。借用参照。
+    engine::BaseScene* scene_ = nullptr; // 記録したシーン。世代確認後に参照する。
     // シーンのアドレスが再利用されても、別世代のObjectへ古い記録を適用しないために保持する。
     uint64_t sceneGeneration_ = 0;
     std::vector<ObjectState> objects_; // Play開始前のObject状態。
@@ -62,5 +64,7 @@ private:
     json sceneState_ = json::object();
     CameraState camera_; // Play開始前の視点・投影設定。
 };
+
+} // namespace engine
 
 #endif

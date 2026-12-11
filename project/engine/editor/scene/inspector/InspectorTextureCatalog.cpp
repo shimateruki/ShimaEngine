@@ -105,6 +105,8 @@ std::string BuildPbrPresetName(const std::string &key) {
 }
 } // namespace
 
+namespace engine {
+
 bool InspectorTextureCatalog::PbrPreset::IsComplete() const {
   return !albedoPath.empty() && !normalPath.empty() && !ormPath.empty();
 }
@@ -250,3 +252,5 @@ void InspectorTextureCatalog::Rebuild() {
   // 候補が空でも走査済みとし、次の参照時に同じ走査を繰り返さない。
   isLoaded_ = true;
 }
+
+} // namespace engine

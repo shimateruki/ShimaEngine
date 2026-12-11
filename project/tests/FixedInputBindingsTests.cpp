@@ -7,14 +7,14 @@
 #include <type_traits>
 
 // UIを隠すだけでなく、再割当・旧JSON読込のAPI自体が消えていることを確認する。
-template<class T> concept CanRebind = requires(T& value) { value.SetBinding("Jump", BindData{}); };
+template<class T> concept CanRebind = requires(T& value) { value.SetBinding("Jump", engine::BindData{}); };
 template<class T> concept CanLoad = requires(T& value) { value.Load(); };
 template<class T> concept CanSave = requires(T& value) { value.Save(); };
-static_assert(!CanRebind<KeyConfig> && !CanLoad<KeyConfig> && !CanSave<KeyConfig>);
-static_assert(std::is_same_v<decltype(KeyConfig::GetInstance()->GetBindData("Jump")), const BindData*>);
+static_assert(!CanRebind<engine::KeyConfig> && !CanLoad<engine::KeyConfig> && !CanSave<engine::KeyConfig>);
+static_assert(std::is_same_v<decltype(engine::KeyConfig::GetInstance()->GetBindData("Jump")), const engine::BindData*>);
 
 int main() {
-    auto* inputs = KeyConfig::GetInstance();
+    auto* inputs = engine::KeyConfig::GetInstance();
     inputs->Initialize();
     const auto check = [inputs](const char* action, std::int32_t key, std::int32_t mouse, WORD pad) {
         const auto* binding = inputs->GetBindData(action);

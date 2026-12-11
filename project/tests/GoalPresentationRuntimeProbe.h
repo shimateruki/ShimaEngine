@@ -23,17 +23,17 @@ inline bool Enabled() { return GetEnvironmentVariableA("CG2_GOAL_PRESENTATION_TE
 struct Access {
     // 同じ素材のまま接触ペアを入れ替え、通常再生や別の通知へ対象が漏れないかを調べる。
     static bool CheckContactRouting(GamePlayScene* scene, engine::Object3D* first, engine::Object3D* second) {
-        CinematicSequence sequence;
-        CinematicPlayer player;
+        engine::CinematicSequence sequence;
+        engine::CinematicPlayer player;
         player.Initialize(scene->GetSceneManager());
         player.SetSequence(&sequence);
-        const BaseScene::ContactScope outer(scene, first, second);
+        const engine::BaseScene::ContactScope outer(scene, first, second);
         player.Play();
         // 既定の素材は接触中でもシーン配置の指定を尊重する。
         if (player.ResolveBinding({"$Gate", -1})) return false;
         sequence.useContactSubjects = true;
         {
-            const BaseScene::ContactScope inner(scene, second, first);
+            const engine::BaseScene::ContactScope inner(scene, second, first);
             player.Play();
         }
         // 内側の通知が終了したあとも、その再生では開始時のペアを保つ。
@@ -154,7 +154,7 @@ struct Access {
             invalid.presentation.reference = "$MissingTestTarget";
             game->goalCinematicPlayer_.SetSequence(&invalid);
             // 接触役を正しく供給し、意図的に欠落させた参照だけで失敗することを確認する。
-            const BaseScene::ContactScope contact(game, game->player_, game->goalCrownObject_);
+            const engine::BaseScene::ContactScope contact(game, game->player_, game->goalCrownObject_);
             game->goalTimelineClock_ = game->goalCinematicPlayer_.Play();
         }
 
@@ -196,7 +196,7 @@ struct Access {
         // 保存した素材を解決できた場合だけ、同じ時刻で実体の姿勢を比べる。
         if (loaded) {
             // 新しく読み込んだ素材にも、本番と同じ入口から今回の接触相手を渡す。
-            const BaseScene::ContactScope contact(game, game->player_, game->goalCrownObject_);
+            const engine::BaseScene::ContactScope contact(game, game->player_, game->goalCrownObject_);
             game->goalTimelineClock_ = game->goalCinematicPlayer_.Play();
             if (game->goalCinematicPlayer_.IsPlaying()) {
                 game->goalCinematicPlayer_.SetTime(0.2f);
@@ -221,9 +221,9 @@ struct Access {
     }
     // 撃破完了から結果へ直接入るときは、専用の結果カメラから勝利カットの視点へ戻す。
     static bool CheckDefeatResultCamera(GamePlayScene* game) {
-        auto* cameras = CameraManager::GetInstance();
+        auto* cameras = engine::CameraManager::GetInstance();
         auto* original = cameras->GetActiveCameraOverride();
-        auto* post = PostEffect::GetInstance()->GetParams();
+        auto* post = engine::PostEffect::GetInstance()->GetParams();
         const float originalBars = post->cinemaBarHeight;
         game->goalCameraRestoreOverride_ = original;
         game->goalDefeatResultBars_ = 0.10f;
@@ -263,7 +263,7 @@ inline float FootHeight(Player* p) {
     const auto lo=p->GetModel()->GetLocalAabbMin(),hi=p->GetModel()->GetLocalAabbMax();
     return engine::Math::Transform({(lo.x+hi.x)*0.5f,lo.y,(lo.z+hi.z)*0.5f},p->GetWorldMatrix()).y;
 }
-inline void AfterDraw(SceneManager* manager,const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager,const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);
     static ULONGLONG sStarted=GetTickCount64();
     static std::int32_t sPhase=0,sStage=0,sFrames=0;
@@ -276,7 +276,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     static float sSettledFoot=0,sBaseRoughness=0,sBaseEnvIntensity=0;
     static bool sBaseEnvMap=false,sFootCaptured=false;
     if(sDone || !manager)return;
-    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;WinApp::CloseNow();};
+    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;engine::WinApp::CloseNow();};
     try {
         Require(GetTickCount64()-sStarted<360000,"goal presentation test timeout");
         if(manager->IsTransitioning())return;
@@ -295,7 +295,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             sCrownPos=crown->GetTranslate();sCrownScale=crown->GetScale();sCrownRotation=crown->GetRotation();
             idle1=crown->GetMeshEffect1Name();sIdle2=crown->GetMeshEffect2Name();
             sBaseRoughness=crown->GetRoughness();sBaseEnvIntensity=crown->GetEnvIntensity();sBaseEnvMap=crown->GetEnableEnvMap();
-            sOriginalCamera=CameraManager::GetInstance()->GetActiveCameraOverride();
+            sOriginalCamera=engine::CameraManager::GetInstance()->GetActiveCameraOverride();
             // 空中取得を再現し、配置サイズ1と2.8の両方を実アセットで通す。
             auto toward=player->GetWorldPosition()-crown->GetWorldPosition();toward.y=0;
             toward=engine::Math::Length(toward)>0.01f?engine::Math::Normalize(toward):engine::Vector3{-1,0,0};
@@ -310,7 +310,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             Access::Begin(game, player, crown, sStage == 1);Require(game->IsGoal(),"goal did not start");
             Require(!game->GetActiveContact(), "contact leaked after dispatch");
             Require(Access::Time(game) == 0.0f, "acquisition inherited standby time");
-            sPlaybackCamera = CameraManager::GetInstance()->GetActiveCameraOverride();
+            sPlaybackCamera = engine::CameraManager::GetInstance()->GetActiveCameraOverride();
             Access::LogPlaybackFailure(game, log);
             Require(sPlaybackCamera && sPlaybackCamera != sOriginalCamera && !Access::HasSceneOwnedCamera(game),
                     "normal goal did not use a single player-owned camera");
@@ -319,7 +319,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
         }
         if(sPhase==2) {
             const float t=Access::Time(game);
-            auto* camera=CameraManager::GetInstance()->GetActiveCamera();
+            auto* camera=engine::CameraManager::GetInstance()->GetActiveCamera();
             Require(camera && player && crown,"presentation lost actors or camera");
             Require(camera == sPlaybackCamera, "presentation camera changed before leaving the result screen");
 
@@ -358,7 +358,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
                 Require(engine::Math::Length(player->GetTranslate()-sPlayerPos)<0.001f,"player position was not restored");
                 Require(crown->GetMeshEffect1Name()==idle1 && crown->GetMeshEffect2Name()==sIdle2,"idle effects were not restored");
                 Require(crown->GetEnableEnvMap()==sBaseEnvMap && std::abs(crown->GetRoughness()-sBaseRoughness)<0.001f && std::abs(crown->GetEnvIntensity()-sBaseEnvIntensity)<0.001f,"crown material was not restored");
-                Require(CameraManager::GetInstance()->GetActiveCameraOverride()==sOriginalCamera,"camera was not restored");
+                Require(engine::CameraManager::GetInstance()->GetActiveCameraOverride()==sOriginalCamera,"camera was not restored");
                 Require(GameDataManager::GetInstance()->GetClearedStageCount()==sCleared,"preview changed progress");
                 Require(Access::CheckUnavailableTimeline(game, sStage == 0), "timeline failure blocked the result screen");
                 Require(GameDataManager::GetInstance()->GetClearedStageCount()==sCleared, "fallback preview changed progress");

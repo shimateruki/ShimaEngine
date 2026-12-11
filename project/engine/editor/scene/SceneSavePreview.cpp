@@ -62,6 +62,8 @@ std::string MakeArrayPath(const std::string& parent, size_t index) {
 }
 }
 
+namespace engine {
+
 void SceneSavePreview::Build(const std::vector<SceneSerializer::SaveTarget>& targets, const std::string& title) {
     // 保存予定の複数ファイルを先に差分化し、確認画面を開く前に件数を確定する。
     targets_ = targets;
@@ -413,3 +415,5 @@ void SceneSavePreview::CollectJsonDiffs(const json& before, const json& after, c
     std::string label = path.empty() ? "(root)" : path;
     outDetails.push_back(label + ": " + JsonValueToText(before) + " -> " + JsonValueToText(after));
 }
+
+} // namespace engine

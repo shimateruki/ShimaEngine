@@ -16,7 +16,7 @@ public:
         // 共通描画設定がなければ帯のモデルを初期化できないため、位置の記録だけで終了する。
         if (!common)
             return;
-        mesh_ = std::make_unique<EffectObject3D>();
+        mesh_ = std::make_unique<engine::EffectObject3D>();
         mesh_->Initialize(common);
         // 材質を取得できない場合は表示物を破棄し、残像だけを省略します。
         if (!mesh_->GetMaterialData()) {
@@ -28,7 +28,7 @@ public:
         mesh_->SetColliderType(engine::ColliderType::kNone);
         mesh_->SetQuaternionMaster(true);
         mesh_->SetQuaternion(rotation);
-        mesh_->SetBlendMode(BlendMode::kNormal);
+        mesh_->SetBlendMode(engine::BlendMode::kNormal);
         mesh_->SetProceduralType(15); // Effect3d.PSの王冠槍専用の帯。
         mesh_->ResetTime();
         mesh_->SetIsVisible(false);
@@ -75,6 +75,6 @@ public:
     }
 
 private:
-    std::unique_ptr<EffectObject3D> mesh_;
+    std::unique_ptr<engine::EffectObject3D> mesh_;
     engine::Vector3 start_{};
 };

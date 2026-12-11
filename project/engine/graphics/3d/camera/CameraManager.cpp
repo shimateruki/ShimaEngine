@@ -4,19 +4,29 @@
 #include "SceneManager.h"
 #include "BaseScene.h"
 
+namespace engine {
+
 CameraManager* CameraManager::GetInstance() {
     static CameraManager sInstance;
     return &sInstance;
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 CameraManager& CameraManager::GetRailPreviewManager() {
     static CameraManager preview;
     // レールプレビューが最初に描画されるまで、専用カメラの描画資源を作らない。
     if (!preview.mainCamera_) preview.Initialize();
     return preview;
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 // メインカメラを作り直します。入力先の設定はこの後に行います。
 void CameraManager::Initialize() {
@@ -95,12 +105,12 @@ void CameraManager::Update(float deltaTime) {
     // メインカメラが作られていない間は、視点と透過を評価できない。
     if (mainCamera_) {
         // シーンの領域を先に確定し、その構図でカメラを更新してから描画側の遮蔽用データを作る。
-        const auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+        const auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
         // 現行シーンがあれば、追従対象とカメラ入力の状態を使って配置済みの領域を調べる。
         if (scene) {
             auto* subject = mainCamera_->GetFollowTarget();
             UpdateCameraRegions(scene->GetObjects(), subject, deltaTime,
-                SceneManager::GetInstance()->IsPlaying() && subject && mainCamera_->IsInputEnabled(),
+                engine::SceneManager::GetInstance()->IsPlaying() && subject && mainCamera_->IsInputEnabled(),
                 mainCamera_->ConsumeManualLookInput());
         // 現行シーンが無ければ、以前の領域設定を持ち越さない。
         } else ResetCameraRegions();
@@ -139,6 +149,8 @@ void CameraManager::ClearPresentationLayers() {
     }
 }
 
+} // namespace engine
+
 
 namespace {
 std::string RegionIdentity(const engine::Object3D& object) {
@@ -147,6 +159,8 @@ std::string RegionIdentity(const engine::Object3D& object) {
         ? std::to_string(reinterpret_cast<uintptr_t>(&object)) : object.GetPersistentGuid();
 }
 }
+
+namespace engine {
 
 // 配置カメラからワールド座標の視点と注視点を求める。構図を解決できない場合は false。
 bool CameraManager::ResolveSceneCameraPose(const engine::Object3D& object,
@@ -508,7 +522,7 @@ void CameraManager::UpdateVisibility(float deltaTime) {
     auto* camera = GetActiveCamera();
     // プレイ中のメインカメラだけで使う。カット中や別ビューでは無効のまま返す。
     if (!camera || camera != mainCamera_.get() || mainCameraPresentationActive_ ||
-        !SceneManager::GetInstance()->IsPlaying()) return;
+        !engine::SceneManager::GetInstance()->IsPlaying()) return;
     auto* subject = camera->GetFollowTarget();
     const auto& settings = camera->GetVisibilitySettings();
     // 追従対象が無い、遮蔽設定が無効、別演出の上書き中、または一人称の場合は必要な透過円を作らない。
@@ -556,3 +570,5 @@ bool CameraManager::CanFadeObject(const engine::Object3D* object, const engine::
     }
     return explicitlyFade || automatic;
 }
+
+} // namespace engine

@@ -6,12 +6,15 @@
 
 #include "EditorPropertyRegistry.h"
 
+namespace engine {
+
 /// Inspectorなどの編集画面で共有するProperty描画設定です。
 struct EditorPropertyDrawOptions {
     bool compact = false;
     bool mixed = false;
     float width = 0.0f;
 };
+
 
 namespace editorPropertyDrawer {
 
@@ -24,3 +27,5 @@ bool DrawValue(
     const EditorPropertyDrawOptions& options = {});
 
 }
+
+} // namespace engine

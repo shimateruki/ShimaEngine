@@ -70,7 +70,7 @@ std::string NormalizeSlash(std::string text) {
 }
 
 // ShellExecuteやCreateProcessに渡すため、UTF-8文字列をWindowsのワイド文字へ変換する。
-using editorWindowsText::Utf8ToWide;
+using engine::editorWindowsText::Utf8ToWide;
 
 std::string QuoteCommandArg(const std::string& value) {
     // 外部監査コマンドの引数を引用符で囲み、途中の引用符をエスケープする。
@@ -667,6 +667,8 @@ bool IsAssetAuditPreviewObject(const engine::Object3D* object) {
 
 } // namespace
 
+namespace engine {
+
 void AssetAuditWindow::Initialize(DebugEditor* editor) {
     // エディターを借用する。初期状態で前回レポートは表示せず、実行か再読み込みを待つ。
     editor_ = editor;
@@ -957,6 +959,8 @@ void AssetAuditWindow::DrawCategorySummary() {
 #endif
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
 namespace {
 // 横スクロール表では省略表示、幅に合わせる表ではパスを折り返す。サイズ欄は両表で共通。
@@ -972,6 +976,8 @@ void DrawAssetPathAndSize(const nlohmann::json& item, const std::string& path, b
 }
 }
 #endif
+
+namespace engine {
 
 void AssetAuditWindow::DrawHeavyAssets() {
 #ifdef USE_IMGUI
@@ -1300,7 +1306,7 @@ void AssetAuditWindow::CreateModelPreview(const std::string& relativePath) {
         return;
     }
 
-    BaseScene* scene = editor_->GetSceneManager()->GetCurrentScene();
+    engine::BaseScene* scene = editor_->GetSceneManager()->GetCurrentScene();
     engine::Object3DCommon* common = scene->GetObject3DCommon();
 
     // 3D共通基盤がない場合は、一時オブジェクトを初期化できない。
@@ -1358,7 +1364,7 @@ void AssetAuditWindow::RemoveModelPreviews() {
         return;
     }
 
-    BaseScene* scene = editor_->GetSceneManager()->GetCurrentScene();
+    engine::BaseScene* scene = editor_->GetSceneManager()->GetCurrentScene();
     std::vector<engine::Object3D*> targets;
 
     for (auto& object : scene->GetObjects()) {
@@ -1598,3 +1604,5 @@ bool AssetAuditWindow::MatchesSearch(const nlohmann::json& item) const {
 
     return ToLowerAscii(haystack).find(ToLowerAscii(searchBuffer_)) != std::string::npos;
 }
+
+} // namespace engine

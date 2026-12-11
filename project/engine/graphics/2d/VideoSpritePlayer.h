@@ -8,6 +8,8 @@
 struct ID3D12GraphicsCommandList;
 namespace engine { class Sprite; }
 
+namespace engine {
+
 // 案内看板と操作ガイドなどの動画をデコードし、GPU転送に使う再生時刻とフレームを管理する。転送先はTextureManagerが共有する。
 // 主な入口：RequestOpen / Update / DrawFrame / Close
 class VideoSpritePlayer {
@@ -41,3 +43,5 @@ private:
     struct Playback;
     std::unique_ptr<Playback> playback_;
 };
+
+} // namespace engine

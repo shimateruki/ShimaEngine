@@ -9,7 +9,7 @@ using namespace playerImplementation;
 namespace {
 // 削除された練習相手を、運搬・吸収の演出から参照し続けない。
 bool IsTutorialEnemyPresent(const engine::Object3D* enemy) {
-    const auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+    const auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
     // 現在のシーンが無い場合は、借用中の敵がまだ有効だと判断できない。
     if (!scene) return false;
     const auto& objects = scene->GetObjects();
@@ -29,7 +29,7 @@ void Player::SetCarriedEnemy(engine::Object3D* enemy) {
             hookMarker_->SetIsVisible(false);
         aimTargetObject_ = nullptr;
     }
-    if (auto* camera = CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
+    if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
         // コピー側の抑制を保ちつつ、運搬中は照準用の一人称視点へ切り替えない。
         camera->SetAimCameraSuppressed(enemy || isEnemyMorphed_ || enemyMorphReleaseActive_ || absorbEffectActive_);
     }
@@ -40,7 +40,7 @@ void Player::SetCarriedEnemy(engine::Object3D* enemy) {
         // 敵が同じでも基準を未取得なら、吸収前の大きさと姿勢をまだ保存できる。
         if (enemy && !hasCarriedEnemyBaseScale_) {
             carriedEnemyBaseScale_ = GetStableEnemyCarryScale(enemy);
-            const Transform* enemyTransform = enemy->GetTransform();
+            const engine::Transform* enemyTransform = enemy->GetTransform();
 
             // 敵の変形を取得できた場合にだけ回転方式とその姿勢を控える。
             if (enemyTransform) {
@@ -60,7 +60,7 @@ void Player::SetCarriedEnemy(engine::Object3D* enemy) {
     // 新しい敵が指定された場合は、その個体の初期サイズと姿勢を記録する。
     if (enemy) {
         carriedEnemyBaseScale_ = GetStableEnemyCarryScale(enemy);
-        const Transform* enemyTransform = enemy->GetTransform();
+        const engine::Transform* enemyTransform = enemy->GetTransform();
 
         // 変形がある場合に、解放時に戻すオイラー角・クォータニオン・優先方式を保存する。
         if (enemyTransform) {
@@ -199,7 +199,7 @@ void Player::UpdateAbsorbEffect(float deltaTime) {
 
     // 演出時間を0〜1に変換し、敵の捕獲位置からプレイヤー上方の吸収点へ補間する。
     const float t = std::clamp(absorbEffectTimer_ / kAbsorbEffectDuration, 0.0f, 1.0f);
-    const float ease = Easing::SmoothStep(t);
+    const float ease = engine::Easing::SmoothStep(t);
     const engine::Vector3 playerPos = GetWorldPosition();
     const engine::Vector3 targetPos = playerPos + engine::Vector3{0.0f, 1.35f, 0.0f};
 
@@ -356,7 +356,7 @@ void Player::StartEnemyMorph(BaseEnemy* enemy) {
 
     // 対応表にない敵はコピーできないため、診断を出してから戻る。
     if (resolvedType == EnemyMorphType::kNone) {
-        DebugConsole::GetInstance()->AddLog("Enemy morph rejected: unsupported enemy type.");
+        engine::DebugConsole::GetInstance()->AddLog("Enemy morph rejected: unsupported enemy type.");
         return;
     }
 
@@ -429,7 +429,7 @@ void Player::StartEnemyMorph(BaseEnemy* enemy) {
 
     EmitEnemyMorphStartEffects();
 
-    DebugConsole::GetInstance()->AddLog("Enemy morph start: " + enemy->GetEnemyType());
+    engine::DebugConsole::GetInstance()->AddLog("Enemy morph start: " + enemy->GetEnemyType());
 
     // コピー元を所持していた場合は、見えなくした敵を運搬し続けないよう参照を外す。
     if (carriedEnemy_ == enemy) {
@@ -479,7 +479,7 @@ void Player::CompleteEnemyMorphStart(float moveYaw) {
         }
     }
 
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera(); camera && !IsEditorInternal()) {
         // コピー中の右クリックは固有能力専用なので、通常フックの一人称ズームを無効化します。
         camera->SetAimCameraSuppressed(true);
     }
@@ -541,7 +541,7 @@ void Player::EmitEnemyMorphStartEffects() {
         // 攻撃は同じモーション枠を上書きでき、ジャンプ時はAnimator側で解除する。
         ClearSlimeAbilityMotion();
         PlaySlimeAbilityMotion("player_copy_acquire", false, 1.0f, 0.025f, 0.08f);
-        VfxSequencer::PlayOneShotOnTarget(cue, this);
+        engine::VfxSequencer::PlayOneShotOnTarget(cue, this);
 
         // 獲得演出中に常時オーラを重ねない。
         enemyMorphEffectTimer_ = 0.55f;

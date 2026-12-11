@@ -9,6 +9,8 @@
 
 namespace engine { class Object3D; }
 
+namespace engine {
+
 // MaterialInstanceDataは、Object3dの描画設定を共有Assetとして再利用するための解決済みデータです。
 // 関連：MaterialInstanceAsset（読込・適用）、Object3D（材質設定）
 struct MaterialInstanceData {
@@ -57,6 +59,7 @@ struct MaterialInstanceData {
     float effectScaleZ = 1.0f;
 };
 
+
 // 担当：継承可能な材質JSONを読み書きし、Object3dへ適用する。
 // 関連：MaterialInstanceData（解決済み設定）、Object3D / MeshRenderer（適用先）
 // 主な入口：Capture / Apply
@@ -84,3 +87,5 @@ public:
     static std::vector<std::string> Discover(
         const std::string& rootDirectory = "Resources/json/material_instances");
 };
+
+} // namespace engine

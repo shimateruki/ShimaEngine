@@ -23,6 +23,8 @@ fs::path ResolveSettingsFilePath(const std::string& name, const std::string& dir
 }
 
 
+namespace engine {
+
 // 設定フォルダー直下の .json を一覧化する。カメラの作業状態ファイルは除く。
 void CameraEditor::RefreshFileList() {
   fileList_.clear();
@@ -525,3 +527,5 @@ void CameraEditor::LoadEditorState() {
   } catch (...) {
   }
 }
+
+} // namespace engine

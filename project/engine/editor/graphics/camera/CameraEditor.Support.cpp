@@ -1,23 +1,25 @@
 ﻿#include "engine/editor/graphics/camera/CameraEditor.Internal.h"
 
-using namespace cameraEditorImplementation;
+using namespace engine::cameraEditorImplementation;
+
+namespace engine {
 
 namespace cameraEditorImplementation {
     // ゲームが実行中で、編集カメラのガイドを隠すべき場合にtrueを返します。
     bool ShouldHideGameCameraGuideDuringPlay() {
-        SceneManager* sceneManager = SceneManager::GetInstance();
+        engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
         return sceneManager && sceneManager->IsPlaying();
     }
 
     // 現在のシーンを借用して返します。シーン管理が無ければnullptrを返します。
-    BaseScene* GetCurrentScene() {
-        SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::BaseScene* GetCurrentScene() {
+        engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
         return sceneManager ? sceneManager->GetCurrentScene() : nullptr;
     }
 
     bool IsObjectInCurrentScene(const engine::Object3D* target) {
         // 生ポインターの参照先がシーン切替で失効していないか、現所有一覧と照合する。
-        BaseScene* scene = GetCurrentScene();
+        engine::BaseScene* scene = GetCurrentScene();
 
         // 現在シーンか参照先が無ければ、所有一覧で照合できない。
         if (!scene || !target) {
@@ -116,3 +118,5 @@ namespace cameraEditorImplementation {
             bounds.max.x >= bounds.min.x && bounds.max.y >= bounds.min.y && bounds.max.z >= bounds.min.z;
     }
 }
+
+} // namespace engine

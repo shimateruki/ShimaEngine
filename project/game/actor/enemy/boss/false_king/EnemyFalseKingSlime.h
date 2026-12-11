@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-class EffectObject3D;
+namespace engine { class EffectObject3D; }
 class BossChantVisual;
 class GamePlayScene;
 struct CrownFinaleTuning;
@@ -294,9 +294,9 @@ class EnemyFalseKingSlime final : public BaseEnemy {
 
     // 第2形態の主槍を囲む小槍。着弾時刻をずらして回避経路を作ります。
     struct SealNightfallSatellite {
-        std::unique_ptr<EffectObject3D> sigil;
-        std::unique_ptr<EffectObject3D> core;
-        std::unique_ptr<EffectObject3D> glow;
+        std::unique_ptr<engine::EffectObject3D> sigil;
+        std::unique_ptr<engine::EffectObject3D> core;
+        std::unique_ptr<engine::EffectObject3D> glow;
         engine::Vector3 ground{};
         float impactAge = 0.0f;
         bool damageApplied = false;
@@ -578,7 +578,7 @@ class EnemyFalseKingSlime final : public BaseEnemy {
         std::unique_ptr<engine::Object3D> ring;
         std::unique_ptr<engine::Object3D> link;
         std::unique_ptr<engine::Object3D> gem;
-        std::array<std::unique_ptr<EffectObject3D>, 3> energyPulses;
+        std::array<std::unique_ptr<engine::EffectObject3D>, 3> energyPulses;
         engine::Vector3 position{};
         bool broken = false;
         float breakAge = 0.0f;
@@ -641,29 +641,29 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     engine::Vector3 sealLockedTarget_{};
 
     // 第二形態の障壁、足元の術式、全域攻撃の光をボスが所有します。
-    std::unique_ptr<EffectObject3D> crownShieldRing_;
-    std::unique_ptr<EffectObject3D> crownShieldShell_;
+    std::unique_ptr<engine::EffectObject3D> crownShieldRing_;
+    std::unique_ptr<engine::EffectObject3D> crownShieldShell_;
     std::unique_ptr<engine::Object3D> crownShieldBarrier_;
-    std::unique_ptr<EffectObject3D> crownCastFloor_;
-    std::unique_ptr<EffectObject3D> crownArenaRing_;
-    std::unique_ptr<EffectObject3D> crownBarrageFlash_;
-    std::unique_ptr<EffectObject3D> crownBarrageSkySigil_;
-    std::unique_ptr<EffectObject3D> crownBarrageSkyCounterSigil_;
-    std::unique_ptr<EffectObject3D> crownBarrageSkyOuterRing_;
-    std::unique_ptr<EffectObject3D> crownBarrageSkyInnerRing_;
+    std::unique_ptr<engine::EffectObject3D> crownCastFloor_;
+    std::unique_ptr<engine::EffectObject3D> crownArenaRing_;
+    std::unique_ptr<engine::EffectObject3D> crownBarrageFlash_;
+    std::unique_ptr<engine::EffectObject3D> crownBarrageSkySigil_;
+    std::unique_ptr<engine::EffectObject3D> crownBarrageSkyCounterSigil_;
+    std::unique_ptr<engine::EffectObject3D> crownBarrageSkyOuterRing_;
+    std::unique_ptr<engine::EffectObject3D> crownBarrageSkyInnerRing_;
 
     // 地表の赤い蓄積光、立体オーラ、二重の全域放電、着弾光、頭上の蓄積光。
-    std::array<std::unique_ptr<EffectObject3D>, 6> crownBarrageLayers_;
+    std::array<std::unique_ptr<engine::EffectObject3D>, 6> crownBarrageLayers_;
 
     // 詠唱失敗時に円形闘技場へ分散して落ちる槍です。
     struct SealBarrageSpear {
         std::unique_ptr<engine::Object3D> model;
-        std::unique_ptr<EffectObject3D> glow;
-        std::unique_ptr<EffectObject3D> portal;
-        std::unique_ptr<EffectObject3D> impactLightning;
-        std::unique_ptr<EffectObject3D> groundArc;
-        std::unique_ptr<EffectObject3D> impactArc;
-        std::unique_ptr<EffectObject3D> impactBeam;
+        std::unique_ptr<engine::EffectObject3D> glow;
+        std::unique_ptr<engine::EffectObject3D> portal;
+        std::unique_ptr<engine::EffectObject3D> impactLightning;
+        std::unique_ptr<engine::EffectObject3D> groundArc;
+        std::unique_ptr<engine::EffectObject3D> impactArc;
+        std::unique_ptr<engine::EffectObject3D> impactBeam;
         engine::Vector3 ground{};
         float delay = 0.0f;
         float size = 1.0f;

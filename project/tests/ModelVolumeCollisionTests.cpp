@@ -53,7 +53,7 @@ std::vector<engine::ModelSurfaceTriangle> ReadObj(const std::string& model) {
 
 int main(){
     try{
-        Transform groundTransform;
+        engine::Transform groundTransform;
         engine::Collider ground(&groundTransform);
         engine::ColliderConfig config;
         config.type=engine::ColliderType::kObb;
@@ -67,7 +67,7 @@ int main(){
         Require(ground.RaycastModelVolume({0,-10,0},{0,1,0},30,distance,normal)&&std::abs(distance-5.2f)<0.02f&&normal.y<-.99f,"bottom ray");
         Require(ground.RaycastModelVolume({30,-2,0},{-1,0,0},30,distance,normal)&&distance>13&&distance<14.5f&&normal.x>.8f,"side ray");
         Require(!ground.RaycastModelVolume({30,2,0},{-1,0,0},60,distance,normal),"empty air ray");
-        Transform actorTransform;
+        engine::Transform actorTransform;
         engine::Collider actor(&actorTransform);
         engine::ColliderConfig actorConfig;
         actorConfig.type=engine::ColliderType::kAabb;
@@ -88,7 +88,7 @@ int main(){
         hit=contact({0,-5,0});
         Require(hit.isColliding&&hit.normal.y<-.99f,"sphere bottom");
         Require(!contact({17.2f,-2,0}).isColliding,"sphere outside");
-        Transform parent;
+        engine::Transform parent;
         parent.scale={2,3,4};
         parent.rotate={0,.4f,0};
         parent.isQuaternionMaster=false;
@@ -118,14 +118,14 @@ int main(){
         const auto readVector=[](const nlohmann::json& value) {
             return engine::Vector3{value[0],value[1],value[2]};
         };
-        const auto setSceneTransform=[&](Transform& transform,const nlohmann::json& obj) {
+        const auto setSceneTransform=[&](engine::Transform& transform,const nlohmann::json& obj) {
             transform.translate=readVector(obj.at("position"));
             transform.rotate=readVector(obj.at("rotation"));
             transform.scale=readVector(obj.at("scale"));
             transform.isQuaternionMaster=false;
             transform.UpdateMatrix();
         };
-        Transform sinkParent,sinkChild;
+        engine::Transform sinkParent,sinkChild;
         const auto& sinkParentData=findSceneObject("SinkWide_1_Copy2");
         const auto& sinkChildData=findSceneObject("SinkWide_1_Copy2_Copy3");
         setSceneTransform(sinkParent,sinkParentData);
@@ -158,7 +158,7 @@ int main(){
             const auto hull=ground.GetWorldHull();
 
             for(const auto& t:triangles)for(const auto& p:{t.a,t.b,t.c})for(const auto& f:hull)
-                Require(engine::Math::Dot(convexCollision::Normal(f),p-f[0])<.0003f,"hull clips visible mesh");
+                Require(engine::Math::Dot(engine::convexCollision::Normal(f),p-f[0])<.0003f,"hull clips visible mesh");
             const auto bounds=ground.GetAabb();
             const auto center=(bounds.min+bounds.max)*.5f;
             Require(ground.RaycastModelVolume({center.x,bounds.max.y+10,center.z},{0,-1,0},100,distance,normal)&&normal.y>0,"terrain top");
@@ -168,7 +168,7 @@ int main(){
         }
 
         // 実配置の動く床対地形も計測する。小さい箱対地形だけでは高負荷を見逃す。
-        struct Entry { Transform transform; std::unique_ptr<engine::Collider> collider; nlohmann::json data; };
+        struct Entry { engine::Transform transform; std::unique_ptr<engine::Collider> collider; nlohmann::json data; };
         std::vector<std::unique_ptr<Entry>> entries;
 
         for (const auto& obj : scene["objects"]) {
@@ -240,7 +240,7 @@ int main(){
         }
 
         // 凸包同士の精密判定自体は維持し、地形以外にも使えることを確認する。
-        Transform solidTransform;
+        engine::Transform solidTransform;
         engine::Collider solid(&solidTransform);
         solid.SetConfig(config);
         solid.SetModelSurface(ReadObj("Stages/magma_fortress_foundation"));
@@ -263,7 +263,7 @@ int main(){
         for(const auto& obj:scene["objects"]){
             if(obj.value("parentName","")!="Stage2_GatehouseGate")
                 continue;
-            Transform partTransform;
+            engine::Transform partTransform;
             engine::Collider part(&partTransform);
             engine::ColliderConfig partConfig;
             partConfig.type=engine::ColliderType::kObb;

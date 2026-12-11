@@ -1,6 +1,8 @@
 #include "ImGuiManager.h"
 #include "SrvManager.h"
 #include "IconsFontAwesome5.h"
+namespace engine {
+
 ImGuiManager* ImGuiManager::GetInstance() {
     static ImGuiManager sInstance;
     return &sInstance;
@@ -183,3 +185,5 @@ void ImGuiManager::EndFrame() {
     }
 #endif
 }
+
+} // namespace engine

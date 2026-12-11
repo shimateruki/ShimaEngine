@@ -75,7 +75,7 @@ void EnemyMagmaSlime::Initialize(engine::Object3DCommon* common, const std::stri
     const EnemyAttackDefinition* slamAttack = GetAttackProfile().FindAttack(kVolcanicSlamAttackId);
     // 技定義にアニメーションがありクリップを読み込めた場合だけ、プレスの専用姿勢を使います。
     if (slamAttack && !slamAttack->animation.empty() &&
-        slamBodyClip_.Load(BodyAnimationClip::ResolveAssetPath(slamAttack->animation))) {
+        slamBodyClip_.Load(engine::BodyAnimationClip::ResolveAssetPath(slamAttack->animation))) {
         slamVisualPose_ = std::make_shared<engine::Matrix4x4>(engine::Math::MakeIdentity4x4());
         // メッシュを取得できた場合に、描画専用の変形行列を渡します。
         if (GetMeshRenderer()) GetMeshRenderer()->SetTimelineVisualTransform(slamVisualPose_);
@@ -577,7 +577,7 @@ void EnemyMagmaSlime::UpdateSlamBodyPose() {
     // 待機状態には専用クリップを適用しません。
     else return;
 
-    BodyAnimationClip::Sample pose;
+    engine::BodyAnimationClip::Sample pose;
     // クリップから姿勢を取得できなければ、変形の無い行列を保ちます。
     if (!slamBodyClip_.Evaluate(phaseTime, false, pose)) return;
     // 指定した高さを支点に傾けられるよう、せん断で生じる位置ずれを相殺する。
@@ -772,7 +772,7 @@ std::unique_ptr<engine::Object3D> EnemyMagmaSlime::CreateMagmaVisual(const std::
     visual->SetCollisionAttribute(0);
     visual->SetCollisionMask(0);
     visual->SetMaterialType(materialType);
-    visual->SetBlendMode(BlendMode::kNormal);
+    visual->SetBlendMode(engine::BlendMode::kNormal);
     visual->SetSelectedLighting(0);
     visual->SetEnableLighting(false);
     visual->SetEnableEnvMap(false);
@@ -1083,7 +1083,7 @@ void EnemyMagmaSlime::UpdateBodyHeat(float deltaTime) {
 
 void EnemyMagmaSlime::EmitPreset(const char* presetName, const engine::Vector3& position) const {
     // GPU粒子が利用できる場合だけ指定プリセットを発生させる。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 粒子初期化済みでプリセット名が空でない場合だけ、指定位置で発生させます。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {
@@ -1094,7 +1094,7 @@ void EnemyMagmaSlime::EmitPreset(const char* presetName, const engine::Vector3& 
 void EnemyMagmaSlime::EmitDirectedPreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                          float speedScale) const {
     // 発射方向と速度倍率を持つ粒子だけを、GPU粒子管理器が有効な場合に放出する。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 粒子が初期化され空でない名前が指定された場合に、向きと速度倍率を渡します。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {

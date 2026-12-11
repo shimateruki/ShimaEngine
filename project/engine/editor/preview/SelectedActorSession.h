@@ -4,9 +4,11 @@
 #include <functional>
 #include <utility>
 #include <string>
-class SceneManager;
-class ProjectWindow;
+namespace engine { class SceneManager; }
+namespace engine { class ProjectWindow; }
 namespace engine { class Object3D; }
+
+namespace engine {
 
 // 担当：選択対象だけの動作確認と再生操作を管理する。
 // 関連：GameEditorController / DebugEditor（UI）、SceneManager（対象の生存確認）
@@ -21,7 +23,7 @@ public:
     // 関連：SelectedActorSession（この型を使う機能の本体）
     struct Services {
         // Editor初期化と終了。Sceneとセッションは借用し、ゲーム側で所有しない。
-        std::function<void(SceneManager*, SelectedActorSession&)> initialize;
+        std::function<void(engine::SceneManager*, SelectedActorSession&)> initialize;
         std::function<void()> finalize;
         // 選択変更で種類に対応する編集データを開く。描画はInspector内に埋め込む。
         std::function<void(engine::Object3D&)> select;
@@ -45,7 +47,7 @@ public:
     // 登録されたサービス一式を置き換える。引数は移動して共通テーブルへ保存する。
     static void RegisterServices(Services services) { ServicesTable() = std::move(services); }
     // SceneManagerを借用し、登録された初期化処理を呼ぶ。
-    void Initialize(SceneManager* manager);
+    void Initialize(engine::SceneManager* manager);
     // 確認を停止して終了処理を呼び、シーン・対象参照を解除する。
     void Finalize();
     // シーンを切り替える前に呼ぶ任意の処理を登録する。空の関数で登録を解除できる。
@@ -81,11 +83,13 @@ private:
     static Services& ServicesTable() { static Services sServices; return sServices; }
     std::function<void()> beforeSceneChange_;
     std::string targetKind_; // 同じ対象の種類変更も検出する識別値。
-    SceneManager* manager_ = nullptr; // シーンの取得元。借用参照。
+    engine::SceneManager* manager_ = nullptr; // シーンの取得元。借用参照。
     // ポインタを保持せず、現在のSceneの所有一覧からIDを解決する。
     uint64_t targetId_ = 0, sceneGeneration_ = 0;
     float accumulator_ = 0; // 固定更新前の蓄積秒数。
     bool active_ = false, changing_ = false; // 確認中かと、開始・停止の再入防止。
     inline static SelectedActorSession* sCurrent = nullptr; // 現在接続中のセッション。未接続ならnullptr。
 };
+
+} // namespace engine
 #endif

@@ -15,11 +15,11 @@ enum class View { kFollow, kFixedShot };
 // 固定ショットでは、シーンの注視方向に重ねる横角度（ラジアン）を返す。
 inline float Update(engine::Camera& camera, const engine::InputManager& input,
     float deltaTime, bool sceneAllowsLook, View view = View::kFollow) {
-    const auto& scenes = *SceneManager::GetInstance();
+    const auto& scenes = *engine::SceneManager::GetInstance();
     // メニューや演出が入力を持つ間は見回しを渡さず、以前の角度も解除する。
     if (!sceneAllowsLook || !scenes.IsPlaying() || scenes.IsTransitioning() ||
-        !camera.IsInputEnabled() || CameraEditor::GetInstance()->IsEditorMode() ||
-        CameraManager::GetInstance()->GetActiveCameraOverride() || SettingsMenuOverlay::IsAnyActive()) {
+        !camera.IsInputEnabled() || engine::CameraEditor::GetInstance()->IsEditorMode() ||
+        engine::CameraManager::GetInstance()->GetActiveCameraOverride() || SettingsMenuOverlay::IsAnyActive()) {
         camera.ResetGuidedPeek();
         return 0.0f;
     }

@@ -4,6 +4,8 @@
 #include "EditorObjectFactoryRegistry.h"
 #include "imgui.h"
 
+namespace engine {
+
 void InspectorWindow::DrawSpawnerSettings() {
     // スポナーの種別と発生条件を、選択中オブジェクトのパラメータへ反映します。
 #ifdef USE_IMGUI
@@ -54,4 +56,6 @@ void InspectorWindow::DrawSpawnerSettings() {
     ImGui::Unindent();
 #endif
 }
+
+} // namespace engine
 

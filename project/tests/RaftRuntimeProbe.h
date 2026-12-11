@@ -18,11 +18,11 @@ inline bool Enabled() {
     static const bool kEnabled = GetEnvironmentVariableA("CG2_RAFT_TEST", nullptr, 0) > 0;
     return kEnabled || flipPairRuntimeProbe::Enabled();
 }
-inline bool WantsPlay(SceneManager* manager) {
+inline bool WantsPlay(engine::SceneManager* manager) {
     // エディターの停止設定から独立して、実際の接地・死亡・描画経路を検証する。
     return Enabled() && manager && !manager->IsTransitioning() && manager->GetCurrentSceneName() == "GAMEPLAY";
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     if (flipPairRuntimeProbe::Enabled()) {
         flipPairRuntimeProbe::AfterDraw(manager, path);
         return;
@@ -41,7 +41,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     auto finish = [&](const char* message) {
         log << message << std::endl;
         sDone = true;
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
     };
     if (GetTickCount64() - sBegan > 180000) { finish("FAIL timeout"); return; }
     if (sPhase == 0) {

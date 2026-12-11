@@ -11,7 +11,7 @@
 
 // 被弾・ノックバック状態 (Damage)
 void PlayerStateDamage::Enter(Player* player) {
-    DebugConsole::GetInstance()->AddLog("Enter: Damage (Knockback)");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Damage (Knockback)");
 
     // 対象がいる場合だけ、運搬中の敵を手放して通常操作を止める。
     if (player) {

@@ -17,7 +17,7 @@ void GimmickDashPanel::Initialize(engine::Object3DCommon* common, const std::str
     SetCollisionAttribute(engine::collisionCategories::Get("ground"));
     SetCollisionMask(engine::collisionCategories::GetDefaultGameplayMask());
     SetMaterialType(engine::MaterialType::kDashPanel);
-    SetBlendMode(BlendMode::kNone);
+    SetBlendMode(engine::BlendMode::kNone);
     SetColor({1.0f, 0.38f, 0.04f, 1.0f});
     SetRoughness(0.42f);
     SetMetallic(0.28f);

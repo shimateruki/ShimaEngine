@@ -10,6 +10,8 @@
 #include <vector>
 #include <DirectXCommon.h>
 
+namespace engine {
+
 // 担当：GPU粒子のプリセット・システム・自動発生器を管理する。
 // 関連：GpuParticleConfig（設定）、GpuParticleSystem（GPU処理）、GpuParticleEditor（編集）
 // 主な入口：Initialize / BeginFrame / Emit / Update / Draw / ClearSceneRuntime
@@ -181,3 +183,5 @@ private:
     uint32_t meshVStride_ = 0;
     uint32_t meshBoneSrv_ = 0;
 };
+
+} // namespace engine

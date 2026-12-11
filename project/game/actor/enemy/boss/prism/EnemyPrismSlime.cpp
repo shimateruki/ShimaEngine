@@ -8,9 +8,9 @@
 using namespace enemyPrismSlimeImplementation;
 
 namespace {
-BlendMode GetOwnedEffectBlendMode(engine::Object3D* visual) {
+engine::BlendMode GetOwnedEffectBlendMode(engine::Object3D* visual) {
     // EffectObject3D は固有の描画モードを使い、他の描画物は基底のモードを使う。
-    if (auto* effect = dynamic_cast<EffectObject3D*>(visual)) {
+    if (auto* effect = dynamic_cast<engine::EffectObject3D*>(visual)) {
         return effect->GetBlendMode();
     }
     return visual->GetBlendMode();
@@ -22,7 +22,7 @@ BlendMode GetOwnedEffectBlendMode(engine::Object3D* visual) {
 EnemyPrismSlime::EnemyPrismSlime() : attacks_(std::make_unique<PrismAttackSet>(*this)) {}
 EnemyPrismSlime::~EnemyPrismSlime() = default;
 
-void EnemyPrismSlime::BindSceneSpawnContext(BaseScene* scene) {
+void EnemyPrismSlime::BindSceneSpawnContext(engine::BaseScene* scene) {
     // 召喚した子も同じシーンへ登録できるよう、シーンが有効な間だけ生成コールバックを結ぶ。
     BaseEnemy::BindSceneSpawnContext(scene);
 
@@ -150,7 +150,7 @@ void EnemyPrismSlime::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* s
 
     // 表示中でブレンドなしの所有エフェクトを、不透明の描画経路に出す。
     ForEachOwnedEffect([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) == BlendMode::kNone) {
+        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) == engine::BlendMode::kNone) {
             visual->RefreshRenderCameraData();
             visual->Draw(pointLightResource, spotLightResource);
         }
@@ -209,7 +209,7 @@ void EnemyPrismSlime::DrawOwnedTransparentVisuals(ID3D12Resource* pointLightReso
     if (!GetIsRenderVisible()) return;
     // 床の深度が揃った後に、加算・半透明の魔法陣と詠唱を描画する。
     ForEachOwnedEffect([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) != BlendMode::kNone) {
+        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) != engine::BlendMode::kNone) {
             visual->RefreshRenderCameraData();
             visual->Draw(pointLightResource, spotLightResource);
         }
@@ -232,7 +232,7 @@ void EnemyPrismSlime::DrawForCamera(engine::Camera* camera, ID3D12Resource* poin
     }
     // 不透明の所有エフェクトだけをここに描き、ブレンド付きは別の描画経路へ残す。
     ForEachOwnedEffect([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) == BlendMode::kNone) {
+        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) == engine::BlendMode::kNone) {
             visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
         }
     });
@@ -255,7 +255,7 @@ void EnemyPrismSlime::DrawOwnedTransparentVisualsForCamera(engine::Camera* camer
     // カメラが有効で本体も描画対象となる場合に、ブレンド付きの所有エフェクトと詠唱を描く。
     if (!camera || !GetIsRenderVisible()) return;
     ForEachOwnedEffect([&](engine::Object3D* visual) {
-        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) != BlendMode::kNone) {
+        if (visual && visual->GetIsVisible() && GetOwnedEffectBlendMode(visual) != engine::BlendMode::kNone) {
             visual->DrawForCamera(camera, pointLightResource, spotLightResource, previewBufferIndex);
         }
     });
@@ -1358,7 +1358,7 @@ void EnemyPrismSlime::UpdateFacing(const engine::Vector3& direction) {
 
 void EnemyPrismSlime::EmitPreset(const char* presetName, const engine::Vector3& position) {
     // 名称で指定された粒子プリセットを指定位置へ発生させる。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 粒子基盤が初期化済みで空でないプリセット名を受け取ったときにだけ発生させる。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {
@@ -1369,7 +1369,7 @@ void EnemyPrismSlime::EmitPreset(const char* presetName, const engine::Vector3& 
 void EnemyPrismSlime::EmitDirectedPreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                          float speedScale) {
     // 指向性のあるプリセットには発射方向と速度倍率を渡す。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 粒子基盤と名前が揃わなければ、指向性付きの発生要求を出さない。
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {

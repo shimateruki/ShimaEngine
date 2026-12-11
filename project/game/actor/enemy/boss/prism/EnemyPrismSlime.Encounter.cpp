@@ -13,7 +13,7 @@ bool EnemyPrismSlime::UpdateEncounterState(float deltaTime) {
         return false;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // シーンが再生中でなければ、編集状態へ戻し、このフレームの戦闘AIを止める。
@@ -184,7 +184,7 @@ void EnemyPrismSlime::BeginEncounterAppearance() {
 
     engine::Vector3 effectPosition = encounterBasePosition_;
     effectPosition.y += 0.15f;
-    VfxSequencer::PlayOneShot(MidbossEncounterEffects::Prism().appearance, effectPosition, {1.65f, 1.65f, 1.65f});
+    engine::VfxSequencer::PlayOneShot(MidbossEncounterEffects::Prism().appearance, effectPosition, {1.65f, 1.65f, 1.65f});
 }
 
 void EnemyPrismSlime::ApplyDormantEncounterState() {

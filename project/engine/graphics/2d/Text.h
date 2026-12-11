@@ -7,6 +7,8 @@
 
 namespace engine { class SpriteCommon; }
 
+namespace engine {
+
 // 担当：フォント画像を文字ごとのSpriteとして並べ、文字列を描画する。
 // 関連：Sprite（文字の描画）、SpriteCommon（共有描画基盤）
 // 主な入口：Initialize / SetString / Update / Draw
@@ -57,3 +59,5 @@ private:
     // フォントテクスチャの横に並んでいる文字数
     std::int32_t fontCharsPerRow_ = 7;
 };
+
+} // namespace engine

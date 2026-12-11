@@ -19,10 +19,10 @@ inline bool Enabled() {
     static const bool kEnabled = GetEnvironmentVariableA("CG2_ATTACK_LIFECYCLE_TEST", nullptr, 0) > 0;
     return kEnabled;
 }
-inline bool WantsPlay(SceneManager* manager) {
+inline bool WantsPlay(engine::SceneManager* manager) {
     return Enabled() && manager && !manager->IsTransitioning() && manager->GetCurrentSceneName() == "GAMEPLAY";
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     if (!Enabled() || !manager)
         return;
     static std::ofstream log(path, std::ios::trunc);
@@ -42,7 +42,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
         sDamageSubscription = EventManager::kInvalidSubscriptionId;
         log << message << std::endl;
         sDone = true;
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
     };
     if (GetTickCount64() - sBegan > 300000) {
         finish("FAIL: lifecycle timeout");

@@ -8,6 +8,8 @@
 #include <string>
 #include <string_view>
 
+namespace engine {
+
 // 担当：道の曲線を選択地形へ投影し、シーンが通常モデルとして再読込できる形で保存する。
 // 関連：DebugEditor（投影先・編集状態・シーンへの登録）、ModelManager（OBJの読込）。
 // 主な入口：Bake。
@@ -28,3 +30,5 @@ std::optional<BakedRoad> Bake(
     std::string_view stableId, std::string& error);
 
 } // namespace terrainRoadMesh
+
+} // namespace engine

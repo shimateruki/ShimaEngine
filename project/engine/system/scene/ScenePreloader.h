@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace engine {
+
 /// <summary>シーン初期化前に必要なアセットを列挙します。</summary>
 // 関連：ScenePreloader（準備）、SceneManager / BaseScene（結果利用）
 struct SceneLoadManifest {
@@ -160,3 +162,5 @@ public:
     /// <remarks>Prepareと同じ経路で画像・モデル・音声も準備するため、読み取りだけの検査ではありません。</remarks>
     static SceneDependencyReport Inspect(const SceneLoadManifest& manifest);
 };
+
+} // namespace engine

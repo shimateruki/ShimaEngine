@@ -50,6 +50,8 @@ engine::Quaternion BuildSurfaceQuaternion(const engine::Vector3& normal, float r
 }
 }
 
+namespace engine {
+
 std::unique_ptr<engine::Object3D> DecalSystem::Create(
     engine::Object3DCommon* common,
     const engine::Vector3& surfacePoint,
@@ -102,7 +104,7 @@ std::unique_ptr<engine::Object3D> DecalSystem::Create(
 }
 
 engine::Object3D* DecalSystem::Spawn(
-    BaseScene& scene,
+    engine::BaseScene& scene,
     const engine::Vector3& surfacePoint,
     const engine::Vector3& surfaceNormal,
     const DecalSpawnDesc& desc) {
@@ -127,7 +129,7 @@ engine::Object3D* DecalSystem::Spawn(
 }
 
 engine::Object3D* DecalSystem::SpawnFromRaycast(
-    BaseScene& scene,
+    engine::BaseScene& scene,
     const engine::Vector3& rayStart,
     const engine::Vector3& rayDirection,
     float maxDistance,
@@ -194,3 +196,5 @@ void engine::Object3D::RestartDecalPlayback() {
         SetDead(false);
     }
 }
+
+} // namespace engine

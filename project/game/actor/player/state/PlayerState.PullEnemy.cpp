@@ -74,7 +74,7 @@ void PlayerStatePullEnemy::Enter(Player* player) {
     enemyBaseScale_ = GetStablePullEnemyScale(targetEnemy_);
 
     // 対象の変換を取得できる場合は、中断時のために回転と回転方式を保存する。
-    if (const Transform* enemyTransform = targetEnemy_->GetTransform()) {
+    if (const engine::Transform* enemyTransform = targetEnemy_->GetTransform()) {
         enemyBaseRotation_ = enemyTransform->rotate;
         enemyBaseQuaternion_ = enemyTransform->quaternion;
         enemyBaseQuaternionMaster_ = enemyTransform->isQuaternionMaster;

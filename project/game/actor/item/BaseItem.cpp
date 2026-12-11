@@ -9,7 +9,7 @@ void BaseItem::Initialize(engine::Object3DCommon* common, const std::string& mod
     engine::Object3D::Initialize(common);
 
     // アイテムの見た目は派生型ごとに選び、取得判定の土台だけを共通化します。
-    ModelManager::GetInstance()->LoadModel(modelName);
+    engine::ModelManager::GetInstance()->LoadModel(modelName);
     SetModel(modelName);
 
     // 保存時の分類を共通アイテムにし、具体的な種別は生成側が後で設定する。

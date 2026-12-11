@@ -10,6 +10,8 @@
 #include <limits>
 #include <utility>
 
+namespace engine {
+
 AudioPlayer* AudioPlayer::GetInstance() {
 	// 音声デバイスとハンドル表を一つのインスタンスで共有する。
 	static AudioPlayer sInstance;
@@ -146,9 +148,11 @@ std::unique_ptr<SoundDataStreaming> AudioPlayer::CreateStreamingData(
 	return data;
 }
 
+} // namespace engine
+
 namespace {
 // デコードがVoiceを参照し終えてから、待機中のバッファとVoiceを解放する。
-void StopStreamingVoice(SoundDataStreaming& data) {
+void StopStreamingVoice(engine::SoundDataStreaming& data) {
 	data.isPlaying_ = false;
 	// キューの空きを待っているワーカーを起こし、バッファやVoiceを回収する前に終了できるようにする。
 	data.cv_.notify_one();
@@ -167,6 +171,8 @@ void StopStreamingVoice(SoundDataStreaming& data) {
 	}
 }
 }
+
+namespace engine {
 
 void AudioPlayer::DestroyStreamingData(SoundDataStreaming* data) {
 	// 音源データがない場合は、停止やリーダーの解放を行う対象がないので戻る。
@@ -527,6 +533,8 @@ void AudioPlayer::Update() {
 	}
 }
 
+} // namespace engine
+
 namespace {
 // 音声の検索キーを揃えるため、区切り文字と先頭の相対パス表記を正規化します。
 std::string NormalizeAudioPath(std::string path) {
@@ -560,6 +568,8 @@ void SetAudioEventError(std::string* destination, const std::string& message) {
 	}
 }
 }
+
+namespace engine {
 
 // イベントの設定キャッシュと直前に選んだ音の記録を、シーン間で共有する。
 AudioEventSystem* AudioEventSystem::GetInstance() {
@@ -965,3 +975,5 @@ std::string AudioEventSystem::ResolveEventPath(
 
 	return {};
 }
+
+} // namespace engine

@@ -7,7 +7,7 @@
 #include "Event.h"
 #include "game/system/rules/EventManager.h"
 
-class BaseScene;
+namespace engine { class BaseScene; }
 class Player;
 class CheckpointRule;
 
@@ -32,7 +32,7 @@ class GameRule {
     /// <summary>監視対象シーンを借用し、接触・ダメージ・死亡イベントを購読する。</summary>
     /// <remarks>購読中は GameRule とシーンの両方が有効である必要がある。</remarks>
     // editorOnly は隔離プレビュー用。接触からの進行処理は止め、被弾はプレビュー内の対象だけに適用する。
-    void Initialize(BaseScene* scene, bool editorOnly = false);
+    void Initialize(engine::BaseScene* scene, bool editorOnly = false);
 
     /// <summary>チェックポイント演出と継続型状態異常を更新する。</summary>
     /// <param name="deltaTime">経過秒数。</param>
@@ -88,7 +88,7 @@ class GameRule {
     };
 
     bool editorOnly_ = false;
-    BaseScene* scene_ = nullptr;
+    engine::BaseScene* scene_ = nullptr;
     std::vector<ActiveStatusEffect> activeStatusEffects_;
     std::unique_ptr<CheckpointRule> checkpointRule_;
 };

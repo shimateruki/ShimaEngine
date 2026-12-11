@@ -33,7 +33,7 @@ bool SelectPreset(const char* label, std::string& value, bool optional) {
         value.clear();
         changed = true;
     }
-    for (const auto& [name, preset] : PresetManager::GetInstance()->GetPresets()) {
+    for (const auto& [name, preset] : engine::PresetManager::GetInstance()->GetPresets()) {
         // 道端で複数種類を混ぜても、同じ配置設定から読めるよう名前を保持する。
         if (ImGui::Selectable(name.c_str(), name == value) && name != value) {
             value = name;
@@ -46,13 +46,15 @@ bool SelectPreset(const char* label, std::string& value, bool optional) {
 
 } // namespace
 
+namespace engine {
+
 void TerrainPlacementEditor::Open(DebugEditor& editor) {
     // ステージ外やプレイ中に編集セッションを始めない。
     if (!editor.sceneManager_ || !editor.sceneManager_->GetCurrentScene() ||
         editor.sceneManager_->IsPlaying() || editor.prefabEditMode_)
         return;
 
-    BaseScene* scene = editor.sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = editor.sceneManager_->GetCurrentScene();
     // 同じウィンドウを開き直した場合、現在の下書きを使う。
     if (scene_ != scene || sceneFilename_ != editor.currentSceneFilename_) {
         *this = {};
@@ -348,5 +350,7 @@ bool TerrainPlacementEditor::Update(DebugEditor& editor) {
     DrawOverlay(editor);
     return IsCapturingInput();
 }
+
+} // namespace engine
 
 #endif

@@ -6,6 +6,8 @@
 
 #include <string>
 
+namespace engine {
+
 namespace editorWindowsText {
 
 /// <summary>Windows APIへ渡すUTF-8文字列をUTF-16へ変換します。</summary>
@@ -19,3 +21,5 @@ std::wstring Utf8ToWide(const std::string& text);
 std::string WideToUtf8(const std::wstring& text);
 
 } // namespace editorWindowsText
+
+} // namespace engine

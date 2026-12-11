@@ -8,6 +8,8 @@
 #include "imgui_impl_win32.h"
 #endif
 
+namespace engine {
+
 // 担当：ImGuiのコンテキスト・フレーム・描画と後片付けを管理する。
 // 関連：Framework（寿命）、WinApp（入力）、DirectXCommon / SrvManager（描画）
 class ImGuiManager {
@@ -54,3 +56,5 @@ private:
     // 描画コマンドリストを借りるための参照です。ImGuiの終了まで描画基盤が生存している必要があります。
     engine::DirectXCommon* dxCommon_ = nullptr;
 };
+
+} // namespace engine

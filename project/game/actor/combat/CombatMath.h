@@ -30,12 +30,12 @@ inline float PlanarDistance(const engine::Vector3& lhs, const engine::Vector3& r
 
 inline float SmoothStep01(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::SmoothStep01(value);
+    return engine::Easing::SmoothStep01(value);
 }
 
 inline float EaseOutCubic(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::OutCubic01(value);
+    return engine::Easing::OutCubic01(value);
 }
 
 // 補間率は制限しない。区間外の値を許可しない呼び出し側は先に 0～1 に収める。

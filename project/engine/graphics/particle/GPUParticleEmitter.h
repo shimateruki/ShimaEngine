@@ -4,6 +4,8 @@
 
 namespace engine { class Object3D; }
 
+namespace engine {
+
 // 担当：Object3dに追従する位置からGPU粒子を定期発生させる。
 // 関連：Object3D（追従対象）、GpuParticleManager（発生先）
 // 主な入口：Initialize / Play / Update / EmitOnce / Stop
@@ -55,3 +57,5 @@ private:
     float emitTimer_ = 0.0f; // 次回発生へ向けた蓄積秒数。
     float emitInterval_ = 0.1f; // 発生間隔（秒）。0以下は更新ごとに一度。
 };
+
+} // namespace engine

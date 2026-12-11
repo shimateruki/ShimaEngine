@@ -307,7 +307,7 @@ void GimmickFireCannon::OnSwitchEvent(bool active) {
 
 bool GimmickFireCannon::IsPlaying() const {
     // ゲーム用攻撃と編集用の無害な弾道プレビューを切り分けます。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     return sceneManager && sceneManager->IsPlaying();
 }
 
@@ -318,14 +318,14 @@ bool GimmickFireCannon::FindFireDirection(engine::Vector3& outDirection) const {
         return true;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // シーン管理がなければ追尾対象を解決できない。
     if (!sceneManager) {
         return false;
     }
 
-    BaseScene* scene = sceneManager->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager->GetCurrentScene();
 
     // 現在のシーンがなければ照準に使うプレイヤーを探せない。
     if (!scene) {
@@ -419,7 +419,7 @@ void GimmickFireCannon::FireProjectile(const engine::Vector3& direction) {
     BulletVisualConfig visual;
     visual.collisionRadiusIsWorld = true;
     visual.materialType = engine::MaterialType::kStandard;
-    visual.blendMode = BlendMode::kNormal;
+    visual.blendMode = engine::BlendMode::kNormal;
     visual.color = {1.0f, 1.0f, 1.0f, 1.0f};
     visual.emissive = 1.7f;
     visual.visualScale = radius * 0.60f / 1.043f;
@@ -471,7 +471,7 @@ void GimmickFireCannon::UpdateBombardPose() {
         // 有効なため時間がある場合にだけ、その区間の現在位置を計算する。
         if (duration > 0.0001f) {
             float t = std::clamp(1.0f - fireTimer_ / duration, 0.0f, 1.0f);
-            t = Easing::SmoothStep(t);
+            t = engine::Easing::SmoothStep(t);
             squash = strength * 0.35f * t;
             retreat = strength * 0.45f * t;
         }
@@ -491,7 +491,7 @@ bool GimmickFireCannon::IsBombardPathRelevant(const engine::Vector3& start, cons
     const float margin = GetParameters()->detectionRange;
     // 起動余裕が有限の正数でない場合は、距離で発射を制限しない。
     if (!std::isfinite(margin) || margin <= 0.0f) return true;
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* player = manager ? GetScenePlayer(manager->GetCurrentScene()) : nullptr;
     // プレイヤーが未配置でも発射を許可する。
     if (!player) return true;
@@ -544,7 +544,7 @@ void GimmickFireCannon::FireBombard() {
     visual.collisionRadiusIsWorld = true;
     visual.explosionRadius = std::clamp(GetParameters()->healAmount, 0.5f, 8.0f);
     visual.materialType = engine::MaterialType::kStandard;
-    visual.blendMode = BlendMode::kNormal;
+    visual.blendMode = engine::BlendMode::kNormal;
     visual.color = {1.0f, 1.0f, 1.0f, 1.0f};
     visual.emissive = 1.7f;
     visual.burningPreset = "shared/cannon_burning_flame";
@@ -570,12 +570,12 @@ void GimmickFireCannon::FireBombard() {
     // 編集停止中は演出時間も停止しているため、蓄積する発射エフェクトは生成しません。
     if (!previewActive_) {
         // メッシュ効果の管理機能がある場合は、発射光を砲口に出す。
-        if (auto* effects = MeshEffectManager::GetInstance()) {
+        if (auto* effects = engine::MeshEffectManager::GetInstance()) {
             effects->SpawnEffectAt("Resources/json/effect/shared/effect_bomb_core_flash.json", muzzle,
                                    {0, 0, 0}, {0.5f, 0.5f, 0.5f});
         }
         // GPU粒子が初期化済みなら、発射方向へ火花を出す。
-        if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
+        if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
             particles->EmitDirected("shared/hit_bomb_fire_sparks", muzzle, forward, 0.7f);
         }
     }
@@ -662,7 +662,7 @@ void GimmickFireCannon::UpdateMortar(float deltaTime) {
         // 次弾の時刻に達するまでは、着弾点の探索を始めない。
         if (fireTimer_ > 0.0f)
             return;
-        auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+        auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
         auto* player = GetScenePlayer(scene);
         // 実戦ではプレイヤーが見つからなければ発射を待つ。
         if (!player && !previewActive_)
@@ -730,10 +730,10 @@ void GimmickFireCannon::UpdateMortar(float deltaTime) {
     // 実戦用の砲口演出はプレビューで増やさず、発射後は飛行・再発射・反動それぞれの時計を設定します。
     if (!previewActive_) {
         // 実戦でメッシュ効果を利用できれば、砲口に一時的な発射光を出す。
-        if (auto* effects = MeshEffectManager::GetInstance())
+        if (auto* effects = engine::MeshEffectManager::GetInstance())
             effects->SpawnEffectAt("Resources/json/effect/shared/effect_bomb_core_flash.json", muzzle, {0, 0, 0}, {.4f, .4f, .4f});
         // 実戦でGPU粒子を利用できれば、砲口から発射方向へ火花を出す。
-        if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
+        if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
             particles->EmitDirected("shared/hit_bomb_fire_sparks", muzzle, forward, 0.6f);
     }
     // 次弾で狙いを取り直せる状態に戻し、着弾までの時間と反動の時計を保存する。

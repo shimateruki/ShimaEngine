@@ -47,7 +47,7 @@ bool HasCurvedSupportBelow(engine::Object3D& floor, const Player& player) {
         // 実際の身体の幅を使い、押し戻し直後の隙間だけ下へ補う。
         auto bounds = player.GetAabb();
         bounds.min.y -= 0.08f;
-        Transform queryTransform;
+        engine::Transform queryTransform;
         queryTransform.translate = (bounds.min + bounds.max) * 0.5f;
         queryTransform.UpdateMatrix();
         engine::Collider query(&queryTransform);
@@ -103,7 +103,7 @@ void GimmickMovingFloor::Initialize(engine::Object3DCommon* common, const std::s
                 if (object.GetRecorder()) object.GetRecorder()->Stop(false);
             }
         }, 0, 0, nullptr, {},
-        {.assetDirectory = "Resources/json/scenario", .assetEditor = EditorPropertyAssetEditor::kScenario,
+        {.assetDirectory = "Resources/json/scenario", .assetEditor = engine::EditorPropertyAssetEditor::kScenario,
          .help = +[](const Self& object) -> std::string {
              const auto* path = object.GetPathMoverComponent();
              return !path || path->GetRideSequence().empty() ? "" :
@@ -125,7 +125,7 @@ void GimmickMovingFloor::Initialize(engine::Object3DCommon* common, const std::s
 // プレイ中の移動元を選び、床を動かす前に確認した乗員をその変位で運びます。
 void GimmickMovingFloor::Update(float deltaTime) {
     // 編集中は手続き移動を行わず、配置を次の再生の原点として保存する。
-    if (!SceneManager::GetInstance()->IsPlaying()) {
+    if (!engine::SceneManager::GetInstance()->IsPlaying()) {
         startPosition_ = GetTranslate();
         startRotation_ = GetRotation();
         hasCapturedStartTransform_ = true;
@@ -151,10 +151,10 @@ void GimmickMovingFloor::Update(float deltaTime) {
     // 床を動かす前に接地中の乗員を記録し、移動後の床と位置がずれても乗員を見失わないようにします。
     std::vector<Character*> passengers;
     bool playerRidingPath = false;
-    auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+    auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
 
     // 実行中のシーンと正の経過秒数がある場合だけ、移動前の乗員を集める。
-    if (scene && SceneManager::GetInstance()->IsPlaying() && deltaTime > 0.0f) {
+    if (scene && engine::SceneManager::GetInstance()->IsPlaying() && deltaTime > 0.0f) {
         for (auto& object : scene->GetObjects()) {
             auto* actor = object && !object->IsReplayRemoved() ? dynamic_cast<Character*>(object.get()) : nullptr;
             const bool standing = actor && IsStandingOnMovingFloor(*this, *actor);
@@ -247,15 +247,15 @@ void GimmickMovingFloor::Update(float deltaTime) {
 
     // 配置位置を往復運動の中心として扱う。位相差は自然な浮遊モードだけに適用する。
     const float waveTime = time_ * speed + (actionMode == 1 ? phaseOffset_ : 0.0f);
-    Transform transformValue = *GetTransform();
-    Transform* transform = &transformValue;
+    engine::Transform transformValue = *GetTransform();
+    engine::Transform* transform = &transformValue;
     transform->translate = startPosition_;
     transform->rotate = startRotation_;
 
     // 方式5では、割り当てられたマグマ噴出口の進行から高さを決める。
     if (actionMode == 5) {
         // 有効な宛先IDが設定され、シーンが実行中なら噴出口を探す。
-        if (scene && GetTargetId() >= 0 && SceneManager::GetInstance()->IsPlaying()) {
+        if (scene && GetTargetId() >= 0 && engine::SceneManager::GetInstance()->IsPlaying()) {
             for (const auto& object : scene->GetObjects()) {
                 auto* geyser = dynamic_cast<GimmickMagmaGeyser*>(object.get());
 

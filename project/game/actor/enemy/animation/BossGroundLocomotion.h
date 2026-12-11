@@ -151,7 +151,7 @@ class BossGroundLocomotion {
         // 移動区間では、開始点から着地点へ進行割合に沿って補間する。
         if (phase_ == Phase::kTravel) {
             const float progress = GetProgress();
-            const float eased = Easing::SmoothStep(progress);
+            const float eased = engine::Easing::SmoothStep(progress);
             frame.position = start_ + (end_ - start_) * eased;
             // 跳躍だけは、水平移動に正弦波で求めた持ち上がりを加える。
             if (leap_) frame.position.y += std::sin(progress * std::numbers::pi_v<float>) * style_.arcHeight;

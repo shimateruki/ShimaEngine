@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace engine {
+
 // Trigger は成立した遷移で消費される、一度限りの条件です。
 enum class AnimatorParameterType {
     kFloat,
@@ -25,6 +27,7 @@ enum class AnimatorConditionMode {
     kTrigger
 };
 
+
 /// <summary>
 /// 遷移判定に使うパラメータの宣言と型別の初期値です。
 /// type に対応する初期値だけを使用し、Trigger は false から開始します。
@@ -38,6 +41,7 @@ struct AnimatorParameterDefinition {
     bool defaultBool = false;
 };
 
+
 /// <summary>
 /// 状態の再生中に発火するイベントの定義です。
 /// normalizedTime は再生開始を 0、末尾を 1 とした発火位置です。
@@ -48,6 +52,7 @@ struct AnimatorEventDefinition {
     std::string payload;
     float normalizedTime = 0.0f; // 発火位置。再生開始0、末尾1の割合。
 };
+
 
 /// <summary>
 /// 1 つの再生状態で使用するクリップ、再生設定、発火イベントをまとめます。
@@ -67,6 +72,7 @@ struct AnimatorStateDefinition {
     std::vector<AnimatorEventDefinition> events;
 };
 
+
 /// <summary>
 /// Runtime が発火し、呼び出し側へ渡すイベントです。
 /// stateName は発火元の状態名です。
@@ -79,6 +85,7 @@ struct AnimatorEventInstance {
     float normalizedTime = 0.0f; // 発火位置。再生開始0、末尾1の割合。
 };
 
+
 /// <summary>
 /// 遷移条件で参照するパラメータと比較方法です。
 /// threshold は Float の大小比較、または Int の等価比較に使用します。
@@ -89,6 +96,7 @@ struct AnimatorConditionDefinition {
     AnimatorConditionMode mode = AnimatorConditionMode::kGreater;
     float threshold = 0.0f;
 };
+
 
 /// <summary>
 /// 状態間の遷移と、その成立条件を定義します。
@@ -104,6 +112,7 @@ struct AnimatorTransitionDefinition {
     float exitTime = 0.9f; // hasExitTime が true のときに待つ正規化時刻。
     std::vector<AnimatorConditionDefinition> conditions;
 };
+
 
 // 担当：アニメーションの状態・遷移・パラメータを定義してJSONへ保存する。
 // 関連：AnimatorControllerRuntime（再生）、AnimatorControllerEditor（編集）
@@ -151,6 +160,7 @@ public:
     std::vector<AnimatorStateDefinition> states;
     std::vector<AnimatorTransitionDefinition> transitions;
 };
+
 
 // 担当：対象ごとの再生時刻・遷移・パラメータと発火イベントを管理する。
 // 関連：AnimatorControllerAsset（借用する定義）、Object3D（再生と姿勢適用）
@@ -359,3 +369,5 @@ private:
 
     std::vector<AnimatorEventInstance> pendingEvents_; // ConsumeEvents まで保持する発火済みイベント。
 };
+
+} // namespace engine

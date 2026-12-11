@@ -117,14 +117,14 @@ class EnemyRingBurner::ChargeBehavior final : public StateBehavior {
         // 充填の進行率で予兆半径を広げ、期限が来た時だけ輪を放出する。
         owner.stateTimer_ -= deltaTime;
         const float progress = 1.0f - (std::max)(0.0f, owner.stateTimer_) / owner.stateDuration_;
-        const float pulseRadius = engine::Math::Lerp(1.05f, 1.72f, Easing::OutQuint01(progress));
+        const float pulseRadius = engine::Math::Lerp(1.05f, 1.72f, engine::Easing::OutQuint01(progress));
         owner.ShowAttackTelegraphCircle(owner.GetWorldPosition() + engine::Vector3{0.0f, 0.06f, 0.0f},
                                         pulseRadius * (std::max)(owner.baseScale_.x, owner.baseScale_.z), progress,
                                         {1.0f, 0.20f, 0.025f, 0.92f});
         // 充填中の火花の間隔が尽きた場合に、次の発生を試みる。
         if (owner.particleTimer_ <= 0.0f) {
             // GPU 粒子の管理を使用できる場合にだけ、台座上から火花を出す。
-            if (auto* particles = GpuParticleManager::GetInstance(); particles->IsInitialized()) {
+            if (auto* particles = engine::GpuParticleManager::GetInstance(); particles->IsInitialized()) {
                 particles->Emit(kChargeParticle, owner.GetWorldPosition() +
                                                  engine::Vector3{0.0f, 1.12f * owner.baseScale_.y, 0.0f});
             }
@@ -356,8 +356,8 @@ void EnemyRingBurner::ResolveRuntimeTarget() {
         return;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     // 現在のシーンを取得できる場合だけ、そこに登録されたプレイヤーを標的にする。
     if (scene) {
@@ -513,7 +513,7 @@ void EnemyRingBurner::SpawnChargeEffects() {
     const float scale = (std::max)(baseScale_.x, baseScale_.z);
 
     // 個体ごとの充填期限まで表示し、状態を離れる時は専用スコープで即座に回収する。
-    if (auto* meshEffects = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffects = engine::MeshEffectManager::GetInstance()) {
         StopAttackEffects();
         attackEffectScope_ = meshEffects->CreateEffectScope();
         meshEffects->SpawnEffectAtScoped(attackEffectScope_, kChargeEffect, origin, {},
@@ -521,7 +521,7 @@ void EnemyRingBurner::SpawnChargeEffects() {
     }
 
     // GPU 粒子が初期化済みなら、メッシュとは独立に上部の火花を一度出す。
-    if (auto* particles = GpuParticleManager::GetInstance(); particles->IsInitialized()) {
+    if (auto* particles = engine::GpuParticleManager::GetInstance(); particles->IsInitialized()) {
         particles->Emit(kChargeParticle, origin + engine::Vector3{0.0f, 1.12f * baseScale_.y, 0.0f});
     }
 }
@@ -534,7 +534,7 @@ void EnemyRingBurner::SpawnWaveEffects() {
     const float effectScale = maximumRadius / authoredRadius;
 
     // 前の演出を止め、放出の光と攻撃の輪を同じスコープで管理する。
-    if (auto* meshEffects = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffects = engine::MeshEffectManager::GetInstance()) {
         StopAttackEffects();
         attackEffectScope_ = meshEffects->CreateEffectScope();
         const engine::Vector3 scale = {effectScale, baseScale_.y * 3.0f, effectScale};
@@ -561,7 +561,7 @@ void EnemyRingBurner::SpawnWaveEffects() {
     }
 
     // GPU 粒子が初期化済みなら、輪を放出した時点の火の粉を追加する。
-    if (auto* particles = GpuParticleManager::GetInstance(); particles->IsInitialized()) {
+    if (auto* particles = engine::GpuParticleManager::GetInstance(); particles->IsInitialized()) {
         particles->Emit(kFireParticle, origin + engine::Vector3{0.0f, 1.05f * baseScale_.y, 0.0f});
     }
 }
@@ -570,7 +570,7 @@ void EnemyRingBurner::StopAttackEffects() {
     // 踏まれて中断した場合も、現在の状態が所有する予告または波を回収する。
     // 専用スコープが確保されていた場合だけ停止し、同じ演出を次の状態から止め直さない。
     if (attackEffectScope_ != 0) {
-        MeshEffectManager::GetInstance()->StopEffectScope(attackEffectScope_);
+        engine::MeshEffectManager::GetInstance()->StopEffectScope(attackEffectScope_);
         attackEffectScope_ = 0;
     }
 }

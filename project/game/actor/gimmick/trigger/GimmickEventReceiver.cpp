@@ -57,7 +57,7 @@ void GimmickEventReceiver::Update(float deltaTime) {
     bool isPlaying = false;
 
     // シーン管理が取得できるときだけ再生状態を問い合わせる。
-    if (SceneManager* sceneManager = SceneManager::GetInstance()) {
+    if (engine::SceneManager* sceneManager = engine::SceneManager::GetInstance()) {
         isPlaying = sceneManager->IsPlaying();
     }
 
@@ -113,7 +113,7 @@ void GimmickEventReceiver::Update(float deltaTime) {
         activationTimer_ += (std::max)(0.0f, deltaTime);
         const float duration = (std::max)(0.35f, GetParameters()->fallDuration);
         const float progress = (std::clamp)(activationTimer_ / duration, 0.0f, 1.0f);
-        const float eased = Easing::SmoothStep(progress);
+        const float eased = engine::Easing::SmoothStep(progress);
         // 着地点を基準にY方向へ4.05、Z方向へ距離設定分だけ手前から始め、途中にサイン波の高さを加える。
         const engine::Vector3 startPosition = basePosition_ + engine::Vector3{0.0f, 4.05f, -GetParameters()->moveAmount};
         engine::Vector3 position = startPosition * (1.0f - eased) + basePosition_ * eased;

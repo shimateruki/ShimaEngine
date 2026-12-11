@@ -31,7 +31,7 @@
 #include "EditorTransactionManager.h"
 #include "EffectPreviewStage.h"
 #include "engine/editor/preview/SelectedActorSession.h"
-class SelectedActorSession;
+namespace engine { class SelectedActorSession; }
 #include "ExecutablePackageWindow.h"
 #include "GameDataDebugEditor.h"
 #include "game/system/cinematic/GhostDirector.h"
@@ -42,23 +42,25 @@ class SelectedActorSession;
 #include "SceneSavePreview.h"
 #include "SceneSerializer.h"
 #include "TextSpriteGenerator.h"
-class TerrainPlacementEditor;
+namespace engine { class TerrainPlacementEditor; }
 
 namespace engine { class Object3D; class InputManager; }
-class DebrisEffectEditor;
+namespace engine { class DebrisEffectEditor; }
 namespace engine { class DirectXCommon; }
-class SceneManager;
-class SceneWorkspace;
-class GhostRecorder;
+namespace engine { class SceneManager; }
+namespace engine { class SceneWorkspace; }
+namespace engine { class GhostRecorder; }
 namespace engine { class Model; }
-class PostEffectEditor;
-class SpriteDebugEditor;
-class ParticleEditor;
-class GpuParticleEditor;
-class VfxSequencerEditor;
-class LightEditor;
-class MeshEffectEditor;
-class TrailEmitterEditor;
+namespace engine { class PostEffectEditor; }
+namespace engine { class SpriteDebugEditor; }
+namespace engine { class ParticleEditor; }
+namespace engine { class GpuParticleEditor; }
+namespace engine { class VfxSequencerEditor; }
+namespace engine { class LightEditor; }
+namespace engine { class MeshEffectEditor; }
+namespace engine { class TrailEmitterEditor; }
+
+namespace engine {
 
 // 担当：選択・配置・保存・Undo/Redoと各Editorウィンドウを統括する。
 // 関連：GameEditorController（接続先）、SceneManager（対象シーン）、HierarchyWindow / InspectorWindow
@@ -79,7 +81,7 @@ public:
 
     /// <summary>シーン管理と描画基盤を借りて編集機能を初期化する。</summary>
     /// <remarks>借用先はFinalizeまで有効である必要がある。</remarks>
-    void Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
+    void Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
 
     /// <summary>編集入力、選択、配置プレビュー、通知を毎フレーム更新する。</summary>
     void Update();
@@ -456,7 +458,7 @@ public:
     void ToggleSelectedObject(engine::Object3D* object);
 
     /// <summary>借用しているSceneManagerを返す。</summary>
-    SceneManager* GetSceneManager() const { return sceneManager_; }
+    engine::SceneManager* GetSceneManager() const { return sceneManager_; }
 
     /// <summary>借用するSceneWorkspaceを設定・取得する。</summary>
     void SetSceneWorkspace(SceneWorkspace* workspace) { sceneWorkspace_ = workspace; }
@@ -571,11 +573,11 @@ struct PlacementResult {
     static engine::Vector3 GetAabbCenter(const engine::Aabb& aabb);
 
     /// <summary>シーンと予約済み名の双方で重複しないプリセットObject名を作る。</summary>
-    static std::string MakeUniquePresetObjectName(BaseScene* scene, const std::string& baseName,
+    static std::string MakeUniquePresetObjectName(engine::BaseScene* scene, const std::string& baseName,
         const std::vector<std::string>& reservedNames);
 
     /// <summary>生成したプリセットObject一式へ重複しない名前を割り当てる。</summary>
-    static void AssignPresetInstanceNames(BaseScene* scene, const std::string& presetName,
+    static void AssignPresetInstanceNames(engine::BaseScene* scene, const std::string& presetName,
         std::vector<std::unique_ptr<engine::Object3D>>& objects, PresetRootName rootNameSource);
 
     /// <summary>Game Viewのマウス位置からワールド空間のRayを作る。</summary>
@@ -756,7 +758,7 @@ struct PlacementResult {
 
 private:
     // SceneManagerとDirectX基盤は外部所有。MathはEditorの座標計算に使う。
-    SceneManager* sceneManager_ = nullptr;
+    engine::SceneManager* sceneManager_ = nullptr;
     engine::DirectXCommon* dxCommon_ = nullptr;
     engine::Math math_;
 
@@ -835,7 +837,7 @@ private:
     std::unordered_map<engine::Object3D*, PreviewVisualState> previewVisualStates_;
 
     // 前回更新したSceneを借用し、切替時のプレビュー片付けに使う。
-    BaseScene* lastUpdatedScene_ = nullptr;
+    engine::BaseScene* lastUpdatedScene_ = nullptr;
     std::function<void()> pendingObjectTypeChange_;
 
     // Prefab Modeでは現在Sceneを一時的に隠し、Prefab階層だけを同じInspector/Gizmoで編集します。
@@ -846,7 +848,7 @@ private:
 
     // 編集対象のPrefab根と、元のSceneへの非所有参照。
     engine::Object3D* prefabEditRoot_ = nullptr;
-    BaseScene* prefabEditScene_ = nullptr; // Prefab編集中のシーン。借用参照。
+    engine::BaseScene* prefabEditScene_ = nullptr; // Prefab編集中のシーン。借用参照。
 
     // Prefab編集中だけ隠すScene Objectの元の表示状態。
     std::unordered_map<engine::Object3D*, bool> prefabEditPreviousVisibility_;
@@ -1004,3 +1006,5 @@ private:
     DebrisEffectEditor* debrisEffectEditor_ = nullptr;
     TrailEmitterEditor* trailEmitterEditor_ = nullptr;
 };
+
+} // namespace engine

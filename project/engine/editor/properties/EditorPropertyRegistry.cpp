@@ -464,21 +464,21 @@ json ResolveDefaultValue(const std::string& path) {
 }
 
 // 編集欄の入力刻み・表示単位・範囲を、基本の型とプロパティ個別の規則から決める。
-EditorPropertyUiHints ResolveUiHints(const std::string& path, EditorPropertyType type) {
-    EditorPropertyUiHints hints;
+engine::EditorPropertyUiHints ResolveUiHints(const std::string& path, engine::EditorPropertyType type) {
+    engine::EditorPropertyUiHints hints;
     hints.configured = true;
 
     switch (type) {
     // スカラー数値には共通のドラッグ刻みと小数表示を使う。
-    case EditorPropertyType::kNumber:
+    case engine::EditorPropertyType::kNumber:
         hints.speed = 0.05f;
         hints.format = "%.3f";
         break;
 
     // ベクトルの各成分にも同じドラッグ刻みと小数表示を使う。
-    case EditorPropertyType::kVector2:
-    case EditorPropertyType::kVector3:
-    case EditorPropertyType::kVector4:
+    case engine::EditorPropertyType::kVector2:
+    case engine::EditorPropertyType::kVector3:
+    case engine::EditorPropertyType::kVector4:
         hints.speed = 0.05f;
         hints.format = "%.3f";
         break;
@@ -522,6 +522,8 @@ EditorPropertyUiHints ResolveUiHints(const std::string& path, EditorPropertyType
 }
 
 }
+
+namespace engine {
 
 EditorPropertyRegistry* EditorPropertyRegistry::GetInstance() {
     static EditorPropertyRegistry sInstance;
@@ -914,3 +916,5 @@ bool EditorPropertyRegistry::HasSerializedProperties(const engine::Object3D& obj
             (!property.applicable || property.applicable(object));
     });
 }
+
+} // namespace engine

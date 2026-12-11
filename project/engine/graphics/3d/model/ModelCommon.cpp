@@ -5,6 +5,8 @@
 
 #include <cassert>
 
+namespace engine {
+
 void ModelCommon::Initialize(engine::DirectXCommon* dxCommon) {
     // 初期化済みのDirectX基盤を借用し、頂点変形に使うComputeパイプラインを準備する。
     assert(dxCommon);
@@ -48,3 +50,5 @@ void ModelCommon::CreateComputeSkinningPipeline() {
         IID_PPV_ARGS(computeSkinningPipelineState_.GetAddressOf()));
     assert(SUCCEEDED(result));
 }
+
+} // namespace engine

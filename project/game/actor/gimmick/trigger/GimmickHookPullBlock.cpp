@@ -151,7 +151,7 @@ void GimmickHookPullBlock::StartHookPull(const engine::Vector3& hookOwnerPos) {
     if (velocity_.y < 3.0f)
         velocity_.y = 3.0f;
 
-    DebugConsole::GetInstance()->AddLog("HookPullBlock pulled");
+    engine::DebugConsole::GetInstance()->AddLog("HookPullBlock pulled");
 }
 
 std::unique_ptr<engine::Object3D> GimmickHookPullBlock::Clone() const {

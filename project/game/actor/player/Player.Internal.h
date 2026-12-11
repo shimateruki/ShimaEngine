@@ -96,8 +96,8 @@ inline float LiquidWaveHeight(const engine::MeshRenderer::WaterParamForGpu& p, f
     z = z * s + p.flowSpeedY * t * .045f - t * .018f;
     const float ix = std::floor(x), iz = std::floor(z);
     const float fx = x - ix, fz = z - iz;
-    const float u = Easing::SmoothStep(fx);
-    const float v = Easing::SmoothStep(fz);
+    const float u = engine::Easing::SmoothStep(fx);
+    const float v = engine::Easing::SmoothStep(fz);
     auto noise = [](float nx, float nz) {
         const float n = std::sin(nx * 12.9898f + nz * 78.233f) * 43758.5453123f;
         return n - std::floor(n);
@@ -110,7 +110,7 @@ inline float LiquidWaveHeight(const engine::MeshRenderer::WaterParamForGpu& p, f
 
 // 足元の標本点に触れる致死液面を探す。true 時の contactY は触れた液面の最大ワールド高さ。
 inline bool FindLethalLiquidSurface(Player& player, float& contactY) {
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     // シーンが再生中で現在の配置を取得できる場合だけ、致死液面との接触を調べる。
     if (!manager || !manager->IsPlaying() || !manager->GetCurrentScene())
         return false;
@@ -224,7 +224,7 @@ inline engine::Vector3 GetStableEnemyCarryScale(engine::Object3D* enemy) {
 }
 
 // Transform が正本にしている Euler／Quaternion を確認して、ラジアンの Euler 角を返す。
-inline engine::Vector3 ResolveTransformEuler(const Transform& transform) {
+inline engine::Vector3 ResolveTransformEuler(const engine::Transform& transform) {
     // オイラー角が優先のTransformでは、その角度を直接使う。
     if (!transform.isQuaternionMaster) {
         return transform.rotate;
@@ -249,7 +249,7 @@ inline void CalculateThunderAuraShape(const engine::Vector3& position, const eng
 // オーラの外周に沿い、位相をずらした位置へ指定個数の電気粒子を出します。
 inline void EmitOuterThunderParticles(const engine::Vector3& position, const engine::Vector3& scale, float phase, std::int32_t count,
                                       const char* presetName = "shared/thunder_slime_idle_spark") {
-    auto* gpuParticleManager = GpuParticleManager::GetInstance();
+    auto* gpuParticleManager = engine::GpuParticleManager::GetInstance();
     // GPU粒子管理が使えない場合か、個数が正でない場合は生成しない。
     if (!gpuParticleManager || !gpuParticleManager->IsInitialized() || count <= 0) {
         return;
@@ -279,7 +279,7 @@ inline void EmitThunderMorphBurst(const engine::Vector3& position, const engine:
 }
 
 inline void EmitCopyMorphPreset(const char* presetName, const engine::Vector3& position) {
-    auto* gpuParticleManager = GpuParticleManager::GetInstance();
+    auto* gpuParticleManager = engine::GpuParticleManager::GetInstance();
     // 粒子管理を取得でき、初期化済みの場合だけ、変身プリセットを発生させる。
     if (gpuParticleManager && gpuParticleManager->IsInitialized()) {
         gpuParticleManager->Emit(presetName, position);
@@ -288,7 +288,7 @@ inline void EmitCopyMorphPreset(const char* presetName, const engine::Vector3& p
 
 inline void SpawnCopyMorphPulse(const char* effectPath, const engine::Vector3& position,
                                 const engine::Vector3& scale = {1.0f, 1.0f, 1.0f}) {
-    auto* meshEffects = MeshEffectManager::GetInstance();
+    auto* meshEffects = engine::MeshEffectManager::GetInstance();
     // メッシュ効果の管理を取得できる場合だけ、指定した拡縮でパルスを発生させる。
     if (meshEffects) {
         meshEffects->SpawnEffectAt(effectPath, position, {0.0f, 0.0f, 0.0f}, scale);

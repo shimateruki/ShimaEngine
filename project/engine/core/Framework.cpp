@@ -9,7 +9,7 @@
 namespace engine {
 void Framework::Initialize() {
 	// ウィンドウ、DirectX、入力、音声、ImGui、各種マネージャを起動順に初期化する。
-    StartupProfileScope frameworkProfile("Framework::Initialize");
+    engine::StartupProfileScope frameworkProfile("Framework::Initialize");
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     // 描画先となるウィンドウを先に作り、DirectXのスワップチェーンへ渡す。
@@ -18,7 +18,7 @@ void Framework::Initialize() {
 
     dxCommon_ = DirectXCommon::GetInstance();
     {
-        StartupProfileScope phase("DirectX device");
+        engine::StartupProfileScope phase("DirectX device");
         dxCommon_->Initialize(winApp_.get());
     }
 
@@ -36,7 +36,7 @@ void Framework::Initialize() {
 
     // モデル・テクスチャ・ライトの共有サービスに同じDirectX基盤を渡す。
     {
-        StartupProfileScope phase("ModelManager::Initialize");
+        engine::StartupProfileScope phase("ModelManager::Initialize");
         ModelManager::GetInstance()->Initialize(dxCommon_);
     }
 

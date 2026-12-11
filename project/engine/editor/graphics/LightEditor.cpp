@@ -25,6 +25,8 @@
 using json = nlohmann::json;
 
 #ifdef USE_IMGUI
+namespace engine {
+
 // 完成した素材索引からDDS候補を作り、索引が同じ間は一覧を再利用する。
 static const std::vector<std::string>& GetSkyboxTextureCandidates(const AssetDatabase& database) {
     static std::optional<std::uint64_t> cachedGeneration;
@@ -63,7 +65,11 @@ static ImVec2 WorldToScreen(const engine::Vector3& worldPos, const engine::Matri
     float screenY = (1.0f - y) * 0.5f * io.DisplaySize.y;
     return ImVec2(screenX, screenY);
 }
+
+} // namespace engine
 #endif
+
+namespace engine {
 
 LightEditor* LightEditor::GetInstance() {
     // Sceneをまたぐ照明編集状態を一つのEditorへ集約します。
@@ -716,7 +722,7 @@ void LightEditor::DrawImGui() {
 
                 // 追従先の選択欄を開いたときにだけ、現在のSceneを取得する。
                 if (ImGui::BeginCombo(ICON_FA_LINK " 追従対象", currentTargetName.c_str())) {
-                    BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene();
+                    engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
 
                     // 現在のSceneを参照できる場合にだけ、追従先候補を列挙する。
                     if (scene) {
@@ -876,3 +882,5 @@ void LightEditor::DrawImGui() {
     }
 #endif
 }
+
+} // namespace engine

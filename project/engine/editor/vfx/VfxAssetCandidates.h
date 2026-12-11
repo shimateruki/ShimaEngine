@@ -9,6 +9,8 @@
 #include <string_view>
 #include <utility>
 
+namespace engine {
+
 namespace vfxAssetCandidates {
 
 // 担当：VFXの素材候補を完成済みのアセット索引から作り、描画フレーム間で共有する。
@@ -100,4 +102,6 @@ inline std::string_view ModelName(std::string_view path) {
 }
 
 } // namespace vfxAssetCandidates
+
+} // namespace engine
 #endif

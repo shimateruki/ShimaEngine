@@ -10,6 +10,8 @@
 
 namespace engine { class Object3D; }
 
+namespace engine {
+
 /// Component追加時に選べる初期設定Presetです。
 /// Inspector側はこの登録を列挙するだけで、Component固有の分岐を持ちません。
 // 関連：EditorPropertyRegistry（この型を使う機能の本体）
@@ -20,11 +22,13 @@ struct EditorComponentPresetDescriptor {
     std::function<bool(engine::Object3D&)> apply;
 };
 
+
 /// ComponentのProperty欄を自動生成するか、既存の専用UIへ任せるかを表します。
 enum class EditorComponentInspectorMode {
     kAutomatic,
     kCustom,
 };
+
 
 /// Editorと保存処理が共有するComponent型情報です。
 // 関連：EditorPropertyRegistry（この型を使う機能の本体）
@@ -54,6 +58,7 @@ struct EditorComponentDescriptor {
     bool showInInspector = true;
 };
 
+
 /// Editor上で扱うObject3dプロパティの型です。
 enum class EditorPropertyType {
     kBool,
@@ -68,6 +73,7 @@ enum class EditorPropertyType {
 /// Registryから共通ImGui Drawerへ渡す表示方法です。
 /// Property固有の見た目をDrawer側のPath分岐に増やさないため、型情報と一緒に管理します。
 enum class EditorPropertyAssetEditor { kNone, kScenario };
+
 
 // Propertyの操作形式・表示単位とAsset選択先の補助設定。
 // 関連：EditorPropertyRegistry（この型を使う機能の本体）
@@ -85,6 +91,7 @@ struct EditorPropertyUiHints {
     std::string assetDirectory;
     EditorPropertyAssetEditor assetEditor = EditorPropertyAssetEditor::kNone;
 };
+
 
 enum class EditorPropertyFlags : std::uint32_t {
     kNone = 0,
@@ -104,6 +111,7 @@ inline EditorPropertyFlags operator|(EditorPropertyFlags lhs, EditorPropertyFlag
 inline bool HasEditorPropertyFlag(EditorPropertyFlags value, EditorPropertyFlags flag) {
     return (static_cast<std::uint32_t>(value) & static_cast<std::uint32_t>(flag)) != 0;
 }
+
 
 /// 1つの編集可能プロパティを、安定したパスとGetter/Setterで表します。
 // 関連：EditorPropertyRegistry（この型を使う機能の本体）
@@ -144,6 +152,7 @@ struct EditorPropertyDescriptor {
     std::function<std::string(const engine::Object3D&)> help;
     std::function<nlohmann::json(const engine::Object3D&)> displayValue;
 };
+
 
 // 担当：Objectの編集項目とComponentを、安定パスとGetter・Setterで登録する。
 // 関連：EditorPropertyDescriptor / EditorComponentDescriptor（定義）、InspectorWindow / PresetManager
@@ -253,3 +262,5 @@ private:
     std::vector<EditorPropertyDescriptor> properties_;
     std::unordered_map<std::string, std::size_t> propertyIndices_;
 };
+
+} // namespace engine

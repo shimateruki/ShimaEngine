@@ -28,7 +28,7 @@
 #include "ModelManager.h"
 #include "engine/graphics/3d/MeshRenderer.h"
 
-void BaseEnemy::BindSceneSpawnContext(BaseScene* scene) {
+void BaseEnemy::BindSceneSpawnContext(engine::BaseScene* scene) {
     // シーン登録後に目標を結び、生成順に依存してプレイヤー参照を失わないようにする。
     SetTarget(GetScenePlayer(scene));
 }
@@ -184,7 +184,7 @@ void BaseEnemy::Initialize(engine::Object3DCommon* common, const std::string& mo
     hurtFaceModel_ = nullptr;
     // 対応する被弾モデルがある場合に先読みし、初回の被弾時に初めて準備する処理を減らす。
     if (const char* hurtModel = FindEnemyHurtFaceModel(GetModelName())) {
-        ModelManager::GetInstance()->LoadModel(hurtModel);
+        engine::ModelManager::GetInstance()->LoadModel(hurtModel);
     }
 
     // 3. 当たり判定の設定
@@ -552,7 +552,7 @@ void BaseEnemy::UpdateThrowRecovery(float deltaTime) {
 
     // 衝突直後の向きから投げる前の向きへ、クォータニオンで姿勢を補間する。
     throwRecoveryRotateTimer_ += deltaTime;
-    const float t = Easing::OutCubic01(throwRecoveryRotateTimer_ / kThrowRecoveryDuration);
+    const float t = engine::Easing::OutCubic01(throwRecoveryRotateTimer_ / kThrowRecoveryDuration);
     const engine::Quaternion start = engine::Math::EulerToQuaternion(throwRecoveryStartRotation_);
     const engine::Quaternion target = engine::Math::EulerToQuaternion(throwRecoveryTargetRotation_);
     const engine::Quaternion current = engine::Math::Slerp(start, target, t);
@@ -587,7 +587,7 @@ void BaseEnemy::SpawnSlamImpactEffect(const engine::Vector3& impactPosition, flo
     const engine::Vector3 groundImpactPosition = HitEffectDirector::ResolveGroundEffectPosition(impactPosition);
     HitEffectDirector::SpawnThrowSlamShockwave(groundImpactPosition, impactSpeed);
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // 衝撃波は先に出す。シーンまたは粒子基盤が無ければ追加の土煙だけ省く。
     if (!sceneManager || !sceneManager->GetCurrentScene()) {
@@ -729,7 +729,7 @@ void BaseEnemy::PlayDamageReaction(engine::Object3D* attacker, const engine::Vec
     if (auto* renderer = GetMeshRenderer(); renderer &&
         (!renderer->GetVisualModelOverride() || renderer->GetVisualModelOverride() == hurtFaceModel_)) {
         if (const char* hurtModel = FindEnemyHurtFaceModel(GetModelName())) {
-            hurtFaceModel_ = ModelManager::GetInstance()->LoadModel(hurtModel);
+            hurtFaceModel_ = engine::ModelManager::GetInstance()->LoadModel(hurtModel);
             if (hurtFaceModel_) {
                 renderer->SetVisualModelOverride(hurtFaceModel_);
             }
@@ -777,11 +777,11 @@ EnemyVisualReactionPose BaseEnemy::GetDamageReactionPose() const {
     if (progress < 0.18f) {
         // 衝撃の直後は変形を立ち上げます。
         const float t = progress / 0.18f;
-        response = Easing::SmoothStep(t);
+        response = engine::Easing::SmoothStep(t);
     } else if (progress < 0.52f) {
         // 変形が最大になったあと逆方向へ戻して反動を見せます。
         const float t = (progress - 0.18f) / 0.34f;
-        const float eased = Easing::SmoothStep(t);
+        const float eased = engine::Easing::SmoothStep(t);
         response = 1.0f + (-0.38f - 1.0f) * eased;
     } else {
         // 残り時間で揺れを減らし、通常姿勢へ戻します。
@@ -838,7 +838,7 @@ void BaseEnemy::EnsureNoticeMarkObject() {
     noticeMarkObject_->SetModel(kEnemyDetectedMarkModel);
     noticeMarkObject_->SetTexture("Resources/sprite/common/white.png");
     noticeMarkObject_->SetMaterialType(engine::MaterialType::kStandard);
-    noticeMarkObject_->SetBlendMode(BlendMode::kNormal);
+    noticeMarkObject_->SetBlendMode(engine::BlendMode::kNormal);
     noticeMarkObject_->SetColor({1.0f, 0.88f, 0.16f, 1.0f});
     noticeMarkObject_->SetEmissive(4.0f);
     noticeMarkObject_->SetCollisionAttribute(0);
@@ -1071,7 +1071,7 @@ bool BaseEnemy::ShouldHandleDefeatEffect() const {
 
 engine::ParticleSystem* BaseEnemy::GetCurrentParticleSystem() const {
     // シーン切替中は描画先がないため、演出呼び出し側に欠落を伝える。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     if (!sceneManager || !sceneManager->GetCurrentScene()) {
         return nullptr;
@@ -1088,8 +1088,8 @@ void BaseEnemy::SpawnDefeatCoinDrops() {
 
     hasSpawnedDefeatCoinDrops_ = true;
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     // 登録先シーンか生成基盤が無い場合、二重生成防止の記録だけを残して戻る。
     if (!scene || !scene->GetObject3DCommon()) {
@@ -1169,20 +1169,20 @@ void BaseEnemy::BeginDefeatEffect() {
     SetCollisionMask(0);
     SetSelectedLighting(2);
     SetMaterialType(engine::MaterialType::kDissolve);
-    SetBlendMode(BlendMode::kNormal);
+    SetBlendMode(engine::BlendMode::kNormal);
     SetEmissive(2.4f);
     SetColor({1.0f, 0.96f, 0.72f, 1.0f});
 
     // 身体の中心寄りで開始の光を出し、メッシュ描画基盤があれば地面寄りのリングも出す。
     engine::Vector3 cuePosition = GetWorldPosition();
     cuePosition.y += (std::max)(0.42f, defeatBaseScale_.y * 0.48f);
-    VfxSequencer::PlayOneShot(kEnemyDefeatPopSequence, cuePosition);
+    engine::VfxSequencer::PlayOneShot(kEnemyDefeatPopSequence, cuePosition);
 
     const float rawBodyScale =
         (std::max)({0.9f, std::abs(defeatBaseScale_.x), std::abs(defeatBaseScale_.y), std::abs(defeatBaseScale_.z)});
     const float bodyScale =
         GetEnemyType() == "GiantSlime" ? std::min(rawBodyScale, 3.6f) : std::min(rawBodyScale, 1.45f);
-    if (auto* meshEffect = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffect = engine::MeshEffectManager::GetInstance()) {
         meshEffect->SpawnEffectAt(kEnemyDefeatCoreEffect, cuePosition, {0.0f, 0.0f, 0.0f},
                                   {bodyScale, bodyScale, bodyScale});
 
@@ -1201,7 +1201,7 @@ void BaseEnemy::UpdateDefeatEffect(float deltaTime) {
     defeatEffectParticleTimer_ -= deltaTime;
 
     const float progress = (std::clamp)(defeatEffectTimer_ / kDefeatEffectDuration, 0.0f, 1.0f);
-    const float eased = Easing::OutCubic01(progress);
+    const float eased = engine::Easing::OutCubic01(progress);
     const float pulse = 1.0f + std::sin(progress * kWanderPi * 6.0f) * 0.06f * (1.0f - progress);
     const float shrink = 1.0f - eased * 0.34f;
 
@@ -1223,7 +1223,7 @@ void BaseEnemy::UpdateDefeatEffect(float deltaTime) {
     SetRotation(rotation);
 
     // 発光色を明るくしながら、ディゾルブのしきい値を下げて消していきます。
-    const float dissolveThreshold = 1.0f - (Easing::SmoothStep(progress));
+    const float dissolveThreshold = 1.0f - (engine::Easing::SmoothStep(progress));
     const engine::Vector3 glowColor = {defeatBaseColor_.x * (1.0f - eased) + 1.0f * eased,
                                defeatBaseColor_.y * (1.0f - eased) + 0.92f * eased,
                                defeatBaseColor_.z * (1.0f - eased) + 0.48f * eased};
@@ -1243,7 +1243,7 @@ void BaseEnemy::UpdateDefeatEffect(float deltaTime) {
         SetIsVisible(false);
 
         // 終了時にシーンがあれば、正のイベントIDを通知してから実体の除去を予約する。
-        if (BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
+        if (engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
             const std::int32_t defeatEventId = GetTargetId();
 
             if (defeatEventId > 0) {
@@ -1399,7 +1399,7 @@ void BaseEnemy::ApplyNavigationSteering(float deltaTime) {
         return;
     }
 
-    NavAgentComponent* navAgent = GetNavAgentComponent();
+    engine::NavAgentComponent* navAgent = GetNavAgentComponent();
     // 経路探索を設定した敵にだけ補正を掛ける。
     if (!navAgent || !navAgent->IsEnabled()) {
         return;

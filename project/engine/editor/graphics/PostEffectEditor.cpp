@@ -10,6 +10,8 @@
 #include "engine/graphics/3d/light/LightManager.h"
 using json = nlohmann::json;
 
+namespace engine {
+
 void PostEffectEditor::Initialize(PostEffect* postEffect) {
     targetEffect_ = postEffect;
 
@@ -487,3 +489,5 @@ void PostEffectEditor::LoadParams(const std::string& filename) {
         // 読込失敗を呼び出し元へ通知しません。途中まで適用済みの設定もここでは巻き戻しません。
     }
 }
+
+} // namespace engine

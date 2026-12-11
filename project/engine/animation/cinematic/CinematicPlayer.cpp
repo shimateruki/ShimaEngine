@@ -52,7 +52,7 @@ void ApplyPose(engine::Object3D* object, const engine::Vector3& position, const 
 
 // シネマティックを時刻から評価します。シークでは姿勢を再計算し、イベントの再発火は呼び出し側が指定します。
 
-void CinematicPlayer::Initialize(SceneManager* sceneManager) {
+void CinematicPlayer::Initialize(engine::SceneManager* sceneManager) {
     // 前の演出の姿勢と画面効果を復元してから、借用先と再生時計を空にする。
     Stop(true);
     finished_ = false;
@@ -84,7 +84,7 @@ void CinematicPlayer::Initialize(SceneManager* sceneManager) {
     groundingOffsets_.clear();
 }
 
-bool CinematicPlayer::Load(const std::string& path, SceneManager* sceneManager) {
+bool CinematicPlayer::Load(const std::string& path, engine::SceneManager* sceneManager) {
     Initialize(sceneManager);
     TimerView clock;
     return Load(path, clock);
@@ -294,7 +294,7 @@ std::vector<std::string> CinematicPlayer::ValidateBindings() const {
     return issues;
 }
 
-Object3D* CinematicPlayer::ContactSubject::Resolve(const BaseScene& scene) const {
+Object3D* CinematicPlayer::ContactSubject::Resolve(const engine::BaseScene& scene) const {
     // 永続IDのない対象を空IDの別Objectへ誤接続しない。
     if (guid.empty()) return nullptr;
     const auto& objects = scene.GetObjects();
@@ -467,7 +467,7 @@ void CinematicPlayer::Update(float deltaTime) {
                       standbyAlternate_ && standbyAlternate_(), standbyState_);
         return;
     }
-    BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
+    engine::BaseScene* currentScene = sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr;
 
     // 現在のシーンと対象を解決したシーンが異なれば、古い対象の評価をやめる。
     if (currentScene != boundScene_) {
@@ -665,7 +665,7 @@ engine::Object3D* CinematicPlayer::ResolveTarget(const CinematicObjectBinding& b
     return ResolveSceneTarget(sceneManager_ ? sceneManager_->GetCurrentScene() : nullptr, actual);
 }
 
-engine::Object3D* CinematicPlayer::ResolveSceneTarget(BaseScene* scene, const CinematicObjectBinding& binding) {
+engine::Object3D* CinematicPlayer::ResolveSceneTarget(engine::BaseScene* scene, const CinematicObjectBinding& binding) {
     // 検索対象のシーンがなければ、借用できるObjectはない。
     if (!scene) return nullptr;
     engine::Object3D* nameMatch = nullptr;

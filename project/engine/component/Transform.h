@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/utility/math/Math.h"
 
+namespace engine {
+
 // 担当：ローカル姿勢と親子関係から、ローカル・ワールド行列を計算する。
 // 関連：Object3D / Collider（姿勢を参照）、Math（行列計算）
 // 主な入口：UpdateMatrix
@@ -45,3 +47,5 @@ struct Transform {
         }
     }
 };
+
+} // namespace engine

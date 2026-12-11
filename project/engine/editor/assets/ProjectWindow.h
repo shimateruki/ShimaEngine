@@ -4,9 +4,11 @@
 #include <memory>
 #include <string>
 
-class AssetThumbnailRenderer;
-class DebugEditor;
+namespace engine { class AssetThumbnailRenderer; }
+namespace engine { class DebugEditor; }
 namespace engine { class DirectXCommon; }
+
+namespace engine {
 
 // 担当：モデル・Preset・Sceneなどの資産を一覧し、ドラッグ配置とサムネイル表示を行う。
 // 関連：AssetDatabase（索引）、PresetManager（Preset）、DebugEditor（配置）、AssetThumbnailRenderer（撮影）
@@ -65,3 +67,5 @@ private:
     std::string pendingDeletePresetName_;
     std::string currentModelDirectory_ = "Resources/3DModel/";
 };
+
+} // namespace engine

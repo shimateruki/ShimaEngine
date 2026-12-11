@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <vector>
 
+namespace engine {
+
 /// <summary>キー間を補間する際の時間の進み方。</summary>
 enum class VfxCurveEasing : std::int32_t {
     kLinear = 0,
@@ -43,6 +45,7 @@ inline float ApplyVfxCurveEasing(VfxCurveEasing easing, float value) {
     }
 }
 
+
 /// <summary>寿命に対する数値カーブのキー。timeは0～1の再生割合。</summary>
 // 関連：VfxFloatCurve（この型を使う機能の本体）
 struct VfxFloatCurveKey {
@@ -51,6 +54,7 @@ struct VfxFloatCurveKey {
     VfxCurveEasing easing = VfxCurveEasing::kLinear; // 次キーへの補間方式。
 };
 
+
 /// <summary>寿命に対する色グラデーションのキー。timeは0～1の再生割合。</summary>
 // 関連：VfxColorGradient（色の補間）
 struct VfxColorGradientKey {
@@ -58,6 +62,7 @@ struct VfxColorGradientKey {
     engine::Vector4 color = engine::colors::kWhite;
     VfxCurveEasing easing = VfxCurveEasing::kLinear; // 次キーへの補間方式。
 };
+
 
 /// <summary>数値カーブのキーを時刻順に並べるための比較関数。</summary>
 inline bool VfxCurveKeyTimeLess(const VfxFloatCurveKey& lhs, const VfxFloatCurveKey& rhs) {
@@ -68,6 +73,7 @@ inline bool VfxCurveKeyTimeLess(const VfxFloatCurveKey& lhs, const VfxFloatCurve
 inline bool VfxGradientKeyTimeLess(const VfxColorGradientKey& lhs, const VfxColorGradientKey& rhs) {
     return lhs.time < rhs.time;
 }
+
 
 // 担当：粒子寿命に対する数値変化をキーで編集・補間する。
 // 関連：VfxFloatCurveKey（キー）、VfxBakedFloatCurve（実行用サンプル）
@@ -145,6 +151,7 @@ public:
     }
 };
 
+
 // 担当：粒子寿命に対する色変化をキーで編集・補間する。
 // 関連：VfxColorGradientKey（キー）、VfxBakedColorGradient（実行用サンプル）
 // 主な入口：Normalize / Evaluate / FromTwoColors
@@ -221,8 +228,10 @@ public:
     }
 };
 
+
 // 実行時の評価コストを抑えるため、編集用カーブを固定数サンプルに焼き込む。
 inline constexpr std::size_t kVfxBakedSampleCount = 8;
+
 
 /// <summary>実行時に線形補間する数値カーブの固定サンプル。</summary>
 // 関連：VfxFloatCurve（編集元）、粒子システム（実行用サンプル）
@@ -237,6 +246,7 @@ struct VfxBakedFloatCurve {
         return std::lerp(samples[left], samples[right], scaled - static_cast<float>(left));
     }
 };
+
 
 /// <summary>実行時に線形補間する色グラデーションの固定サンプル。</summary>
 // 関連：VfxColorGradient（編集元）、粒子システム（実行用サンプル）
@@ -258,6 +268,7 @@ struct VfxBakedColorGradient {
         };
     }
 };
+
 
 /// <summary>編集用数値カーブを実行時に使う固定サンプルへ焼き込む。</summary>
 inline VfxBakedFloatCurve BakeVfxCurve(const VfxFloatCurve& curve, float fallback = 1.0f) {
@@ -282,6 +293,7 @@ inline VfxBakedColorGradient BakeVfxGradient(
     }
     return baked;
 }
+
 
 /// <summary>距離に応じて粒子の発生数と生存上限を調整する設定。</summary>
 // 関連：GpuParticleConfig / ParticleSystem（距離による発生量と上限の調整）
@@ -315,3 +327,5 @@ struct VfxLodSettings {
         return std::lerp(1.0f, std::clamp(farEmissionScale, 0.0f, 1.0f), ratio);
     }
 };
+
+} // namespace engine

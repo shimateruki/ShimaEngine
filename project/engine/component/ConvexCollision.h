@@ -11,6 +11,8 @@
 #include <limits>
 #include <vector>
 
+namespace engine {
+
 // 描画頂点から作る凸包。凹形状の門などは、柱・梁を別Colliderにして使用する。
 namespace convexCollision {
 using V = engine::Vector3;
@@ -340,3 +342,5 @@ inline bool Box(const std::vector<V>& points, const std::vector<V>& normals, con
     return !points.empty();
 }
 } // namespace convexCollision
+
+} // namespace engine

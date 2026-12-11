@@ -31,6 +31,8 @@
 
 namespace fs = std::filesystem;
 
+namespace engine {
+
 using executablePackageInternal::kConfigurations;
 using executablePackageInternal::kTextureModeLabels;
 using executablePackageInternal::TexturePackageMode;
@@ -1725,3 +1727,5 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
         return makeResult(false, "作成中に例外が発生しました: " + DescribePackageError(e));
     }
 }
+
+} // namespace engine

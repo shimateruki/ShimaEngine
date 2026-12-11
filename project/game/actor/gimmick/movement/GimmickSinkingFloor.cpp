@@ -153,7 +153,7 @@ void GimmickSinkingFloor::UpdateSubmerging(float deltaTime) {
     }
 
     // 編集状態へ戻った場合は、沈下を停止してすべての位相の時計を初期化する。
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
 
     // シーン管理器が未作成かプレイが停止中の場合は、開始位置と水没前の状態へ戻す。
     if (!manager || !manager->IsPlaying()) {

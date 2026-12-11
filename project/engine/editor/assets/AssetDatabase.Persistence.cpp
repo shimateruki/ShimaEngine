@@ -22,7 +22,9 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-using namespace assetDatabaseInternal;
+using namespace engine::assetDatabaseInternal;
+
+namespace engine {
 
 AssetDatabase::MetaLoadResult AssetDatabase::LoadOrCreateMeta(
     const fs::path& sourcePath,
@@ -717,3 +719,5 @@ std::string AssetDatabase::GenerateGuid() {
            << std::setw(16) << generator();
     return ToLowerAscii(stream.str());
 }
+
+} // namespace engine

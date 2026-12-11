@@ -18,13 +18,13 @@ int main() {
         const auto& size = saved.at("size");
         targetConfig.center = {center[0], center[1], center[2]};
         targetConfig.size = {size[0], size[1], size[2]};
-        Transform targetTransform;
+        engine::Transform targetTransform;
         targetTransform.UpdateMatrix();
         engine::Collider target(&targetTransform);
         target.SetConfig(targetConfig);
         target.SetScaleOverride({2, 2, 2}); // Playerの初期managedBaseScaleと同じ。
         target.SetMask(0); // 通常の接触応答を隔離しても、形状自体は有効です。
-        Transform projectileTransform;
+        engine::Transform projectileTransform;
         projectileTransform.translate = {0, 0.35f, -1.60f};
         projectileTransform.UpdateMatrix();
         engine::Collider projectile(&projectileTransform);

@@ -18,13 +18,13 @@
 #include <utility>
 #include <vector>
 
-class BaseScene;
+namespace engine { class BaseScene; }
 class BaseEnemy;
 class GimmickStageGate;
 namespace engine { class InputManager; }
 namespace engine { class Object3D; }
 class Player;
-class VideoSpritePlayer;
+namespace engine { class VideoSpritePlayer; }
 namespace engine { class Sprite; }
 
 // チュートリアルの課題、演出、練習敵、チェックポイントを進めます。
@@ -38,7 +38,7 @@ class TutorialDirector {
     ~TutorialDirector();
 
     // シーンから受け取ったクリア状態を反映し、未指定の場合は初回として課題と案内を準備する。
-    bool Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared = false);
+    bool Initialize(engine::BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared = false);
 
     /// チュートリアルの演出と借用参照を解放する。
     void Finalize();
@@ -294,7 +294,7 @@ class TutorialDirector {
 
   private:
     // シーン上のオブジェクトは所有せず、実体の寿命はシーンに従います。
-    BaseScene* scene_ = nullptr;
+    engine::BaseScene* scene_ = nullptr;
     Player* player_ = nullptr;
     engine::InputManager* inputManager_ = nullptr;
     GimmickStageGate* exitGate_ = nullptr;
@@ -322,8 +322,8 @@ class TutorialDirector {
     std::string carriedEnemyOnStepEntryName_;
 
     // ステップごとの演出再生と、操作案内・目標表示の独立した状態です。
-    CinematicSequence cinematicSequence_;
-    CinematicPlayer cinematicPlayer_;
+    engine::CinematicSequence cinematicSequence_;
+    engine::CinematicPlayer cinematicPlayer_;
 
     SpriteGuideLayout stepGuide_;
     TutorialStep guideStep_ = TutorialStep::kNone; // レイアウトの読込を試した課題。再生中の復元で毎回読まない。
@@ -332,7 +332,7 @@ class TutorialDirector {
     PromptVisual promptLabel_;
     engine::Sprite* promptVideoSprite_ = nullptr; // シーンが所有する動画枠。配置とサイズはSpriteエディターで調整する。
     std::unique_ptr<engine::Sprite> promptVideoCompletionSprite_; // 達成した動画に、動画枠の位置と大きさに合わせて重ねるチェック。
-    std::unique_ptr<VideoSpritePlayer> promptVideoPlayer_;
+    std::unique_ptr<engine::VideoSpritePlayer> promptVideoPlayer_;
     std::map<std::string, std::string, std::less<>> promptVideoPaths_; // 手順IDに対応する動画の相対パス。
     TutorialStep activePromptVideoStep_ = TutorialStep::kNone; // 読込を試した手順。未再生はkNone。
     PromptVisual promptIcon_;

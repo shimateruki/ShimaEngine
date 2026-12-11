@@ -148,7 +148,7 @@ class CrownMeleeCombo {
             effects_.Hit(stage_, contact, pose.axis * -1.0f, sweep, presentation_);
             // 複数の敵や判定標本が当たっても、時間停止の要求は段ごとに一度だけ送る。
             if (!hitStopSent_) {
-                VfxSequencer::RequestHitStop(settings_.hitStop[stage_], 0.0f);
+                engine::VfxSequencer::RequestHitStop(settings_.hitStop[stage_], 0.0f);
                 hitStopSent_ = true;
             }
         }
@@ -276,7 +276,7 @@ public:
         presentation_ = CrownPresentationSettings::Get();
         presentation_.Sanitize();
         settings_.radius *= presentation_.meleeThickness;
-        auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+        auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
         trail_.Initialize(scene ? scene->GetObject3DCommon() : nullptr);
         // 開始時の体力と操作許可を退避し、被弾中断と終了時の操作復元に使う。
         startHp_ = player.GetHp();

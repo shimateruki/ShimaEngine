@@ -63,6 +63,8 @@ float SafeRatio(float value, float maxValue) {
 }
 }
 
+namespace engine {
+
 DebrisEffectManager* DebrisEffectManager::GetInstance() {
     // 破片プールとプリセットを Scene をまたいで共有する。
     static DebrisEffectManager sInstance;
@@ -115,8 +117,8 @@ engine::Object3DCommon* DebrisEffectManager::ResolveCommon() {
     // 現在 Scene の描画資源へ追従し、前 Scene のリソース参照を残さない。
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
     engine::Object3DCommon* sceneCommon = scene ? scene->GetObject3DCommon() : nullptr;
 
     // 現在のSceneが別の描画基盤を持つ場合は初期化し直す。同じロックで入れ子に呼べるよう再帰Mutexを使う。
@@ -980,7 +982,11 @@ std::filesystem::path DebrisEffectManager::ResolvePresetPath(const std::string& 
         std::filesystem::path(std::u8string(presetName.begin(), presetName.end()) + u8".json");
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 // 現在の破片と再生の時計を退避し、独立したエディター再生を始める。
 void DebrisEffectManager::BeginEditorSession() {
     std::scoped_lock lock(mutex_);
@@ -1000,4 +1006,6 @@ void DebrisEffectManager::EndEditorSession() {
     Clear(); activePieces_.swap(savedEditorPieces_);
     timeScale_ = savedEditorScale_; randomEngine_ = savedEditorRandom_; editorSession_ = false;
 }
+
+} // namespace engine
 #endif

@@ -106,6 +106,8 @@ std::unique_ptr<engine::Object3D> CreateEditorObjectFromState(engine::Object3DCo
 
 
 
+namespace engine {
+
 // Undo/Redoで使う型、属性、親への参照を保存する。対象を取得できなければ空のオブジェクトを返す。
 nlohmann::json DebugEditor::CaptureObjectState(engine::Object3D* object) const {
     nlohmann::json state = nlohmann::json::object();
@@ -1195,4 +1197,6 @@ void DebugEditor::PerformRedo() {
         DebugConsole::GetInstance()->AddLog("Redo: " + label);
     }
 }
+
+} // namespace engine
 

@@ -58,7 +58,7 @@ void ReadValue(const json& source, const char* key, T& destination) {
 }
 
 // 親から継承した材質値を維持し、子JSONにある項目だけ上書きします。
-void OverlayMaterial(const json& source, MaterialInstanceData& material) {
+void OverlayMaterial(const json& source, engine::MaterialInstanceData& material) {
     ReadValue(source, "displayName", material.displayName);
     // 色が記述されている場合だけ、RGBA 配列としての読み込みを試す。
     if (source.contains("color"))
@@ -120,7 +120,7 @@ fs::path ResolveBasePath(const fs::path& ownerPath, const std::string& baseAsset
 // 親材質を再帰的に読み込み、循環と過度な継承深度を拒否します。
 bool LoadResolvedInternal(
     const fs::path& assetPath,
-    MaterialInstanceData& material,
+    engine::MaterialInstanceData& material,
     std::unordered_set<std::string>& loading,
     std::int32_t depth,
     std::string* errorMessage) {
@@ -188,6 +188,8 @@ bool LoadResolvedInternal(
     return true;
 }
 }
+
+namespace engine {
 
 MaterialInstanceData MaterialInstanceAsset::Capture(const engine::Object3D& object) {
     MaterialInstanceData material;
@@ -402,7 +404,6 @@ std::vector<std::string> MaterialInstanceAsset::Discover(const std::string& root
     return assets;
 }
 
-namespace engine {
 
 bool Object3D::ApplyMaterialInstance(const std::string& assetPath, std::string* errorMessage) {
     // 継承を解決した材質が読めた場合だけ適用し、参照パスを更新する。

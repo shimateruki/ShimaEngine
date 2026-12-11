@@ -79,11 +79,11 @@ bool GamePlayScene::StartSealRevealMovie(EnemyFalseKingSlime* boss, const engine
 
 bool GamePlayScene::StartSealBarrageMovie(EnemyFalseKingSlime* boss, const engine::Vector3& strike) {
     // 操作や視点を別の演出が所有している場合は、封印失敗の固定視点を重ねません。
-    if (!SceneManager::GetInstance()->IsPlaying() || !boss || !player_ || player_->IsDead() ||
+    if (!engine::SceneManager::GetInstance()->IsPlaying() || !boss || !player_ || player_->IsDead() ||
         player_->IsCinematicLocked() || crownFinale_.active || sealBarrageMovie_.active ||
         isGoal_)
         return false;
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // メインカメラを取得できなければ、視点を保存できないため開始しません。
     if (!camera)
         return false;
@@ -103,7 +103,7 @@ bool GamePlayScene::StartSealBarrageMovie(EnemyFalseKingSlime* boss, const engin
     movie.follow = camera->GetFollowTarget();
     movie.followMode = camera->GetFollowMode();
     // 描画補正の設定が利用できるときは、黒帯の元の高さも保存します。
-    if (auto* params = PostEffect::GetInstance()->GetParams())
+    if (auto* params = engine::PostEffect::GetInstance()->GetParams())
         movie.bars = params->cinemaBarHeight;
 
     // 通常のCinematicLockはGameRuleがダメージを無効にするため、この技では操作だけ止めます。
@@ -122,7 +122,7 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
     // 固定視点の演出が進行中の場合だけ、専用カメラを更新します。
     if (!movie.active)
         return;
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 必要な対象を失った場合や続く継承演出が始まった場合は、固定視点を解除します。
     if (!camera || !player_ || crownFinale_.active) {
@@ -150,14 +150,14 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
         // 中央へ向かう王を追った後、高めの斜め視点で三つの結晶と接続線を一画面に収める。
         const auto center = movie.strike;
         const float distance = std::max(22.0f, tuning.sealRadius * 1.68f);
-        const float widen = Easing::SmoothStep01((movie.time - .75f) / 1.2f);
-        const auto arrive = CrownLerp(movie.boss, center, Easing::SmoothStep01(movie.time / 1.55f));
+        const float widen = engine::Easing::SmoothStep01((movie.time - .75f) / 1.2f);
+        const auto arrive = CrownLerp(movie.boss, center, engine::Easing::SmoothStep01(movie.time / 1.55f));
         pose.eye = center + CrownLerp({distance * .48f, 12.5f, distance * .75f},
                                     {distance * .62f, 26.0f, distance * .96f}, widen);
         pose.target = CrownLerp(arrive + engine::Vector3{0, 3.8f, 0},
                                center + engine::Vector3{0, 1.6f, 0}, widen);
         pose.fov = std::lerp(.78f, 1.01f, widen);
-        const float open = Easing::SmoothStep01(movie.time / .34f);
+        const float open = engine::Easing::SmoothStep01(movie.time / .34f);
         pose.eye = CrownLerp(movie.eye, pose.eye, open);
         pose.target = CrownLerp(movie.target, pose.target, open);
         pose.fov = std::lerp(movie.fov, pose.fov, open);
@@ -187,15 +187,15 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
         }
         // 障壁へ届く時刻を跨いだフレームに一度だけ衝突の火花を出します。
         if (previousTime < shieldImpactTime && movie.time >= shieldImpactTime)
-            VfxSequencer::PlayOneShot("shared/slime_elastic_hit_cue", impact);
+            engine::VfxSequencer::PlayOneShot("shared/slime_elastic_hit_cue", impact);
 
         // 偽王の周りの紋章と上昇する粒子を見せてから、王冠を離れる光へ視線を移します。
-        const float approachCaster = Easing::SmoothStep01((movie.time - SealRevealTiming::ChantStart) / .36f);
+        const float approachCaster = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::ChantStart) / .36f);
         pose.eye = CrownLerp(pose.eye, center + SealRevealTiming::CasterShotOffset, approachCaster);
         pose.target = CrownLerp(pose.target, center + engine::Vector3{0.0f, 2.4f, 1.0f}, approachCaster);
         pose.fov = std::lerp(pose.fov, .86f, approachCaster);
-        const float lookSky = Easing::SmoothStep01((movie.time - SealRevealTiming::Launch) / .69f);
-        const float lookGround = Easing::SmoothStep01((movie.time - SealRevealTiming::SkyPulse - .14f) / .67f);
+        const float lookSky = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::Launch) / .69f);
+        const float lookGround = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::SkyPulse - .14f) / .67f);
         const auto skyEye = center + engine::Vector3{24.0f, 10.0f, 46.0f};
         const auto skyTarget = center + engine::Vector3{0.0f, tuning.sealChantSkyHeight + 5.0f, 0.0f};
         const auto groundEye = center + engine::Vector3{distance * .56f, 25.0f, distance * .96f};
@@ -208,7 +208,7 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
         pose = EvaluateCrownBarrageCamera(movie.time, movie.boss, movie.strike, tuning);
     }
     // 終端の0.42秒で、位置・注視点・画角を開始前の値へ戻します。
-    const float finish = Easing::SmoothStep01((movie.time - duration + 0.42f) / 0.42f);
+    const float finish = engine::Easing::SmoothStep01((movie.time - duration + 0.42f) / 0.42f);
     pose.eye = CrownLerp(pose.eye, movie.eye, finish);
     pose.target = CrownLerp(pose.target, movie.target, finish);
     pose.fov += (movie.fov - pose.fov) * finish;
@@ -228,9 +228,9 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
         movie.shieldDemoShot->RefreshRenderCameraData();
     // 中盤だけ黒帯を広げ、元の設定高を基準に導入と終端で補間します。
     // 描画補正の設定が利用できる場合に黒帯を出し入れします。
-    if (auto* params = PostEffect::GetInstance()->GetParams())
+    if (auto* params = engine::PostEffect::GetInstance()->GetParams())
         params->cinemaBarHeight = movie.bars + 0.065f *
-            Easing::SmoothStep01(movie.time / 0.22f) * (1.0f - Easing::SmoothStep01((movie.time - duration + 0.40f) / 0.40f));
+            engine::Easing::SmoothStep01(movie.time / 0.22f) * (1.0f - engine::Easing::SmoothStep01((movie.time - duration + 0.40f) / 0.40f));
 }
 
 void GamePlayScene::FinishSealBarrageMovie() {
@@ -242,7 +242,7 @@ void GamePlayScene::FinishSealBarrageMovie() {
     movie.active = false;
     movie.shieldDemoShot.reset();
     // 描画補正の設定が残っていれば、黒帯を元の高さに戻します。
-    if (auto* params = PostEffect::GetInstance()->GetParams())
+    if (auto* params = engine::PostEffect::GetInstance()->GetParams())
         params->cinemaBarHeight = movie.bars;
     // 撃破されたプレイヤーへ操作を返さず、生存時にだけ保存した制御状態を戻します。
     if (player_ && !player_->IsDead()) {
@@ -251,7 +251,7 @@ void GamePlayScene::FinishSealBarrageMovie() {
     }
 
     // 演出中の固定視点を解除し、以前の画角・追従先・姿勢をまとめて戻します。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->SetFovY(movie.fov);
         camera->SetFollowTarget(movie.follow);
         camera->SetFollowMode(movie.followMode);
@@ -309,7 +309,7 @@ bool GamePlayScene::StartCrownFinale(EnemyFalseKingSlime* boss) {
     if (crownFinale_.active || crownFinale_.prepared || !boss || !player_ || player_->IsDead() ||
         player_->IsCinematicLocked() || isGoal_)
         return false;
-    engine::Camera* camera = crownMoviePreview_.active ? crownMoviePreview_.camera.get() : CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = crownMoviePreview_.active ? crownMoviePreview_.camera.get() : engine::CameraManager::GetInstance()->GetMainCamera();
     // プレビューまたは本編で使うカメラが無い場合は開始できません。
     if (!camera)
         return false;
@@ -326,7 +326,7 @@ bool GamePlayScene::StartCrownFinale(EnemyFalseKingSlime* boss) {
     if (!hasFloor || !hasArena)
         return false;
     // Director用のタイムラインを読み込めなければ演出を準備しません。
-    if (!crownFinalePlayer_.Load(kCrownFinalePath, SceneManager::GetInstance()))
+    if (!crownFinalePlayer_.Load(kCrownFinalePath, engine::SceneManager::GetInstance()))
         return false;
     const auto* sequence = crownFinalePlayer_.GetSequence();
     const auto& clips = sequence->presentation.objects;
@@ -365,7 +365,7 @@ bool GamePlayScene::StartCrownFinale(EnemyFalseKingSlime* boss) {
     s.hadControl = player_->IsControlActive();
     s.fov = camera->GetFovY();
     // 描画補正の設定を取得できる場合は、黒帯の高さも復元用に保存します。
-    if (auto* params = PostEffect::GetInstance()->GetParams())
+    if (auto* params = engine::PostEffect::GetInstance()->GetParams())
         s.bars = params->cinemaBarHeight;
     player_->BeginCinematicLock();
     s.start = player_->GetTranslate();
@@ -492,14 +492,14 @@ bool GamePlayScene::StartCrownFinale(EnemyFalseKingSlime* boss) {
         tuning.movieFragmentLandTime*s.duration,sequence);
     s.fragmentGround.y += 0.51f * s.bossScale.y * resting.scale.y;
     // 装飾・追従・カメラは同じDirector素材から再生し、ゲーム固有の位置だけ接続する。
-    crownFinalePlayer_.SetBindingResolver([this](const CinematicObjectBinding& binding) -> engine::Object3D* {
+    crownFinalePlayer_.SetBindingResolver([this](const engine::CinematicObjectBinding& binding) -> engine::Object3D* {
         // ボス本体またはボスの着地トラックを参照する名前は、今回のボスへ結びます。
         if (binding.targetName == "boss" || binding.targetName == "$Actor" || binding.targetName == "boss_landing") return crownFinale_.boss;
         // プレイヤーの姿勢を変更する各トラック名は現在の操作キャラクターへ結びます。
         if (binding.targetName == "player" || binding.targetName == "$Gate" || binding.targetName == "player_flight" || binding.targetName == "player_absorb" || binding.targetName == "player_anticipation") return player_;
-        return CinematicPlayer::ResolveSceneTarget(this, binding);
+        return engine::CinematicPlayer::ResolveSceneTarget(this, binding);
     });
-    crownFinalePlayer_.SetPositionResolver([this](const CinematicObjectBinding& binding)
+    crownFinalePlayer_.SetPositionResolver([this](const engine::CinematicObjectBinding& binding)
         -> std::optional<engine::Vector3> {
         const auto& state = crownFinale_;
         // 接地点の参照名には、準備時に地形に合わせて求めた座標を返します。
@@ -566,7 +566,7 @@ void GamePlayScene::UpdateCrownFinale(float frameDeltaTime, std::optional<float>
     if (!s.active)
         return;
     // 編集確認では専用カメラを使う。通常プレイはシーンのメインカメラで続行する。
-    engine::Camera* camera = crownMoviePreview_.active ? crownMoviePreview_.camera.get() : CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = crownMoviePreview_.active ? crownMoviePreview_.camera.get() : engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 必要な対象を失った場合は、再生を進める前にカメラやシーンの状態を戻す。
     if (!camera || !player_ || !s.boss || player_->IsDead()) {
@@ -652,7 +652,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
     // プレイヤーの向きを先に欠片へ寄せ、引き寄せ区間でだけ操作用のフック表示を使います。
     engine::Vector3 playerPosition=s.start;
-    const float notice=Easing::SmoothStep01((t-rageTime-.03f)/(pullTime-rageTime-.03f));
+    const float notice=engine::Easing::SmoothStep01((t-rageTime-.03f)/(pullTime-rageTime-.03f));
     // sinとcosから角度差を±πへ折り返し、欠片を向くまでの最短回転を求める。
     const float turnDelta=std::atan2(std::sin(pullYaw-s.playerYaw),std::cos(pullYaw-s.playerYaw));
     // 引き寄せ開始前までは、開始時の向きから欠片へ最短方向に振り向きます。
@@ -666,7 +666,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
         // マーカーが使える場合は、口から欠片へ素早く伸びる表示を構成します。
         if (engine::Object3D* marker=player_->GetHookMarker()) {
-            const float shot=Easing::SmoothStep01((t-pullTime)/.012f);
+            const float shot=engine::Easing::SmoothStep01((t-pullTime)/.012f);
             const engine::Vector3 tip=CrownLerp(mouth,*fragmentPosition,shot),diff=tip-mouth;
             marker->SetIsVisible(true);
             marker->SetColor({.10f,.82f,1,1});
@@ -701,7 +701,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
     // 実Playerの置換面だけを設定する。水色の仮ボディは共通再生器が逆側から形成する。
     if (t>=bodyTime && t<bodyEnd) {
-        const float progress = Easing::SmoothStep01((t-bodyTime)/(bodyEnd-bodyTime));
+        const float progress = engine::Easing::SmoothStep01((t-bodyTime)/(bodyEnd-bodyTime));
         player_->SetScale(s.playerScale);
         player_->SetMaterialType(engine::MaterialType::kSlimeSoft);
         player_->SetColor(s.playerColor);
@@ -752,7 +752,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
     // 羽が形成されて発進時刻より前の間は、飛行方向への回転と飛び出す前の姿勢を適用します。
     if (t>=wingsTime && t<escapeTime) {
-        const float turn=Easing::SmoothStep01((t-wingsTime)/(escapeTime-wingsTime));
+        const float turn=engine::Easing::SmoothStep01((t-wingsTime)/(escapeTime-wingsTime));
         player_->SetMoveYaw(pullYaw+std::atan2(std::sin(flightYaw-pullYaw),std::cos(flightYaw-pullYaw))*turn);
         // 発進前の姿勢トラックを評価できない場合は、中断として復元します。
         if (!crownFinalePlayer_.ApplyObjectTransform("player_anticipation", timeSeconds)) {
@@ -802,7 +802,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
         // 床片が崩れ始めた時刻を跨ぎ、プレイヤーから10単位より遠い場合だけ破砕VFXを出します。
         if (crossed(begin) && distance>10)
-            VfxSequencer::PlayOneShot("enemy/false_king/crown_inheritance_floor_break_cue",pose.position+engine::Vector3{0,.8f,0});
+            engine::VfxSequencer::PlayOneShot("enemy/false_king/crown_inheritance_floor_break_cue",pose.position+engine::Vector3{0,.8f,0});
     }
 
     // 親子を両方動かすと子だけ落下量が二重になるため、親が演出対象なら子の姿勢は親に追従させます。
@@ -859,7 +859,7 @@ void GamePlayScene::FinishCrownFinale(bool completed) {
     crownFinalePlayer_.Stop(true);
     s.active = false;
     // 描画補正の設定が利用できる場合、演出前の黒帯の高さを復元します。
-    if (auto* params = PostEffect::GetInstance()->GetParams())
+    if (auto* params = engine::PostEffect::GetInstance()->GetParams())
         params->cinemaBarHeight = s.bars;
     // プレイヤーが残っている場合は演出ロックを解除し、完走または中断の位置に置きます。
     if (player_) {
@@ -882,7 +882,7 @@ void GamePlayScene::FinishCrownFinale(bool completed) {
             player_->StartEvasionInvincibility(2.5f);
             // タイムライン上でまだ着地扱いになっていなければ、着地の効果をここで一度再生します。
             if (!s.landed)
-                VfxSequencer::PlayOneShot("shared/crown_victory_land_cue", player_->GetWorldPosition());
+                engine::VfxSequencer::PlayOneShot("shared/crown_victory_land_cue", player_->GetWorldPosition());
         }
     }
 
@@ -931,7 +931,7 @@ void GamePlayScene::FinishCrownFinale(bool completed) {
     }
 
     // 演出用画角と固定視点から、着地後の通常追従へ戻します。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->SetFovY(s.fov);
         camera->SetFollowTarget(player_);
         camera->SetLockOnTarget(nullptr);
@@ -941,7 +941,7 @@ void GamePlayScene::FinishCrownFinale(bool completed) {
         camera->SetInputEnabled(true);
     }
 
-    CameraManager::GetInstance()->SetActiveCamera(nullptr);
+    engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
     // 装飾ObjectはStopで共通再生器が破棄する。借用参照だけを外す。
     s.fragment = nullptr;
 }
@@ -1010,7 +1010,7 @@ void GamePlayScene::DrawCrownFinaleWorld(const engine::SceneLighting& lighting) 
 
 void GamePlayScene::DrawCrownFinaleUi() {
     // ゲーム操作と演出の案内が不要な場面、またはポーズ中は描画を省きます。
-    if (!player_ || (!SceneManager::GetInstance()->IsPlaying() && !crownMoviePreview_.active) || isGoal_ ||
+    if (!player_ || (!engine::SceneManager::GetInstance()->IsPlaying() && !crownMoviePreview_.active) || isGoal_ ||
         (controlsGuideOverlay_ && controlsGuideOverlay_->IsActive()) ||
         (pauseMenuOverlay_ && pauseMenuOverlay_->IsActive()))
         return;
@@ -1025,8 +1025,8 @@ void GamePlayScene::DrawCrownFinaleUi() {
     // 登場では名前、継承では時刻ごとの指示、それ以外は現在の形態に必要な案内を選びます。
     if (arenaBossIntroActive_) {
         index = 3;
-        alpha = Easing::SmoothStep01((arenaBossIntroTimer_ - arenaBossIntroMessageInTime_) / 0.35f) *
-                (1.0f - Easing::SmoothStep01((arenaBossIntroTimer_ - arenaBossIntroMessageOutTime_) / 0.35f));
+        alpha = engine::Easing::SmoothStep01((arenaBossIntroTimer_ - arenaBossIntroMessageInTime_) / 0.35f) *
+                (1.0f - engine::Easing::SmoothStep01((arenaBossIntroTimer_ - arenaBossIntroMessageOutTime_) / 0.35f));
     // 継承演出中は、引き寄せ・吸収の時刻に応じて表示する指示を切り替えます。
     } else if (crownFinale_.active) {
         const float t = crownFinale_.time.Elapsed() / crownFinale_.duration;
@@ -1047,7 +1047,7 @@ void GamePlayScene::DrawCrownFinaleUi() {
             begin = tuning.movieFragmentAbsorbTime;
             end = tuning.movieEscapeTime;
         }
-        alpha = Easing::SmoothStep01((t - begin) / 0.025f) * (1.0f - Easing::SmoothStep01((t - end + 0.025f) / 0.025f));
+        alpha = engine::Easing::SmoothStep01((t - begin) / 0.025f) * (1.0f - engine::Easing::SmoothStep01((t - end + 0.025f) / 0.025f));
     }
 
     // 現在の戦闘段階や演出に対応する案内が無ければ描きません。
@@ -1075,7 +1075,7 @@ void GamePlayScene::DrawCrownFinaleUi() {
     // 透過文字の実寸比率を維持し、通常時は左下のHPと中央のプレイヤーを避けます。
     const auto& metadata = engine::TextureManager::GetInstance()->GetMetadata(message->GetTextureHandle());
     const auto& introStyle = BossIntroSettings::Get();
-    const float titlePop = arenaBossIntroActive_ ? std::lerp(1.12f,1.0f,Easing::SmoothStep01((arenaBossIntroTimer_-arenaBossIntroMessageInTime_)/.18f)) : 1.0f;
+    const float titlePop = arenaBossIntroActive_ ? std::lerp(1.12f,1.0f,engine::Easing::SmoothStep01((arenaBossIntroTimer_-arenaBossIntroMessageInTime_)/.18f)) : 1.0f;
     // ボス登場を優先して表示枠とY座標を決める。X座標はムービー中かどうかで決める。
     float maxWidth = 820.0f;
     float maxHeight = 64.0f;
@@ -1093,9 +1093,9 @@ void GamePlayScene::DrawCrownFinaleUi() {
     // 幅と高さそれぞれの最大倍率の小さい方を使い、文字画像を縦横比を保ったまま表示範囲に収める。
     const float fit = titlePop * std::min(maxWidth / std::max(1.0f, static_cast<float>(metadata.width)),
                                          maxHeight / std::max(1.0f, static_cast<float>(metadata.height)));
-    message->SetPosition(spriteLayoutScaler::ScaleDesignPosition({movie ? 640.0f : 830.0f, titleY}, {1280.0f, 720.0f}));
+    message->SetPosition(engine::spriteLayoutScaler::ScaleDesignPosition({movie ? 640.0f : 830.0f, titleY}, {1280.0f, 720.0f}));
     message->SetSize(
-        spriteLayoutScaler::ScaleDesignSize({metadata.width * fit, metadata.height * fit}, {1280.0f, 720.0f}));
+        engine::spriteLayoutScaler::ScaleDesignSize({metadata.width * fit, metadata.height * fit}, {1280.0f, 720.0f}));
     message->Update();
     message->Draw();
 }

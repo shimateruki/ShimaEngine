@@ -36,11 +36,17 @@
 
 #include "engine/editor/assets/preset/PresetManager.h"
 
+namespace engine {
+
 // 度をラジアンへ変換する。
 static float ToRadians(float degrees) { return degrees * (std::numbers::pi_v<float> / 180.0f); }
 // ラジアンを度へ変換する。
 static float ToDegrees(float radians) { return radians * (180.0f / std::numbers::pi_v<float>); }
+
+} // namespace engine
 namespace fs = std::filesystem;
+
+namespace engine {
 
 namespace inspectorWindowImplementation {
 std::string ToLowerAscii(std::string text);
@@ -119,7 +125,7 @@ void DrawComponentPanel(DebugEditor* editor, engine::Object3D* primary, const st
 namespace inspectorWindowImplementation {
 
 // カメラ自身とEditor専用Objectを除き、注視対象として有効な名前だけ列挙する。
-bool DrawSceneObjectNameCombo(const char* label, BaseScene* scene, engine::Object3D* cameraObject, std::string& objectName);
+bool DrawSceneObjectNameCombo(const char* label, engine::BaseScene* scene, engine::Object3D* cameraObject, std::string& objectName);
 
 bool HasMixedInspectorValue(const std::vector<engine::Object3D*>& targets, const char* propertyPath);
 
@@ -133,16 +139,16 @@ void PushMixedCheckbox(bool mixed);
 void PopMixedCheckbox();
 
 // Camera Objectの視点・領域設定を編集する。
-void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Object3D* cameraObject);
+void DrawCameraObjectInspector(DebugEditor* editor, engine::BaseScene* scene, engine::Object3D* cameraObject);
 
 // インスペクターの対象を現シーンの所有オブジェクトから集める。
-std::vector<engine::Object3D*> CollectSceneObjects(BaseScene* scene);
+std::vector<engine::Object3D*> CollectSceneObjects(engine::BaseScene* scene);
 
 // 同一Prefabインスタンスに属する子だけを編集対象として集める。
-std::vector<engine::Object3D*> CollectPrefabInstanceObjects(BaseScene* scene, const std::string& instanceId);
+std::vector<engine::Object3D*> CollectPrefabInstanceObjects(engine::BaseScene* scene, const std::string& instanceId);
 
 // Prefab Instanceの差分表示と適用・復元操作を描画する。
-void DrawPrefabInstancePanel(DebugEditor* editor, BaseScene* scene, engine::Object3D* object);
+void DrawPrefabInstancePanel(DebugEditor* editor, engine::BaseScene* scene, engine::Object3D* object);
 
 std::string NormalizeMaterialInstanceSavePath(const char* text);
 
@@ -157,3 +163,5 @@ void DrawDecalPanel(
     const std::vector<engine::Object3D*>& targets);
 
 }
+
+} // namespace engine

@@ -24,7 +24,7 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-using namespace assetDatabaseInternal;
+using namespace engine::assetDatabaseInternal;
 
 namespace {
 
@@ -47,6 +47,8 @@ bool IsRuntimeOrCachePath(const fs::path& path) {
 }
 
 } // namespace
+
+namespace engine {
 
 // 非同期要求が完了するまで、OVERLAPPED と通知バッファのアドレスを保持する。
 struct AssetDatabase::FilesystemWatcher {
@@ -497,3 +499,5 @@ void AssetDatabase::AddIssue(
     std::string message) {
     issues_.push_back({ severity, std::move(path), std::move(message) });
 }
+
+} // namespace engine

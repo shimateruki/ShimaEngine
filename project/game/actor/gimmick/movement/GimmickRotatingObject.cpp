@@ -57,7 +57,7 @@ void GimmickRotatingObject::Update(float deltaTime) {
     bool isPlaying = false;
 
     // シーン管理を参照できる場合だけ、プレイ中か調べる。
-    if (SceneManager* sceneManager = SceneManager::GetInstance()) {
+    if (engine::SceneManager* sceneManager = engine::SceneManager::GetInstance()) {
         isPlaying = sceneManager->IsPlaying();
     }
 
@@ -94,7 +94,7 @@ void GimmickRotatingObject::Update(float deltaTime) {
     // 宛先IDが設定され、追従先が未確定の場合だけ床を探す。
     if (GetTargetId() >= 0 && !supportFloor_) {
         // 現在のシーンがあれば、そのオブジェクト一覧を調べる。
-        if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+        if (auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
             for (const auto& object : scene->GetObjects()) {
                 // 自分以外の実体でイベントIDが一致したとき、追従先に決める。
                 if (object && object.get() != this && object->GetEventId() == GetTargetId()) {
@@ -113,7 +113,7 @@ void GimmickRotatingObject::Update(float deltaTime) {
 
     // 速度の保存単位は度/秒です。秒経過を掛けてこのフレームの回転量をラジアンで求めます。
     const float step = GetParameters()->speed * std::numbers::pi_v<float> / 180.0f * (std::max)(0.0f, deltaTime);
-    const bool playingPath = GetRecorder() && GetRecorder()->GetState() == GhostRecorder::State::kPlaying &&
+    const bool playingPath = GetRecorder() && GetRecorder()->GetState() == engine::GhostRecorder::State::kPlaying &&
                              !GetRecordPathName().empty();
     // 床に対する相対位置を保ち、床の角度変化と自転を重ねます。床が消えれば表示と衝突も連動します。
     if (supportFloor_) {

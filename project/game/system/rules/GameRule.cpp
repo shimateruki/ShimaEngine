@@ -71,7 +71,7 @@ DamageType ResolveDamageType(const DamageEvent& event) {
 class CheckpointRule {
   public:
     // 前のシーンの保存用キーと遅延演出を破棄し、新しいシーンへ付け替える。
-    void Initialize(BaseScene* scene) {
+    void Initialize(engine::BaseScene* scene) {
         scene_ = scene;
         activeCheckpoint_ = nullptr;
         rewardedCheckpoints_.clear();
@@ -112,7 +112,7 @@ class CheckpointRule {
 #endif
 
   private:
-    BaseScene* scene_ = nullptr;
+    engine::BaseScene* scene_ = nullptr;
     engine::Object3D* activeCheckpoint_ = nullptr;
     // 取得済みの判定には永続GUIDを優先する。旧配置でGUIDが空なら名前で照合する。
     static const std::string& CheckpointKey(const engine::Object3D& checkpoint) {
@@ -154,7 +154,7 @@ GameRule::~GameRule() {
 }
 
 // 前Sceneのイベント購読を解除し、現在Sceneの接触・被弾・死亡イベントへ登録し直します。
-void GameRule::Initialize(BaseScene* scene, bool editorOnly) {
+void GameRule::Initialize(engine::BaseScene* scene, bool editorOnly) {
     for (auto& id : eventSubscriptions_) {
         EventManager::GetInstance()->Unsubscribe(id);
         id = EventManager::kInvalidSubscriptionId;
@@ -189,7 +189,7 @@ void GameRule::OnPlayerContact(const PlayerHitEvent& event) {
         return;
 
     // この通知から起動する演出だけが接触の両者を引き継ぐ。次のフレームには残さない。
-    const BaseScene::ContactScope contact(scene_, whoHit, objectHit);
+    const engine::BaseScene::ContactScope contact(scene_, whoHit, objectHit);
     EventType type = objectHit->GetEventType();
 
     switch (type) {
@@ -203,7 +203,7 @@ void GameRule::OnPlayerContact(const PlayerHitEvent& event) {
             if (exitPoint) {
                 engine::Vector3 destPos = exitPoint->GetTransform()->translate;
                 whoHit->SetTranslate(destPos);
-                DebugConsole::GetInstance()->AddLog("Warped to ID: " + std::to_string(targetId));
+                engine::DebugConsole::GetInstance()->AddLog("Warped to ID: " + std::to_string(targetId));
             }
         }
     } break;
@@ -258,7 +258,7 @@ void GameRule::OnPlayerContact(const PlayerHitEvent& event) {
             objectHit->SetGpuParticleName("");
             const char* burst = starCoinPresentation::IsSilver(*objectHit)
                 ? starCoinPresentation::kSilverGet : "shared/star_sparkleGet";
-            GpuParticleManager::GetInstance()->Emit(burst, objectHit->GetWorldPosition());
+            engine::GpuParticleManager::GetInstance()->Emit(burst, objectHit->GetWorldPosition());
         }
     } break;
 
@@ -388,7 +388,7 @@ void GameRule::OnPlayerDeath(const PlayerDeathEvent& event) {
     GameDataManager::GetInstance()->SubtractLife();
     std::int32_t lives = GameDataManager::GetInstance()->GetLives();
 
-    DebugConsole::GetInstance()->AddLog("Player Died! Remaining Lives: " + std::to_string(lives));
+    engine::DebugConsole::GetInstance()->AddLog("Player Died! Remaining Lives: " + std::to_string(lives));
 }
 
 // チェックポイント演出と継続効果を進め、死亡・消失した対象を解除します。
@@ -491,9 +491,9 @@ void CheckpointRule::Activate(Player* player, engine::Object3D* checkpoint) {
 
     // 色は保持し、取得演出を始める時点で発光が下限を割らないようにする。
     checkpoint->SetEmissive((std::max)(0.28f, checkpointBaseEmissive_));
-    VfxSequencer::PlayOneShot("shared/checkpoint_activate_cue", checkpoint->GetWorldPosition(), checkpoint->GetScale(),
+    engine::VfxSequencer::PlayOneShot("shared/checkpoint_activate_cue", checkpoint->GetWorldPosition(), checkpoint->GetScale(),
                               checkpoint->GetRotation());
-    DebugConsole::GetInstance()->AddLog("Checkpoint activated. Respawn and copy memory updated.");
+    engine::DebugConsole::GetInstance()->AddLog("Checkpoint activated. Respawn and copy memory updated.");
 }
 
 void GameRule::RestoreCheckpointPresentation(const std::string& checkpointObjectName) {
@@ -596,7 +596,7 @@ void CheckpointRule::Update(float deltaTime) {
             // 小粒子の発生時刻が来た場合は、GPU粒子を使用できるか確認する。
             if (emitMotes) {
                 // GPU粒子が初期化済みの場合は、旗のローカル位置をワールドに変換して発生させる。
-                if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
+                if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
                     particles->Emit("shared/checkpoint_active_motes",
                                     engine::Math::Transform(engine::Vector3{0.0f, 0.55f, 0.0f}, checkpoint->GetWorldMatrix()));
                 }
@@ -604,7 +604,7 @@ void CheckpointRule::Update(float deltaTime) {
 
             // 輪の発生時刻が来た場合は、旗の位置・回転・大きさを使って待機演出を出す。
             if (emitRing) {
-                VfxSequencer::PlayOneShot("shared/checkpoint_idle_cue", checkpoint->GetWorldPosition(), checkpoint->GetScale(),
+                engine::VfxSequencer::PlayOneShot("shared/checkpoint_idle_cue", checkpoint->GetWorldPosition(), checkpoint->GetScale(),
                                           checkpoint->GetRotation());
             }
         }
@@ -732,7 +732,7 @@ bool GameRule::IsStatusTargetAlive(engine::Object3D* target) const {
 
 void GameRule::EmitStatusVisual(engine::Object3D* target, const std::string& presetName) const {
     // 身体の高さから中心を求め、サイズの異なる敵でも状態異常が体に重なるようにする。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 対象と初期化済みのGPU粒子が揃った場合だけ、演出の座標を計算する。
     if (!target || !particles || !particles->IsInitialized()) {
@@ -787,12 +787,12 @@ bool GameRule::ApplyDamage(engine::Object3D* target, float damage, bool bypassPl
             player->CancelDashPanelBoost();
         }
 
-        DebugConsole::GetInstance()->AddLog(target->GetName() + " に " + std::to_string(damage) +
+        engine::DebugConsole::GetInstance()->AddLog(target->GetName() + " に " + std::to_string(damage) +
                                             " のダメージ！ 残りHP: " + std::to_string(target->GetParameters()->hp));
 
         // HPが0以下に達した場合は、ダメージ量に加えて撃破もログへ記録する。
         if (target->GetParameters()->hp <= 0.0f) {
-            DebugConsole::GetInstance()->AddLog(target->GetName() + " を撃破！");
+            engine::DebugConsole::GetInstance()->AddLog(target->GetName() + " を撃破！");
         }
 
         // 有効なHPへ反映した場合は、HPが減らなかった命中も受理として返す。

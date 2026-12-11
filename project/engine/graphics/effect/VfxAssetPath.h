@@ -4,6 +4,8 @@
 #include <string>
 #include <string_view>
 
+namespace engine {
+
 namespace vfxAssetPath {
 
 // 旧アセット名は同じ素材種別内で末尾名が一意な場合だけ解決する。
@@ -59,3 +61,5 @@ inline std::filesystem::path ResolveDependency(const std::filesystem::path& path
 }
 
 } // namespace vfxAssetPath
+
+} // namespace engine

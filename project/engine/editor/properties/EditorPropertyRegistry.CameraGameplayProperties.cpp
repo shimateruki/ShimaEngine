@@ -5,6 +5,8 @@
 
 #include <algorithm>
 
+namespace engine {
+
 using nlohmann::json;
 using editorPropertyBuiltIn::CommonFlags;
 
@@ -438,3 +440,5 @@ void EditorPropertyRegistry::RegisterBuiltInCameraAndGameplayProperties() {
     registerParamBool("gameplay.startActive", "開始時有効", &engine::EntityParameter::startActive);
     registerParamBool("gameplay.returnOnOff", "OFFで戻る", &engine::EntityParameter::returnOnOff);
 }
+
+} // namespace engine

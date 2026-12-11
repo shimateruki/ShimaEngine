@@ -14,7 +14,7 @@ inline void AfterDraw(const std::string& path) {
     if (sDone) return;
     sDone = true;
     std::ofstream log(path, std::ios::trunc);
-    auto finish = [&](const char* message) { log << message << std::endl; WinApp::CloseNow(); };
+    auto finish = [&](const char* message) { log << message << std::endl; engine::WinApp::CloseNow(); };
     XINPUT_STATE physical{};
     const bool xinputConnected = XInputGetState(0, &physical) == ERROR_SUCCESS;
     log << "XInput index 0 connected=" << xinputConnected << " SDL devices=" << SDL_NumJoysticks() << std::endl;

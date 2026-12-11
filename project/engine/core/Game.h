@@ -13,7 +13,7 @@
 #include "engine/editor/core/GameEditorController.h"
 #endif
 
-class PostEffect;
+namespace engine { class PostEffect; }
 
 // 担当：Framework上でシーン更新、Editor、画面効果、時間計測を統合する。
 // 関連：Framework（共通ループ）、SceneManager（遷移）、GameEditorController（Editor）
@@ -71,19 +71,19 @@ private:
 	void RecordUpdateProfile(const std::chrono::high_resolution_clock::time_point& startUpdate);
 
 	// 編集画面とゲーム実行画面では描画先と後処理の合成経路を切り替える。
-	void DrawEditorFrame(PostEffect* postEffect);
+	void DrawEditorFrame(engine::PostEffect* postEffect);
 
 	// ゲーム実行用のシーン描画と画面効果を合成する。
-	void DrawRuntimeFrame(PostEffect* postEffect);
+	void DrawRuntimeFrame(engine::PostEffect* postEffect);
 
 	// 編集・実行モードに応じたシーンを描画テクスチャへ出力する。
 	void DrawSceneToRenderTexture(bool editorMode);
 
 	// 編集対象カメラの別視点プレビューを描画する。
-	void DrawCameraEditorPreview(PostEffect* postEffect);
+	void DrawCameraEditorPreview(engine::PostEffect* postEffect);
 
 	// シーンの描画結果へ画面効果を適用し、編集用または実行用の出力先へ渡す。
-	void ApplyPostEffectPipeline(PostEffect* postEffect, bool outputForEditorGameView);
+	void ApplyPostEffectPipeline(engine::PostEffect* postEffect, bool outputForEditorGameView);
 
 	// 描画経路のCPU時間と固定FPS待機時間を記録する。
 	void RecordDrawProfile(const std::chrono::high_resolution_clock::time_point& startDraw);
@@ -92,8 +92,8 @@ private:
 	void RecordFixedFpsProfile();
 
 private:
-	std::unique_ptr<SceneManager> sceneManager_; // 現在シーンと遷移処理を所有する。
-	std::unique_ptr<AbstractSceneFactory> sceneFactory_; // シーン名と生成関数の登録表を所有する。
+	std::unique_ptr<engine::SceneManager> sceneManager_; // 現在シーンと遷移処理を所有する。
+	std::unique_ptr<engine::AbstractSceneFactory> sceneFactory_; // シーン名と生成関数の登録表を所有する。
 
 	std::chrono::high_resolution_clock::time_point lastTime_; // 前回フレームの時刻。
 	std::chrono::high_resolution_clock::time_point prePostDrawTime_; // 描画区間の時間計測基準。
@@ -115,7 +115,7 @@ private:
 	float drawTimeHistory_[120] = {}; // 描画時間の直近120件（ミリ秒）。
 
 #ifdef USE_IMGUI
-	std::unique_ptr<GameEditorController> editorController_; // Editorとゲーム本体の接続を所有する。
-	EditorFrameState editorFrameState_; // カメラ入力にも影響するEditor操作状態。
+	std::unique_ptr<engine::GameEditorController> editorController_; // Editorとゲーム本体の接続を所有する。
+	engine::EditorFrameState editorFrameState_; // カメラ入力にも影響するEditor操作状態。
 #endif
 };

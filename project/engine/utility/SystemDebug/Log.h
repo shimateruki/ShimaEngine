@@ -4,10 +4,13 @@
 #include <format>
 #include <filesystem>
 
+namespace engine {
+
 /// <summary>ログの重大度。</summary>
 enum class LogLevel {
     kInfo, kWarning, kError
 };
+
 
 // 担当：メッセージと発生位置を整形してログへ出力する。
 // 関連：DebugConsole（表示）、呼出元のファイル名・行番号（原因追跡）
@@ -32,6 +35,8 @@ private:
     static bool sIsFileEnabled; // ファイル出力フラグ
 };
 
-#define LOG(...) Log::Write(LogLevel::kInfo, __FILE__, __LINE__, __VA_ARGS__)
-#define LOG_WARN(...) Log::Write(LogLevel::kWarning, __FILE__, __LINE__, __VA_ARGS__)
-#define LOG_ERROR(...) Log::Write(LogLevel::kError, __FILE__, __LINE__, __VA_ARGS__)
+} // namespace engine
+
+#define LOG(...) ::engine::Log::Write(::engine::LogLevel::kInfo, __FILE__, __LINE__, __VA_ARGS__)
+#define LOG_WARN(...) ::engine::Log::Write(::engine::LogLevel::kWarning, __FILE__, __LINE__, __VA_ARGS__)
+#define LOG_ERROR(...) ::engine::Log::Write(::engine::LogLevel::kError, __FILE__, __LINE__, __VA_ARGS__)

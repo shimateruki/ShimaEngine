@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstring>
 
+namespace engine {
+
 // 演出部品とばね、姿勢キー、カメラ、持続粒子の編集欄を描画し、明示的な反映操作でプレビューを再評価する。
 void GhostDirector::DrawPresentationEditor() {
 #ifdef USE_IMGUI
@@ -477,3 +479,5 @@ void GhostDirector::DrawPresentationEditor() {
     ImGui::EndDisabled();
 #endif
 }
+
+} // namespace engine

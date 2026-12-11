@@ -9,6 +9,8 @@
 #include "imgui.h"
 #endif
 
+namespace engine {
+
 // シークでは未登録の姿勢を解除し、表示モデルとInspectorを同じ時刻へ揃える。
 void AnimationClipEditor::SeekTimeline(float time) {
     currentTime_ = std::clamp(time, 0.0f, (std::max)(0.01f, duration_));
@@ -362,5 +364,7 @@ void AnimationClipEditor::DrawTimelinePanel() {
     ImGui::EndChild();
 #endif
 }
+
+} // namespace engine
 
 #endif

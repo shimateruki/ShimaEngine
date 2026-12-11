@@ -6,7 +6,9 @@
 #ifdef USE_IMGUI
 #include "engine/editor/cinematic/GhostDirector.h"
 
-using namespace inspectorWindowImplementation;
+using namespace engine::inspectorWindowImplementation;
+
+namespace engine {
 
 // Inspectorの共通処理。複数選択、RegistryのComponent、カメラ、Prefab、共有材質、デカールを扱う。
 namespace inspectorWindowImplementation {
@@ -614,7 +616,7 @@ void DrawComponentPanel(DebugEditor* editor, engine::Object3D* primary, const st
     }
 }
 
-bool DrawSceneObjectNameCombo(const char* label, BaseScene* scene, engine::Object3D* cameraObject, std::string& objectName) {
+bool DrawSceneObjectNameCombo(const char* label, engine::BaseScene* scene, engine::Object3D* cameraObject, std::string& objectName) {
     // Scene上でカメラ自身と内部専用Objectを除いた注視対象を選ぶ。未選択も含め、項目が選ばれたらtrueを返す。
     bool changed = false;
     const char* preview = objectName.empty() ? "(未選択)" : objectName.c_str();
@@ -682,7 +684,7 @@ void PopMixedCheckbox() {
 }
 
 // シーンカメラObject固有の追従・投影・注視対象設定を描画します。
-void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Object3D* cameraObject) {
+void DrawCameraObjectInspector(DebugEditor* editor, engine::BaseScene* scene, engine::Object3D* cameraObject) {
     // 編集先とカメラの対象が揃わない場合は表示しない。
     if (!editor || !cameraObject) {
         return;
@@ -718,7 +720,7 @@ void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Ob
     static nlohmann::json sRegionEditBefore;
     static std::string sRegionEditId;
     // 同じGUIDのシーン再読込でも、前のドラッグ途中のUndo状態を持ち越さない。
-    const std::string regionObjectId = std::to_string(SceneManager::GetInstance()->GetSceneGeneration()) + ":" +
+    const std::string regionObjectId = std::to_string(engine::SceneManager::GetInstance()->GetSceneGeneration()) + ":" +
         cameraObject->GetPersistentGuid() + ":" + cameraObject->GetName();
     // 世代・GUID・名前のいずれかで操作対象が変われば、前回のUndo用の途中記録を破棄する。
     if (sRegionEditId != regionObjectId) { sRegionEditBefore = nullptr; sRegionEditId = regionObjectId; }
@@ -765,7 +767,7 @@ void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Ob
             regionEdit(ImGui::DragFloat3("##CameraPathEnd", &region.pathEnd.x, .1f));
             // 終点候補は名前ではなく永続GUIDで解決します。表示名を変更しても割り当てを維持するためです。
             const engine::Object3D* endCamera = nullptr;
-            auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+            auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
             if (scene) for (const auto& candidate : scene->GetObjects())
                 if (candidate && candidate->GetPersistentGuid() == region.endCameraGuid) endCamera = candidate.get();
             ImGui::TextUnformatted("終点のCamera Object"); ImGui::SetNextItemWidth(-1);
@@ -1071,7 +1073,7 @@ void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Ob
     }
 }
 
-std::vector<engine::Object3D*> CollectSceneObjects(BaseScene* scene) {
+std::vector<engine::Object3D*> CollectSceneObjects(engine::BaseScene* scene) {
     // 現シーンの所有物から有効で内部専用でない参照を集める。現シーンがなければ空を返す。
     std::vector<engine::Object3D*> objects;
 
@@ -1090,7 +1092,7 @@ std::vector<engine::Object3D*> CollectSceneObjects(BaseScene* scene) {
     return objects;
 }
 
-std::vector<engine::Object3D*> CollectPrefabInstanceObjects(BaseScene* scene, const std::string& instanceId) {
+std::vector<engine::Object3D*> CollectPrefabInstanceObjects(engine::BaseScene* scene, const std::string& instanceId) {
     // 現シーンとインスタンスIDが揃う場合に、同じインスタンスに属するルートと子の参照を集める。
     std::vector<engine::Object3D*> objects;
 
@@ -1109,7 +1111,7 @@ std::vector<engine::Object3D*> CollectPrefabInstanceObjects(BaseScene* scene, co
 }
 
 // Prefabインスタンスの差分、適用、復元、元Assetへの操作を表示します。
-void DrawPrefabInstancePanel(DebugEditor* editor, BaseScene* scene, engine::Object3D* object) {
+void DrawPrefabInstancePanel(DebugEditor* editor, engine::BaseScene* scene, engine::Object3D* object) {
     // 対象がPrefabインスタンスで、Editorとシーンが使える場合だけ差分の操作を提示する。
     if (!editor || !scene || !object || !object->IsPrefabInstance()) {
         return;
@@ -1586,5 +1588,7 @@ void DrawDecalPanel(
     ImGui::TextDisabled("Game View配置では地面・壁の法線へ自動整列します。回転はTransformで調整できます。");
 }
 }
+
+} // namespace engine
 
 #endif // USE_IMGUI

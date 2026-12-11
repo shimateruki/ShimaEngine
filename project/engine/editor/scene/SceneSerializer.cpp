@@ -24,17 +24,17 @@ constexpr const char* kSceneObjectDirectory = "Resources/json/3Dobject";
 constexpr const char* kSceneSpriteDirectory = "Resources/json/sprite";
 // 分割保存のファイル名と表示名。全体保存にはこの順序で並べる。
 struct ObjectSaveCategory {
-    SaveMode mode;
+    engine::SaveMode mode;
     const char* label;
     const char* suffix;
 };
 
-constexpr ObjectSaveCategory kDefaultObjectSaveCategory{SaveMode::kObject, "Object", "_object.json"};
+constexpr ObjectSaveCategory kDefaultObjectSaveCategory{engine::SaveMode::kObject, "Object", "_object.json"};
 constexpr ObjectSaveCategory kObjectSaveCategories[] = {
-    {SaveMode::kPlayer, "Player", "_player.json"},
-    {SaveMode::kEnemy, "Enemy", "_enemy.json"},
+    {engine::SaveMode::kPlayer, "Player", "_player.json"},
+    {engine::SaveMode::kEnemy, "Enemy", "_enemy.json"},
     kDefaultObjectSaveCategory,
-    {SaveMode::kCamera, "Camera", "_camera.json"},
+    {engine::SaveMode::kCamera, "Camera", "_camera.json"},
 };
 
 // 実体がカメラなら、オブジェクトに保存された分類より優先する。
@@ -423,6 +423,8 @@ std::string InferLegacyRuntimeScene(const std::string& sceneId) {
 }
 }
 
+namespace engine {
+
 void SceneSerializer::Initialize(DebugEditor* editor) {
     // 保存時にScene状態を取得するため、Editorの参照を借用します。
     editor_ = editor;
@@ -443,7 +445,7 @@ std::vector<SceneSerializer::SaveTarget> SceneSerializer::BuildSceneSaveTargets(
         objectsByCategory[format.mode] = json::array();
     }
 
-    BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
+    engine::BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
 
     // 保存対象間で GUID が衝突しないよう、シリアライズ前にシーン全体を検査する。
     currentScene->EnsureUniquePersistentObjectGuids();
@@ -1407,3 +1409,5 @@ std::string SceneSerializer::ResolveSceneAssetSpritePath(const std::string& file
     // 旧形式の配置も探す共通解決経路へ渡します。
     return ResolveExistingSpritePath(GetSceneBaseName(filename));
 }
+
+} // namespace engine

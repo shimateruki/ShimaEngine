@@ -15,8 +15,10 @@
 #include <string>
 #include <thread>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 struct IMFSinkWriter;
+
+namespace engine {
 
 // 担当：Game View・ウィンドウ領域の撮影と録画・保存先を管理する。
 // 関連：WinApp（画面領域）、DebugEditor（Game View）、GameEditorController（接続）
@@ -140,3 +142,5 @@ private:
     std::mutex recordingResultMutex_;
     std::string recordingWorkerMessage_;
 };
+
+} // namespace engine

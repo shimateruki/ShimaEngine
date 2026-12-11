@@ -13,7 +13,7 @@
 
 // 前方宣言
 namespace engine { class InputManager; }
-class SceneManager;
+namespace engine { class SceneManager; }
 class LevelLoader;
 class LockOnSystem;
 class GameRule;
@@ -24,16 +24,16 @@ namespace engine { class Object3DCommon; }
 namespace engine { class ParticleCommon; }
 namespace engine { class ParticleSystem; }
 class Player;
-class Skybox;
+namespace engine { class Skybox; }
 namespace engine { class SpriteCommon; }
-class Text;
+namespace engine { class Text; }
 
 /// <summary>
 /// ステージ選択シーン。配置済みのゲートから入場し、帰還とクリア報酬を表示する。
 /// </summary>
 // 関連：StageManagerが遷移先を、GameDataManagerがクリアと収集の記録を管理する。
 // 主な入口：Initialize / Update / Draw / Finalize
-class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
+class GameSelectScene : public engine::BaseScene, public ISceneGameplayAccess {
   public:
     /// <summary>ステージ選択画面の初期状態を作る。</summary>
     GameSelectScene();
@@ -58,7 +58,7 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
     void OnActivated() override;
 
     /// <summary>非同期で用意するステージ選択画面の素材を列挙する。</summary>
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// <summary>シーンが保持する描画資源と参照を解放する。</summary>
     void Finalize() override;
@@ -104,7 +104,7 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
     /// <summary>ステージ選択シーンが所有する Skybox を、所有権を移さず返す。</summary>
 
 
-    Skybox* GetSkybox() override { return skybox_.get(); }
+    engine::Skybox* GetSkybox() override { return skybox_.get(); }
 
 
     // CPU 粒子の更新・描画に使うシステムを、所有権を移さず返す。
@@ -257,7 +257,7 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
     // 配置SpriteとCPU粒子の実行インスタンスを所有する。
     std::vector<std::unique_ptr<engine::Sprite>> sprites_;
     std::unique_ptr<engine::ParticleSystem> particleSystem_;
-    std::unique_ptr<Text> debugText_;
+    std::unique_ptr<engine::Text> debugText_;
     std::unique_ptr<GameRule> gameRule_;
 
     // ObjectManager側のプレイヤーを借用する。
@@ -273,7 +273,7 @@ class GameSelectScene : public BaseScene, public ISceneGameplayAccess {
     bool isDrawLockOn_ = false;
 
     // ステージ選択の空と、TextureManagerから参照する画像ハンドル。
-    std::unique_ptr<Skybox> skybox_;
+    std::unique_ptr<engine::Skybox> skybox_;
     uint32_t skyboxTextureHandle_ = 0;
 
     // エディタでアニメーションを確認するための補助Object。

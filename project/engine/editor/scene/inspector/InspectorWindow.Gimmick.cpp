@@ -7,6 +7,8 @@
 #include <algorithm>
 #endif
 
+namespace engine {
+
 // 選択したギミックの種類を表示し、選択が変われば型交換を予約します。
 void InspectorWindow::DrawGimmickTypeSelector() {
 #ifdef USE_IMGUI
@@ -40,3 +42,5 @@ void InspectorWindow::DrawGimmickTypeSelector() {
     ImGui::EndDisabled();
 #endif
 }
+
+} // namespace engine

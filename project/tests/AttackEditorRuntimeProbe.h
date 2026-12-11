@@ -19,7 +19,7 @@ struct AttackEditorRuntimeProbe {
     }
 
     // 通常描画後に段階を進める。専用起動の確認後にだけ、シーン切替とEditor操作を実行する。
-    static void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::string& path) {
+    static void AfterDraw(engine::SceneManager* manager, engine::DebugEditor* editor, const std::string& path) {
         if (!Enabled() || !manager || !editor)
             return;
         static std::ofstream log(path, std::ios::trunc);
@@ -29,7 +29,7 @@ struct AttackEditorRuntimeProbe {
         static ULONGLONG sBegan = GetTickCount64();
         if (sDone)
             return;
-        auto finish = [&](const std::string& result) { log << result << std::endl; sDone = true; WinApp::CloseNow(); };
+        auto finish = [&](const std::string& result) { log << result << std::endl; sDone = true; engine::WinApp::CloseNow(); };
         if (GetTickCount64() - sBegan > 300000) {
             finish("FAIL: editor timeout");
             return;

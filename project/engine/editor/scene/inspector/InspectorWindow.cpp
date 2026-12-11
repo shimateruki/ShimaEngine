@@ -4,7 +4,9 @@
 #include "engine/editor/scene/inspector/InspectorWindow.Internal.h"
 #include "engine/editor/assets/ProjectWindow.h"
 
-using namespace inspectorWindowImplementation;
+using namespace engine::inspectorWindowImplementation;
+
+namespace engine {
 
 void InspectorWindow::Initialize(DebugEditor* editor) {
     // 選択状態や編集履歴を管理するDebugEditorを借用し、Inspectorから表示と変更を行う。
@@ -17,7 +19,7 @@ void InspectorWindow::Draw() {
     // シーン管理か現在シーンがない場合は、編集対象や保存先を解決できないため戻る。
     if (editor_->GetSceneManager() == nullptr)
         return;
-    BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
+    engine::BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
     if (currentScene == nullptr)
         return;
 
@@ -1655,4 +1657,6 @@ void InspectorWindow::Draw() {
 
 
 }
+
+} // namespace engine
 

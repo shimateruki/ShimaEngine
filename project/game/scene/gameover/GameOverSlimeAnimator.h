@@ -104,7 +104,7 @@ class GameOverSlimeAnimator {
 
     static float Smooth(float v) {
         v = Clamp01(v);
-        return Easing::SmoothStep(v);
+        return engine::Easing::SmoothStep(v);
     }
 
     // 現在の変形を反映し、モデル境界の最下点を床面と跳ね高さに合わせます。
@@ -118,7 +118,7 @@ class GameOverSlimeAnimator {
         currentPosition_.y += floorY_ + hop - slime->GetModelWorldAabb().min.y;
         slime->SetTranslate(currentPosition_);
         slime->SetEnableLighting(false);
-        slime->SetBlendMode(BlendMode::kNormal);
+        slime->SetBlendMode(engine::BlendMode::kNormal);
         slime->SetColor({0.88f, 0.97f, 1.0f, 1.0f});
         slime->SetEmissive(1.0f);
         slime->UpdateWorldMatrix(false);

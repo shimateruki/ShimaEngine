@@ -2,7 +2,9 @@
 #include "engine/editor/graphics/camera/CameraEditor.Internal.h"
 #include "engine/editor/core/DebugEditor.h"
 
-using namespace cameraEditorImplementation;
+using namespace engine::cameraEditorImplementation;
+
+namespace engine {
 
 // 編集カメラを通して、周回の中心または開始視点をワールド軸で移動する。
 void CameraEditor::DrawOrbitCenterGizmo(const engine::Vector2& gameViewOffset, const engine::Vector2& gameViewSize, bool snapEnabled, float snapValue) {
@@ -290,7 +292,7 @@ void CameraEditor::DrawCameraGuide(PrimitiveDrawer& primitiveDrawer, ID3D12Graph
     // 選択中の範囲を先に描き、プリミティブ上限に達しても編集中の範囲を優先する。
     auto* selectedCamera = GetSelectedCameraObject();
     // 本編の再生中は編集用のカメラ範囲を重ねない。
-    if (!SceneManager::GetInstance()->IsPlaying()) {
+    if (!engine::SceneManager::GetInstance()->IsPlaying()) {
         auto drawRegion = [&](const engine::Object3D* object, bool selected) {
             // カメラが存在し、配置カメラ型で、表示中の場合だけ範囲を評価する。
             if (!object || !object->IsCameraObject() || !object->GetIsVisible()) return;
@@ -475,7 +477,7 @@ bool CameraEditor::DrawRegionGizmo(const engine::Vector2& offset, const engine::
     // 停止した編集画面で、範囲が有効な未ロックの選択物と描画領域が揃う場合だけ操作できる。
     if (!editRegionGizmo_ || !object || !editor || editor->GetSelectedObject() != object ||
         !object->GetSceneCameraSettings().region.enabled || object->GetIsLocked() ||
-        SceneManager::GetInstance()->IsPlaying() || !IsEditorMode() || size.x <= 1.0f || size.y <= 1.0f) {
+        engine::SceneManager::GetInstance()->IsPlaying() || !IsEditorMode() || size.x <= 1.0f || size.y <= 1.0f) {
         regionGizmoBefore_ = nullptr;
         return false;
     }
@@ -522,3 +524,5 @@ bool CameraEditor::DrawRegionGizmo(const engine::Vector2& offset, const engine::
     return false;
 #endif
 }
+
+} // namespace engine

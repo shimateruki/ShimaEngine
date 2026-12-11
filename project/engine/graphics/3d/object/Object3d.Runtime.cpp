@@ -36,7 +36,7 @@ namespace engine {
 // ------------------------------------------------------------------------
 // GhostRecorder連携、Clone、Shadow/LocalFog描画、CopyFromを担当する。
 // ========================================================================
-void Object3D::InitializeRecorder(SceneManager* sceneManager) {
+void Object3D::InitializeRecorder(engine::SceneManager* sceneManager) {
     // 古い記録器の接続を先に解放し、このオブジェクトを新しい再生対象へ結び直す。
     recorder_.reset();
     recorder_ = std::make_unique<GhostRecorder>();

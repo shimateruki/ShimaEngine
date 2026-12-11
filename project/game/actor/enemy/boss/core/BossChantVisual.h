@@ -87,31 +87,31 @@ class BossChantVisual {
             return false;
         }
         // 紋章本体から材質を読める場合、三つの紋章層に共通する透明度と光量の基準を保存する。
-        if (const EffectObject3D::EffectMaterial* material = sigil_->GetMaterialData()) {
+        if (const engine::EffectObject3D::EffectMaterial* material = sigil_->GetMaterialData()) {
             presetAlpha_ = material->color.w;
             presetIntensity_ = material->intensity;
         }
         // 床の光が生成済みで材質を読める場合だけ、床光独自の基準値を記録する。
         if (groundLight_ && groundLight_->GetMaterialData()) {
-            const EffectObject3D::EffectMaterial* material = groundLight_->GetMaterialData();
+            const engine::EffectObject3D::EffectMaterial* material = groundLight_->GetMaterialData();
             groundLightAlpha_ = material->color.w;
             groundLightIntensity_ = material->intensity;
         }
         // 中心光が生成済みで材質を読める場合は、その基準値を記録する。
         if (groundCore_ && groundCore_->GetMaterialData()) {
-            const EffectObject3D::EffectMaterial* material = groundCore_->GetMaterialData();
+            const engine::EffectObject3D::EffectMaterial* material = groundCore_->GetMaterialData();
             groundCoreAlpha_ = material->color.w;
             groundCoreIntensity_ = material->intensity;
         }
         // 上昇光の材質が得られる場合は、逆回転する上昇光にも共用する基準値を記録する。
         if (risingLight_ && risingLight_->GetMaterialData()) {
-            const EffectObject3D::EffectMaterial* material = risingLight_->GetMaterialData();
+            const engine::EffectObject3D::EffectMaterial* material = risingLight_->GetMaterialData();
             risingLightAlpha_ = material->color.w;
             risingLightIntensity_ = material->intensity;
         }
         // 足元リボンの材質が得られる場合に、その基準の透明度と明るさを記録する。
         if (footRibbon_ && footRibbon_->GetMaterialData()) {
-            const EffectObject3D::EffectMaterial* material = footRibbon_->GetMaterialData();
+            const engine::EffectObject3D::EffectMaterial* material = footRibbon_->GetMaterialData();
             footRibbonAlpha_ = material->color.w;
             footRibbonIntensity_ = material->intensity;
         }
@@ -120,15 +120,15 @@ class BossChantVisual {
         sigil_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
         glow_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
         floor_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
-        glow_->SetBlendMode(BlendMode::kAdd);
+        glow_->SetBlendMode(engine::BlendMode::kAdd);
         glow_->SetUseTextureColor(false);
-        for (EffectObject3D* effect : {groundLight_.get(), groundCore_.get(), footRibbon_.get(), risingLight_.get(),
+        for (engine::EffectObject3D* effect : {groundLight_.get(), groundCore_.get(), footRibbon_.get(), risingLight_.get(),
                                        risingLightCounter_.get()}) {
             // 生成できなかった任意の層には、初期のブレンドと色を設定しない。
             if (!effect) {
                 continue;
             }
-            effect->SetBlendMode(BlendMode::kAdd);
+            effect->SetBlendMode(engine::BlendMode::kAdd);
             effect->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
         }
 
@@ -140,7 +140,7 @@ class BossChantVisual {
     // 攻撃プレビューの遮蔽確認用に、表示中の描画層だけ数えます。
     std::int32_t GetVisibleLayerCount() const {
         std::int32_t count = 0;
-        for (const EffectObject3D* effect :
+        for (const engine::EffectObject3D* effect :
              {sigil_.get(), glow_.get(), floor_.get(), groundLight_.get(), groundCore_.get(), footRibbon_.get(),
               risingLight_.get(), risingLightCounter_.get()}) {
             // 実際に生成済みで可視になっている層だけを、プレビューの件数に含める。
@@ -188,7 +188,7 @@ class BossChantVisual {
             sigil_->SetIsVisible(false);
             glow_->SetIsVisible(false);
             floor_->SetIsVisible(false);
-            for (EffectObject3D* effect : {groundLight_.get(), groundCore_.get(), footRibbon_.get(), risingLight_.get(),
+            for (engine::EffectObject3D* effect : {groundLight_.get(), groundCore_.get(), footRibbon_.get(), risingLight_.get(),
                                            risingLightCounter_.get()}) {
                 // 生成済みの任意層だけを非表示にする。
                 if (effect) {
@@ -221,7 +221,7 @@ class BossChantVisual {
         // 解放へ切り替わった最初の更新で、解放粒子の指定があれば紋章の中心から発生を試みる。
         if (frame.releasing && !wasReleasing_ && !style_.releasePreset.empty()) {
             // 粒子管理が初期化済みの場合だけ発生要求を送る。
-            if (GpuParticleManager* particles = GpuParticleManager::GetInstance();
+            if (engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
                 particles && particles->IsInitialized()) {
                 particles->EmitDirected(style_.releasePreset, frame.sigilCenter, forward, 1.0f);
             }
@@ -336,7 +336,7 @@ class BossChantVisual {
         // 描画対象のカメラを指定されなければ、通常ビューへ代用描画しない。
         if (!camera) return;
         // 本編と同じ層順で、Editorの表示カメラへ詠唱を描画する。
-        for (EffectObject3D* effect : {floor_.get(), groundLight_.get(), groundCore_.get(), footRibbon_.get(),
+        for (engine::EffectObject3D* effect : {floor_.get(), groundLight_.get(), groundCore_.get(), footRibbon_.get(),
                                        risingLight_.get(), risingLightCounter_.get(), sigil_.get(), glow_.get()}) {
             // 生成済みで表示中の層にだけ、指定のカメラとプレビュー用バッファーを渡す。
             if (effect && effect->GetIsVisible()) {
@@ -348,7 +348,7 @@ class BossChantVisual {
   private:
     static float SmoothStep(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
-    return Easing::SmoothStep(value);
+    return engine::Easing::SmoothStep(value);
 }
 
     // 水平方向だけで正規化し、方向が取れないときは前方を使います。
@@ -364,9 +364,9 @@ class BossChantVisual {
     }
 
     // 必須・任意のどちらの層も、生成失敗時は nullptr を返して呼び出し側で判定します。
-    static std::unique_ptr<EffectObject3D> CreateEffect(engine::Object3DCommon* common, const std::string& path,
+    static std::unique_ptr<engine::EffectObject3D> CreateEffect(engine::Object3DCommon* common, const std::string& path,
                                                         const std::string& name) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(common);
         // 素材の読込に失敗した場合は、初期化途中のエフェクトを返さない。
         if (!effect->LoadFromJson(path)) {
@@ -377,7 +377,7 @@ class BossChantVisual {
         return effect;
     }
 
-    static void DrawEffect(EffectObject3D* effect, ID3D12Resource* pointLightResource,
+    static void DrawEffect(engine::EffectObject3D* effect, ID3D12Resource* pointLightResource,
                            ID3D12Resource* spotLightResource) {
         // 表示中の層だけ現在の標準カメラの定数を更新して描く。
         if (effect && effect->GetIsVisible()) {
@@ -389,7 +389,7 @@ class BossChantVisual {
     /// <summary>任意の発光層へ位置、透明度、強度を反映します。</summary>
     /// <param name="alpha">表示判定にも使う最終透明度。</param>
     /// <param name="intensity">プリセットの強度を加味した発光強度。</param>
-    static void UpdateLightLayer(EffectObject3D* effect, float deltaTime, const engine::Vector3& position,
+    static void UpdateLightLayer(engine::EffectObject3D* effect, float deltaTime, const engine::Vector3& position,
                                  const engine::Vector3& rotation, const engine::Vector3& scale, engine::Vector4 color, float alpha,
                                  float intensity) {
         // 任意の層が未生成なら、姿勢と材質の更新を省く。
@@ -411,7 +411,7 @@ class BossChantVisual {
     // 足元と胴体の外周に粒子を散らし、術者の顔を覆わずに収束感を出します。
     void EmitGatheringMotes(const BossChantFrame& frame, const engine::Vector3& side, float casterRadius, float casterHeight,
                             float charge) {
-        GpuParticleManager* particles = GpuParticleManager::GetInstance();
+        engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
         // 管理が未初期化か主となる粒子が未設定なら、付随する光粒も含めて発生を見送る。
         if (!particles || !particles->IsInitialized() || style_.motePreset.empty()) {
             return;
@@ -462,15 +462,15 @@ class BossChantVisual {
 
     BossChantStyle style_{};
 
-    std::unique_ptr<EffectObject3D> sigil_;
-    std::unique_ptr<EffectObject3D> glow_;
-    std::unique_ptr<EffectObject3D> floor_;
+    std::unique_ptr<engine::EffectObject3D> sigil_;
+    std::unique_ptr<engine::EffectObject3D> glow_;
+    std::unique_ptr<engine::EffectObject3D> floor_;
 
-    std::unique_ptr<EffectObject3D> groundLight_;
-    std::unique_ptr<EffectObject3D> groundCore_;
-    std::unique_ptr<EffectObject3D> footRibbon_;
-    std::unique_ptr<EffectObject3D> risingLight_;
-    std::unique_ptr<EffectObject3D> risingLightCounter_;
+    std::unique_ptr<engine::EffectObject3D> groundLight_;
+    std::unique_ptr<engine::EffectObject3D> groundCore_;
+    std::unique_ptr<engine::EffectObject3D> footRibbon_;
+    std::unique_ptr<engine::EffectObject3D> risingLight_;
+    std::unique_ptr<engine::EffectObject3D> risingLightCounter_;
 
     float moteTimer_ = 0.0f;
     bool wasReleasing_ = false;

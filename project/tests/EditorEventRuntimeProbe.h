@@ -16,10 +16,10 @@
 namespace editorEventRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_EDITOR_EVENT_TEST", nullptr, 0) > 0; }
 inline void Require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
-inline void Check(engine::Object3DCommon* common, BaseScene* scene, DebugEditor* editor, std::ofstream& log) {
+inline void Check(engine::Object3DCommon* common, engine::BaseScene* scene, engine::DebugEditor* editor, std::ofstream& log) {
     using json = nlohmann::json;
-    auto* registry = EditorPropertyRegistry::GetInstance();
-    const auto* property = registry->Find(EditorEventRegistry::kTypePath);
+    auto* registry = engine::EditorPropertyRegistry::GetInstance();
+    const auto* property = registry->Find(engine::EditorEventRegistry::kTypePath);
     Require(property && property->serializedPath == "eventType", "missing event property or changed save key");
     Require(property->enumLabels.size() == 8 && property->enumValues.size() == 8, "legacy event count");
     std::set<std::int32_t> ids;
@@ -29,7 +29,7 @@ inline void Check(engine::Object3DCommon* common, BaseScene* scene, DebugEditor*
     auto object = std::make_unique<engine::Object3D>();
     object->Initialize(common);
     auto defaults = object->ExportToJson();
-    SceneSerializer legacySerializer;
+    engine::SceneSerializer legacySerializer;
     legacySerializer.Initialize(editor);
     for (std::int32_t id = 0; id < 8; ++id) {
         auto saved = defaults;
@@ -88,14 +88,14 @@ inline void Check(engine::Object3DCommon* common, BaseScene* scene, DebugEditor*
     preset["components"]["FutureComponent"] = {{"payload",914}};
     preset["children"] = json::array({{{"name","unchanged child"}}});
     const auto original = preset;
-    editorPropertyJsonBinding::Restore(*object, defaults, preset);
+    engine::editorPropertyJsonBinding::Restore(*object, defaults, preset);
     Require(preset == original && registry->GetValue(object.get(), property->path) == 73,
         "inspection changed unknown event or source JSON");
     Require(!registry->SetValue(object.get(), property->path, 73) &&
         !registry->SetValue(object.get(), property->path, 1.5) &&
         !registry->SetValue(object.get(), property->path, "5"), "invalid choice accepted");
     Require(object->ExportToJson()["eventType"] == 73, "unknown ID was clamped");
-    Require(editorPropertyJsonBinding::Apply(*object, *property, preset, 5), "preset selection failed");
+    Require(engine::editorPropertyJsonBinding::Apply(*object, *property, preset, 5), "preset selection failed");
     Require(preset["eventType"] == 5 && preset["unknownTop"] == original["unknownTop"] &&
         preset["components"]["FutureComponent"] == original["components"]["FutureComponent"] &&
         preset["children"] == original["children"], "preset lost unrelated payload");
@@ -131,7 +131,7 @@ inline void Check(engine::Object3DCommon* common, BaseScene* scene, DebugEditor*
     raw = find();
     Require(raw && raw->ExportToJson()["eventType"] == afterSaved["eventType"] &&
         raw->GetCollisionAttribute() == engine::collisionCategories::Get("trigger"), "Redo event or side effects");
-    SceneSerializer serializer;
+    engine::SceneSerializer serializer;
     serializer.Initialize(editor);
     bool saved = false;
     for (const auto& target : serializer.BuildSingleObjectSaveTargets(raw, "stage1.json")) {
@@ -142,7 +142,7 @@ inline void Check(engine::Object3DCommon* common, BaseScene* scene, DebugEditor*
     Require(saved, "SceneSerializer changed event save format");
     log << "OK Editor Undo/Redo including collision side effects and SceneSerializer numeric save key" << std::endl;
 }
-inline void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, engine::DebugEditor* editor, const std::string& path) {
     static bool sDone = false;
     static std::ofstream log(path, std::ios::trunc);
     if (sDone || !manager || !editor || manager->IsTransitioning() || !manager->GetCurrentScene()) return;
@@ -155,7 +155,7 @@ inline void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::str
         log << "FAIL: " << error.what() << std::endl;
     }
     sDone = true;
-    WinApp::CloseNow();
+    engine::WinApp::CloseNow();
 }
 }
 #endif

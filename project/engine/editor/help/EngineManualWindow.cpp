@@ -1185,6 +1185,8 @@ void DrawManualPage(const ManualPage& page) {
 } // namespace
 #endif
 
+namespace engine {
+
 void EngineManualWindow::Draw() {
     // 選択ページと検索結果は UI 状態で、手引き本文は変更しません。
 #ifdef USE_IMGUI
@@ -1286,3 +1288,5 @@ void EngineManualWindow::Draw() {
     ImGui::End();
 #endif
 }
+
+} // namespace engine

@@ -131,7 +131,7 @@ void GameSelectScene::InitializeStageGateNameLabels() {
 
 void GameSelectScene::UpdateStageGateNameLabels() {
     // 通常操作時だけ名札を表示します。カメラ・プレイヤー不在や演出切替中は全てのゲートを表示対象外にします。
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     const bool showLabels = player_ && camera && !isChangingStage_ && !gateEntryCinematicActive_ &&
                             !gateReturnPresentationActive_ && !crownCountPresentationActive_;
     engine::Math math;
@@ -206,8 +206,8 @@ void GameSelectScene::UpdateStageGateNameLabels() {
             continue;
         }
 		// NDC を画面座標に変換し、名札が左右からはみ出さないよう X を制限する。
-        const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-        const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+        const float screenWidth = static_cast<float>(engine::WinApp::GetClientWidth());
+        const float screenHeight = static_cast<float>(engine::WinApp::GetClientHeight());
         const float halfWidth = label->GetSize().x * 0.5f;
         const float screenX = std::clamp((ndc.x + 1.0f) * 0.5f * screenWidth, halfWidth, screenWidth - halfWidth);
         const float screenY = (1.0f - ndc.y) * 0.5f * screenHeight;
@@ -278,7 +278,7 @@ void GameSelectScene::LoadStageGateNameSettings() {
 
 bool GameSelectScene::SaveStageGateNameSettings() const {
     // 配置JSONとは別のファイルへ、この機能の設定キーだけ保存する。
-    return jsonFile::UpdateObject("Resources/json/ui/stage_gate_info_settings.json", {
+    return engine::jsonFile::UpdateObject("Resources/json/ui/stage_gate_info_settings.json", {
         {"nameShowDistance", gateNameShowDistance_}, {"nameFadeDistance", gateNameFadeDistance_},
         {"nameHeightOffset", gateNameHeightOffset_}
     });

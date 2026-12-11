@@ -15,9 +15,9 @@
 #include <unordered_set>
 #include <span>
 
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class Object3D; }
-class SceneManager;
+namespace engine { class SceneManager; }
 
 namespace engine {
 
@@ -41,10 +41,10 @@ class CinematicPlayer {
     using SignalCallback = std::function<void(engine::Object3D*, const CinematicSignalMarker&, bool isPreview)>;
 
     // SceneManager を借用し、再生・プレビュー状態を初期化する。
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
     // ゲーム用：前回を停止してJSONを所有する。対象はまだ生成せず、失敗時は未読込に戻る。
-    bool Load(const std::string& path, SceneManager* sceneManager);
+    bool Load(const std::string& path, engine::SceneManager* sceneManager);
 
     // Initialize済みのシーンと設定を使って読み込み、再生器の時計を貸し出す。
     bool Load(const std::string& path, TimerView& timeView);
@@ -121,7 +121,7 @@ class CinematicPlayer {
     bool ApplyObjectTransform(const std::string& name, float timeSeconds);
 
     // Directorの選択と本番再生で、ID優先・名前による対象探索を共有する。
-    static engine::Object3D* ResolveSceneTarget(BaseScene* scene, const CinematicObjectBinding& binding);
+    static engine::Object3D* ResolveSceneTarget(engine::BaseScene* scene, const CinematicObjectBinding& binding);
 
     // 先頭から再生し、時刻0のイベントも一度評価する。
     // timeViewは任意の出力先。成功時に時計へ接続し、失敗時は無効にする。
@@ -376,17 +376,17 @@ class CinematicPlayer {
     void StopCameraTrack(bool switchingToNextShot = false);
 
     // 接触相手の破棄後も再生器から解放済みObjectを返さないよう、所属シーンと永続IDを記録する。
-    BaseScene* contactScene_ = nullptr;
+    engine::BaseScene* contactScene_ = nullptr;
     // 検索済みの配置順を使い回し、削除や並び替えの時だけ同じGUIDを探し直す。
     struct ContactSubject {
         std::string guid;
         mutable size_t slot = 0;
-        Object3D* Resolve(const BaseScene& scene) const;
+        Object3D* Resolve(const engine::BaseScene& scene) const;
     };
     std::array<ContactSubject, 2> contactSubjects_;
     std::function<Object3D*()> standbyObserver_;
-    SceneManager* sceneManager_ = nullptr; // シーン取得元。借用参照。
-    BaseScene* boundScene_ = nullptr; // 対象を解決したシーン。切替後は再解決する。
+    engine::SceneManager* sceneManager_ = nullptr; // シーン取得元。借用参照。
+    engine::BaseScene* boundScene_ = nullptr; // 対象を解決したシーン。切替後は再解決する。
     std::unique_ptr<CinematicSequence> ownedSequence_; // Loadで読んだ設定。Editorから借用するときは空。
     CinematicSequence* sequence_ = nullptr; // 所有またはEditorから借用する、現在の設定。
     std::vector<TransformRuntime> transformRuntime_;
@@ -416,4 +416,3 @@ class CinematicPlayer {
 } // namespace engine
 
 // 既存呼び出しとの互換名。新規コードは engine:: の正式名を使用する。
-using engine::CinematicPlayer;

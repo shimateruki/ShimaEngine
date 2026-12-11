@@ -18,13 +18,13 @@
 namespace starCoinRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_SILVER_STAR_TEST",nullptr,0)>0; }
 inline void Require(bool condition,const char* message) { if(!condition) throw std::runtime_error(message); }
-inline engine::Object3D* Find(BaseScene* scene,std::int32_t index) {
+inline engine::Object3D* Find(engine::BaseScene* scene,std::int32_t index) {
     for(auto& object:scene->GetObjects())
         if(object && object->GetEventType()==EventType::kStarCoin && object->GetTargetId()==index)return object.get();
     return nullptr;
 }
 inline bool Near(float a,float b) { return std::abs(a-b)<0.001f; }
-inline void AfterDraw(SceneManager* manager,const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager,const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);
     static ULONGLONG sStart=GetTickCount64();
     static std::int32_t sPhase=0,sStage=0,sFrames=0,sSavedCount=0;
@@ -33,7 +33,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
     static engine::Camera* sPreviousCamera=nullptr;
     static engine::Object3D* sSilver=nullptr;
     static engine::Object3D* sGold=nullptr;
-    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;CameraManager::GetInstance()->SetActiveCamera(sPreviousCamera);WinApp::CloseNow();};
+    auto finish=[&](const std::string& message){log<<message<<std::endl;sDone=true;engine::CameraManager::GetInstance()->SetActiveCamera(sPreviousCamera);engine::WinApp::CloseNow();};
     if(sDone || !manager)return;
     try {
         Require(GetTickCount64()-sStart<360000,"silver star test timeout");
@@ -67,7 +67,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
                     }
                 }
             }
-            const auto& presets=GpuParticleManager::GetInstance()->GetPresets();
+            const auto& presets=engine::GpuParticleManager::GetInstance()->GetPresets();
             Require(presets.count(starCoinPresentation::kSilverIdle) && presets.count(starCoinPresentation::kSilverGet),"silver GPU presets not loaded");
             sSilver=Find(scene,0);sGold=Find(scene,1);
             // 銀の状態で保存した配置でも、別セーブの未取得状態へ復元できる。
@@ -83,11 +83,11 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
                 object->SetTranslate(center+engine::Vector3{object==sSilver?-2.6f:2.6f,0,0});
                 object->SetRotation({(std::numbers::pi_v<float> * 0.5f),0,0});object->SetScale({0.05f,0.05f,0.05f});object->UpdateWorldMatrix(true);
             }
-            sPreviousCamera=CameraManager::GetInstance()->GetActiveCameraOverride();
+            sPreviousCamera=engine::CameraManager::GetInstance()->GetActiveCameraOverride();
             sCamera=std::make_unique<engine::Camera>();sCamera->Initialize();sCamera->SetFovY(0.65f);
             engine::Camera::CameraOverrideParams view;view.duration=0;view.fixedEyePos=center+engine::Vector3{0,3,-17};
             view.fixedTargetPos=center;view.trackTargetX=view.trackTargetY=view.trackTargetZ=false;
-            sCamera->StartOverride(view);sCamera->Update();CameraManager::GetInstance()->SetActiveCamera(sCamera.get());
+            sCamera->StartOverride(view);sCamera->Update();engine::CameraManager::GetInstance()->SetActiveCamera(sCamera.get());
             log<<"PASS stage="<<sStage+1<<" saved models, silver presets, fresh-save restore and authored collision preserved"<<std::endl;
             sPhase=2;sFrames=0;return;
         }
@@ -116,7 +116,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
         if(sPhase==3) {
             if(++sFrames<2)return;
             gateEntryRuntimeProbe::Capture(path+".stage"+std::to_string(sStage+1)+".pickup.png");
-            CameraManager::GetInstance()->SetActiveCamera(sPreviousCamera);sCamera.reset();sPreviousCamera=nullptr;
+            engine::CameraManager::GetInstance()->SetActiveCamera(sPreviousCamera);sCamera.reset();sPreviousCamera=nullptr;
             if(++sStage<2){sPhase=0;return;}
             finish("PASS: silver star models, idle/pickup effects, preserved collision, duplicate pickup and save count in Stage1/2");
         }

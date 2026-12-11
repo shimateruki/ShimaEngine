@@ -5,15 +5,19 @@
 #ifdef USE_IMGUI
 #include "SelectedActorSession.h"
 #include "game/ui/SettingsMenuOverlay.h"
-using namespace gameEditorControllerImplementation;
+using namespace engine::gameEditorControllerImplementation;
+
+namespace engine {
 
 // プレビュー描画から呼び出す、同じ実装ファイル内の補助処理です。
 void DrawCameraObjectPreviewWindow();
 
+} // namespace engine
+
 namespace {
 
 // Game Viewの画像の内側にラベルを収め、隣接するEditorパネルに重ねない。
-void DrawCameraLabel(const GameViewArea& area, ImVec2 anchor, const char* text, ImU32 accent) {
+void DrawCameraLabel(const engine::GameViewArea& area, ImVec2 anchor, const char* text, ImU32 accent) {
     constexpr float kPadding = 6.0f;
     const ImVec2 textSize = ImGui::CalcTextSize(text);
     const float width = (std::min)(area.width, textSize.x + kPadding * 2.0f);
@@ -34,7 +38,7 @@ void DrawCameraLabel(const GameViewArea& area, ImVec2 anchor, const char* text, 
 }
 
 // 範囲の天面中央を投影し、選択したCamera Objectの名前と優先度を表示する。
-void DrawSelectedCameraRegionLabel(const GameViewArea& area, engine::Camera* viewCamera,
+void DrawSelectedCameraRegionLabel(const engine::GameViewArea& area, engine::Camera* viewCamera,
     const engine::Object3D& object) {
     const auto& settings = object.GetSceneCameraSettings();
     // 投影用カメラがない場合や、表示中で範囲が有効な Camera Object 以外ではラベルを出さない。
@@ -60,8 +64,10 @@ void DrawSelectedCameraRegionLabel(const GameViewArea& area, engine::Camera* vie
 
 }
 
+namespace engine {
+
 // ゲームビューとプレビューの表示・操作。
-EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, bool isPlaying) {
+EditorFrameState GameEditorController::DrawGameView(engine::SceneManager* sceneManager, bool isPlaying) {
 	EditorFrameState frameState;
 	engine::Object3D* orientationCamera = nullptr;
 	GameViewArea orientationArea{};
@@ -317,7 +323,7 @@ void DrawCameraObjectPreviewWindow() {
 	ImGui::End();
 }
 
-void GameEditorController::HandleGameViewDropTargets(SceneManager* sceneManager, const GameViewArea& area) {
+void GameEditorController::HandleGameViewDropTargets(engine::SceneManager* sceneManager, const GameViewArea& area) {
 	// ドロップ座標はImGuiの画面座標なので、Sprite配置時だけゲームの設計解像度へ戻す。
 	// Game View がドロップ先として有効でなければ、ペイロードを受け取らない。
 	if (!ImGui::BeginDragDropTarget()) {
@@ -331,7 +337,7 @@ void GameEditorController::HandleGameViewDropTargets(SceneManager* sceneManager,
 		// シーン管理器とドロップされた名前が揃った場合に、配置先を取得する。
 		if (sceneManager && droppedFilename) {
 			// 現在のシーンが存在する場合だけ、画像をスプライトとして追加する。
-			if (BaseScene* currentScene = sceneManager->GetCurrentScene()) {
+			if (engine::BaseScene* currentScene = sceneManager->GetCurrentScene()) {
 				engine::SpriteCommon* spriteCommon = currentScene->GetSpriteCommon();
 
 				ImVec2 mousePos = ImGui::GetIO().MousePos;
@@ -407,7 +413,11 @@ if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("PARTICLE_ASSET")
 	ImGui::EndDragDropTarget();
 }
 
+} // namespace engine
+
 // ゴーストレコーダーや選択オブジェクトの録画プレビューをゲームビュー上に描画する。
+
+namespace engine {
 
 void GameEditorController::DrawGhostPreview(bool isPlaying, const GameViewArea& area) {
     // 実行中か経路ガイドが無効なら、ゴーストや録画経路を重ね描きしない。
@@ -433,7 +443,7 @@ void GameEditorController::DrawGhostPreview(bool isPlaying, const GameViewArea& 
 	// シーン編集器があれば、現在の選択と配置物から個別経路も探す。
 	if (debugEditor_) {
 		engine::Object3D* selectedObject = debugEditor_->GetSelectedObject();
-		SceneManager* editorSceneManager = debugEditor_->GetSceneManager();
+		engine::SceneManager* editorSceneManager = debugEditor_->GetSceneManager();
 
 		// シーン切り替えで無効になった選択参照を描画前に外し、旧録画器へアクセスするのを防ぐ。
 		if (selectedObject && !IsObjectInCurrentScene(editorSceneManager, selectedObject)) {
@@ -486,6 +496,8 @@ void GameEditorController::DrawGhostPreview(bool isPlaying, const GameViewArea& 
 			engine::Vector2{ area.width, area.height });
 	}
 }
+
+} // namespace engine
 
 
 

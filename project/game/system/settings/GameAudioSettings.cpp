@@ -29,11 +29,11 @@ void GameAudioSettings::Initialize() {
     initialized_ = true;
     Load();
     // 演出再生器へ音声ID表を一度だけ接続し、エンジンからゲーム設定への依存をなくす。
-    CinematicPlayer::SetAudioServices(
+    engine::CinematicPlayer::SetAudioServices(
         [this](const std::string& id, float volume, bool loop) { PlaySE(id, volume, loop); },
         [this](const std::string& id) { Stop(id); },
         [this]() {
-            std::vector<CinematicPlayer::AudioEntry> result;
+            std::vector<engine::CinematicPlayer::AudioEntry> result;
             for (const auto& entry : entries_) result.push_back({entry.id, entry.displayName});
             return result;
         });
@@ -170,7 +170,7 @@ void GameAudioSettings::SetVolume(const std::string& id, float volume) {
     }
 }
 
-AudioPlayer::AudioHandle GameAudioSettings::LoadHandle(const SoundEntry& entry) {
+engine::AudioPlayer::AudioHandle GameAudioSettings::LoadHandle(const SoundEntry& entry) {
     // 同じ音声ファイルを繰り返し読み込まないよう、読み込み済みハンドルを共有します。
     auto cached = handles_.find(entry.id);
 
@@ -181,25 +181,25 @@ AudioPlayer::AudioHandle GameAudioSettings::LoadHandle(const SoundEntry& entry) 
 
     // ファイルがないIDは失敗を返し、後から配置された場合は次回の再生時に調べ直します。
     if (!std::filesystem::exists(entry.path)) {
-        return AudioPlayer::kInvalidAudioHandle;
+        return engine::AudioPlayer::kInvalidAudioHandle;
     }
 
     // ファイルが存在する場合はロードを試し、返された値を ID ごとに保持する。無効値も登録表の再読込までは保持する。
-    AudioPlayer::AudioHandle handle = AudioPlayer::GetInstance()->LoadSoundFile(entry.path);
+    engine::AudioPlayer::AudioHandle handle = engine::AudioPlayer::GetInstance()->LoadSoundFile(entry.path);
     handles_[entry.id] = handle;
     return handle;
 }
 
 void GameAudioSettings::PlaySE(const std::string& id, float volumeScale, bool loopOverride) {
-    PlayRegisteredSound(id, volumeScale, loopOverride, &AudioPlayer::PlaySE);
+    PlayRegisteredSound(id, volumeScale, loopOverride, &engine::AudioPlayer::PlaySE);
 }
 
 void GameAudioSettings::PlayBGM(const std::string& id, float volumeScale, bool loopOverride) {
-    PlayRegisteredSound(id, volumeScale, loopOverride, &AudioPlayer::PlayBGM);
+    PlayRegisteredSound(id, volumeScale, loopOverride, &engine::AudioPlayer::PlayBGM);
 }
 
 void GameAudioSettings::PlayRegisteredSound(const std::string& id, float volumeScale, bool loopOverride,
-                                            void (AudioPlayer::*play)(AudioPlayer::AudioHandle, bool, float)) {
+                                            void (engine::AudioPlayer::*play)(engine::AudioPlayer::AudioHandle, bool, float)) {
     Initialize();
 
     const auto* entry = FindEntry(id);
@@ -210,11 +210,11 @@ void GameAudioSettings::PlayRegisteredSound(const std::string& id, float volumeS
 
     const auto handle = LoadHandle(*entry);
     // ロードに失敗した音は、どちらの出力先にも渡さない。
-    if (handle == AudioPlayer::kInvalidAudioHandle) {
+    if (handle == engine::AudioPlayer::kInvalidAudioHandle) {
         return;
     }
 
-    (AudioPlayer::GetInstance()->*play)(handle, entry->loop || loopOverride, ClampVolume(entry->volume * volumeScale));
+    (engine::AudioPlayer::GetInstance()->*play)(handle, entry->loop || loopOverride, ClampVolume(entry->volume * volumeScale));
 }
 
 void GameAudioSettings::Stop(const std::string& id) {
@@ -235,10 +235,10 @@ void GameAudioSettings::Stop(const std::string& id) {
 
     // 登録カテゴリがBGMの場合は、AudioPlayerで現在再生中のBGMを停止する。
     if (entry->category == kCategoryBGM) {
-        AudioPlayer::GetInstance()->StopBGM();
+        engine::AudioPlayer::GetInstance()->StopBGM();
     // それ以外のカテゴリは、このIDのハンドルを使ってSEの停止を要求する。
     } else {
-        AudioPlayer::GetInstance()->StopSe(cached->second);
+        engine::AudioPlayer::GetInstance()->StopSe(cached->second);
     }
 }
 

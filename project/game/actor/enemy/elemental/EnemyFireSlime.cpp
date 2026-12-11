@@ -55,7 +55,7 @@ BulletVisualConfig MakeFireVisual(float scale) {
     // シーケンスを使わない火球も、床・壁で停止したまま残さない。
     visual.destroyOnSolidCastHit = true;
     visual.materialType = engine::MaterialType::kFire;
-    visual.blendMode = BlendMode::kNormal;
+    visual.blendMode = engine::BlendMode::kNormal;
     visual.color = {1.0f, 0.34f, 0.07f, 0.96f};
     visual.emissive = 2.8f;
     visual.visualScale = scale;
@@ -662,7 +662,7 @@ void EnemyFireSlime::DispatchBreathDamage(const engine::Vector3& direction, floa
 
     // 技定義に被弾の効果が登録されている場合に、その場で一度再生します。
     if (!attack.feedbackCue.empty()) {
-        VfxSequencer::PlayOneShot(attack.feedbackCue, GetTarget()->GetWorldPosition());
+        engine::VfxSequencer::PlayOneShot(attack.feedbackCue, GetTarget()->GetWorldPosition());
     }
 }
 
@@ -728,8 +728,8 @@ void EnemyFireSlime::EnsureHeadFlameVisual() {
         return;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     // 現在のシーンと描画の共通設定を取得できる場合にだけ、シーン所有の炎を作ります。
     if (!scene || !scene->GetObject3DCommon()) {
@@ -747,7 +747,7 @@ void EnemyFireSlime::EnsureHeadFlameVisual() {
     flame->SetColliderType(engine::ColliderType::kNone);
     flame->SetCollisionAttribute(0);
     flame->SetCollisionMask(0);
-    flame->SetBlendMode(BlendMode::kNormal);
+    flame->SetBlendMode(engine::BlendMode::kNormal);
     flame->SetMaterialType(engine::MaterialType::kFire);
     flame->SetSelectedLighting(0);
     flame->SetEnableLighting(false);
@@ -887,8 +887,8 @@ void EnemyFireSlime::RequestRemoveHeadFlameVisual() {
     }
 
     headFlameVisual_->SetIsVisible(false);
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     // シーンが取得できる場合は、非表示にした炎の削除も予約します。
     if (scene) {
@@ -920,8 +920,8 @@ void EnemyFireSlime::EnsureBreathFlameVisuals() {
         return;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     // 現在シーンか3Dの描画基盤が無いときは、欠けた炎を生成できません。
     if (!scene || !scene->GetObject3DCommon()) {
@@ -945,7 +945,7 @@ void EnemyFireSlime::EnsureBreathFlameVisuals() {
         flame->SetColliderType(engine::ColliderType::kNone);
         flame->SetCollisionAttribute(0);
         flame->SetCollisionMask(0);
-        flame->SetBlendMode(BlendMode::kNormal);
+        flame->SetBlendMode(engine::BlendMode::kNormal);
         flame->SetMaterialType(engine::MaterialType::kFire);
         flame->SetSelectedLighting(0);
         flame->SetEnableLighting(false);
@@ -1059,8 +1059,8 @@ void EnemyFireSlime::RequestRemoveBreathFlameVisuals() {
     }
 
     breathFlameRemoveRequested_ = true;
-    SceneManager* sceneManager = SceneManager::GetInstance();
-    BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
+    engine::BaseScene* scene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
     for (engine::Object3D*& flame : breathFlameVisuals_) {
         // 作っていない円の枠は、可視状態や削除要求を変更しません。
@@ -1104,7 +1104,7 @@ void EnemyFireSlime::EmitBreathParticles(const engine::Vector3& origin, const en
 
 void EnemyFireSlime::EmitFirePreset(const char* presetName, const engine::Vector3& position) {
     // 未初期化の GPU パーティクル管理には要求を送らない。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 粒子用の管理器が無いか初期化前なら、通常の発生要求も送りません。
     if (!particles || !particles->IsInitialized()) {
@@ -1117,7 +1117,7 @@ void EnemyFireSlime::EmitFirePreset(const char* presetName, const engine::Vector
 void EnemyFireSlime::EmitDirectedFirePreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                             float speedScale) {
     // 火の粉の流れる向きを指定できる場合だけ方向付きプリセットを使う。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子が初期化されていない場合は、方向付きの発生を依頼しません。
     if (!particles || !particles->IsInitialized()) {
@@ -1156,7 +1156,7 @@ void EnemyFireSlime::ApplySlimeAnimation(float deltaTime) {
                 continue;
             for (const auto& condition : transition.conditions) {
                 // MotionModeを等値比較している条件に遭遇したら、そのしきい値を入力として使います。
-                if (condition.parameter == "MotionMode" && condition.mode == AnimatorConditionMode::kEquals) {
+                if (condition.parameter == "MotionMode" && condition.mode == engine::AnimatorConditionMode::kEquals) {
                     motionMode = static_cast<std::int32_t>(condition.threshold);
                     break;
                 }

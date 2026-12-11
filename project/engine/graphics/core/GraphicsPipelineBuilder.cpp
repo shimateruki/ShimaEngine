@@ -1,6 +1,8 @@
 #include "GraphicsPipelineBuilder.h"
 #include <cassert>
 
+namespace engine {
+
 GraphicsPipelineBuilder::GraphicsPipelineBuilder() {
     // 明示の指定が来るまでは1サンプルの三角形を想定し、深度クリッピングを有効にする。
     desc_.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
@@ -162,3 +164,5 @@ HRESULT GraphicsPipelineBuilder::TryBuild(ID3D12Device* device, ID3D12PipelineSt
     *outPipelineState = nullptr;
     return device->CreateGraphicsPipelineState(&desc_, IID_PPV_ARGS(outPipelineState));
 }
+
+} // namespace engine

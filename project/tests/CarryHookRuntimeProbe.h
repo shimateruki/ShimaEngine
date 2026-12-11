@@ -17,7 +17,7 @@
 namespace carryHookRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_CARRY_HOOK_TEST", nullptr, 0) > 0; }
 inline void Require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
-class ExitCounter final : public IAnimationState {
+class ExitCounter final : public engine::IAnimationState {
 public:
     explicit ExitCounter(std::int32_t& count) : count_(count) {}
     void Enter(Player*) override {}
@@ -26,9 +26,9 @@ public:
 private:
     std::int32_t& count_;
 };
-inline void Run(BaseScene* scene, std::ostream& log) {
+inline void Run(engine::BaseScene* scene, std::ostream& log) {
     auto* input = engine::InputManager::GetInstance();
-    auto* camera = CameraManager::GetInstance()->GetMainCamera();
+    auto* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     Require(camera != nullptr, "main camera missing");
     const auto savedInput = input->CaptureReplayState();
     auto* savedTarget = camera->GetFollowTarget();
@@ -55,7 +55,7 @@ inline void Run(BaseScene* scene, std::ostream& log) {
     actor->SetGravity(60); actor->SetMaxFallSpeed(100);
     camera->EndOverride(0); camera->SetFollowTarget(actor.get()); camera->SetInputEnabled(true);
     camera->SetFollowMode(engine::Camera::FollowMode::kAimable); camera->ConfigAimable(12, 2, {0, 0, 0});
-    const auto* binding = KeyConfig::GetInstance()->GetBindData("SecondaryAction");
+    const auto* binding = engine::KeyConfig::GetInstance()->GetBindData("SecondaryAction");
     Require(binding && binding->mouseButton >= 0 && binding->padCode, "secondary binding missing");
     auto replay = [&](bool pad, bool held, bool previous) {
         engine::InputManager::ReplayState state{}; state.gamepadMode = pad;
@@ -113,7 +113,7 @@ inline void Run(BaseScene* scene, std::ostream& log) {
         camera->SetFollowTarget(savedTarget);
     } catch (...) { camera->SetFollowTarget(savedTarget); actor->ReleaseCarriedEnemy(); throw; }
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase = 0, sFrames = 0;
     static bool sDone = false;
@@ -125,7 +125,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
         Run(manager->GetCurrentScene(), log);
         log << "PASS: carry hook blocked and released hook restored for mouse/gamepad" << std::endl;
     } catch (const std::exception& error) { log << "FAIL: " << error.what() << std::endl; }
-    sDone = true; WinApp::CloseNow();
+    sDone = true; engine::WinApp::CloseNow();
 }
 }
 #endif

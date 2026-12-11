@@ -4,6 +4,8 @@
 
 #include <string>
 
+namespace engine {
+
 // 担当：記録経路の名前、ループ・相対再生・乗車条件を保持する。
 // 関連：ObjectComponent（共通型）、Object3D（保持）、GhostRecorder（経路再生）
 // 主な入口：GetPathName / SetPathName / GetPlaybackMode
@@ -74,3 +76,5 @@ private:
     float phaseOffset_ = 0.0f; // ループ開始位置の割合。保持時には範囲制限しない。
     std::string rideSequence_; // 乗車時の演出シーケンス。空なら通常の経路再生。
 };
+
+} // namespace engine

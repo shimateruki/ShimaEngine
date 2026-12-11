@@ -9,6 +9,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace engine {
+
 // 担当：メッシュVFXを事前読込し、生成・再生・描画と再利用を管理する。
 // 関連：EffectObject3D（本体）、VfxSequencer（発火要求）、MeshEffectEditor（編集）
 // 主な入口：Initialize / PreloadEffect / SpawnEffect / Update / Draw
@@ -147,3 +149,5 @@ private:
 
 
 };
+
+} // namespace engine

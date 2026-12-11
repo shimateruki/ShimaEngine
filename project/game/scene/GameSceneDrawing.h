@@ -41,7 +41,7 @@ inline bool IsSceneObjectVisibleByFrustum(engine::Object3D* object, engine::Came
 
 // シーン固有の可視条件を適用し、指定された材質パスのオブジェクトを描く。
 inline void DrawSceneObjectPass(const std::vector<std::unique_ptr<engine::Object3D>>& objects,
-    materialRenderPolicy::Pass pass, const engine::SceneLighting& lighting,
+    engine::materialRenderPolicy::Pass pass, const engine::SceneLighting& lighting,
     engine::Object3D* viewActor, bool isFirstPerson, bool hideDescendants,
     const std::function<bool(engine::Object3D*)>& filter = {}) {
     // 一人称視点では本人と必要に応じて子Objectを除き、材質別パスに振り分ける。
@@ -68,14 +68,14 @@ inline void DrawSceneObjectPass(const std::vector<std::unique_ptr<engine::Object
         }
 
         // 材質の分類が現在の描画パスと一致する場合だけ、メッシュを描く。
-        if (materialRenderPolicy::GetPass(object->GetMaterialType()) == pass) {
+        if (engine::materialRenderPolicy::GetPass(object->GetMaterialType()) == pass) {
             lighting.Draw(*object, &engine::Object3D::Draw);
         }
     }
 }
 
 // ゲーム固有の敵の攻撃予告を、本体とは別の描画パスで共通のライトを使って描く。
-inline void DrawEnemyTelegraphs(const BaseScene& scene, const engine::SceneLighting& lighting) {
+inline void DrawEnemyTelegraphs(const engine::BaseScene& scene, const engine::SceneLighting& lighting) {
     for (const auto& object : scene.GetObjects()) {
         // BaseEnemyの派生型だけが攻撃予告を持つため、対象型を確かめてから呼び出す。
         if (auto* enemy = dynamic_cast<BaseEnemy*>(object.get())) {

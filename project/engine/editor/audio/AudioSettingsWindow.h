@@ -5,7 +5,9 @@
 
 #include <string>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：SE・BGM音量と音声イベント設定を編集する。
 // 関連：AudioPlayer（音量）、AudioEventSystem（SE定義）
@@ -38,3 +40,5 @@ private:
     char audioEventClipPath_[260] = "";
     AudioEventDefinition audioEventDefinition_{};
 };
+
+} // namespace engine

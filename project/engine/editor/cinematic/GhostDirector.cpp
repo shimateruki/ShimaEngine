@@ -33,8 +33,8 @@ constexpr const char* kTimelineVfxPayload = "CINEMATIC_VFX_SEQUENCE";
 
 void AddDebugLog(const std::string& text) {
     // デバッグ表示が使えない環境でも演出処理自体は続ける。
-    if (DebugConsole::GetInstance()) {
-        DebugConsole::GetInstance()->AddLog(text);
+    if (engine::DebugConsole::GetInstance()) {
+        engine::DebugConsole::GetInstance()->AddLog(text);
     }
 }
 
@@ -73,7 +73,9 @@ engine::Vector3 MultiplyScale(const engine::Vector3& value, const engine::Vector
 
 // シネマティックの編集UIとプレビューを管理します。実シーンへの適用と制作空間の仮モデルを分けて扱います。
 
-void GhostDirector::Initialize(SceneManager* sceneManager, DebugEditor* editor) {
+namespace engine {
+
+void GhostDirector::Initialize(engine::SceneManager* sceneManager, DebugEditor* editor) {
     // 再生器へ現在シーンから対象を探す解決関数を渡し、編集選択を初期化する。
     sceneManager_ = sceneManager;
     editor_ = editor;
@@ -2486,3 +2488,5 @@ void GhostDirector::DrawTimelineCanvas() {
     ImGui::EndChild();
 #endif
 }
+
+} // namespace engine

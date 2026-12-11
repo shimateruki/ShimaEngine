@@ -11,7 +11,7 @@
 #include <cmath>
 
 namespace rollerRuntimeProbe {
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     // 専用起動だけで乗車し、入力なしで回転・離脱・固定軸・処理時間を記録する。
     static std::ofstream log(path, std::ios::trunc);
     static std::int32_t sPhase=0, sFrames=0;
@@ -19,7 +19,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     static engine::Vector3 sOrigin{};
     static bool sMoved=false, sDetached=false;
     if (sPhase==3 || !manager || manager->IsTransitioning()) return;
-    auto finish=[&](const char* text) { log<<text<<std::endl; sPhase=3; WinApp::CloseNow(); };
+    auto finish=[&](const char* text) { log<<text<<std::endl; sPhase=3; engine::WinApp::CloseNow(); };
     if (GetTickCount64()-sBegan>120000) { finish("FAIL timeout"); return; }
     if (sPhase==0) {
         StageManager::GetInstance()->SetCurrentStageById("stage2");
@@ -72,7 +72,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
             log<<"PLAYER registered="<<(std::find(engine::CollisionManager::GetInstance()->GetObjects().begin(),
                 engine::CollisionManager::GetInstance()->GetObjects().end(),player)!=engine::CollisionManager::GetInstance()->GetObjects().end())
                <<" types="<<static_cast<std::int32_t>(player->GetColliderType())<<','<<static_cast<std::int32_t>(o->GetColliderType())
-               <<" playing="<<manager->IsPlaying()<<" singleton="<<SceneManager::GetInstance()->IsPlaying()<<std::endl;
+               <<" playing="<<manager->IsPlaying()<<" singleton="<<engine::SceneManager::GetInstance()->IsPlaying()<<std::endl;
             log<<"QUERY hull="<<o->GetCollider()->GetWorldHull().size()<<" ray="<<ray<<" distance="<<distance
                <<" contact="<<contact.isColliding<<" normal="<<normal.y
                <<" push="<<contact.normal.y<<" mask="<<player->GetCollisionMask()

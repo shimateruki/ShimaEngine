@@ -40,6 +40,8 @@
 #include <vector>
 
 
+namespace engine {
+
 // ImGuizmoの角度表示は度、Object3dの回転値はラジアンなので変換します。
 static float ToRadians(float degrees) { return degrees * (std::numbers::pi_v<float> / 180.0f); }
 
@@ -78,6 +80,8 @@ static bool MatchesHierarchySearch(engine::Object3D* object, const std::string& 
         ContainsLower(object->GetTag(), lowerFilter) ||
         ContainsLower(object->GetLayer(), lowerFilter);
 }
+
+} // namespace engine
 
 
 namespace {
@@ -165,7 +169,7 @@ namespace {
         return object->GetClassName().empty() ? "種類未設定" : object->GetClassName();
     }
 
-    std::string MakeUniqueName(BaseScene* scene, const std::string& baseName) {
+    std::string MakeUniqueName(engine::BaseScene* scene, const std::string& baseName) {
         // シーン内で同名があれば連番を付け、既存オブジェクト名を変えずに追加する。
         // 比較先のシーンがなければ、連番を付けず候補名を使う。
         if (!scene)
@@ -211,7 +215,7 @@ namespace {
         return std::find(reservedNames.begin(), reservedNames.end(), name) != reservedNames.end();
     }
 
-    std::string MakeUniquePresetName(BaseScene* scene, const std::string& baseName, const std::vector<std::string>& reservedNames) {
+    std::string MakeUniquePresetName(engine::BaseScene* scene, const std::string& baseName, const std::vector<std::string>& reservedNames) {
         // 配置済みオブジェクトに加え、今回生成する兄弟の予約名とも衝突させない。
         std::string base = baseName.empty() ? "PresetObject" : GetLeafName(baseName);
         std::string uniqueName = MakeUniqueName(scene, base);
@@ -233,7 +237,7 @@ namespace {
         return base + "_New";
     }
 
-    void AssignPresetInstanceNames(BaseScene* scene, const std::string& presetName, std::vector<std::unique_ptr<engine::Object3D>>& objects) {
+    void AssignPresetInstanceNames(engine::BaseScene* scene, const std::string& presetName, std::vector<std::unique_ptr<engine::Object3D>>& objects) {
         // 同一プリセットの複数配置でも、ルートと子の名前がシーン内で衝突しないようにする。
         // 生成結果が空なら命名する対象がない。
         if (objects.empty())
@@ -286,7 +290,7 @@ namespace {
     }
 
     // 選択中のオブジェクトかカメラを基準に、メニュー生成のワールド位置を決める。
-    engine::Vector3 GetDefaultCreatePosition(DebugEditor* editor, const engine::Object3D* object) {
+    engine::Vector3 GetDefaultCreatePosition(engine::DebugEditor* editor, const engine::Object3D* object) {
         if (!editor)
             return { 0.0f, 1.0f, 0.0f };
 
@@ -298,7 +302,7 @@ namespace {
             return { world.m[3][0] + 2.0f, world.m[3][1], world.m[3][2] };
         }
 
-        engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+        engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
         // アクティブカメラがなければ、原点を床として対象のYオフセットだけ上げる。
         if (!camera) {
@@ -332,7 +336,7 @@ namespace {
         return position;
     }
 
-    void AddCreatedObject(DebugEditor* editor, BaseScene* scene, std::unique_ptr<engine::Object3D> object, const std::string& baseName, const std::string& commandLabel, bool useGameViewCursor) {
+    void AddCreatedObject(engine::DebugEditor* editor, engine::BaseScene* scene, std::unique_ptr<engine::Object3D> object, const std::string& baseName, const std::string& commandLabel, bool useGameViewCursor) {
         // ゲームビュー配置だけは確定を遅らせ、半透明プレビューで位置を選ばせる。
         // 編集先・シーン・生成物のどれかが欠けるなら配置できない。
         if (!editor || !scene || !object)
@@ -355,10 +359,10 @@ namespace {
 
         std::string createdName = object->GetName();
         editor->AddEditorObject(std::move(object), commandLabel);
-        DebugConsole::GetInstance()->AddLog("Create: " + createdName);
+        engine::DebugConsole::GetInstance()->AddLog("Create: " + createdName);
     }
 
-    void AddCreatedObjects(DebugEditor* editor, BaseScene* scene, std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& baseName, const std::string& commandLabel, bool useGameViewCursor) {
+    void AddCreatedObjects(engine::DebugEditor* editor, engine::BaseScene* scene, std::vector<std::unique_ptr<engine::Object3D>> objects, const std::string& baseName, const std::string& commandLabel, bool useGameViewCursor) {
         // プリセットはルートだけを移動し、親子の相対位置を保ってシーンへ登録する。履歴は AddEditorObjects() が個体ごとに記録する。
         // 編集先、シーン、生成結果が揃わない場合は配置を始めない。
         if (!editor || !scene || objects.empty())
@@ -384,10 +388,10 @@ namespace {
 
         std::string createdName = rootObject->GetName();
         editor->AddEditorObjects(std::move(objects), commandLabel);
-        DebugConsole::GetInstance()->AddLog("Create: " + createdName);
+        engine::DebugConsole::GetInstance()->AddLog("Create: " + createdName);
     }
 
-    void CreatePrimitive(DebugEditor* editor, BaseScene* scene, const std::string& modelName, const std::string& baseName, bool useGameViewCursor, const engine::Vector3& scale = { 1.0f, 1.0f, 1.0f }) {
+    void CreatePrimitive(engine::DebugEditor* editor, engine::BaseScene* scene, const std::string& modelName, const std::string& baseName, bool useGameViewCursor, const engine::Vector3& scale = { 1.0f, 1.0f, 1.0f }) {
         // モデルと初期倍率を決めたら、追加位置・命名・Undoは共通の配置経路に任せる。
         // 3D共通基盤のあるシーンでのみモデルを初期化できる。
         if (!scene || !scene->GetObject3DCommon())
@@ -395,7 +399,7 @@ namespace {
 
         auto object = std::make_unique<engine::Object3D>();
         object->Initialize(scene->GetObject3DCommon());
-        ModelManager::GetInstance()->LoadModel(modelName);
+        engine::ModelManager::GetInstance()->LoadModel(modelName);
         object->SetModel(modelName);
         object->SetClassName("Model");
         object->SetScale(scale);
@@ -403,7 +407,7 @@ namespace {
     }
 
     // 生成する箱の形状は共通。分類とUndo名はメニューの入口から渡す。
-    void CreateInvisibleBox(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor,
+    void CreateInvisibleBox(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor,
                             const char* category, const char* name, const char* command) {
         // 3D共通基盤がなければ、コライダーだけを持つ配置物も初期化できない。
         if (!scene || !scene->GetObject3DCommon())
@@ -423,16 +427,16 @@ namespace {
     }
 
     // 接触を検出するトリガー属性の箱を作る。
-    void CreateTriggerBox(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor) {
+    void CreateTriggerBox(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor) {
         CreateInvisibleBox(editor, scene, useGameViewCursor, "trigger", "Trigger_Box", "Create Trigger Box");
     }
 
     // 他の物体を遮る地面属性の箱を作る。
-    void CreateCollisionBox(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor) {
+    void CreateCollisionBox(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor) {
         CreateInvisibleBox(editor, scene, useGameViewCursor, "ground", "Collision_Box", "Create Collision Box");
     }
 
-    void CreateCinematicCamera(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor) {
+    void CreateCinematicCamera(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor) {
         // 演出カメラを編集しやすい可視モデルとして作り、保存分類をカメラへ固定する。
         // 演出カメラの可視モデルも3D共通基盤が揃ってから生成する。
         if (!scene || !scene->GetObject3DCommon())
@@ -450,43 +454,43 @@ namespace {
         AddCreatedObject(editor, scene, std::move(object), "Cinematic_Camera", "Create Cinematic Camera", useGameViewCursor);
     }
 
-    void CreateDecal(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor) {
+    void CreateDecal(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor) {
         // 生成時は基準姿勢だけ指定し、画面上の配置位置は共通の配置経路へ任せる。
         // デカールの生成にはシーンの3D共通基盤が必要。
         if (!scene || !scene->GetObject3DCommon())
             return;
 
-        DecalSpawnDesc desc;
+        engine::DecalSpawnDesc desc;
         desc.name = "Surface_Decal";
         // 時間経過で消える一時VFXと区別し、配置物としてシーンに残す。
         desc.lifetime = 0.0f;
         desc.transient = false;
-        std::unique_ptr<engine::Object3D> decal = DecalSystem::Create(
+        std::unique_ptr<engine::Object3D> decal = engine::DecalSystem::Create(
             scene->GetObject3DCommon(), { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, desc);
         AddCreatedObject(editor, scene, std::move(decal), "Surface_Decal", "Create Surface Decal", useGameViewCursor);
     }
 
     // 登録されたギミックの型をFactoryで生成し、通常の配置処理へ渡す。
-    void CreateGimmick(DebugEditor* editor, BaseScene* scene, const std::string& type, bool useGameViewCursor) {
+    void CreateGimmick(engine::DebugEditor* editor, engine::BaseScene* scene, const std::string& type, bool useGameViewCursor) {
         // 追加先シーンと3D共通基盤がない場合はFactoryを呼ばない。
         if (!scene || !scene->GetObject3DCommon())
             return;
 
-        auto gimmick = EditorObjectFactoryRegistry::Create(EditorObjectFactoryRegistry::Kind::kGimmick, type, scene->GetObject3DCommon());
+        auto gimmick = engine::EditorObjectFactoryRegistry::Create(engine::EditorObjectFactoryRegistry::Kind::kGimmick, type, scene->GetObject3DCommon());
         AddCreatedObject(editor, scene, std::move(gimmick), "Gimmick_" + type, "Create Gimmick " + type, useGameViewCursor);
     }
 
     // 登録された敵の型をFactoryで生成し、通常の配置処理へ渡す。
-    void CreateEnemy(DebugEditor* editor, BaseScene* scene, const std::string& type, bool useGameViewCursor) {
+    void CreateEnemy(engine::DebugEditor* editor, engine::BaseScene* scene, const std::string& type, bool useGameViewCursor) {
         // 追加先シーンと3D共通基盤がない場合はFactoryを呼ばない。
         if (!scene || !scene->GetObject3DCommon())
             return;
 
-        auto enemy = EditorObjectFactoryRegistry::Create(EditorObjectFactoryRegistry::Kind::kEnemy, type, scene->GetObject3DCommon());
+        auto enemy = engine::EditorObjectFactoryRegistry::Create(engine::EditorObjectFactoryRegistry::Kind::kEnemy, type, scene->GetObject3DCommon());
         AddCreatedObject(editor, scene, std::move(enemy), "Enemy_" + type, "Create Enemy " + type, useGameViewCursor);
     }
 
-    void DrawCreateContextMenu(DebugEditor* editor, BaseScene* scene, bool useGameViewCursor) {
+    void DrawCreateContextMenu(engine::DebugEditor* editor, engine::BaseScene* scene, bool useGameViewCursor) {
 #ifdef USE_IMGUI
         // ゲームビュー上の配置はプレビューで位置を決め、Hierarchy側は選択位置を基準に作る。
         // 編集先と配置先シーンが揃わなければ、配置操作を提示しない。
@@ -529,7 +533,7 @@ namespace {
 
         // ゲーム側で登録された種類一覧を使い、表示名とFactoryへ渡すIDを分ける。
         if (ImGui::BeginMenu(ICON_FA_PUZZLE_PIECE " ギミック")) {
-            for (const auto& type : EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kGimmick)) {
+            for (const auto& type : engine::EditorObjectFactoryRegistry::GetTypes(engine::EditorObjectFactoryRegistry::Kind::kGimmick)) {
                 if (ImGui::MenuItem(type.displayName.c_str()))
                     CreateGimmick(editor, scene, type.id, useGameViewCursor);
             }
@@ -538,7 +542,7 @@ namespace {
 
         // 敵は登録済みのうち新規配置できる種類に絞り、同じ表示名もIDで区別する。
         if (ImGui::BeginMenu(ICON_FA_SKULL " 敵")) {
-            using Registry = EditorObjectFactoryRegistry;
+            using Registry = engine::EditorObjectFactoryRegistry;
             for (const auto* type : Registry::GetTypes(Registry::Kind::kEnemy, Registry::TypeList::kCreation)) {
                 ImGui::PushID(type->id.c_str());
                 if (ImGui::MenuItem(type->displayName.c_str()))
@@ -551,7 +555,7 @@ namespace {
         // プリセットのメニューを展開した場合にだけ登録一覧を表示する。
         if (ImGui::BeginMenu(ICON_FA_SAVE " プリセット")) {
             // 選択したプリセットからルートと子を生成し、配置処理へまとめて渡す。履歴の登録単位は各個体。
-            const auto& presets = PresetManager::GetInstance()->GetPresets();
+            const auto& presets = engine::PresetManager::GetInstance()->GetPresets();
 
             // 登録がない場合は、空のメニューに理由を表示する。
             if (presets.empty()) {
@@ -563,7 +567,7 @@ namespace {
                     // プリセットを選んでも3D共通基盤が未準備なら、この項目の生成を行わない。
                     if (!scene->GetObject3DCommon())
                         continue;
-                    auto objects = PresetManager::GetInstance()->CreateObjectsFromPreset(presetName, scene->GetObject3DCommon());
+                    auto objects = engine::PresetManager::GetInstance()->CreateObjectsFromPreset(presetName, scene->GetObject3DCommon());
                     AddCreatedObjects(editor, scene, std::move(objects), presetName, "Create Preset " + presetName, useGameViewCursor);
                 }
             }
@@ -573,6 +577,8 @@ namespace {
 #endif
     }
 }
+
+namespace engine {
 
 void HierarchyWindow::Initialize(DebugEditor* editor) {
     // Scene操作と選択状態の所有者であるEditorを借用します。
@@ -588,7 +594,7 @@ void HierarchyWindow::Draw() {
     // 管理クラスがなければアセット一覧の描画だけで終える。
     if (editor_->GetSceneManager() == nullptr)
         return;
-    BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
+    engine::BaseScene* currentScene = editor_->GetSceneManager()->GetCurrentScene();
     // 管理クラスに現シーンがなければ、シーン内の行は描けない。
     if (currentScene == nullptr)
         return;
@@ -1192,7 +1198,7 @@ void HierarchyWindow::OpenSceneAssetFromMenu(const std::string& filename) {
     sceneAssetPanel_.RequestOpen(filename);
 }
 
-void HierarchyWindow::DrawCreateContextMenu(BaseScene* scene, bool useGameViewCursor) {
+void HierarchyWindow::DrawCreateContextMenu(engine::BaseScene* scene, bool useGameViewCursor) {
 #ifdef USE_IMGUI
     // 配置座標の基準をGame Viewカーソルか選択Objectに応じて切り替えます。
     ::DrawCreateContextMenu(editor_, scene, useGameViewCursor);
@@ -1392,3 +1398,5 @@ bool HierarchyWindow::HasMatchingCategory(engine::Object3D* obj) {
 
     return false;
 }
+
+} // namespace engine

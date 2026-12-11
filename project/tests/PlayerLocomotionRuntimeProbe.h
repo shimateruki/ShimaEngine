@@ -31,7 +31,7 @@ class MoveInput final : public IMoveStrategy {
 };
 inline void Require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
 // 隔離したパネルとPlayerで、実際の上面接触と共通被ダメージを再現する。
-inline void CheckDashPanelRelease(BaseScene* scene, std::ostream& log) {
+inline void CheckDashPanelRelease(engine::BaseScene* scene, std::ostream& log) {
     Player actor;
     actor.Initialize(scene->GetObject3DCommon(), engine::InputManager::GetInstance(), scene->GetParticleSystem(), scene->GetSpriteCommon());
     actor.SetParameter(&engine::EntityParameter::speed, 10.0f);
@@ -159,7 +159,7 @@ inline void CheckDashPanelRelease(BaseScene* scene, std::ostream& log) {
     log << "OK damage and recovery, floor, dash glass, overlap wall, swept wall and blue panel" << std::endl;
 }
 
-inline void Run(BaseScene* scene, std::ostream& log) {
+inline void Run(engine::BaseScene* scene, std::ostream& log) {
     auto* settings = GameplayStatusManager::GetInstance();
     const auto original = settings->GetPlayerLocomotion();
     settings->GetMutablePlayerLocomotion() = {};
@@ -237,7 +237,7 @@ inline void Run(BaseScene* scene, std::ostream& log) {
     log << "OK Editor settings save/reload round trip" << std::endl;
     CheckDashPanelRelease(scene, log);
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream sLog(path, std::ios::trunc); static std::int32_t sPhase = 0, sFrames = 0; static bool sDone = false;
     if (sDone || !manager || manager->IsTransitioning()) return;
     if (sPhase == 0) { manager->ChangeScene("GAMEPLAY"); sPhase = 1; return; }
@@ -246,7 +246,7 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
     if (++sFrames < 3) return;
     try { Run(manager->GetCurrentScene(), sLog); sLog << "PASS: player locomotion startup, braking, jump, impulses, pause and settings" << std::endl; }
     catch (const std::exception& error) { sLog << "FAIL: " << error.what() << std::endl; }
-    sDone = true; WinApp::CloseNow();
+    sDone = true; engine::WinApp::CloseNow();
 }
 } // namespace playerLocomotionRuntimeProbe
 #endif

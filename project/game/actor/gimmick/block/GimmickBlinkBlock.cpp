@@ -150,7 +150,7 @@ void GimmickBlinkBlock::OnPlayerJump(const PlayerJumpEvent& event) {
         if (!flipPairInitialized_)
             ResetFlipPair();
         // シーン管理を取得できる場合は現在の再生状態を記録し、次のUpdateで不要な再初期化を避ける。
-        if (const SceneManager* sceneManager = SceneManager::GetInstance())
+        if (const engine::SceneManager* sceneManager = engine::SceneManager::GetInstance())
             flipPairWasPlaying_ = sceneManager->IsPlaying();
 
         // 連続ジャンプ時は現在の板角度から目標へ向かい直し、角度の飛びを防ぐ。
@@ -195,9 +195,9 @@ void GimmickBlinkBlock::ResetFlipPair() {
     if (!flipPairInitialized_) {
         // 編集画面で初めて表示する前に全コマを読み込み、再生中の読み込み停止を避ける。
         for (std::int32_t frame = 0; frame <= kFlipFrameCount; ++frame)
-            ModelManager::GetInstance()->LoadModel(FlipFrameModelName(frame));
-        flipPairColliders_[0] = BuildFlipPairCollider(ModelManager::GetInstance()->LoadModel(FlipFrameModelName(0)));
-        flipPairColliders_[1] = BuildFlipPairCollider(ModelManager::GetInstance()->LoadModel(FlipFrameModelName(kFlipFrameCount)));
+            engine::ModelManager::GetInstance()->LoadModel(FlipFrameModelName(frame));
+        flipPairColliders_[0] = BuildFlipPairCollider(engine::ModelManager::GetInstance()->LoadModel(FlipFrameModelName(0)));
+        flipPairColliders_[1] = BuildFlipPairCollider(engine::ModelManager::GetInstance()->LoadModel(FlipFrameModelName(kFlipFrameCount)));
     }
     // 保存された初期面を始点・現在値・目標の全てに使い、途中角度やモデル番号を持ち越しません。
     flipPairInitialSide_ = GetParameters().has_value() && GetParameters()->colorType == 1 ? 1 : 0;
@@ -212,7 +212,7 @@ void GimmickBlinkBlock::ResetFlipPair() {
 
 // 初期面や再生状態の変更を反映し、再生中は秒単位の経過時間で回転を進める。
 void GimmickBlinkBlock::UpdateFlipPair(float deltaTime) {
-    const SceneManager* sceneManager = SceneManager::GetInstance();
+    const engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool playing = sceneManager && sceneManager->IsPlaying();
     const std::int32_t configuredSide = GetParameters().has_value() && GetParameters()->colorType == 1 ? 1 : 0;
     // 再生の切り替えや編集時の初期面変更を検出し、古い回転状態を引き継がない。
@@ -226,7 +226,7 @@ void GimmickBlinkBlock::UpdateFlipPair(float deltaTime) {
     if (playing && std::abs(flipTargetAngle_ - flipFromAngle_) > 0.001f) {
         flipElapsed_ = (std::min)(flipElapsed_ + (std::max)(deltaTime, 0.0f), flipDuration_);
         const float t = std::clamp(flipElapsed_ / flipDuration_, 0.0f, 1.0f);
-        const float eased = Easing::SmoothStep(t);
+        const float eased = engine::Easing::SmoothStep(t);
         flipAngle_ = flipFromAngle_ + (flipTargetAngle_ - flipFromAngle_) * eased;
         // 補間を終えた角度を始点に保存し、次のUpdateで同じ回転を進め直さないようにする。
         if (t >= 1.0f)

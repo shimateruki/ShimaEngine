@@ -3,8 +3,8 @@
 #include <array>
 #include <memory>
 
-class BaseScene;
-class DebugEditor;
+namespace engine { class BaseScene; }
+namespace engine { class DebugEditor; }
 namespace engine { class InputManager; }
 
 // シーン共通のスキップ確認画面。確定後の進行や保存は呼び出したシーンが担当する。
@@ -12,9 +12,9 @@ class SkipConfirmationOverlay {
 public:
     enum class Result { kPass, kConsumed, kConfirmed };
     static constexpr char kMovieLayoutPath[] = "Resources/json/sprite/movieSkip.json";
-    void Initialize(BaseScene& scene, const char* layoutPath);
+    void Initialize(engine::BaseScene& scene, const char* layoutPath);
     // 確認画面を操作したフレームは通常入力を止める。確定だけをシーンへ通知する。
-    Result Update(engine::InputManager& input, DebugEditor* editor);
+    Result Update(engine::InputManager& input, engine::DebugEditor* editor);
     void Draw();
     bool IsOpen() const { return skipMenuOpen_; }
     void Close() { skipMenuOpen_ = false; skipButtonHovered_ = false; }

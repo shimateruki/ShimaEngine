@@ -18,8 +18,8 @@ inline ActorDebugPanel* GetGameActorDebugPanel() { static ActorDebugPanel sPanel
 inline void RegisterGameActorDebug() {
     auto* panel = GetGameActorDebugPanel();
     // エディターの共通セッションへ、ゲーム固有の生成・更新・片付けを関数として渡す。
-    SelectedActorSession::Services services;
-    services.initialize = [panel](SceneManager* manager, SelectedActorSession& session) {
+    engine::SelectedActorSession::Services services;
+    services.initialize = [panel](engine::SceneManager* manager, engine::SelectedActorSession& session) {
         panel->session_ = &session; panel->Initialize(manager);
     };
     services.finalize = [panel] { panel->Finalize(); };
@@ -37,7 +37,7 @@ inline void RegisterGameActorDebug() {
         // モードか敵タイプが前回と異なれば設定を取り直す。このうちプレイヤーへ切り替えた場合は再生尺を6秒にする。
         if (changed) { panel->LoadSelectedProfile(); panel->ApplyRecommendedSettings(); if (player) panel->loopDuration_ = 6.0f; }
     };
-    services.draw = [panel](ProjectWindow* assets) {
+    services.draw = [panel](engine::ProjectWindow* assets) {
 panel->DrawSelectedInspector(assets);
 };
     // 選択中のオブジェクトのワールド姿勢を基準に、隔離されたプレビューを作る。
@@ -45,7 +45,7 @@ panel->DrawSelectedInspector(assets);
         auto* source = panel->session_->GetTarget();
         // 選択が解除済みなら姿勢を採れないためプレビューを作らない。
         if (!source) return false;
-        editorCommon::DecomposeWorldPose(source->GetWorldMatrix(), panel->sourcePosition_, panel->sourceRotation_, panel->sourceScale_);
+        engine::editorCommon::DecomposeWorldPose(source->GetWorldMatrix(), panel->sourcePosition_, panel->sourceRotation_, panel->sourceScale_);
         panel->enabled_ = true;
         panel->BeginEffects();
         panel->BuildRuntime(false);
@@ -73,11 +73,11 @@ panel->DrawSelectedInspector(assets);
     };
     // 配置編集中は再生を進めず、再生位置や速度の表示は現在のパネルの値を公開する。
     services.playback = [panel] {
-        return SelectedActorSession::Playback{panel->playing_ && !panel->placementPreview_, panel->loop_,
+        return engine::SelectedActorSession::Playback{panel->playing_ && !panel->placementPreview_, panel->loop_,
             panel->playbackSpeed_, panel->loopDuration_, panel->elapsedTime_};
     };
     services.setPlaying = [panel](bool playing) { panel->playing_ = playing; };
     services.overlay = [panel](float x,float y,float w,float h) { panel->DrawAttackOverlay(x,y,w,h); };
-    SelectedActorSession::RegisterServices(std::move(services));
+    engine::SelectedActorSession::RegisterServices(std::move(services));
 }
 #endif

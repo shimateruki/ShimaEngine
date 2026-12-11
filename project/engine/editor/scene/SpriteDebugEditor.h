@@ -8,9 +8,11 @@
 
 // 前方宣言
 namespace engine { class Sprite; }
-class SceneManager;
+namespace engine { class SceneManager; }
 namespace engine { class SpriteCommon; }
-class BaseScene;
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 担当：2D Spriteの選択・配置・親子関係・保存と詳細編集を管理する。
 // 関連：Sprite（対象）、SceneManager（シーン）、DebugEditor（接続）
@@ -21,7 +23,7 @@ public:
     ~SpriteDebugEditor() override;
 
     // 依存マネージャーの注入と初期化
-    void Initialize(SceneManager* sceneManager, engine::InputManager* inputManager);
+    void Initialize(engine::SceneManager* sceneManager, engine::InputManager* inputManager);
 
     // シーン選択とEditorが保持する状態を終了させる。
     void Finalize();
@@ -76,13 +78,13 @@ private:
     using SpriteList = std::vector<std::unique_ptr<engine::Sprite>>;
 
     // 編集対象に応じて、シーンまたは独立レイアウトの所有先へ操作を渡します。
-    const SpriteList& GetEditingSprites(const BaseScene& scene) const;
-    engine::Sprite* AddEditingSprite(BaseScene& scene, std::unique_ptr<engine::Sprite> sprite);
-    bool DeleteEditingSprite(BaseScene& scene, engine::Sprite* sprite);
-    void MoveEditingSprite(BaseScene& scene, engine::Sprite* sprite, std::int32_t offset);
+    const SpriteList& GetEditingSprites(const engine::BaseScene& scene) const;
+    engine::Sprite* AddEditingSprite(engine::BaseScene& scene, std::unique_ptr<engine::Sprite> sprite);
+    bool DeleteEditingSprite(engine::BaseScene& scene, engine::Sprite* sprite);
+    void MoveEditingSprite(engine::BaseScene& scene, engine::Sprite* sprite, std::int32_t offset);
 
     // 入力したパスから独立レイアウトを読み込み、保存時に元の拡張項目を保持します。
-    void DrawLayoutFileControls(BaseScene& scene);
+    void DrawLayoutFileControls(engine::BaseScene& scene);
     void OpenLayoutDocument(engine::SpriteCommon* common, bool createNew);
     void SaveLayoutDocument();
 
@@ -110,9 +112,9 @@ private:
     // 現行SceneのSpriteだけを走査し、文字PNG限定にも切り替えられるようにします。
     std::int32_t FixSpriteAspectInCurrentScene(bool textOnly, bool keepWidth);
 
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     engine::InputManager* inputManager_ = nullptr;
-    BaseScene* lastUpdatedScene_ = nullptr;
+    engine::BaseScene* lastUpdatedScene_ = nullptr;
     engine::SpriteCommon* initializedSpriteCommon_ = nullptr;
 
     // 現在選択中のスプライト
@@ -134,3 +136,5 @@ private:
     std::string currentSpriteDirectory_ = "Resources/sprite/";
     std::string spriteQualityStatus_;
 };
+
+} // namespace engine

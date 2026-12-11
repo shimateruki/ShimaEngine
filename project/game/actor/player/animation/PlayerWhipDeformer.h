@@ -39,7 +39,7 @@ public:
     engine::Model* GetModel() const { return model_.get(); }
 
     // 元モデルのCPUデータを複製・細分化して専用モデルを作る。元のModelは変更しない。
-    bool Initialize(engine::Model* source, ModelCommon* common) {
+    bool Initialize(engine::Model* source, engine::ModelCommon* common) {
         // 専用のCPU変形を適用できる静的モデルだけを受け付けます。
         if (!source || !common || source->GetModelData().hasSkinning) return false;
         source_ = source;
@@ -140,15 +140,15 @@ public:
         const auto heading = lastHeading_;
         const auto axis=Unit(Vec{heading.x,lift,heading.z},{0,1,0});
         const float cutoff=std::cos(rootAngle*std::numbers::pi_v<float>/180.0f);
-        const float activation=Easing::SmoothStep01((reach-worldRadius*0.5f)/(std::max)(worldRadius*1.1f,0.001f));
+        const float activation=engine::Easing::SmoothStep01((reach-worldRadius*0.5f)/(std::max)(worldRadius*1.1f,0.001f));
         const float width=std::clamp(thickness/(std::max)(worldRadius,0.001f),0.15f,1.0f);
         auto surfaceWeight = [&](const Vec& p) {
             const auto offset=p-center_;
             const Vec q{offset.x/half_.x,offset.y/half_.y,offset.z/half_.z};
             const auto radial=Unit(q,{0,1,0});
-            const float height=Easing::SmoothStep01((q.y-0.42f)/0.30f);
+            const float height=engine::Easing::SmoothStep01((q.y-0.42f)/0.30f);
             const float dot=radial.x*axis.x+radial.y*axis.y+radial.z*axis.z;
-            return Easing::SmoothStep01((dot-cutoff)/(1.0f-cutoff))*height;
+            return engine::Easing::SmoothStep01((dot-cutoff)/(1.0f-cutoff))*height;
         };
         // 理想球面ではなく実メッシュの頂点で最大値を求め、調整値にかかわらず先端を届かせます。
         float peakWeight=0.000001f;
@@ -160,14 +160,14 @@ public:
         }
         // 先端の丸みの範囲と、振り始め・巻き戻しの膨らみが動く位置を先に求める。
         const float capSpan = std::clamp(tipRadius * 3.0f / (std::max)(reach, 0.001f), 0.04f, 0.28f);
-        const float returnCenter = 1.0f - Easing::SmoothStep01(returnProgress);
+        const float returnCenter = 1.0f - engine::Easing::SmoothStep01(returnProgress);
         const float flowWeight = std::sin(std::numbers::pi_v<float> * std::clamp(returnProgress,0.0f,1.0f));
-        const float receiveWeight = Easing::SmoothStep01((returnProgress-0.35f)/0.65f) * returnReceive;
-        const float launchCenter = Easing::SmoothStep01(launchProgress);
-        const float moundWeight = launching ? launch.mound * Easing::SmoothStep01(launchProgress/0.20f) *
-            (1.0f-Easing::SmoothStep01((launchProgress-0.20f)/0.55f)) : 0.0f;
-        const float drawWeight = launching ? launch.draw * Easing::SmoothStep01(launchProgress/0.25f) *
-            (1.0f-Easing::SmoothStep01((launchProgress-0.65f)/0.35f)) : 0.0f;
+        const float receiveWeight = engine::Easing::SmoothStep01((returnProgress-0.35f)/0.65f) * returnReceive;
+        const float launchCenter = engine::Easing::SmoothStep01(launchProgress);
+        const float moundWeight = launching ? launch.mound * engine::Easing::SmoothStep01(launchProgress/0.20f) *
+            (1.0f-engine::Easing::SmoothStep01((launchProgress-0.20f)/0.55f)) : 0.0f;
+        const float drawWeight = launching ? launch.draw * engine::Easing::SmoothStep01(launchProgress/0.25f) *
+            (1.0f-engine::Easing::SmoothStep01((launchProgress-0.65f)/0.35f)) : 0.0f;
         const float launchFlowWeight = launching ? launch.flow * std::sin(std::numbers::pi_v<float>*launchProgress) : 0.0f;
         auto deform = [&](const Vec& p) {
             const float t=std::clamp(surfaceWeight(p)/peakWeight,0.0f,1.0f);
@@ -178,15 +178,15 @@ public:
             // 鞭が体へ戻る際の受け止め量が正の場合だけ、根元を外向きに膨らませる。
             if (receiveWeight > 0.0f) {
                 // 収まった後は中心も膨らませ、輪状の段差を残しません。
-                const float rootMask = Easing::SmoothStep01(t) * (1.0f-activation*t);
+                const float rootMask = engine::Easing::SmoothStep01(t) * (1.0f-activation*t);
                 received = Unit(p-center_,{0,1,0}) * (half_.x * receiveWeight * rootMask);
             }
             Vec launched{};
             // 振り始めに盛り上がりか絞りがある場合だけ、体表の予備動作を計算する。
             if (moundWeight > 0.0f || drawWeight > 0.0f) {
                 // 中心まで連続する盛り上がり。周囲だけを軽く絞り、顔と足元は動かしません。
-                const float gatherMask = 4.0f*t*(1.0f-t) * (1.0f-Easing::SmoothStep01(t/0.40f));
-                launched = axis * (half_.y*moundWeight*Easing::SmoothStep01(t)*(1.0f-activation));
+                const float gatherMask = 4.0f*t*(1.0f-t) * (1.0f-engine::Easing::SmoothStep01(t/0.40f));
+                launched = axis * (half_.y*moundWeight*engine::Easing::SmoothStep01(t)*(1.0f-activation));
                 // 絞りが有効なら、盛り上がりへ中心方向の変位を重ねる。
                 if (drawWeight > 0.0f) launched = launched - Unit(p-center_,{0,1,0})*(half_.x*drawWeight*gatherMask);
             }
@@ -206,8 +206,8 @@ public:
             auto narrowed=target-transverse*((1.0f-width)*4.0f*t*(1.0f-t)*0.20f);
             // 振り始めか巻き戻しで移動する膨らみがある場合は、軌道に沿った横方向の変位を重ねる。
             if ((returnBulge > 0.0f && flowWeight > 0.0f) || launchFlowWeight > 0.0f) {
-                const float returnWave = returnBulge*flowWeight*(1.0f-Easing::SmoothStep01(std::abs(t-returnCenter)/0.35f));
-                const float launchWave = launchFlowWeight*(1.0f-Easing::SmoothStep01(std::abs(t-launchCenter)/0.35f));
+                const float returnWave = returnBulge*flowWeight*(1.0f-engine::Easing::SmoothStep01(std::abs(t-returnCenter)/0.35f));
+                const float launchWave = launchFlowWeight*(1.0f-engine::Easing::SmoothStep01(std::abs(t-launchCenter)/0.35f));
                 const float wave = returnWave + launchWave;
                 const Vec flowRadial{crossOffset.x/half_.x,crossOffset.y/half_.y,crossOffset.z/half_.z};
                 const auto around = flowRadial-axis*engine::Math::Dot(flowRadial,axis);
@@ -224,12 +224,12 @@ public:
             const auto radialWorld = engine::Math::TransformNormal(around, world);
             const auto tangentWorld = Unit(engine::Math::TransformNormal(tangent, world), {0,0,1});
             const auto sideWorld = Unit(radialWorld - tangentWorld * engine::Math::Dot(radialWorld, tangentWorld), {});
-            auto pointWorld = engine::Math::Transform(narrowed, world) + sideWorld * (tipRadius * std::sqrt((std::max)(0.0f, envelope)) * Easing::SmoothStep01(cap / 0.3f));
+            auto pointWorld = engine::Math::Transform(narrowed, world) + sideWorld * (tipRadius * std::sqrt((std::max)(0.0f, envelope)) * engine::Easing::SmoothStep01(cap / 0.3f));
             // 接触面の法線方向を圧縮し、面に沿う方向へわずかに広げます。先端位置は維持します。
             const auto normal = Unit(contactNormal, tangentWorld);
             const auto tipWorld = origin + curve.back();
             const auto offset = pointWorld - tipWorld;
-            const float flatten = std::clamp(contactWeight, 0.0f, 0.8f) * Easing::SmoothStep01(cap);
+            const float flatten = std::clamp(contactWeight, 0.0f, 0.8f) * engine::Easing::SmoothStep01(cap);
             const auto axial = normal * engine::Math::Dot(offset, normal);
             pointWorld = tipWorld + axial * (1.0f - flatten) + (offset - axial) * (1.0f + flatten * 0.25f);
             const auto shaped = engine::Math::Transform(pointWorld, inverse);

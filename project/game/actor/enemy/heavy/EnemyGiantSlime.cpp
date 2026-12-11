@@ -479,7 +479,7 @@ void EnemyGiantSlime::SpawnLandingTelegraph() {
     effectPos.y += 0.04f;
 
     // 演出管理が利用できる場合だけ、予告のリングを発生させる。
-    if (auto* meshEffect = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffect = engine::MeshEffectManager::GetInstance()) {
         meshEffect->SpawnRingWaveEffect(effectPos);
     }
 }
@@ -495,7 +495,7 @@ void EnemyGiantSlime::SpawnLandingEffects() {
     // 攻撃定義が追加の着地素材を指定しているときだけ読み込む。
     if (!attack.impactVfx.empty()) {
         // メッシュ演出の管理先がある場合に、指定素材を衝撃波へ重ねる。
-        if (auto* meshEffect = MeshEffectManager::GetInstance()) {
+        if (auto* meshEffect = engine::MeshEffectManager::GetInstance()) {
             meshEffect->SpawnEffectAt(attack.impactVfx, effectPos, {0.0f, 0.0f, 0.0f}, {2.0f, 1.0f, 2.0f});
         }
     }
@@ -503,7 +503,7 @@ void EnemyGiantSlime::SpawnLandingEffects() {
     engine::ParticleSystem* particleSystem = nullptr;
 
     // 現在のシーンに接続できる場合は、CPU粒子を発生させる入口を取得する。
-    if (BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
+    if (engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
         particleSystem = scene->GetParticleSystem();
     }
 
@@ -765,15 +765,15 @@ void EnemyGiantSlime::ApplyHookSplitVisual(float deltaTime, const engine::Vector
         targetVisualShear.z = -0.055f + tetherPulse * 0.018f;
     } else if (hookSplitPhase_ == HookSplitPhase::kLandingSquash) {
         // 接地した瞬間は一度潰し、その後の反動までを着地用の時計で進める。
-        const float t = Easing::SmoothStep01(hookSplitPhaseTimer_ / kHookLandingSquashDuration);
+        const float t = engine::Easing::SmoothStep01(hookSplitPhaseTimer_ / kHookLandingSquashDuration);
 
         // 接地演出の前半は衝撃で体を下へつぶす。
         if (t < 0.48f) {
-            const float impact = Easing::SmoothStep01(t / 0.48f);
+            const float impact = engine::Easing::SmoothStep01(t / 0.48f);
             targetVisualScale = {1.0f + impact * 0.34f, 1.0f - impact * 0.42f, 1.0f + impact * 0.22f};
         // 後半はその姿勢から反動で体を起こす。
         } else {
-            const float rebound = Easing::SmoothStep01((t - 0.48f) / 0.52f);
+            const float rebound = engine::Easing::SmoothStep01((t - 0.48f) / 0.52f);
             targetVisualScale = {1.34f - rebound * 0.30f, 0.58f + rebound * 0.48f, 1.22f - rebound * 0.16f};
         }
 
@@ -782,14 +782,14 @@ void EnemyGiantSlime::ApplyHookSplitVisual(float deltaTime, const engine::Vector
     // 落下待ちと着地反動を終えた地上段階は、引かれる動きと踏み戻す動きを交互に重ねる。
     } else {
         const float progress = GetHookSplitProgress();
-        const float tearProgress = Easing::SmoothStep01((progress - 0.82f) / 0.18f);
+        const float tearProgress = engine::Easing::SmoothStep01((progress - 0.82f) / 0.18f);
         // 地上では一周期を引かれる動きと踏み戻す動きへ分け、同じ足元で抵抗して見えるようにする。
         const float pullCycle = std::fmod(hookSplitPullTimer_ * 2.55f, 1.0f);
-        const float yankRise = Easing::SmoothStep01(pullCycle / 0.14f);
-        const float yankFall = 1.0f - Easing::SmoothStep01((pullCycle - 0.14f) / 0.28f);
+        const float yankRise = engine::Easing::SmoothStep01(pullCycle / 0.14f);
+        const float yankFall = 1.0f - engine::Easing::SmoothStep01((pullCycle - 0.14f) / 0.28f);
         const float yankPulse = yankRise * yankFall;
-        const float braceRise = Easing::SmoothStep01((pullCycle - 0.30f) / 0.18f);
-        const float braceFall = 1.0f - Easing::SmoothStep01((pullCycle - 0.50f) / 0.30f);
+        const float braceRise = engine::Easing::SmoothStep01((pullCycle - 0.30f) / 0.18f);
+        const float braceFall = 1.0f - engine::Easing::SmoothStep01((pullCycle - 0.50f) / 0.30f);
         const float bracePulse = braceRise * braceFall;
         const float struggleSide = std::sin(hookSplitPullTimer_ * 22.0f) * (0.018f + tearProgress * 0.035f);
 
@@ -809,9 +809,9 @@ void EnemyGiantSlime::ApplyHookSplitVisual(float deltaTime, const engine::Vector
         // 引っ張る方向へ滑る量は初期距離に応じて決め、分裂に近づくにつれて段階的に増やす。
         const float maximumSlip = (std::min)(basePlanarDistance * 0.12f, 1.65f);
         // 分裂進捗50%、68%、84%から滑りを順に足し、三段階が終わると最大移動量に達します。
-        const float slipStep1 = Easing::SmoothStep01((progress - 0.50f) / 0.10f);
-        const float slipStep2 = Easing::SmoothStep01((progress - 0.68f) / 0.09f);
-        const float slipStep3 = Easing::SmoothStep01((progress - 0.84f) / 0.09f);
+        const float slipStep1 = engine::Easing::SmoothStep01((progress - 0.50f) / 0.10f);
+        const float slipStep2 = engine::Easing::SmoothStep01((progress - 0.68f) / 0.09f);
+        const float slipStep3 = engine::Easing::SmoothStep01((progress - 0.84f) / 0.09f);
         const float permanentSlip = maximumSlip * (slipStep1 * 0.28f + slipStep2 * 0.32f + slipStep3 * 0.40f);
         const float temporaryYank = yankPulse * (0.055f + progress * 0.12f);
         const float pushBack = bracePulse * 0.045f * (1.0f - progress);
@@ -1052,7 +1052,7 @@ void EnemyGiantSlime::SplitIntoSmallSlimes(engine::ParticleSystem* particleSyste
                                        {0.35f, 0.85f, 1.0f, 0.0f}, 0.25f, 0.65f, 0.85f, 0.08f);
     }
 
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // 子の実体は現在のシーンに生成し、分裂点を中心に等間隔で外へ飛ばします。
     if (scene && scene->GetObject3DCommon()) {
@@ -1102,9 +1102,9 @@ void EnemyGiantSlime::SplitIntoSmallSlimes(engine::ParticleSystem* particleSyste
     SetDead(true);
 
     // 現在のシーンを取得できる場合は、表示と衝突を止めた親の実体を削除予約する。
-    if (BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
+    if (engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr) {
         scene->RequestRemoveObject(this);
     }
 
-    DebugConsole::GetInstance()->AddLog("GiantSlime split into small slimes!");
+    engine::DebugConsole::GetInstance()->AddLog("GiantSlime split into small slimes!");
 }

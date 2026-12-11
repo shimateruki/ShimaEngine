@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：Editor専用のショートカット・表示状態と保存を管理する。
 // 関連：EditorCommandRegistry（コマンド）、GameEditorController（登録）、KeyConfig（ゲーム入力とは別）
 // 主な入口：Get / Load / Save / HandleShortcuts / DrawToolsMenu
@@ -94,4 +96,6 @@ private:
     char filter_[128] = {};
     std::string status_, saved_;
 };
+
+} // namespace engine
 #endif

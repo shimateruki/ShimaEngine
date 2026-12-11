@@ -10,6 +10,8 @@
 
 namespace engine { class Object3D; }
 
+namespace engine {
+
 // 担当：周辺障害物から局所グリッドを作り、目標へ進む方向を求める。
 // 関連：Object3D（探索の基準）、NavGrid（経路探索）、CollisionManager（障害物照会）
 // 主な入口：CalculateDirection / InvalidatePath
@@ -121,3 +123,5 @@ private:
     bool hasLastTarget_ = false; // 前回の目標位置が有効か。
     bool lastPathSucceeded_ = false; // 直近の経路探索が成功したか。
 };
+
+} // namespace engine

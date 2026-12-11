@@ -3,8 +3,14 @@
 #include <fstream>
 #include <Windows.h>
 
+namespace engine {
+
 const std::string kLogFileName = "GameLog.txt";
+
+} // namespace engine
 static std::ofstream sOfs;
+
+namespace engine {
 
 // ファイル保存はアプリ側から有効化されるまでは行わない。
 bool Log::sIsFileEnabled = false;
@@ -43,3 +49,5 @@ void Log::WriteInternal(LogLevel level, const std::string& file, std::int32_t li
     OutputDebugStringA(formattedLog.c_str());
 
 }
+
+} // namespace engine

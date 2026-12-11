@@ -227,7 +227,7 @@ void SavePending() {
 #endif
 }
 
-bool Draw(BaseScene* scene, const std::string& type) {
+bool Draw(engine::BaseScene* scene, const std::string& type) {
 #ifdef USE_IMGUI
     // 同じ種類の配置物で共有する基本値を開く。空の種別はコピー形態共通のプレイヤーを指す。
     auto* manager = GameplayStatusManager::GetInstance();
@@ -313,7 +313,7 @@ bool Draw(BaseScene* scene, const std::string& type) {
 std::string GetEnemyLabel(const std::string& type) {
     // プレビューの表示名を優先し、未登録の場合は配置用の名前を探す。
     if (const auto* preview = EnemyAttackPreviewRegistry::Find(type)) return preview->displayName;
-    for (const auto& entry : EditorObjectFactoryRegistry::GetTypes(EditorObjectFactoryRegistry::Kind::kEnemy)) {
+    for (const auto& entry : engine::EditorObjectFactoryRegistry::GetTypes(engine::EditorObjectFactoryRegistry::Kind::kEnemy)) {
         if (entry.id == type) return entry.displayName;
     }
     // 配置レジストリに登録されない敵にも、一覧で使う呼び名を残す。
@@ -421,7 +421,7 @@ void DrawEnemyRows(std::vector<EnemyStatusRow>& rows) {
 }
 
 // 確定した編集値を現在のステージに当て、停止後は同じ種類の設定だけを再適用する。
-void ApplyEnemyListEdit(BaseScene* scene, GameplayStatusManager& manager, const std::string& type, bool playing) {
+void ApplyEnemyListEdit(engine::BaseScene* scene, GameplayStatusManager& manager, const std::string& type, bool playing) {
     manager.MarkDirty(type);
     const auto count = characterStatusEditor::Apply(scene, type);
     statusText = "配置済みの対象へ反映 " + std::to_string(count) + " 体";
@@ -434,7 +434,7 @@ void ApplyEnemyListEdit(BaseScene* scene, GameplayStatusManager& manager, const 
 } // namespace
 
 #ifdef USE_IMGUI
-void characterStatusEditor::DrawEnemyList(BaseScene* scene) {
+void characterStatusEditor::DrawEnemyList(engine::BaseScene* scene) {
     auto& manager = *GameplayStatusManager::GetInstance();
     // 欄を閉じた場合でも、離したドラッグで残った保存要求を処理できるようにする。
     if (!ImGui::CollapsingHeader("敵ステータス調整")) {
@@ -465,7 +465,7 @@ void characterStatusEditor::DrawEnemyList(BaseScene* scene) {
             if (!modelListReady) RefreshCharacterModelList();
             // タイプIDで操作IDを分け、選び直した後に前の入力状態を引き継がない。
             if (DrawStatusEditor(*status, selected->type.c_str())) {
-                const auto* scenes = SceneManager::GetInstance();
+                const auto* scenes = engine::SceneManager::GetInstance();
                 ApplyEnemyListEdit(scene, manager, selected->type, scenes && scenes->IsPlaying());
             }
         }
@@ -479,7 +479,7 @@ void characterStatusEditor::DrawEnemyList(BaseScene* scene) {
     ImGui::PopID();
 }
 
-void characterStatusEditor::FinishEnemyListPlayEdits(BaseScene* restoredScene) {
+void characterStatusEditor::FinishEnemyListPlayEdits(engine::BaseScene* restoredScene) {
     // 別Sceneを再ロードするときは現在の管理値を生成時に読む。既存シーンが復元された場合だけ再適用する。
     if (restoredScene) {
         for (const auto& type : enemyTypesEditedDuringPlay) Apply(restoredScene, type);
@@ -488,7 +488,7 @@ void characterStatusEditor::FinishEnemyListPlayEdits(BaseScene* restoredScene) {
 }
 #endif
 
-std::int32_t characterStatusEditor::Apply(BaseScene* scene, const std::string& type) {
+std::int32_t characterStatusEditor::Apply(engine::BaseScene* scene, const std::string& type) {
     // 配置済みの対象を更新する処理なので、シーンがない場合は反映件数ゼロを返します。
     if (!scene) return 0;
     auto* manager = GameplayStatusManager::GetInstance();

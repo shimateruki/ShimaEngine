@@ -31,7 +31,7 @@ inline engine::Object3D* Find(TutorialScene& scene, const char* name) {
 inline void CaptureView(const std::string& path) {
     auto* dx = engine::DirectXCommon::GetInstance();
     // Editorの最終GameViewは1番。0番はBloomを使わないシーンでは前の画面が残る。
-    auto* texture = PostEffect::GetInstance()->GetRenderTexture(1);
+    auto* texture = engine::PostEffect::GetInstance()->GetRenderTexture(1);
     DirectX::ScratchImage image, converted;
     Require(SUCCEEDED(DirectX::CaptureTexture(dx->GetCommandQueue(), texture, false, image,
         D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)), "GameView capture failed");
@@ -40,11 +40,11 @@ inline void CaptureView(const std::string& path) {
     Require(SUCCEEDED(DirectX::SaveToWICFile(*converted.GetImage(0,0,0), DirectX::WIC_FLAGS_NONE,
         DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), std::filesystem::path(path).c_str())), "GameView PNG save failed");
 }
-inline void PrepareCaptureCamera(SceneManager* manager) {
+inline void PrepareCaptureCamera(engine::SceneManager* manager) {
     if (!play || !manager || manager->IsTransitioning()) return;
     auto* scene=dynamic_cast<TutorialScene*>(manager->GetCurrentScene());
     if (!scene || !scene->GetPlayer()) return;
-    auto* camera=CameraManager::GetInstance()->GetActiveCamera();
+    auto* camera=engine::CameraManager::GetInstance()->GetActiveCamera();
     if (!camera) return;
     const auto p=scene->GetPlayer()->GetWorldPosition();
     const auto eye=p+engine::Vector3{-7,8,-11};
@@ -93,12 +93,12 @@ inline void GenericCases(engine::Object3D& arrow, const std::string& path, std::
     Require(!loaded.LoadSettings(path+".invalid.json") && Near(loaded.GetSettings().height,1.25f), "invalid settings replaced current values");
     log << "OK cardinal directions, interpolation, pause, arrival latch, reset, height and settings" << std::endl;
 }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);
     static std::int32_t sPhase=0, sFrames=0;
     static bool sDone=false;
     static ULONGLONG sStart=GetTickCount64();
-    auto finish=[&](const std::string& message) { log << message << std::endl; sDone=true; play=false; WinApp::CloseNow(); };
+    auto finish=[&](const std::string& message) { log << message << std::endl; sDone=true; play=false; engine::WinApp::CloseNow(); };
     if (sDone) return;
     try {
         Require(GetTickCount64()-sStart<240000,"tutorial guide loading timeout");
@@ -131,16 +131,16 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
             Require(director->JumpToStep("gate_unlock_cinematic"),"unlock cinematic missing");
             Access::Update(*scene,kFixedDeltaTime); Require(!arrow->GetIsVisible(),"cinematic shows exit guide");
             prepare(); Require(arrow->GetIsVisible(),"final tutorial step did not show guide");
-            auto* camera=CameraManager::GetInstance()->GetActiveCamera();
+            auto* camera=engine::CameraManager::GetInstance()->GetActiveCamera();
             const auto p=player->GetWorldPosition();
-            CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+            engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
             camera->SetInputEnabled(false); camera->SetFollowTarget(nullptr);
             camera->SetEye(p+engine::Vector3{-7,9,-12}); camera->SetTarget(p+engine::Vector3{4,1,0}); camera->Update(kFixedDeltaTime);
             log << "OK actual final-step activation; gate at " << gate->GetWorldPosition().x << ',' << gate->GetWorldPosition().y << ',' << gate->GetWorldPosition().z << std::endl;
             sFrames=0; sPhase=2; play=true; return;
         }
         if (sPhase==2) {
-            if (++sFrames<12 || !Fade::GetInstance()->IsFinished()) return;
+            if (++sFrames<12 || !engine::Fade::GetInstance()->IsFinished()) return;
             Require(arrow->GetIsVisible(),"guide disappeared during final-step play");
             auto toGate=gate->GetWorldPosition()-arrow->GetWorldPosition();
             const float length=std::hypot(toGate.x,toGate.z);

@@ -71,16 +71,16 @@ void ReturnPlayerToPracticeCheckpoint(Player& player) {
     player.UpdateWorldMatrix(true);
 
     // カメラがある場合は、島の反対側から復帰した直後に長く追いかけさせない。
-    if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->ResetFollowSmoothing();
     }
 }
 
 // 旧レイアウトの動画だけを既存枠へ描画する。返す寸法は達成アイコンの配置に使う画面ピクセル。
-std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(VideoSpritePlayer& player, engine::Sprite& sprite) {
+std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(engine::VideoSpritePlayer& player, engine::Sprite& sprite) {
     const engine::Vector2 frameSize = sprite.GetSize();
-    constexpr float videoWidth = static_cast<float>(VideoSpritePlayer::kWidth);
-    constexpr float videoHeight = static_cast<float>(VideoSpritePlayer::kHeight);
+    constexpr float videoWidth = static_cast<float>(engine::VideoSpritePlayer::kWidth);
+    constexpr float videoHeight = static_cast<float>(engine::VideoSpritePlayer::kHeight);
     const float scale = (std::min)(frameSize.x / videoWidth, frameSize.y / videoHeight);
     // 配置による非表示も尊重し、正の寸法を持つ枠にだけ動画を描く。
     if (!std::isfinite(scale) || scale <= 0.0f) {
@@ -104,7 +104,7 @@ std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(VideoSpritePlayer& pla
     // 描画コマンドへ記録した後、通常のSprite描画とエディターで使う配置値へ戻す。
     sprite.SetVisible(authoredVisibility);
     sprite.SetTextureHandle(authoredTexture);
-    spriteLayoutVideo::SetTexture(sprite, authoredTexture);
+    engine::spriteLayoutVideo::SetTexture(sprite, authoredTexture);
     sprite.SetSize(frameSize);
     return videoSize;
 }
@@ -147,7 +147,7 @@ TutorialDirector::TutorialDirector() = default;
 TutorialDirector::~TutorialDirector() = default;
 
 // シーン・Player・入力を借用し、手順と表示を準備できた場合にtrueを返す。過去の実行状態は先に終了する。
-bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared) {
+bool TutorialDirector::Initialize(engine::BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared) {
     Finalize();
     scene_ = scene;
     player_ = player;
@@ -155,7 +155,7 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
 
     // シーン、プレイヤー、入力を借用できる場合だけ課題と案内を準備する。
     if (!scene_ || !player_ || !inputManager_) {
-        DebugConsole::GetInstance()->AddLog("[Tutorial] 進行を初期化できませんでした。");
+        engine::DebugConsole::GetInstance()->AddLog("[Tutorial] 進行を初期化できませんでした。");
         return false;
     }
 
@@ -178,7 +178,7 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
 
         // 名前で見つからないか敵型ではない対象は登録せず、名前をログに残す。
         if (!enemy) {
-            DebugConsole::GetInstance()->AddLog("[Tutorial] Spawn enemy not found: " + objectName);
+            engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Spawn enemy not found: " + objectName);
             continue;
         }
 
@@ -206,7 +206,7 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
     SetAllSpawnEnemiesActive(false);
 
     // 未クリアの開始とエディターでの手順確認に備え、演出の再生器を接続する。
-    cinematicPlayer_.Initialize(SceneManager::GetInstance());
+    cinematicPlayer_.Initialize(engine::SceneManager::GetInstance());
     cinematicPlayer_.SetSequence(&cinematicSequence_);
     cinematicPlayer_.SetBeforePlay([this]() {
         // 独自視点の演出では、操作ロックでPlayerを表示し直してから演出側に表示状態を退避させる。
@@ -713,7 +713,7 @@ void TutorialDirector::EnterStep(TutorialStep stepId) {
         BeginStepCinematic(step);
     }
 
-    DebugConsole::GetInstance()->AddLog("[Tutorial] Step: " + step.id);
+    engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Step: " + step.id);
 }
 
 void TutorialDirector::LeaveCurrentStep() {
@@ -1033,7 +1033,7 @@ bool TutorialDirector::RecoverPracticeStep(float deltaTime, TutorialStep retrySt
         return false;
     }
     player_->ResetTutorialCarryActionState();
-    DebugConsole::GetInstance()->AddLog("[Tutorial] 異なる操作を検出したため工程を再試行します: " + step.id);
+    engine::DebugConsole::GetInstance()->AddLog("[Tutorial] 異なる操作を検出したため工程を再試行します: " + step.id);
     JumpToStep(retryStep);
     return true;
 }
@@ -1061,7 +1061,7 @@ void TutorialDirector::CompleteFlow() {
         completionCallback_();
     }
 
-    DebugConsole::GetInstance()->AddLog("[Tutorial] Flow completed.");
+    engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Flow completed.");
 }
 
 void TutorialDirector::BeginStepCinematic(const Step& step) {
@@ -1070,7 +1070,7 @@ void TutorialDirector::BeginStepCinematic(const Step& step) {
 
     // 指定された演出素材を読めなければ、操作を拘束せず戻る。
     if (!cinematicSequence_.Load(step.cinematicPath)) {
-        DebugConsole::GetInstance()->AddLog("[Tutorial] Cinematicの読み込みに失敗しました: " + step.cinematicPath);
+        engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Cinematicの読み込みに失敗しました: " + step.cinematicPath);
         cinematicActive_ = false;
         return;
     }
@@ -1105,7 +1105,7 @@ void TutorialDirector::EndStepCinematic(bool skipped) {
 
     // 入力スキップや強制終了として呼ばれた場合だけログを残す。
     if (skipped) {
-        DebugConsole::GetInstance()->AddLog("[Tutorial] Cinematic skipped.");
+        engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Cinematic skipped.");
     }
 }
 
@@ -1225,7 +1225,7 @@ void TutorialDirector::SetSpawnEnemyActive(const std::string& objectName, bool a
     // 有効化した場合だけ衝突管理へ登録し、表示と判定を再開する。
     if (active) {
         engine::CollisionManager::GetInstance()->AddObject(enemy);
-        DebugConsole::GetInstance()->AddLog("[Tutorial] Enemy spawned: " + slot.objectName);
+        engine::DebugConsole::GetInstance()->AddLog("[Tutorial] Enemy spawned: " + slot.objectName);
     }
 }
 
@@ -1497,8 +1497,8 @@ void TutorialDirector::ReloadPromptVideoLayout() {
 
     // Spriteエディターが保存した名前と動画だけを使い、ゲーム内の動画枠は既存配置を使う。
     for (const auto& sprite : *sprites) {
-        auto stepId = spriteLayoutScaler::ReadString(sprite, "name", "");
-        auto videoPath = spriteLayoutScaler::ReadString(sprite, "video", "");
+        auto stepId = engine::spriteLayoutScaler::ReadString(sprite, "name", "");
+        auto videoPath = engine::spriteLayoutScaler::ReadString(sprite, "video", "");
         // どちらかが空欄なら課題への動画割り当てを作らない。
         if (!stepId.empty() && !videoPath.empty()) {
             promptVideoPaths_.try_emplace(std::move(stepId), std::move(videoPath));
@@ -1536,14 +1536,14 @@ void TutorialDirector::UpdatePromptVideo(float deltaTime, bool allowed) {
     // 動画は手順が変わったときだけ開く。読めない素材の毎フレーム再試行も避ける。
     if (activePromptVideoStep_ != currentStep_) {
         const auto* relativePath = FindPromptVideoPath();
-        const auto path = relativePath ? spriteLayoutVideo::Resolve(*relativePath) : std::filesystem::path{};
+        const auto path = relativePath ? engine::spriteLayoutVideo::Resolve(*relativePath) : std::filesystem::path{};
         // 有効な新動画がない場合は前の手順の動画だけを閉じる。
         if (path.empty()) {
             ClosePromptVideo();
         } else {
             // 有効な次の動画を開く際、再生器が旧要求も同時に取り消す。
             if (!promptVideoPlayer_) {
-                promptVideoPlayer_ = std::make_unique<VideoSpritePlayer>();
+                promptVideoPlayer_ = std::make_unique<engine::VideoSpritePlayer>();
             }
             promptVideoPlayer_->RequestOpen(path);
         }
@@ -1655,7 +1655,7 @@ void TutorialDirector::UpdateObjectiveMarker(float deltaTime) {
     const float response = 1.0f - std::exp(-kObjectiveFadeResponse * (std::max)(0.0f, deltaTime));
     // 演出中はゲームの目標を映さないため、投影に使うカメラを取得しません。
     engine::Camera* camera =
-        objectiveRequestedVisible_ && !cinematicActive_ ? CameraManager::GetInstance()->GetActiveCamera() : nullptr;
+        objectiveRequestedVisible_ && !cinematicActive_ ? engine::CameraManager::GetInstance()->GetActiveCamera() : nullptr;
     const engine::Matrix4x4 viewProjection = camera ? camera->GetViewProjectionMatrix() : engine::Matrix4x4{};
 
     for (size_t index = 0; index < objectiveMarkers_.size(); ++index) {
@@ -1702,8 +1702,8 @@ void TutorialDirector::UpdateObjectiveMarker(float deltaTime) {
                           ndcY >= -1.10f && ndcY <= 1.10f;
                 // 描画領域の少し外までを候補として、表示位置を画面内の余白に収めます。
                 if (canShow) {
-                    const float screenWidth = static_cast<float>(WinApp::GetClientWidth());
-                    const float screenHeight = static_cast<float>(WinApp::GetClientHeight());
+                    const float screenWidth = static_cast<float>(engine::WinApp::GetClientWidth());
+                    const float screenHeight = static_cast<float>(engine::WinApp::GetClientHeight());
                     // 中央が0の投影座標を左上原点の画素へ変換する。上が正の投影Yは、下が正の画面Yへ反転する。
                     screenPosition.x = (ndcX + 1.0f) * 0.5f * screenWidth;
                     screenPosition.y = (1.0f - ndcY) * 0.5f * screenHeight;

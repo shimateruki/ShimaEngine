@@ -8,6 +8,8 @@
 
 #include <memory>
 
+namespace engine {
+
 namespace spriteLayoutFactory {
 
 // 配置の指定項目だけを反映する。省略された座標と旧RGB指定の透明度はSpriteの現在値を使う。
@@ -61,3 +63,5 @@ inline std::unique_ptr<engine::Sprite> Create(engine::SpriteCommon* spriteCommon
 }
 
 } // namespace spriteLayoutFactory
+
+} // namespace engine

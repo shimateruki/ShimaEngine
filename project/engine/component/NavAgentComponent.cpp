@@ -25,6 +25,8 @@ engine::Vector3 NormalizePlanar(const engine::Vector3& value) {
 }
 }
 
+namespace engine {
+
 void NavAgentComponent::SetCellSize(float value) {
     // 探索解像度が変わると現在のWaypointは使えないため、次回の探索を強制する。
     cellSize_ = (std::clamp)(value, 0.2f, 10.0f);
@@ -154,3 +156,5 @@ bool NavAgentComponent::RebuildPath(
     hasLastTarget_ = true;
     return lastPathSucceeded_;
 }
+
+} // namespace engine

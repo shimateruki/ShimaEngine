@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <utility>
 
+namespace engine {
+
 using nlohmann::json;
 using editorPropertyBuiltIn::CommonFlags;
 
@@ -520,3 +522,5 @@ void EditorPropertyRegistry::RegisterBuiltInRenderAndComponentProperties() {
         },
     });
 }
+
+} // namespace engine

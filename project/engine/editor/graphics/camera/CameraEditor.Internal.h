@@ -21,6 +21,8 @@
 #include "EditorToolSettings.h"
 #include "IconsFontAwesome5.h"
 
+namespace engine {
+
 namespace cameraEditorImplementation {
     inline constexpr float kPi = std::numbers::pi_v<float>;
     inline constexpr const char* kCameraModelGizmoName = "Editor/camera_gizmo";
@@ -29,7 +31,7 @@ namespace cameraEditorImplementation {
     // 再生中は通常の3人称カメラ表示だけを隠し、演出用カメラの確認を邪魔しないようにします。
     bool ShouldHideGameCameraGuideDuringPlay();
 
-    BaseScene* GetCurrentScene();
+    engine::BaseScene* GetCurrentScene();
 
     bool IsObjectInCurrentScene(const engine::Object3D* target);
 
@@ -58,3 +60,5 @@ namespace cameraEditorImplementation {
 
     bool IsValidFocusBounds(const engine::Aabb& bounds);
 }
+
+} // namespace engine

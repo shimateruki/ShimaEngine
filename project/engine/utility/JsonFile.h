@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <initializer_list>
 
+namespace engine {
+
 namespace jsonFile {
 // 更新対象が存在しないか、既存のJSONが構文不正またはオブジェクト以外なら、空オブジェクトから組み立て直す。
 // 読み取れたオブジェクトは指定外のキーを保持する。既存ファイルを開けない場合や入出力に失敗した場合はfalseを返す。
@@ -15,3 +17,5 @@ namespace jsonFile {
 bool UpdateObject(const std::filesystem::path& path, const nlohmann::json& values,
     std::initializer_list<const char*> removedKeys = {});
 }
+
+} // namespace engine

@@ -177,7 +177,7 @@ inline engine::Quaternion MakeAxisToDirectionQuaternion(const engine::Vector3& a
 }
 
 // 素材を共有する術式の描画物に、時刻・姿勢・色を適用する。
-inline void PlaceMagicLayer(EffectObject3D* effect, float deltaTime, bool visible, const engine::Vector3& position,
+inline void PlaceMagicLayer(engine::EffectObject3D* effect, float deltaTime, bool visible, const engine::Vector3& position,
                      const engine::Vector3& rotation, const engine::Vector3& scale, const engine::Vector4& color) {
     // 魔法陣の各層を同じ時刻で更新し、描画前にワールド行列を確定します。
     // 素材を用意できなかった層はスキップし、同じ演出の残りの層は更新できるようにします。

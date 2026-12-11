@@ -9,6 +9,8 @@
 #include <set>
 #include <utility>
 
+namespace engine {
+
 /// 保存済みの番号と表示名、選択時だけ適用する初期設定をまとめます。
 /// 固有の編集項目には、既存のProperty定義と保存パスをそのまま使えます。
 // 関連：EditorEventRegistry（この型を使う機能の本体）
@@ -18,6 +20,7 @@ struct EditorEventDescriptor {
     std::function<void(engine::Object3D&)> initialize;
     std::vector<EditorPropertyDescriptor> properties;
 };
+
 
 // 担当：ゲーム定義の接触イベントを既存のComponent・Property UIへ登録する。
 // 関連：EditorEventDescriptor（定義）、EditorPropertyRegistry（登録先）、Object3D（設定対象）
@@ -120,3 +123,5 @@ public:
         return true;
     }
 };
+
+} // namespace engine

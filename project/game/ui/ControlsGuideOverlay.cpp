@@ -177,7 +177,7 @@ void ControlsGuideOverlay::Initialize(engine::SpriteCommon* spriteCommon, Player
     SetAllVisible(false);
 #ifdef USE_IMGUI
     // 図鑑があるレイアウトだけを編集コマンドから開き、能力ページを選んで調整対象にします。
-    EditorCommand command;
+    engine::EditorCommand command;
     command.id = "ui.abilityGuide";
     command.displayName = "能力ガイドの調整";
     command.category = "UI";
@@ -188,10 +188,10 @@ void ControlsGuideOverlay::Initialize(engine::SpriteCommon* spriteCommon, Player
     command.execute = [this]() {
         currentPage_ = 1;
         SetActive(true);
-        EditorManager::GetInstance()->SetSelectedObject(this);
+        engine::EditorManager::GetInstance()->SetSelectedObject(this);
     };
 
-    EditorCommandRegistry::GetInstance()->Register(std::move(command));
+    engine::EditorCommandRegistry::GetInstance()->Register(std::move(command));
 #endif
 }
 
@@ -210,11 +210,11 @@ void ControlsGuideOverlay::Finalize() {
     movePreviewDescription_.reset();
     // エディターの選択参照を先に外し、所有する表示要素とプレイヤー参照を解放する。
 #ifdef USE_IMGUI
-    EditorCommandRegistry::GetInstance()->UnregisterOwner(this);
+    engine::EditorCommandRegistry::GetInstance()->UnregisterOwner(this);
 
     // 選択中のオブジェクトがこのガイドなら、破棄後に参照が残らないよう選択を解除する。
-    if (EditorManager::GetInstance()->GetSelectedObject() == this) {
-        EditorManager::GetInstance()->ClearSelection();
+    if (engine::EditorManager::GetInstance()->GetSelectedObject() == this) {
+        engine::EditorManager::GetInstance()->ClearSelection();
     }
 #endif
     // 表示先の情報をすべて外してから所有Spriteを片付け、再初期化時に前のページを持ち越しません。
@@ -516,29 +516,29 @@ void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath, const nlohm
     }
 
     // デザイン時の位置から、現在の描画サイズに合わせる比率を求める。
-    const auto layoutScale = spriteLayoutScaler::Make(root);
+    const auto layoutScale = engine::spriteLayoutScaler::Make(root);
     layoutRatio_ = layoutScale.enabled ? layoutScale.ratio : engine::Vector2{1.0f, 1.0f};
 
     // abilityBookがオブジェクトなら、旧形式にも使う表示範囲と技プレビューの設定を読む。
     if (root.contains("abilityBook") && root["abilityBook"].is_object()) {
         const auto& book = root["abilityBook"];
         const float scaleY = layoutScale.enabled ? layoutScale.ratio.y : 1.0f;
-        bookEnabled_ = spriteLayoutScaler::ReadBool(book, "enabled", true);
-        bookTop_ = spriteLayoutScaler::ReadFloat(book, "viewportTop", 492.0f) * scaleY;
+        bookEnabled_ = engine::spriteLayoutScaler::ReadBool(book, "enabled", true);
+        bookTop_ = engine::spriteLayoutScaler::ReadFloat(book, "viewportTop", 492.0f) * scaleY;
         bookBottom_ = std::max(bookTop_ + 1.0f,
-                               spriteLayoutScaler::ReadFloat(book, "viewportBottom", 878.0f) * scaleY);
+                               engine::spriteLayoutScaler::ReadFloat(book, "viewportBottom", 878.0f) * scaleY);
         bookMaxScroll_ = std::max(0.0f,
-                                  spriteLayoutScaler::ReadFloat(book, "contentBottom", 1520.0f) * scaleY - bookBottom_);
-        bookScrollSpeed_ = std::max(1.0f, spriteLayoutScaler::ReadFloat(book, "scrollSpeed", 650.0f)) * scaleY;
-        bookWheelStep_ = std::max(1.0f, spriteLayoutScaler::ReadFloat(book, "wheelStep", 125.0f)) * scaleY;
-        bookBob_ = std::clamp(spriteLayoutScaler::ReadFloat(book, "portraitBob", 4.0f), 0.0f, 12.0f) * scaleY;
+                                  engine::spriteLayoutScaler::ReadFloat(book, "contentBottom", 1520.0f) * scaleY - bookBottom_);
+        bookScrollSpeed_ = std::max(1.0f, engine::spriteLayoutScaler::ReadFloat(book, "scrollSpeed", 650.0f)) * scaleY;
+        bookWheelStep_ = std::max(1.0f, engine::spriteLayoutScaler::ReadFloat(book, "wheelStep", 125.0f)) * scaleY;
+        bookBob_ = std::clamp(engine::spriteLayoutScaler::ReadFloat(book, "portraitBob", 4.0f), 0.0f, 12.0f) * scaleY;
         // 映像と説明の配置は、movePreviewがオブジェクトの場合にデザイン座標で読み取る。
         const auto preview = book.value("movePreview", json::object());
         if (preview.is_object()) {
-            movePreviewPosition_ = spriteLayoutScaler::ReadVector2(preview.value("position", json::array()), {1008.0f, 418.0f});
-            movePreviewSize_ = spriteLayoutScaler::ReadVector2(preview.value("size", json::array()), {568.0f, 320.0f});
+            movePreviewPosition_ = engine::spriteLayoutScaler::ReadVector2(preview.value("position", json::array()), {1008.0f, 418.0f});
+            movePreviewSize_ = engine::spriteLayoutScaler::ReadVector2(preview.value("size", json::array()), {568.0f, 320.0f});
         }
-        previewBookPath_ = spriteLayoutScaler::ReadString(book, "dataPath", "Resources/json/ui/abilityGuideBook.json");
+        previewBookPath_ = engine::spriteLayoutScaler::ReadString(book, "dataPath", "Resources/json/ui/abilityGuideBook.json");
         try {
             std::ifstream dataFile(previewBookPath_);
             // データファイルが開けた場合だけ図鑑の内容を読み込む。
@@ -573,7 +573,7 @@ void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath, const nlohm
             }
         }
 
-        auto sprite = spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "controls_guide_sprite");
+        auto sprite = engine::spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "controls_guide_sprite");
         const std::string name = sprite->GetName();
         const uint32_t textureHandle = sprite->GetTextureHandle();
 
@@ -586,12 +586,12 @@ void ControlsGuideOverlay::LoadLayout(const std::string& layoutPath, const nlohm
         sprites_.push_back(std::move(sprite));
 
         // 図鑑が有効でbookElementを指定した部品だけ図鑑管理へ加える。スクロールするかは各部品のbookScrollで決める。
-        if (bookEnabled_ && spriteLayoutScaler::ReadBool(spriteData, "bookElement", false)) {
+        if (bookEnabled_ && engine::spriteLayoutScaler::ReadBool(spriteData, "bookElement", false)) {
             BookElement element;
             element.visual = BindElement(name);
-            element.slot = spriteLayoutScaler::ReadString(spriteData, "bookSlot", "");
-            element.scroll = spriteLayoutScaler::ReadBool(spriteData, "bookScroll", false);
-            element.row = spriteLayoutScaler::ReadInt(spriteData, "bookRow", -1);
+            element.slot = engine::spriteLayoutScaler::ReadString(spriteData, "bookSlot", "");
+            element.scroll = engine::spriteLayoutScaler::ReadBool(spriteData, "bookScroll", false);
+            element.row = engine::spriteLayoutScaler::ReadInt(spriteData, "bookRow", -1);
             const auto& metadata = engine::TextureManager::GetInstance()->GetMetadata(textureHandle);
             element.textureSize = {static_cast<float>(metadata.width), static_cast<float>(metadata.height)};
 
@@ -790,7 +790,7 @@ void ControlsGuideOverlay::UpdateSlide(float deltaTime) {
 
     slideTimer_ += std::max(0.0f, deltaTime);
     const float rate = slideDuration_ > 0.0f ? std::clamp(slideTimer_ / slideDuration_, 0.0f, 1.0f) : 1.0f;
-    const float eased = Easing::SmoothStep01(rate);
+    const float eased = engine::Easing::SmoothStep01(rate);
     // 背景の幅に比例する移動量を使い、背景未設定の場合だけ固定の画面座標を使う。
     const float slideDistance = background_.baseSize.x > 0.0f ? background_.baseSize.x * 0.86f : 1650.0f;
 

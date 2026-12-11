@@ -6,7 +6,7 @@
 #include <memory>
 #include <cstddef>
 
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class ParticleSystem; }
 
 // 敵固有の移動・攻撃姿勢へ最後に重ねる、短い被弾リアクションの見た目です。
@@ -55,7 +55,7 @@ class BaseEnemy : public Character {
 
     /// <summary>生成・復元後に、シーンのプレイヤーを追跡対象として接続する。</summary>
     /// <remarks>召喚する敵の追加設定は派生側で行う。</remarks>
-    virtual void BindSceneSpawnContext(BaseScene* scene);
+    virtual void BindSceneSpawnContext(engine::BaseScene* scene);
 
     /// <summary>休眠中は通常AIと重力を進めず、攻撃予兆を解除する。衝突属性自体は変更しない。</summary>
     void SetDormant(bool dormant);

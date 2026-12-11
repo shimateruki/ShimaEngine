@@ -144,7 +144,7 @@ class StageManager {
         if (currentStageIndex_ >= 0 && currentStageIndex_ < static_cast<std::int32_t>(stages_.size())) {
             values["lastStageId"] = stages_[currentStageIndex_].id;
         }
-        jsonFile::UpdateObject(kUserConfigPath, values);
+        engine::jsonFile::UpdateObject(kUserConfigPath, values);
 #endif
     }
 

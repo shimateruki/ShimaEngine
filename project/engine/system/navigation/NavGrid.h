@@ -7,6 +7,8 @@
 
 namespace engine { struct PhysicsQueryFilter; }
 
+namespace engine {
+
 /// <summary>物理障害物から 2D 経路探索グリッドを作るための設定です。</summary>
 // 関連：NavGrid（この型を使う機能の本体）
 struct NavGridBuildSettings {
@@ -25,6 +27,7 @@ struct NavGridBuildSettings {
     bool allowDiagonal = true;
     std::int32_t maxCellsPerAxis = 128; // 広い領域でのメモリ使用量を制限します。
 };
+
 
 // 担当：障害物をXZ平面のグリッドへ投影し、A*で経路を探索する。
 // 関連：NavAgentComponent（利用）、NavGridBuildSettings（条件）、CollisionManager（照会）
@@ -82,3 +85,5 @@ private:
     std::int32_t depth_ = 0;
     std::vector<std::uint8_t> blocked_; // 0 は通行可能、1 は障害物。
 };
+
+} // namespace engine

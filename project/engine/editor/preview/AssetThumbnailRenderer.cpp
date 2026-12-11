@@ -191,6 +191,8 @@ bool CreateHurtPortrait(const DirectX::Image& source, DirectX::ScratchImage& hur
 }
 }
 
+namespace engine {
+
 AssetThumbnailRenderer::AssetThumbnailRenderer() = default;
 AssetThumbnailRenderer::~AssetThumbnailRenderer() = default;
 
@@ -1207,4 +1209,6 @@ void AssetThumbnailRenderer::ExportCapturedHudPortraits() {
         }
     }
 }
+
+} // namespace engine
 

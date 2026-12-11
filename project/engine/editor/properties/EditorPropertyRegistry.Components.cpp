@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+namespace engine {
+
 void EditorPropertyRegistry::RegisterBuiltInComponents() {
     // コンポーネントの表示・編集手段を登録し、Inspector 側の分岐を増やさず拡張します。
     const auto always = [](const engine::Object3D&) { return true; };
@@ -180,3 +182,5 @@ void EditorPropertyRegistry::RegisterBuiltInComponents() {
     registerInspectorHiddenComponent({ "EditorState", "Editor State", "Editorだけが使用する表示・Lock状態です。", 1000, true, false,
         never, never, EditorComponentInspectorMode::kCustom });
 }
+
+} // namespace engine

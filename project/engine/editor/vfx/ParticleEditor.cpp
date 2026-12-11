@@ -15,8 +15,10 @@
 #include <algorithm>
 #include <vector>
 namespace fs = std::filesystem;
+namespace engine {
+
 // 更新と編集欄を開くたびに現在シーンを引けるよう、管理器を借用する。
-void ParticleEditor::Initialize(SceneManager* sceneManager) {
+void ParticleEditor::Initialize(engine::SceneManager* sceneManager) {
     sceneManager_ = sceneManager;
 }
 
@@ -195,7 +197,7 @@ void ParticleEditor::DrawImGui() {
     if (sceneManager_ == nullptr)
         return;
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     // 現在シーンが存在しなければ、編集できない理由を表示する。
     if (currentScene == nullptr) {
@@ -457,3 +459,5 @@ void ParticleEditor::DrawImGui() {
 
 #endif
 }
+
+} // namespace engine

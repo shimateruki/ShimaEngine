@@ -9,6 +9,8 @@
 
 using json = nlohmann::json;
 
+namespace engine {
+
 ParticleManager* ParticleManager::GetInstance() {
     static ParticleManager sInstance;
     return &sInstance;
@@ -20,6 +22,8 @@ void ParticleManager::Initialize(engine::ParticleSystem* particleSystem) {
     // この粒子システムに結び付けた後、登録済みの発生プリセットを読み込む。
     LoadAllParams();
 }
+
+} // namespace engine
 
 // ---------------------------------------------------------
 // JSON変換ヘルパー関数
@@ -47,10 +51,10 @@ engine::Vector4 ReadParticleColor(const json& data) {
 }
 
 // 時刻と値のキー列をParticle保存JSONへ変換します。
-json WriteFloatCurve(const VfxFloatCurve& curve) {
+json WriteFloatCurve(const engine::VfxFloatCurve& curve) {
     json result = json::array();
 
-    for (const VfxFloatCurveKey& key : curve.keys) {
+    for (const engine::VfxFloatCurveKey& key : curve.keys) {
         result.push_back({
             { "time", key.time },
             { "value", key.value },
@@ -62,10 +66,10 @@ json WriteFloatCurve(const VfxFloatCurve& curve) {
 }
 
 // 時刻と色のキー列をParticle保存JSONへ変換します。
-json WriteColorGradient(const VfxColorGradient& gradient) {
+json WriteColorGradient(const engine::VfxColorGradient& gradient) {
     json result = json::array();
 
-    for (const VfxColorGradientKey& key : gradient.keys) {
+    for (const engine::VfxColorGradientKey& key : gradient.keys) {
         result.push_back({
             { "time", key.time },
             { "color", WriteParticleColor(key.color) },
@@ -77,7 +81,7 @@ json WriteColorGradient(const VfxColorGradient& gradient) {
 }
 
 // 保存済みの数値カーブキーをEmitter設定へ復元します。
-void ReadFloatCurve(const json& source, VfxFloatCurve& curve) {
+void ReadFloatCurve(const json& source, engine::VfxFloatCurve& curve) {
     // 保存値を曲線キーへ戻し、時刻順や境界値はNormalizeで整える。
     if (!source.is_array())
         return;
@@ -87,10 +91,10 @@ void ReadFloatCurve(const json& source, VfxFloatCurve& curve) {
         // 配列の中でも、キーの項目を持てるオブジェクトだけを読む。
         if (!item.is_object())
             continue;
-        VfxFloatCurveKey key;
+        engine::VfxFloatCurveKey key;
         key.time = item.value("time", 0.0f);
         key.value = item.value("value", 1.0f);
-        key.easing = static_cast<VfxCurveEasing>(
+        key.easing = static_cast<engine::VfxCurveEasing>(
             std::clamp(item.value("easing", 0), 0, 4));
         curve.keys.push_back(key);
     }
@@ -99,7 +103,7 @@ void ReadFloatCurve(const json& source, VfxFloatCurve& curve) {
 }
 
 // 保存済みの色グラデーションキーをEmitter設定へ復元します。
-void ReadColorGradient(const json& source, VfxColorGradient& gradient) {
+void ReadColorGradient(const json& source, engine::VfxColorGradient& gradient) {
     // 色キーと補間方法を読み戻し、不正な補間番号は有効範囲へ丸める。
     if (!source.is_array())
         return;
@@ -109,7 +113,7 @@ void ReadColorGradient(const json& source, VfxColorGradient& gradient) {
         // 色キーの設定を持てるJSONオブジェクトだけを受け付ける。
         if (!item.is_object())
             continue;
-        VfxColorGradientKey key;
+        engine::VfxColorGradientKey key;
         key.time = item.value("time", 0.0f);
 
         // 色が記録されている場合だけ、キーの既定色を置き換える。
@@ -117,7 +121,7 @@ void ReadColorGradient(const json& source, VfxColorGradient& gradient) {
             key.color = ReadParticleColor(item.at("color"));
         }
 
-        key.easing = static_cast<VfxCurveEasing>(
+        key.easing = static_cast<engine::VfxCurveEasing>(
             std::clamp(item.value("easing", 0), 0, 4));
         gradient.keys.push_back(key);
     }
@@ -126,7 +130,7 @@ void ReadColorGradient(const json& source, VfxColorGradient& gradient) {
 }
 
 // VFXの距離別詳細度設定を保存JSONへ変換します。
-json WriteLod(const VfxLodSettings& lod) {
+json WriteLod(const engine::VfxLodSettings& lod) {
     return {
         { "enabled", lod.enabled },
         { "nearDistance", lod.nearDistance },
@@ -137,7 +141,7 @@ json WriteLod(const VfxLodSettings& lod) {
 }
 
 // 保存JSONで指定された距離別詳細度設定を復元します。
-void ReadLod(const json& source, VfxLodSettings& lod) {
+void ReadLod(const json& source, engine::VfxLodSettings& lod) {
     // 距離設定がオブジェクト形式の場合だけ、各項目を取り込む。
     if (!source.is_object())
         return;
@@ -289,6 +293,8 @@ void from_json(const json& j, engine::ParticleSystem::EmitterParams& p) {
 // メイン処理
 // ---------------------------------------------------------
 
+namespace engine {
+
 void ParticleManager::SaveParam(const std::string& name, const engine::ParticleSystem::EmitterParams& param) {
     paramsMap_[name] = param; // メモリ上の辞書更新
 
@@ -382,3 +388,5 @@ void ParticleManager::Emit(const std::string& name, const engine::Vector3& posit
         particleSystem_->EmitOneShot(singleParticleParams, position);
     }
 }
+
+} // namespace engine

@@ -4,6 +4,8 @@
 
 namespace engine { class Object3D; }
 
+namespace engine {
+
 /// <summary>移動軌跡に沿うVFXのプリセットと発生条件。</summary>
 // 関連：TrailEmitter（この型を使う機能の本体）
 struct TrailEmitterConfig {
@@ -15,6 +17,7 @@ struct TrailEmitterConfig {
     bool        emitParticle  = false;        // GPUパーティクルを出すか
     bool        autoOrient    = true;         // 移動方向に向きを自動合わせするか
 };
+
 
 // 担当：対象の移動距離に応じて、メッシュ・GPU粒子の軌跡を発生させる。
 // 関連：TrailEmitterConfig（設定）、Object3D（追従）、MeshEffectManager / GpuParticleManager
@@ -51,3 +54,5 @@ private:
     bool      hasLastPos_  = false;
     bool      isActive_    = false;
 };
+
+} // namespace engine

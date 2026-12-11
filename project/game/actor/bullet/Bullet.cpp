@@ -129,7 +129,7 @@ void Bullet::Update(float deltaTime) {
         SetScale({base * width, base * stretch, base * width});
 
         // 現在のカメラを取得できた場合だけ、表示面の向きをカメラに合わせる。
-        if (auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+        if (auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera()) {
             const engine::Vector3 towardCamera = camera->GetEye() - GetTranslate();
             // XZ平面の距離二乗がしきい値を超えたときだけ、水平方向の角度を確定する。
             if (towardCamera.x * towardCamera.x + towardCamera.z * towardCamera.z > 0.001f)
@@ -250,7 +250,7 @@ void Bullet::EmitTrailVfx() {
         return;
     }
 
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPUパーティクルが未生成または未初期化なら、粒子の発生要求を送れない。
     if (!particles || !particles->IsInitialized()) {
@@ -285,20 +285,20 @@ void Bullet::EmitTrailVfx() {
 
 // 炎プリセットの表示範囲を弾の半径に合わせ、進む弾では炎を後方へ流す。
 void Bullet::EmitBurningVfx() {
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
     // GPUパーティクルを使える状態になってから、炎の発生設定を調べる。
     if (!particles || !particles->IsInitialized()) {
         return;
     }
 
-    const auto it = vfxAssetPath::FindPreset(particles->GetPresets(), burningPreset_);
+    const auto it = engine::vfxAssetPath::FindPreset(particles->GetPresets(), burningPreset_);
     // 炎のプリセットが登録されていなければ、設定を作れないので発生を見送る。
     if (it == particles->GetPresets().end()) {
         return;
     }
 
     // 専用プリセットの色と寿命は Editor で調整し、空間サイズだけ弾の半径へ追従させます。
-    GpuParticleConfig config = it->second;
+    engine::GpuParticleConfig config = it->second;
     const float radius = (std::max)(0.1f, burningRadius_);
     config.emitPos = GetTranslate();
     config.shapeRadius *= radius;
@@ -338,7 +338,7 @@ void Bullet::EmitImpactVfx() {
     }
 
     // GPUパーティクルが初期化済みのとき、着弾の主・副粒子を順に調べる。
-    if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
+    if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
         for (const std::string* preset : {&impactPreset_, &impactSecondaryPreset_}) {
             // 空の着弾プリセットは未設定なので、この枠の発生を飛ばす。
             if (preset->empty()) {
@@ -356,15 +356,15 @@ void Bullet::EmitImpactVfx() {
     }
 
     // 破片の管理器を取得できた場合は、主・副の破片設定を調べる。
-    if (auto* debris = DebrisEffectManager::GetInstance()) {
+    if (auto* debris = engine::DebrisEffectManager::GetInstance()) {
         for (const std::string* preset : {&impactDebrisPreset_, &impactDebrisSecondaryPreset_}) {
             // 破片のプリセット名が設定されていない枠は処理しない。
             if (preset->empty()) {
                 continue;
             }
 
-            DebrisEffectConfig config;
-            const auto found = vfxAssetPath::FindPreset(debris->GetPresets(), *preset);
+            engine::DebrisEffectConfig config;
+            const auto found = engine::vfxAssetPath::FindPreset(debris->GetPresets(), *preset);
             // 読み込み済みの破片プリセットを見つけたときは、その設定を複製して使う。
             if (found != debris->GetPresets().end()) {
                 config = found->second;
@@ -425,7 +425,7 @@ void Bullet::Explode(engine::Object3D* directHit) {
     EmitImpactVfx();
 
     // メッシュ演出の管理器があるとき、爆発位置に閃光を置き、衝撃波は見つけた地面へ移す。
-    if (auto* effects = MeshEffectManager::GetInstance()) {
+    if (auto* effects = engine::MeshEffectManager::GetInstance()) {
         const float core = explosionRadius_ / 3.0f;
         const float ring = explosionRadius_ / 5.8f;
         effects->SpawnEffectAt("Resources/json/effect/shared/effect_bomb_core_flash.json", center, {0, 0, 0},
@@ -441,7 +441,7 @@ void Bullet::Explode(engine::Object3D* directHit) {
     }
 
     // GPUパーティクルが初期化済みなら、閃光と衝撃波に炎・火花・煙を重ねる。
-    if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
+    if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized()) {
         particles->Emit("shared/hit_bomb_fire_core", center);
         particles->Emit("shared/hit_bomb_fire_sparks", center);
         particles->Emit("shared/hit_bomb_orange_smoke", center);

@@ -5,7 +5,7 @@
 #include "game/system/cinematic/GateEntryPresentation.h"
 #include "game/ui/SpriteGuideLayout.h"
 
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class Camera; class InputManager; }
 
 /// <summary>ステージ選択ノードと入場ゲートの表示・遷移を管理します。</summary>
@@ -72,14 +72,14 @@ class GimmickStageGate : public BaseGimmick {
 
     enum class EntryInputResult { kNone, kTransitionStarted, kSelectedStage };
     // 最寄りの有効な門だけに案内を出し、押した瞬間に処理を返す。ステージ選択では現在の候補を渡す。
-    static EntryInputResult UpdateSceneEntryInput(BaseScene& scene, const engine::InputManager& input,
+    static EntryInputResult UpdateSceneEntryInput(engine::BaseScene& scene, const engine::InputManager& input,
                                                  engine::Object3D* selectedStageGate = nullptr);
-    static void DrawSceneEntryPrompt(const BaseScene& scene, engine::Camera* camera);
+    static void DrawSceneEntryPrompt(const engine::BaseScene& scene, engine::Camera* camera);
 
     // 有効な進入演出を一つ進めたらtrueを返す。呼び出し側はそのフレームの通常更新を止める。
-    static bool UpdateSceneEntry(BaseScene& scene, float deltaTime);
+    static bool UpdateSceneEntry(engine::BaseScene& scene, float deltaTime);
     // Player とカメラが生存している Finalize の先頭で、借用参照をすべて外します。
-    static void ResetSceneEntries(BaseScene& scene);
+    static void ResetSceneEntries(engine::BaseScene& scene);
 
   private:
     // 初回の縮尺を保存して初期化済みにする。Updateでは現在の縮尺も記録する。

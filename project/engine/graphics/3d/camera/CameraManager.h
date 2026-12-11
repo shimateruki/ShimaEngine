@@ -5,6 +5,8 @@
 
 namespace engine { class InputManager; }
 
+namespace engine {
+
 // 担当：メイン・一時カメラを選択し、領域切替と視界確保の結果を管理する。
 // 関連：Camera（視点計算）、SceneCameraSettings（領域設定）、MeshRenderer（視界確保の反映）
 // 主な入口：Initialize / Update / SetActiveCamera / GetVisibilityFrame
@@ -123,3 +125,5 @@ private:
     std::string distanceOriginId_; // 距離帯に入った時点で下地になっていた通常領域。
     engine::Camera::RegionPoseOffset distanceOriginOffset_{}; // 下地の寄与にだけ掛ける、進入時の実画面のずれ。
 };
+
+} // namespace engine

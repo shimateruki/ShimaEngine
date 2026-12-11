@@ -13,6 +13,8 @@
 #include <locale>
 #include <vector>
 
+namespace engine {
+
 namespace terrainRoadMesh {
 namespace {
 
@@ -379,3 +381,5 @@ std::optional<BakedRoad> Bake(std::span<const engine::Vector3> samples, float ha
 }
 
 } // namespace terrainRoadMesh
+
+} // namespace engine

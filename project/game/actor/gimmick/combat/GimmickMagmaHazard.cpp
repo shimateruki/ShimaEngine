@@ -58,7 +58,7 @@ void GimmickMagmaHazard::Update(float deltaTime) {
         ResetParameters();
     }
 
-    const bool isPlaying = SceneManager::GetInstance() && SceneManager::GetInstance()->IsPlaying();
+    const bool isPlaying = engine::SceneManager::GetInstance() && engine::SceneManager::GetInstance()->IsPlaying();
 
     // 編集中は発光を元に戻し、次のプレイで実行時の時計を持ち越さないようにします。
     if (!isPlaying) {

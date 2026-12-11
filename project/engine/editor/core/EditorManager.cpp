@@ -1,6 +1,8 @@
 #include "EditorManager.h"
 #include <imgui.h>
 
+namespace engine {
+
 void EditorManager::DrawInspector() {
 #ifdef USE_IMGUI
 
@@ -26,3 +28,5 @@ void EditorManager::DrawInspector() {
 #endif // USE_IMGUI
 
 }
+
+} // namespace engine

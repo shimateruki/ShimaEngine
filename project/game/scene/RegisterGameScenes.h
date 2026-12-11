@@ -11,7 +11,7 @@
 
 // Scene Asset の runtimeScene と同じIDで、ゲーム固有の実行クラスを登録します。
 // 登録順はエディターのシーン候補一覧にも使用します。
-inline void RegisterGameScenes(SceneFactory& factory) {
+inline void RegisterGameScenes(engine::SceneFactory& factory) {
     factory.RegisterScene("TITLE", [] { return std::make_unique<TitleScene>(); });
     factory.RegisterScene("GAMEPLAY", [] { return std::make_unique<GamePlayScene>(); });
     factory.RegisterScene("ENDING", [] { return std::make_unique<EndingScene>(); });

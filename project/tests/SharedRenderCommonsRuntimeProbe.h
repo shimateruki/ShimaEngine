@@ -14,7 +14,7 @@
 // 通常起動では何も生成・変更しない。既存のシーン遷移検証から明示的に使う。
 namespace sharedRenderCommonsRuntimeProbe {
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_SHARED_COMMONS_TEST", nullptr, 0) != 0; }
-inline bool CheckAfterDraw(SceneManager* manager, const std::string& path) {
+inline bool CheckAfterDraw(engine::SceneManager* manager, const std::string& path) {
     if (!Enabled()) return true;
     static std::ofstream log(path + ".commons", std::ios::trunc);
     static bool sInitialized = false;
@@ -85,9 +85,9 @@ inline bool CheckAfterDraw(SceneManager* manager, const std::string& path) {
             if (!manager->IsTransitioning() && sGeneration != manager->GetSceneGeneration()) {
                 sGeneration = manager->GetSceneGeneration();
                 // 同じCommonを使い回しても、前のSceneの実行中状態が残らないことを確認する。
-                auto* debris = DebrisEffectManager::GetInstance();
+                auto* debris = engine::DebrisEffectManager::GetInstance();
                 require(debris->GetActivePieceCount() == 0, "debris from previous scene survived");
-                DebrisEffectConfig marker;
+                engine::DebrisEffectConfig marker;
                 marker.spawnCount = 1;
                 marker.lifetimeMin = marker.lifetimeMax = 120.0f;
                 marker.gravity = 0.0f;
@@ -106,7 +106,7 @@ inline bool CheckAfterDraw(SceneManager* manager, const std::string& path) {
     } catch (const std::exception& exception) {
         log << "FAIL " << exception.what() << std::endl;
         sFinished = true;
-        WinApp::CloseNow();
+        engine::WinApp::CloseNow();
         return false;
     }
 }

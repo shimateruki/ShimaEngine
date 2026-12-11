@@ -14,30 +14,32 @@ using json = nlohmann::json;
 
 namespace {
 // JSON では列挙値を整数で保存します。未知の値は既知の範囲へ丸めて読み込みます。
-std::int32_t ToInt(AnimatorParameterType type) {
+std::int32_t ToInt(engine::AnimatorParameterType type) {
     return static_cast<std::int32_t>(type);
 }
 
 // 遷移条件の比較種別を保存用の整数へ変換します。
-std::int32_t ToInt(AnimatorConditionMode mode) {
+std::int32_t ToInt(engine::AnimatorConditionMode mode) {
     return static_cast<std::int32_t>(mode);
 }
 
 // 保存値を有効範囲に丸めてAnimatorのパラメータ型へ戻します。
-AnimatorParameterType ToParameterType(std::int32_t value) {
-    return static_cast<AnimatorParameterType>(std::clamp(value, 0, 3));
+engine::AnimatorParameterType ToParameterType(std::int32_t value) {
+    return static_cast<engine::AnimatorParameterType>(std::clamp(value, 0, 3));
 }
 
 // 保存値を有効範囲に丸めて遷移条件の比較種別へ戻します。
-AnimatorConditionMode ToConditionMode(std::int32_t value) {
-    return static_cast<AnimatorConditionMode>(std::clamp(value, 0, 6));
+engine::AnimatorConditionMode ToConditionMode(std::int32_t value) {
+    return static_cast<engine::AnimatorConditionMode>(std::clamp(value, 0, 6));
 }
 
-animationInterpolation::EasingType ToEasing(std::int32_t value) {
+engine::animationInterpolation::EasingType ToEasing(std::int32_t value) {
     // 補間指定を有効なenum範囲へ収めてから再生器へ渡す。
-    return static_cast<animationInterpolation::EasingType>(std::clamp(value, 0, 4));
+    return static_cast<engine::animationInterpolation::EasingType>(std::clamp(value, 0, 4));
 }
 }
+
+namespace engine {
 
 void AnimatorControllerAsset::Clear() {
     // 再読込前に状態・条件・パラメータをまとめて破棄する。
@@ -848,3 +850,5 @@ void AnimatorControllerRuntime::ConsumeTriggers(const AnimatorTransitionDefiniti
         }
     }
 }
+
+} // namespace engine

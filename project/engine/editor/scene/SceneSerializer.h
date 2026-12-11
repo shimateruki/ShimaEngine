@@ -4,8 +4,10 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
+
+namespace engine {
 
 // 担当：Object配置をカテゴリ別JSONとScene Assetへ変換して保存する。
 // 関連：Object3D（変換元）、SceneManager（シーン情報）、SceneSavePreview（保存前確認）
@@ -143,3 +145,5 @@ private:
     // DebugEditor本体への参照。SceneSerializerは所有しない。
     DebugEditor* editor_ = nullptr;
 };
+
+} // namespace engine

@@ -28,6 +28,8 @@ engine::Vector2 NormalizeStick(SHORT rawX, SHORT rawY, SHORT deadZone) {
 }
 }
 
+namespace engine {
+
 engine::InputManager* engine::InputManager::GetInstance() {
     static engine::InputManager sInstance;
     return &sInstance;
@@ -875,3 +877,5 @@ bool engine::InputManager::IsActionReleased(const std::string& actionName) const
 
     return false;
 }
+
+} // namespace engine

@@ -16,7 +16,9 @@
 #include <unordered_map>
 #include <unordered_set>
 
-BaseScene* PlayModeSnapshot::CurrentScene() const {
+namespace engine {
+
+engine::BaseScene* PlayModeSnapshot::CurrentScene() const {
     // アドレスが以前のシーンと同じでも、世代が違えば退避した状態を適用しない。
     if (!sceneManager_ || !scene_ || sceneManager_->IsTransitioning() ||
         sceneManager_->GetSceneGeneration() != sceneGeneration_ ||
@@ -28,7 +30,7 @@ BaseScene* PlayModeSnapshot::CurrentScene() const {
 
 void PlayModeSnapshot::Reset() {
     // 保存した時点と同じシーン世代に限り、保持していたオブジェクトに後片付けを適用する。
-    if (BaseScene* scene = CurrentScene()) {
+    if (engine::BaseScene* scene = CurrentScene()) {
         // 退避中に実体を残していたObjectを通常管理へ戻し、削除済みの印が残るものだけ遅延削除へ渡す。
         for (auto& object : scene->GetObjects()) {
             // 参照が無いオブジェクトと、現在もシーンに残すオブジェクトは飛ばす。
@@ -91,7 +93,7 @@ bool PlayModeSnapshot::Capture() {
 }
 
 bool PlayModeSnapshot::Restore() {
-    BaseScene* scene = CurrentScene();
+    engine::BaseScene* scene = CurrentScene();
     // シーン世代が変わっていた場合は、別のシーンへ保存状態を適用せず記録を捨てる。
     if (!scene) {
         Reset();
@@ -206,5 +208,7 @@ bool PlayModeSnapshot::Restore() {
     Reset();
     return true;
 }
+
+} // namespace engine
 
 #endif

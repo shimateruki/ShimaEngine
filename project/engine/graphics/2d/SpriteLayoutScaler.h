@@ -12,6 +12,8 @@
 #include <limits>
 #include <string>
 
+namespace engine {
+
 // JSON の設計解像度から実画面への座標変換を行います。
 namespace spriteLayoutScaler {
 
@@ -176,3 +178,5 @@ inline float ScaleDesignY(float value, float designHeight = 1080.0f) {
 }
 
 } // namespace spriteLayoutScaler
+
+} // namespace engine

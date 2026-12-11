@@ -75,9 +75,9 @@ GameSelectScene::~GameSelectScene() {
     // シーン固有のリソース解放は Finalize にまとめる。
 }
 
-SceneLoadManifest GameSelectScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest GameSelectScene::BuildAsyncLoadManifest() const {
     // ゲート名とスターを先読みし、入場時の画像読み込み停止を避ける。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
     manifest.AddObjectLayout(HasSceneAssetContext() && !GetSceneLoadContext().objectLayoutPath.empty()
                                  ? GetSceneLoadContext().objectLayoutPath
                                  : "Resources/json/3Dobject/stageSelect.json");
@@ -156,14 +156,14 @@ bool GameSelectScene::InitializeLoadingStep() {
 
     case LoadingPhase::kSceneSystems:
         // 配置を読む前に、カメラ入力とパーティクル、ステージ選択のルールを準備する。
-        CameraManager::GetInstance()->Initialize();
-        CameraManager::GetInstance()->SetInputManager(inputManager_);
+        engine::CameraManager::GetInstance()->Initialize();
+        engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
         particleSystem_ = std::make_unique<engine::ParticleSystem>();
         particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/circle2.png");
-        ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+        engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
         gameRule_ = std::make_unique<GameRule>();
         gameRule_->Initialize(this);
-        LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+        engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
         loadingInitializePhase_ = LoadingPhase::kCombatSystems;
         completeUnit();
         return false;
@@ -187,7 +187,7 @@ bool GameSelectScene::InitializeLoadingStep() {
     case LoadingPhase::kGpuParticles:
         // GPU 側を初期化してから、鍵とゲートで使用するプリセットを先読みする。
         PrepareGpuParticles();
-        GpuParticleManager::GetInstance()->PreloadPresetSystems(
+        engine::GpuParticleManager::GetInstance()->PreloadPresetSystems(
             {kCrownRewardParticlePreset, kCrownRewardAfterglowParticlePreset, kGateEntryCoreParticlePreset,
              kGateEntrySparkParticlePreset});
         gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
@@ -199,7 +199,7 @@ bool GameSelectScene::InitializeLoadingStep() {
         // このシーンの空の設定を優先し、個別指定がなければ既定の DDS を使う。
         skyboxTextureHandle_ =
             engine::TextureManager::GetInstance()->Load(ResolveSceneSkyboxPath("Resources/output_skybox.dds"));
-        skybox_ = std::make_unique<Skybox>();
+        skybox_ = std::make_unique<engine::Skybox>();
         skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
         loadingInitializePhase_ = LoadingPhase::kWorldLayout;
         completeUnit();
@@ -263,8 +263,8 @@ bool GameSelectScene::InitializeLoadingStep() {
 
     case LoadingPhase::kCamera:
         // カメラ編集データを初期化し、配置に対応する保存済みカメラを適用する。
-        CameraEditor::GetInstance()->Initialize();
-        CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("game_camera.json"));
+        engine::CameraEditor::GetInstance()->Initialize();
+        engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("game_camera.json"));
         loadingInitializePhase_ = LoadingPhase::kPendingPresentations;
         completeUnit();
         return false;
@@ -313,7 +313,7 @@ float GameSelectScene::GetLoadingInitializeProgress() const {
 void GameSelectScene::OnActivated() {
     // 共有ライト状態は先読み中ではなく、ステージセレクトが有効になった時点で適用する。
     engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/stageSelect.json"));
-    BaseScene::OnActivated();
+    engine::BaseScene::OnActivated();
 }
 
 void GameSelectScene::Finalize() {
@@ -322,13 +322,13 @@ void GameSelectScene::Finalize() {
     ResetGateCinematicBars();
     GimmickStageGate::ResetSceneEntries(*this);
     // 共有カメラへ広場の見回し角度を持ち越さない。
-    if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) {
+    if (auto* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
         camera->ResetGuidedPeek();
     }
     // 共有マネージャーのシーン固有状態を消してから所有リソースを解放する。
-    MeshEffectManager::GetInstance()->Clear();
-    VfxSequencer::ClearOneShots();
-    GpuParticleManager::GetInstance()->ClearSceneRuntime();
+    engine::MeshEffectManager::GetInstance()->Clear();
+    engine::VfxSequencer::ClearOneShots();
+    engine::GpuParticleManager::GetInstance()->ClearSceneRuntime();
     engine::CollisionManager::GetInstance()->ClearObjects();
     BulletManager::GetInstance()->Finalize();
     particleSystem_.reset();
@@ -362,14 +362,14 @@ bool GameSelectScene::WantsMouseLook() const {
 
 void GameSelectScene::Update(float deltaTime) {
     // 編集モードへ戻ったらゲート演出の対象と遷移予約を破棄し、帯表示を片付ける。
-    if (gateEntryCinematicActive_ && !SceneManager::GetInstance()->IsPlaying()) {
+    if (gateEntryCinematicActive_ && !engine::SceneManager::GetInstance()->IsPlaying()) {
         gateEntryPresentation_.Reset();
         gateEntryCinematicActive_ = false;
         gateEntryTargetGate_ = nullptr;
         isChangingStage_ = false;
         ResetGateCinematicBars();
     }
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // ゲート進入やポーズが処理を引き受けている間は、広場の見回しを終了する。
     if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime) || HandlePauseOverlay(deltaTime)) {
@@ -380,20 +380,20 @@ void GameSelectScene::Update(float deltaTime) {
     GameDataManager::GetInstance()->AdvancePlayTime(deltaTime);
 
     // 演出のポスト効果を進め、現在描画に使う視点があれば逆投影行列を反映します。
-    PostEffect::GetInstance()->Update(deltaTime);
-    engine::Camera* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::PostEffect::GetInstance()->Update(deltaTime);
+    engine::Camera* activeCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // アクティブカメラがある場合に、深度を復元するポスト効果の投影データを更新します。
     if (activeCamera) {
-        PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
+        engine::PostEffect::GetInstance()->GetParams()->projectionInverse = engine::Math::Inverse(activeCamera->GetProjectionMatrix());
     }
 
-    LightEditor::GetInstance()->Update();
+    engine::LightEditor::GetInstance()->Update();
 
     // 通常カメラを更新する前に、現在のロックオン対象を評価します。
     lockOnSystem_->Update(objectManager_->GetObjects(), camera, player_, deltaTime);
 
-    CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
+    engine::CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
 
     // ロックオンアイコン更新
     engine::Object3D* target = lockOnSystem_->GetTarget();
@@ -407,8 +407,8 @@ void GameSelectScene::Update(float deltaTime) {
 
         // ステージ選択ではカメラ前方の点を使い、画面端の切り取りは描画に任せる。
         if (projection) {
-            const float screenWidth = static_cast<float>(::WinApp::GetClientWidth());
-            const float screenHeight = static_cast<float>(::WinApp::GetClientHeight());
+            const float screenWidth = static_cast<float>(::engine::WinApp::GetClientWidth());
+            const float screenHeight = static_cast<float>(::engine::WinApp::GetClientHeight());
             lockOnSprite_->SetPosition(projection->ToPixels(screenWidth, screenHeight));
 
             // 対象の大きさと奥行きからアイコンを拡縮し、近すぎても遠すぎても視認できる範囲に収める。
@@ -446,7 +446,7 @@ void GameSelectScene::Update(float deltaTime) {
         UpdateStageReturnPresentation(deltaTime);
     }
 
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::CameraManager::GetInstance()->Update(deltaTime);
     particleSystem_->Update(deltaTime);
     UpdateStageGateSelection(deltaTime);
     objectManager_->Update(deltaTime);
@@ -454,10 +454,10 @@ void GameSelectScene::Update(float deltaTime) {
     // ワールド更新後の戻り位置をカメラへ反映する。時刻は0秒更新で据え置き、演出を二度進めない。
     if (gateReturnPresentationActive_) {
         UpdateStageReturnPresentation(0.0f);
-        CameraManager::GetInstance()->Update(0.0f);
+        engine::CameraManager::GetInstance()->Update(0.0f);
     }
 
-    GpuParticleManager::GetInstance()->Update(deltaTime);
+    engine::GpuParticleManager::GetInstance()->Update(deltaTime);
 
     for (auto& sprite : sprites_)
         sprite->Update();
@@ -523,7 +523,7 @@ bool GameSelectScene::HandlePauseOverlay(float deltaTime) {
 void GameSelectScene::Draw() {
     // ゲートとプレイヤーを通常の3Dパスに描き、半透明・霧・特殊材質を後段へ回します。
     // 各パスで近距離のプレイヤーと子パーツを同じ条件で除外します。
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     const bool isFirstPerson = IsCameraNearViewActor(camera, player_);
 
     // この描画で使う点光源とスポットライトを一度借り、後続の描画に渡す。
@@ -534,7 +534,7 @@ void GameSelectScene::Draw() {
     auto& objects = objectManager_->GetObjects();
 
     // 背景の後で不透明物の深度を先に決め、霧と特殊材質はここでは描きません。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kOpaque, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kOpaque, lighting,
         player_, isFirstPerson, true, [](engine::Object3D* object) { return object->GetIsVisible(); });
 
     // 確認用のアニメーション実体がある場合だけ、同じライトで描きます。
@@ -545,10 +545,10 @@ void GameSelectScene::Draw() {
     // ゲート等の不透明物が済んでから、弾・予兆・編集用3Dガイドを描きます。
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // 半透明と通常粒子は不透明物の後に重ねます。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kTransparent, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kTransparent, lighting,
         player_, isFirstPerson, true, [](engine::Object3D* object) { return object->GetIsVisible(); });
     particleSystem_->Draw();
 
@@ -592,7 +592,7 @@ void GameSelectScene::DrawUi() {
     // メニューと報酬演出の間は前の入場案内を描かない。
     if (!crownCountPresentationActive_ && !(settingsOverlay_ && settingsOverlay_->IsActive()) &&
         !(pauseMenuOverlay_ && pauseMenuOverlay_->IsActive())) {
-        GimmickStageGate::DrawSceneEntryPrompt(*this, CameraManager::GetInstance()->GetActiveCamera());
+        GimmickStageGate::DrawSceneEntryPrompt(*this, engine::CameraManager::GetInstance()->GetActiveCamera());
     }
 
     // 照準を描く条件を満たし、照準の画像が用意されている場合に重ねます。
@@ -628,7 +628,7 @@ void GameSelectScene::DrawImGui() {
         ImGui::TextDisabled("近くでも表示し、指定距離より遠くでフェードアウトします。");
         // 保存ボタンを押したときにだけ現在の名札設定を書き出し、成否を表示します。
         if (ImGui::Button("名札の表示設定を保存")) {
-            DebugConsole::GetInstance()->AddLog(SaveStageGateNameSettings()
+            engine::DebugConsole::GetInstance()->AddLog(SaveStageGateNameSettings()
                 ? "ゲート名札の表示設定を保存しました。" : "ゲート名札の表示設定を保存できませんでした。");
         }
     }
@@ -661,7 +661,7 @@ void GameSelectScene::DrawImGui() {
         const auto playDebugGateEntry = [&]() {
             selectedStageIndex_ = nearestGateStageIndex;
             StageManager::GetInstance()->SetCurrentStage(selectedStageIndex_);
-            DebugConsole::GetInstance()->AddLog("Stage Select: debug gate entry cinematic.");
+            engine::DebugConsole::GetInstance()->AddLog("Stage Select: debug gate entry cinematic.");
             StartGateEntryCinematic(selectedStageIndex_);
         };
 
@@ -737,7 +737,7 @@ void GameSelectScene::UpdateStageGateSelection(float deltaTime) {
         // 選択先がステージ一覧にある場合だけ、名前をログへ記録する。
         if (selectedStageIndex_ >= 0 && selectedStageIndex_ < static_cast<std::int32_t>(stages.size())) {
             const StageData& stage = stages[selectedStageIndex_];
-            DebugConsole::GetInstance()->AddLog("Stage Select: " + stage.name);
+            engine::DebugConsole::GetInstance()->AddLog("Stage Select: " + stage.name);
         }
 
         previousSelectedStageIndex_ = selectedStageIndex_;
@@ -816,7 +816,7 @@ void GameSelectScene::ApplyStageGateStates() {
             const float wakeRadius = gateSelectRadius_ * 1.55f;
             gateActivation =
                 1.0f - engine::Math::Clamp((distance - nearRadius) / std::max(wakeRadius - nearRadius, 0.001f), 0.0f, 1.0f);
-            gateActivation = Easing::SmoothStep(gateActivation);
+            gateActivation = engine::Easing::SmoothStep(gateActivation);
         }
 
         // 現在の入場または帰還演出が指定した門は、距離の結果にかかわらず最大の活性にします。
@@ -912,7 +912,7 @@ void GameSelectScene::EnterSelectedStage() {
     const StageData& stage = stages[selectedStageIndex_];
 
     StageManager::GetInstance()->SetCurrentStage(selectedStageIndex_);
-    DebugConsole::GetInstance()->AddLog("Stage Select: enter " + stage.name);
+    engine::DebugConsole::GetInstance()->AddLog("Stage Select: enter " + stage.name);
     StartGateEntryCinematic(selectedStageIndex_);
 }
 

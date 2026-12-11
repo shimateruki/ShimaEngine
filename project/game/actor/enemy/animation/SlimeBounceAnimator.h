@@ -55,7 +55,7 @@ inline bool StepGroundHop(float& hopTimer, const engine::Vector3& velocity, bool
 inline float BossHopAnticipation(float hopTimer, float interval, float anticipationDuration) {
     const float duration = (std::max)(anticipationDuration, 0.01f);
     const float progress = std::clamp((hopTimer - (interval - duration)) / duration, 0.0f, 1.0f);
-    return Easing::SmoothStep(progress);
+    return engine::Easing::SmoothStep(progress);
 }
 
 

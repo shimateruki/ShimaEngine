@@ -15,7 +15,7 @@ class CrownAbilityEffects {
     using Vec = engine::Vector3;
     // 発生済みの効果と経過時間・寿命を保持する。負のageは表示開始までの待機秒数。
     struct Pulse {
-        std::unique_ptr<EffectObject3D> visual;
+        std::unique_ptr<engine::EffectObject3D> visual;
         Vec position, normal;
         float age, duration, size; // 経過秒数・寿命秒数・表示倍率。ageが負なら発生待ち。
         bool fragments;
@@ -52,12 +52,12 @@ class CrownAbilityEffects {
             }
         }
         ring_ = std::make_unique<engine::Model>();
-        ring_->CreateFromVertices(ModelManager::GetInstance()->GetModelCommon(), vertices, indices);
+        ring_->CreateFromVertices(engine::ModelManager::GetInstance()->GetModelCommon(), vertices, indices);
     }
 public:
     // 共有プリセットを値コピーし、位置・方向・倍率を変更して一回発生する。原本は編集しない。
     static void Emit(const char* name, Vec position, Vec direction, float size = 1.0f, float speed = 1.0f) {
-        auto* particles = GpuParticleManager::GetInstance();
+        auto* particles = engine::GpuParticleManager::GetInstance();
         // エフェクト管理側が存在し、初期化も済んでいる場合だけ、リング用のプリセットを探す。
         if (!particles || !particles->IsInitialized()) return;
         const auto& presets = particles->GetPresets();
@@ -74,17 +74,17 @@ public:
     }
     // delayは発生までの秒数。輪の表示を所有し、寿命に達したらUpdateで回収する。
     void Ring(Vec position, Vec normal, float size, bool fragments = false, float delay = 0.0f) {
-        auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+        auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
         auto* common = scene ? scene->GetObject3DCommon() : nullptr;
         // 必要なリングを用意してから、使用できるメッシュと共有資源がそろった場合に生成する。
         EnsureRing(common); if (!ring_ || !common) return;
         // 同時に所有できる輪の数を制限し、上限に達していれば新しい輪だけ省く。
         if (pulses_.size() >= 8) return;
         Pulse pulse;
-        pulse.visual = std::make_unique<EffectObject3D>();
+        pulse.visual = std::make_unique<engine::EffectObject3D>();
         pulse.visual->Initialize(common); pulse.visual->SetModel(ring_.get());
         pulse.visual->SetColliderType(engine::ColliderType::kNone);
-        pulse.visual->SetProceduralType(17); pulse.visual->SetBlendMode(BlendMode::kNormal);
+        pulse.visual->SetProceduralType(17); pulse.visual->SetBlendMode(engine::BlendMode::kNormal);
         pulse.visual->SetQuaternionMaster(true);
         normal = Unit(normal);
         // XZ平面の輪を接触面へ向けます。床では必ず床に沿って広がります。

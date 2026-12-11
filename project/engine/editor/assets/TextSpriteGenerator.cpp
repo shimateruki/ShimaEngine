@@ -131,8 +131,8 @@ public:
     }
 };
 
-using editorWindowsText::Utf8ToWide;
-using editorWindowsText::WideToUtf8;
+using engine::editorWindowsText::Utf8ToWide;
+using engine::editorWindowsText::WideToUtf8;
 
 std::string ToLowerAscii(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
@@ -669,6 +669,8 @@ bool ReadRenderReport(const std::filesystem::path& reportPath, std::int32_t& out
 }
 }
 
+namespace engine {
+
 TextSpriteGenerator::~TextSpriteGenerator() {
     // 登録したローダーをFactoryより先に外し、自分が初期化したCOMだけ終了する。
     if (dwriteFactory_ && resourceFontLoader_) {
@@ -688,7 +690,7 @@ TextSpriteGenerator::~TextSpriteGenerator() {
     }
 }
 
-void TextSpriteGenerator::Initialize(SceneManager* sceneManager, DebugEditor* editor) {
+void TextSpriteGenerator::Initialize(engine::SceneManager* sceneManager, DebugEditor* editor) {
     // 出力先とプレビュー先を分け、編集中の仮PNGが正式Assetに混ざらないようにします。
     sceneManager_ = sceneManager;
     editor_ = editor;
@@ -1446,7 +1448,7 @@ void TextSpriteGenerator::AddPendingSpriteToScene() {
     // シーン管理が利用できなければ、配置対象のシーンを取り出せません。
     if (!sceneManager_)
         return;
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     // 現在のシーンかSpriteの共通描画設定が無い場合は実体を作りません。
     if (!scene || !scene->GetSpriteCommon())
         return;
@@ -1489,4 +1491,6 @@ void TextSpriteGenerator::UpdateOutputNameFromText() {
     // 新しい文字列から候補名だけを作り、正式出力はまだ行いません。
     CopyToBuffer(outputNameBuffer_, sizeof(outputNameBuffer_), MakeOutputNameFromText(textBuffer_));
 }
+
+} // namespace engine
 

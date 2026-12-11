@@ -44,7 +44,7 @@ void PrismWindWaveAttack::PrepareWindup(const EnemyAttackDefinition& attack) {
         vortex.circleGlow = boss_.CreateSpellEffect(kWindChantSigilEffect);
         // 光の部品を生成できた場合、その層を加算合成にする。
         if (vortex.circleGlow)
-            vortex.circleGlow->SetBlendMode(BlendMode::kAdd);
+            vortex.circleGlow->SetBlendMode(engine::BlendMode::kAdd);
         for (auto& effect : vortex.outer)
             effect = boss_.CreateSpellEffect(kPrismWindTornadoOuterEffect);
         for (auto& effect : vortex.inner)
@@ -131,7 +131,7 @@ void PrismWindWaveAttack::BeginActive(const EnemyAttackDefinition& attack) {
         boss_.EmitPreset(kWindImpactPreset, vortex.origin + engine::Vector3{0.0f, 0.12f, 0.0f});
 
         // メッシュ演出を使える場合だけ、渦ごとの半径でリングを作る。
-        if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+        if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
             const float radius = attack.radius * (index == 0 ? 1.0f : 0.72f);
             effects->SpawnEffectAt(kWindRingEffect, vortex.origin + engine::Vector3{0.0f, 0.06f, 0.0f},
                                    {0.0f, 0.0f, 0.0f}, {radius, 1.0f, radius});

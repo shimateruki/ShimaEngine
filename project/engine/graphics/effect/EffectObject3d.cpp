@@ -51,6 +51,8 @@ float ResolveTargetRootYaw(engine::Object3D* targetObject) {
 }
 }
 
+namespace engine {
+
 // 数値で保存された補間方式を評価し、未知の番号は線形補間に戻します。
 float ApplyEasing1(std::int32_t type, float t) {
     // 番号はエディターと共通です。各3種は In、Out、InOut の順に並び、未知の番号では経過率をそのまま使います。
@@ -530,7 +532,11 @@ void EffectObject3D::GenerateThrustVertices(float length, float radius, std::int
     }
 }
 
+} // namespace engine
+
 #include <fstream>
+namespace engine {
+
 // 生成済みの頂点と三角形をOBJに書き出し、UVの上下方向と添字の基準を変換する。
 void EffectObject3D::ExportToObj(const std::string& filePath) const {
     std::ofstream file(filePath);
@@ -1396,3 +1402,5 @@ bool EffectObject3D::LoadFromJson(const std::string& jsonFilePath) {
 
     return true;
 }
+
+} // namespace engine

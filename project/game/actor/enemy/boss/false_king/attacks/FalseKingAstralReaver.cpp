@@ -20,12 +20,12 @@ engine::Vector3 AstralReaverFlightPosition(const engine::Vector3& origin, const 
     const float t = std::clamp(progress, 0.0f, 1.0f);
 
     // 前半は外へ回り込み、後半で急加速して着弾点へ収束します。
-    const float early = Easing::SmoothStep01(t / 0.56f);
+    const float early = engine::Easing::SmoothStep01(t / 0.56f);
     const float late = std::clamp((t - 0.56f) / 0.44f, 0.0f, 1.0f);
     const float travel =
         t < 0.56f ? early * 0.38f : 0.38f + 0.62f * (1.0f - (1.0f - late) * (1.0f - late) * (1.0f - late));
     // 迂回の幅は中盤で大きくし、命中範囲と飛行距離に合わせて半径を制限します。
-    const float orbitEnvelope = Easing::SmoothStep01((t - 0.04f) / 0.22f) * (1.0f - Easing::SmoothStep01((t - 0.75f) / 0.25f));
+    const float orbitEnvelope = engine::Easing::SmoothStep01((t - 0.04f) / 0.22f) * (1.0f - engine::Easing::SmoothStep01((t - 0.75f) / 0.25f));
     const float dx = destination.x - origin.x;
     const float dz = destination.z - origin.z;
     const float distance = std::sqrt(dx * dx + dz * dz);
@@ -99,10 +99,10 @@ void FalseKingAstralReaver::PrepareAstralReaver() {
     const float casterHeight = (std::max)(boss_.baseScale_.y * 1.2f, bounds.max.y - bounds.min.y);
     // 各層は素材を読めたときだけ生成し、配置と表示は毎フレームの更新に任せます。
     auto makeEffect = [this](const char* path, const std::string& name) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(boss_.GetObjectCommon());
         if (!effect->LoadFromJson(path))
-            return std::unique_ptr<EffectObject3D>{};
+            return std::unique_ptr<engine::EffectObject3D>{};
         effect->SetName(name);
         effect->SetIsVisible(false);
         effect->Play(10.0f);
@@ -223,7 +223,7 @@ void FalseKingAstralReaver::UpdateAstralReaver(float deltaTime, bool active) {
             const engine::Vector3 orbitPosition = boss_.lockedTargetPosition_ + right * (std::cos(orbit) * 0.72f) +
                                           forward * (std::sin(orbit) * 0.72f) + engine::Vector3{0.0f, 1.15f, 0.0f};
             const float holdAge = astralReaverElapsed_ - orb.launchDelay - orb.flightDuration;
-            const float blend = Easing::SmoothStep01(holdAge / 0.14f);
+            const float blend = engine::Easing::SmoothStep01(holdAge / 0.14f);
             position = position + (orbitPosition - position) * blend;
         }
 

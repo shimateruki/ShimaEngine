@@ -196,7 +196,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
             return;
         // 明示された描画先がなければ、現在の有効なカメラを取得する。
         if (!camera)
-            camera = CameraManager::GetInstance()->GetActiveCamera();
+            camera = engine::CameraManager::GetInstance()->GetActiveCamera();
         // 現在の視点も得られなければ、深度と背景色を使うゲートの描画を省く。
         if (!camera)
             return;
@@ -269,7 +269,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
 
     std::unique_ptr<engine::Object3D> MakeVisual(const char* model) {
         // 弾や翼は表示専用で生成し、物理Colliderの対象には入れない。
-        auto* scene = SceneManager::GetInstance()->GetCurrentScene();
+        auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
         // シーンまたは共通の描画資源を取得できない場合は表示物を生成しない。
         if (!scene || !scene->GetObject3DCommon())
             return {};
@@ -277,7 +277,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
         visual->Initialize(scene->GetObject3DCommon());
         visual->SetModel(model);
         visual->SetMaterialType(engine::MaterialType::kStandard);
-        visual->SetBlendMode(BlendMode::kNone);
+        visual->SetBlendMode(engine::BlendMode::kNone);
         visual->SetColliderType(engine::ColliderType::kNone);
         visual->SetCollisionAttribute(0);
         visual->SetCollisionMask(0);
@@ -294,7 +294,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
         if (!portal) return {};
         // 背景の照明に左右されない発光ゲートを作り、姿勢はクォータニオンで合わせる。
         portal->SetMaterialType(engine::MaterialType::kGatePortal);
-        portal->SetBlendMode(BlendMode::kNormal);
+        portal->SetBlendMode(engine::BlendMode::kNormal);
         portal->SetEnableLighting(false);
         portal->SetEmissive(2.5f);
         portal->SetQuaternionMaster(true);
@@ -384,12 +384,12 @@ class CrownCopyAbility final : public ICopyAbilitySession {
     static void EmitLanceEffect(const char* preset, const engine::Vector3& position,
                                 const engine::Vector3& direction = {0, 1, 0}, float scale = 1.0f,
                                 bool directed = false) {
-        auto* particles = GpuParticleManager::GetInstance();
+        auto* particles = engine::GpuParticleManager::GetInstance();
         // GPU粒子を利用できない場合は、共有設定の検索や発生を行わない。
         if (!particles || !particles->IsInitialized())
             return;
         const auto& presets = particles->GetPresets();
-        const auto found = vfxAssetPath::FindPreset(presets, preset);
+        const auto found = engine::vfxAssetPath::FindPreset(presets, preset);
         // 要求された名前を見つけられない場合は、似た別の素材へ置き換えない。
         if (found == presets.end())
             return;
@@ -464,7 +464,7 @@ class CrownCopyAbility final : public ICopyAbilitySession {
         // 一斉命中時も金属の輪郭が残るよう、ボスの強い発光は最大溜めの中央だけに使います。
         if (shot.isFullChargeCenter && shot.visual->GetMaterialType() != engine::MaterialType::kDissolve) {
             shot.visual->SetMaterialType(engine::MaterialType::kDissolve);
-            shot.visual->SetBlendMode(BlendMode::kNormal);
+            shot.visual->SetBlendMode(engine::BlendMode::kNormal);
             shot.visual->SetColor({1, 1, 1, 1});
             shot.visual->SetEmissive(1.35f);
         }

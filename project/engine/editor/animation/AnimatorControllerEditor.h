@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：アニメーション状態・パラメータ・遷移の定義を編集して保存する。
 // 関連：AnimatorControllerAsset（定義）、Object3D（再生確認対象）
@@ -17,7 +19,7 @@ class SceneManager;
 class AnimatorControllerEditor : public IEditable {
 public:
     // 新規Controllerを初期値にし、保存済みAssetの一覧を編集開始時に集めます。
-    void Initialize(SceneManager* sceneManager, DebugEditor* editor);
+    void Initialize(engine::SceneManager* sceneManager, DebugEditor* editor);
 
     // プレビュー対象の名前を記録します。シーンが変わった後の生ポインタは保持しません。
     void SetPreviewTarget(engine::Object3D* target);
@@ -63,7 +65,7 @@ private:
     // 遷移と現在の開始状態が古い名前を参照し続けないよう、関連箇所を更新します。
     void RenameState(const std::string& oldName, const std::string& newName);
 
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     DebugEditor* editor_ = nullptr;
     AnimatorControllerAsset controller_;
     std::vector<std::string> files_;
@@ -74,3 +76,5 @@ private:
     std::int32_t selectedParameterIndex_ = -1; // 選択パラメータ。-1は未選択。
     std::int32_t selectedTransitionIndex_ = -1; // 選択遷移。-1は未選択。
 };
+
+} // namespace engine

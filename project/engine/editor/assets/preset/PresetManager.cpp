@@ -4,7 +4,9 @@
 #include "engine/system/scene/BaseScene.h"
 #include "engine/system/scene/SceneManager.h"
 
-using namespace presetManagerImplementation;
+using namespace engine::presetManagerImplementation;
+
+namespace engine {
 
 PresetManager* PresetManager::GetInstance() {
     // 編集画面と配置処理が同じプリセット集合を参照する。
@@ -426,7 +428,7 @@ std::vector<std::unique_ptr<engine::Object3D>> PresetManager::CreateObjectsFromP
         std::unordered_set<std::int32_t> usedIds = eventIds;
         usedIds.insert(targetIds.begin(), targetIds.end());
         // 配置先シーンが取れた場合は、既存物体の番号も予約して重複を防ぐ。
-        if (auto* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+        if (auto* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
             for (const auto& object : scene->GetObjects()) {
                 // シーンの物体参照が空の場合は、番号を調べず次へ進む。
                 if (!object)
@@ -549,3 +551,5 @@ void PresetManager::SaveAll() {
     SavePresets("Resources/json/preset/presets.json");
     SavePrefabs();
 }
+
+} // namespace engine

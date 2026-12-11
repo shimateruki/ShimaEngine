@@ -28,6 +28,8 @@
 
 namespace fs = std::filesystem;
 
+namespace engine {
+
 using executablePackageInternal::kConfigurations;
 using executablePackageInternal::kTextureModeLabels;
 using executablePackageInternal::TexturePackageMode;
@@ -257,3 +259,5 @@ void ExecutablePackageWindow::DrawImGui() {
     ImGui::BulletText("作成失敗時は既存の完成済みSetを残し、一時フォルダだけを削除します。");
 #endif
 }
+
+} // namespace engine

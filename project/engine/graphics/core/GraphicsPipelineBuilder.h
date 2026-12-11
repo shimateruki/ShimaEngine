@@ -5,6 +5,8 @@
 #include <wrl.h>
 #include "Object3DCommon.h"
 
+namespace engine {
+
 // 担当：描画パイプラインの各設定をまとめ、D3D12のPSOを作る。
 // 関連：DirectXCommon（デバイス）、RootSignatureBuilder（ルート構成）
 // 主な入口：SetRootSignature / SetShaders / Build / TryBuild
@@ -60,3 +62,5 @@ private:
     // 入力レイアウトとシェーダーバイナリは非所有のポインタを保持します。
     D3D12_GRAPHICS_PIPELINE_STATE_DESC desc_{};
 };
+
+} // namespace engine

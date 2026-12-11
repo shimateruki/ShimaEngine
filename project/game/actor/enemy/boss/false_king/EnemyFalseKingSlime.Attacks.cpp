@@ -108,7 +108,7 @@ void EnemyFalseKingSlime::SpawnCrownLance(const engine::Vector3& groundPosition,
 
     // 射出口を生成できた場合は、槍の進行方向に面を向け、開口前の小さい状態で隠しておきます。
     if (lance.portal) {
-        lance.portal->SetBlendMode(BlendMode::kNormal);
+        lance.portal->SetBlendMode(engine::BlendMode::kNormal);
         lance.portal->SetTranslate(lance.portalPosition);
         lance.portal->SetScale({0.16f, 0.16f, 0.16f});
         lance.portal->SetQuaternion(MakeAxisToDirectionQuaternion({0.0f, 0.0f, 1.0f}, lance.flightDirection));
@@ -197,7 +197,7 @@ void EnemyFalseKingSlime::UpdateCrownLances(float deltaTime) {
             // 消散率0と1で発光の加算を0にし、中間の0.5だけ加算を最大にします。
             const float edgePeak = 1.0f - std::abs(dissolveProgress * 2.0f - 1.0f);
             lance->visual->SetMaterialType(engine::MaterialType::kDissolve);
-            lance->visual->SetBlendMode(BlendMode::kNormal);
+            lance->visual->SetBlendMode(engine::BlendMode::kNormal);
             lance->visual->SetEmissive(1.65f + edgePeak * 1.35f);
             lance->visual->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
 
@@ -311,14 +311,14 @@ void EnemyFalseKingSlime::SpawnRoyalWaves() {
         }
 
         // 本体と補助光を加算合成に揃え、照明や環境反射の影響を切ります。
-        wave.visual->SetBlendMode(BlendMode::kAdd);
+        wave.visual->SetBlendMode(engine::BlendMode::kAdd);
         wave.visual->SetEnableLighting(false);
         wave.visual->SetEnableEnvMap(false);
         wave.visual->SetMetallic(0.0f);
 
         // 補助光を作れた波だけ、発光メッシュにも同じ加算・照明条件を設定する。
         if (wave.glow) {
-            wave.glow->SetBlendMode(BlendMode::kAdd);
+            wave.glow->SetBlendMode(engine::BlendMode::kAdd);
             wave.glow->SetEnableLighting(false);
             wave.glow->SetEnableEnvMap(false);
             wave.glow->SetMetallic(0.0f);
@@ -589,7 +589,7 @@ std::unique_ptr<engine::Object3D> EnemyFalseKingSlime::CreateRoyalVisual(const s
     visual->SetMaterialType(materialType);
 
     // 通常描画の発光コアと特殊マテリアルの外周を重ねても暗くならないようにします。
-    visual->SetBlendMode(BlendMode::kAdd);
+    visual->SetBlendMode(engine::BlendMode::kAdd);
     visual->SetSelectedLighting(0);
     visual->SetEnableLighting(false);
     visual->SetEnableEnvMap(false);
@@ -638,7 +638,7 @@ std::unique_ptr<engine::Object3D> EnemyFalseKingSlime::CreateRoyalMesh(const std
     visual->SetCollisionMask(0);
     // 特殊材質の補助光と重ねる土台として、環境反射を使う金属の質感を設定します。
     visual->SetMaterialType(engine::MaterialType::kStandard);
-    visual->SetBlendMode(BlendMode::kNone);
+    visual->SetBlendMode(engine::BlendMode::kNone);
     visual->SetEnableLighting(true);
     visual->SetEnableEnvMap(true);
     visual->SetEnvIntensity(0.72f);
@@ -686,10 +686,10 @@ void EnemyFalseKingSlime::PrepareSealNightfallSatellites() {
     sealNightfallSatellites_ = {};
     // 読み込めた素材を非表示で再生待機させます。読み込めなかった層は空のまま返します。
     auto makeEffect = [this](const char* path, const std::string& name) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(GetObjectCommon());
         if (!effect->LoadFromJson(path))
-            return std::unique_ptr<EffectObject3D>{};
+            return std::unique_ptr<engine::EffectObject3D>{};
         effect->SetName(name);
         effect->SetIsVisible(false);
         effect->Play(10.0f);
@@ -725,7 +725,7 @@ void EnemyFalseKingSlime::UpdateSealNightfallSatellites(float deltaTime, bool ac
         satellite.ground = FindGroundPoint(center + offset);
         // 予兆中は槍を空中に留め、実行中は各槍の着弾時刻を基準に落下と消散を計算します。
         const float untilImpact = satellite.impactAge - age;
-        const float fall = active ? Easing::SmoothStep01((age - satellite.impactAge + 0.34f) / 0.34f) : 0.0f;
+        const float fall = active ? engine::Easing::SmoothStep01((age - satellite.impactAge + 0.34f) / 0.34f) : 0.0f;
         const float fade = active ? std::clamp((satellite.impactAge + 0.38f - age) / 0.38f, 0.0f, 1.0f) : 1.0f;
         const float warning = active ? std::clamp(untilImpact / 0.45f, 0.0f, 1.0f) : 1.0f;
         // 地面の予兆は着弾前に薄くし、空中の芯と光は同じ位置で逆向きに回します。

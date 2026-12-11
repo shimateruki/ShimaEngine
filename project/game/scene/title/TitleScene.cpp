@@ -119,12 +119,12 @@ const std::array<const char*, 3> kFileTextPaths = {kTextFile1, kTextFile2, kText
 
 bool IsFadePlayingForSceneIntro() {
     // シーン遷移のフェード中はタイトル演出の開始時刻を進めない。
-    const Fade::Status status = Fade::GetInstance()->GetStatus();
-    return status == Fade::Status::kFadeIn || status == Fade::Status::kFadeOut || status == Fade::Status::kIrisIn ||
-           status == Fade::Status::kIrisOut;
+    const engine::Fade::Status status = engine::Fade::GetInstance()->GetStatus();
+    return status == engine::Fade::Status::kFadeIn || status == engine::Fade::Status::kFadeOut || status == engine::Fade::Status::kIrisIn ||
+           status == engine::Fade::Status::kIrisOut;
 }
 
-engine::Object3D* FindObjectByName(BaseScene* scene, const std::string& name) {
+engine::Object3D* FindObjectByName(engine::BaseScene* scene, const std::string& name) {
     // 配置 JSON に主人公がない場合は、呼び出し元が実行時モデルを生成できる。
     if (!scene)
         return nullptr;
@@ -144,9 +144,9 @@ TitleScene::~TitleScene() = default;
 
 // タイトル演出、メニュー、セーブ枠選択を順に扱います。選択した枠を確定してからシーン遷移を要求します。
 
-SceneLoadManifest TitleScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest TitleScene::BuildAsyncLoadManifest() const {
     // 保存選択へ入る前に必要な 3D 背景と Sprite レイアウトを先読みする。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
     manifest.AddObjectLayout(kTitleBackgroundLayoutPath);
     manifest.AddSpriteLayout(HasSceneAssetContext() && !GetSceneLoadContext().spriteLayoutPath.empty()
                                  ? GetSceneLoadContext().spriteLayoutPath
@@ -158,7 +158,7 @@ SceneLoadManifest TitleScene::BuildAsyncLoadManifest() const {
 }
 
 void TitleScene::Initialize() {
-    StartupProfileScope titleProfile("TitleScene::Initialize");
+    engine::StartupProfileScope titleProfile("TitleScene::Initialize");
 
     // 配置と演出設定を分け、タイトルに入り直すたびに最新の調整値を読み込む。
     presentation_ = std::make_unique<TitlePresentationSettings>(TitlePresentationSettings::Load());
@@ -168,8 +168,8 @@ void TitleScene::Initialize() {
 
     // --- 2. タイトル演出で使うモデルのプリロード ---
     {
-        StartupProfileScope phase("title initial models");
-        ModelManager::GetInstance()->LoadModel("Characters/slime");
+        engine::StartupProfileScope phase("title initial models");
+        engine::ModelManager::GetInstance()->LoadModel("Characters/slime");
     }
 
     LOG("TitleScene Initialized!");
@@ -178,8 +178,8 @@ void TitleScene::Initialize() {
     // ここからはカメラ、発生中の粒子、配置ObjectなどScene固有の状態を用意する。
 
     // --- 3. シーンで使用するカメラ・粒子の初期化 ---
-    CameraManager::GetInstance()->Initialize();
-    CameraManager::GetInstance()->SetInputManager(inputManager_);
+    engine::CameraManager::GetInstance()->Initialize();
+    engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
 
     // 粒子の発生状態はSceneが所有し、描画基盤だけをエンジンから借りる。
     particleSystem_ = std::make_unique<engine::ParticleSystem>();
@@ -187,13 +187,13 @@ void TitleScene::Initialize() {
 
     // SkyboxはObject3d共通基盤へ結び付け、背景配置より先に利用可能にします。
     skyboxTextureHandle_ = engine::TextureManager::GetInstance()->Load(kTitleSkyboxPath);
-    skybox_ = std::make_unique<Skybox>();
+    skybox_ = std::make_unique<engine::Skybox>();
     skybox_->Initialize(GetObject3DCommon(), skyboxTextureHandle_);
 
     // シングルトンのParticleManagerに今のシーンのシステムを紐づける
-    ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+    engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
 
-    LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+    engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
 
     // --- 4. サブシステムの生成 ---
     objectManager_ = std::make_unique<ObjectManager>();
@@ -226,7 +226,7 @@ void TitleScene::Initialize() {
 #endif
 
     {
-        StartupProfileScope phase("title GPU particle presets");
+        engine::StartupProfileScope phase("title GPU particle presets");
         PrepareGpuParticles(GpuParticlePresetScope::kPreparedScene);
     }
 
@@ -234,20 +234,20 @@ void TitleScene::Initialize() {
     gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
 
     {
-        StartupProfileScope phase("title object layout");
+        engine::StartupProfileScope phase("title object layout");
         levelLoader_->LoadObjectLayout(this, kTitleBackgroundLayoutPath, false);
     }
 
     {
-        StartupProfileScope phase("title sprite layout");
+        engine::StartupProfileScope phase("title sprite layout");
         levelLoader_->LoadSpriteLayout(this, kTitleSpriteLayoutPath);
     }
 
     // 背景配置を作った後、タイトル固有の光とカメラ設定を適用します。
     engine::LightManager::GetInstance()->LoadState(kTitleLightPath);
-    CameraEditor::GetInstance()->Initialize();
-    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("title_camera.json"));
-    CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
+    engine::CameraEditor::GetInstance()->Initialize();
+    engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("title_camera.json"));
+    engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kGame);
 
     // JSONから作られたSpriteとヒーローを名前で取得し、後続の演出で操作します。
     titleTextSprite_ = GetSpriteByName("titleText.png");
@@ -400,11 +400,11 @@ void TitleScene::Update(float deltaTime) {
         // メニュー入力の解禁時刻に達するまでは、背景と描画データのみ更新する。
         if (!titleIntroComplete_) {
             UpdateSaveSlotUi(deltaTime);
-            LightEditor::GetInstance()->Update();
+            engine::LightEditor::GetInstance()->Update();
             objectManager_->Update(deltaTime);
             // 周回で確定したこのフレームの視点を、スライムの顔の向きに使う。
-            CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
-            CameraManager::GetInstance()->Update(deltaTime);
+            engine::CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
+            engine::CameraManager::GetInstance()->Update(deltaTime);
             UpdateTitleHeroJump(introDeltaTime);
             particleSystem_->Update(deltaTime);
 
@@ -443,13 +443,13 @@ void TitleScene::Update(float deltaTime) {
     UpdateSaveSlotUi(deltaTime);
 
     // 入力先がどの画面でも、背景のライト・ヒーロー・視点と粒子の更新を進める。
-    LightEditor::GetInstance()->Update();
+    engine::LightEditor::GetInstance()->Update();
 
     // オブジェクト一括更新 (ObjectManagerに委譲)
     objectManager_->Update(deltaTime);
     // 周回で確定したこのフレームの視点を、スライムの顔の向きに使う。
-    CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
+    engine::CameraManager::GetInstance()->Update(deltaTime);
     UpdateTitleHeroJump(introDeltaTime);
     particleSystem_->Update(deltaTime);
 
@@ -498,7 +498,7 @@ void TitleScene::InitializeControllerNotice() {
         controllerNoticeSprites_[i] = sprite;
         // 配置漏れの部品を記録し、残りの案内部品は初期化する。
         if (!sprite) {
-            DebugConsole::GetInstance()->AddLog(std::string("[Title] Missing controller notice sprite: ") + names[i]);
+            engine::DebugConsole::GetInstance()->AddLog(std::string("[Title] Missing controller notice sprite: ") + names[i]);
             continue;
         }
         auto color = sprite->GetColor();
@@ -533,10 +533,10 @@ bool TitleScene::UpdateControllerNotice(float deltaTime) {
     }
 
     // 文字とアイコンを先に消し、暗幕はその後で薄くして背景へ切り替えます。
-    const float textAlpha = Easing::SmoothStep01(std::clamp(controllerNoticeTime_ / settings.fadeInSeconds, 0.0f, 1.0f)) *
-        (1.0f - Easing::SmoothStep01(std::clamp((controllerNoticeTime_ - settings.holdEndSeconds) /
+    const float textAlpha = engine::Easing::SmoothStep01(std::clamp(controllerNoticeTime_ / settings.fadeInSeconds, 0.0f, 1.0f)) *
+        (1.0f - engine::Easing::SmoothStep01(std::clamp((controllerNoticeTime_ - settings.holdEndSeconds) /
                                              (settings.textOutEndSeconds - settings.holdEndSeconds), 0.0f, 1.0f)));
-    const float backdropAlpha = 1.0f - Easing::SmoothStep01(std::clamp(
+    const float backdropAlpha = 1.0f - engine::Easing::SmoothStep01(std::clamp(
         (controllerNoticeTime_ - settings.textOutEndSeconds) / (settings.endSeconds - settings.textOutEndSeconds), 0.0f, 1.0f));
     for (size_t i = 0; i < controllerNoticeSprites_.size(); ++i) {
         auto* sprite = controllerNoticeSprites_[i];
@@ -572,7 +572,7 @@ void TitleScene::InitializeTitleLogoUi() {
         auto& glyph = titleLogoGlyphs_[i];
         glyph.sprite = sprite;
         if (!sprite) {
-            DebugConsole::GetInstance()->AddLog("[Title] Missing logo sprite: " + name);
+            engine::DebugConsole::GetInstance()->AddLog("[Title] Missing logo sprite: " + name);
             continue;
         }
 
@@ -700,7 +700,7 @@ void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
 
         // 文字ごとの表示開始から、配置位置へ戻る動きと跳ね返り・透明度を計算します。
         const float appearT = std::clamp(localTime / settings.glyphSeconds, 0.0f, 1.0f);
-        const float smooth = Easing::SmoothStep01(appearT);
+        const float smooth = engine::Easing::SmoothStep01(appearT);
         // 補間の途中だけ正になる半波で文字を縦に伸ばし、最後は位置と倍率を配置値へ戻す。
         const float bounce = std::sin(appearT * kTitleIntroPi) * (1.0f - appearT * settings.bounceDamping);
         const float scaleX = settings.initialScaleX + (1.0f - settings.initialScaleX) * smooth + bounce * settings.bounceScaleX;
@@ -731,7 +731,7 @@ void TitleScene::UpdateTitleHeroJump(float deltaTime) {
     titleHeroSlime_->SetTranslate(position);
 
     // カメラが真上に来た場合は水平の向きを決められないため、直前の向きを保つ。
-    if (const auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+    if (const auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera()) {
         const auto toCamera = camera->GetEye() - position;
         if (toCamera.x * toCamera.x + toCamera.z * toCamera.z > 0.000001f) {
             // スライムモデルは -Z が正面。Y軸だけ回してカメラ目線にする。
@@ -856,9 +856,9 @@ void TitleScene::UpdateMainMenu() {
             saveLaunchTransitionRequested_ = false;
             saveSelectionGlowY_ = saveSlotCardBasePositions_[currentSaveSlotIndex_].y;
             saveSlotSelectionWeights_.fill(0.0f);
-            DebugConsole::GetInstance()->AddLog("[Title] Open save slot select.");
+            engine::DebugConsole::GetInstance()->AddLog("[Title] Open save slot select.");
         } else if (currentMenuIndex_ == (std::int32_t)MenuIndex::kSetting) {
-            DebugConsole::GetInstance()->AddLog("[Title] Open settings overlay.");
+            engine::DebugConsole::GetInstance()->AddLog("[Title] Open settings overlay.");
 
             // 設定UIの生成が済んでいる場合だけ、タイトルの上に開く。
             if (settingsOverlay_) {
@@ -866,7 +866,7 @@ void TitleScene::UpdateMainMenu() {
             }
         } else if (currentMenuIndex_ == static_cast<std::int32_t>(MenuIndex::kQuit)) {
             // 確定で終了要求を送り、保存とウィンドウの破棄は Game に任せる。
-            WinApp::RequestClose();
+            engine::WinApp::RequestClose();
         }
     }
 }
@@ -915,7 +915,7 @@ void TitleScene::UpdateDeleteSaveConfirmation(const engine::MenuInputFrame& menu
     if (menu.cancel) {
         saveSelectMode_ = SaveSelectMode::kBrowse;
         deleteConfirmIndex_ = 1;
-        DebugConsole::GetInstance()->AddLog("[Title] Cancel save delete.");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Cancel save delete.");
         return;
     }
 
@@ -964,7 +964,7 @@ void TitleScene::UpdateSaveSlotBrowse(const engine::MenuInputFrame& menu) {
         saveSelectMode_ = SaveSelectMode::kBrowse;
         saveSelectFocusIndex_ = currentSaveSlotIndex_;
         deleteConfirmIndex_ = 1;
-        DebugConsole::GetInstance()->AddLog("[Title] Close save slot select.");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Close save slot select.");
         return;
     }
 
@@ -977,7 +977,7 @@ void TitleScene::UpdateSaveSlotBrowse(const engine::MenuInputFrame& menu) {
     if (requestDelete) {
         saveSelectMode_ = SaveSelectMode::kDeleteConfirm;
         deleteConfirmIndex_ = 1;
-        DebugConsole::GetInstance()->AddLog("[Title] Open save delete confirm.");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Open save delete confirm.");
         return;
     }
 
@@ -987,7 +987,7 @@ void TitleScene::UpdateSaveSlotBrowse(const engine::MenuInputFrame& menu) {
         saveSelectMode_ = SaveSelectMode::kLaunching;
         saveLaunchTime_ = 0.0f;
         saveLaunchTransitionRequested_ = false;
-        DebugConsole::GetInstance()->AddLog("[Title] Confirm save slot.");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Confirm save slot.");
     }
 }
 
@@ -1049,8 +1049,8 @@ void TitleScene::InitializeSaveSlotUi() {
     saveConfirmYesText_ = nullptr;
     saveConfirmBackText_ = nullptr;
 
-    const float screenW = static_cast<float>(WinApp::GetClientWidth());
-    const float screenH = static_cast<float>(WinApp::GetClientHeight());
+    const float screenW = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float screenH = static_cast<float>(engine::WinApp::GetClientHeight());
     const float centerX = screenW * 0.50f;
     const float firstY = screenH * 0.21f;
     const float slotStep = 172.0f;
@@ -1239,13 +1239,13 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
     const bool deleteConfirm = inSaveSelect && saveSelectMode_ == SaveSelectMode::kDeleteConfirm;
     const bool launching = inSaveSelect && saveSelectMode_ == SaveSelectMode::kLaunching;
     // 選択カードの持ち上げと周囲の減光を先に進め、カードの拡大と発光は半波で元へ戻す。
-    const float launchFocus = Easing::SmoothStep01(std::clamp(saveLaunchTime_ / settings.launchFocusSeconds, 0.0f, 1.0f));
+    const float launchFocus = engine::Easing::SmoothStep01(std::clamp(saveLaunchTime_ / settings.launchFocusSeconds, 0.0f, 1.0f));
     const float launchBounce = launching ? std::sin(kTitleIntroPi * std::clamp(saveLaunchTime_ / settings.launchBounceSeconds, 0.0f, 1.0f)) : 0.0f;
     saveSelectOpenTime_ = inSaveSelect ? saveSelectOpenTime_ + std::max(deltaTime, 0.0f) : 0.0f;
     // 画面が開いてからタイトル、詳細パネル、操作案内の順にフェードを開始する。
-    const float titleReveal = Easing::SmoothStep01(std::clamp(saveSelectOpenTime_ / settings.titleFadeSeconds, 0.0f, 1.0f));
-    const float panelReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.panelDelaySeconds) / settings.panelFadeSeconds, 0.0f, 1.0f));
-    const float hintReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.hintDelaySeconds) / settings.hintFadeSeconds, 0.0f, 1.0f));
+    const float titleReveal = engine::Easing::SmoothStep01(std::clamp(saveSelectOpenTime_ / settings.titleFadeSeconds, 0.0f, 1.0f));
+    const float panelReveal = engine::Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.panelDelaySeconds) / settings.panelFadeSeconds, 0.0f, 1.0f));
+    const float hintReveal = engine::Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - settings.hintDelaySeconds) / settings.hintFadeSeconds, 0.0f, 1.0f));
     const bool settingsOpen = settingsOverlay_ && settingsOverlay_->IsActive();
     const bool showMainMenu = !settingsOpen && !inSaveSelect && titleIntroComplete_;
 
@@ -1316,13 +1316,13 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
     // 起動表示が配置されていれば、確定後の遅延を経て透明度を上げる。
     if (saveLaunchLabel_) {
-        const float reveal = Easing::SmoothStep01(std::clamp((saveLaunchTime_ - settings.launchLabelDelaySeconds) / settings.launchLabelFadeSeconds, 0.0f, 1.0f));
+        const float reveal = engine::Easing::SmoothStep01(std::clamp((saveLaunchTime_ - settings.launchLabelDelaySeconds) / settings.launchLabelFadeSeconds, 0.0f, 1.0f));
         SetSaveUiAppearance(saveLaunchLabel_, launching && reveal > 0.0f, {0.17f, 0.39f, 0.65f, reveal});
     }
 
     // 各行の登場時間、選択強調、起動時の減光を計算してからカードと文字へ反映する。
     for (std::int32_t i = 0; i < GameDataManager::kSaveSlotCount; ++i) {
-        const float rowReveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - i * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
+        const float rowReveal = engine::Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - i * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
         const bool selected = inSaveSelect && !deleteConfirm && saveSelectFocusIndex_ == i;
         const float selectionTarget = selected ? 1.0f : 0.0f;
         saveSlotSelectionWeights_[i] += (selectionTarget - saveSlotSelectionWeights_[i]) *
@@ -1451,7 +1451,7 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
     // 発光枠がある場合は補間済み位置を使い、一覧が閉じているか削除確認中なら隠す。
     if (saveSelectionGlow_) {
-        const float reveal = Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - focusedRow * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
+        const float reveal = engine::Easing::SmoothStep01(std::clamp((saveSelectOpenTime_ - focusedRow * settings.rowDelaySeconds) / settings.rowFadeSeconds, 0.0f, 1.0f));
         saveSelectionGlow_->SetVisible(inSaveSelect && !deleteConfirm && reveal > 0.0f);
         saveSelectionGlow_->SetPosition({saveSlotCardBasePositions_[focusedRow].x,
                                          saveSelectionGlowY_ - (launching ? settings.launchLiftPixels * launchFocus : 0.0f)});
@@ -1477,7 +1477,7 @@ void TitleScene::UpdateSaveSlotUi(float deltaTime) {
 
 // 空スロットは初期データで開始します。チュートリアルの完了記録がない場合は選択画面を飛ばします。
 void TitleScene::StartSelectedSaveSlot() {
-    auto* sceneManager = SceneManager::GetInstance();
+    auto* sceneManager = engine::SceneManager::GetInstance();
     if (sceneManager->IsTransitioning()) {
         return; // 遷移中の再入力で、先に確定したスロットを変更しない。
     }
@@ -1498,7 +1498,7 @@ void TitleScene::StartSelectedSaveSlot() {
 
     // チュートリアルを表すステージID -1 がクリア済みならSELECT、未完了ならTUTORIALへ移る。
     const bool tutorialCleared = saveData->IsStageCleared(-1);
-    DebugConsole::GetInstance()->AddLog(tutorialCleared ? "[Title] Start from stage select."
+    engine::DebugConsole::GetInstance()->AddLog(tutorialCleared ? "[Title] Start from stage select."
                                                         : "[Title] Start tutorial.");
     sceneManager->ChangeScene(tutorialCleared ? "SELECT" : "TUTORIAL");
 }
@@ -1509,12 +1509,12 @@ void TitleScene::DeleteSelectedSaveSlot() {
     const GameDataManager::SaveSlotSummary summary = saveData->GetSlotSummary(currentSaveSlotIndex_);
 
     if (!summary.exists) {
-        DebugConsole::GetInstance()->AddLog("[Title] Delete skipped: save slot is empty.");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Delete skipped: save slot is empty.");
         return;
     }
 
     const bool deleted = saveData->DeleteSlot(currentSaveSlotIndex_);
-    DebugConsole::GetInstance()->AddLog(deleted ? "[Title] Save slot deleted." : "[Title] Save slot delete failed.");
+    engine::DebugConsole::GetInstance()->AddLog(deleted ? "[Title] Save slot deleted." : "[Title] Save slot delete failed.");
 }
 
 void TitleScene::DrawSaveSlotUi() {
@@ -1529,7 +1529,7 @@ void TitleScene::DrawSaveSlotUi() {
 void TitleScene::Draw() {
     // 背景と配置物を描く。非Debug構成の一人称では、追従中の本体を描画パスから除く。
     bool isFirstPerson = false;
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
 #ifndef _DEBUG
     if (camera->GetFollowTarget() && camera->GetFollowMode() == engine::Camera::FollowMode::kFirstPerson) {
         isFirstPerson = true;
@@ -1544,16 +1544,16 @@ void TitleScene::Draw() {
     auto& objects = objectManager_->GetObjects();
 
     // 不透明物体を先に描き、透明・霧・特殊材質はそれぞれ後段のパスへ回す。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kOpaque, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kOpaque, lighting,
         player_, isFirstPerson, false, {});
 
     // 不透明物で深度を作った後に、地面の攻撃予告と弾、ライトの確認表示を描く。
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // 透明物体と粒子の後、霧・GrabTextureを使う特殊材質を描画する。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kTransparent, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kTransparent, lighting,
         player_, isFirstPerson, false, {});
     particleSystem_->Draw();
 

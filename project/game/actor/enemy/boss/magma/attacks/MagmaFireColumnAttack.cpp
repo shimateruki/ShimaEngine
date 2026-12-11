@@ -55,13 +55,13 @@ void MagmaFireColumnAttack::CreateFireColumnSigils() {
     if (!boss_.GetObjectCommon())
         return;
     for (std::size_t index = 0; index < fireColumnSigils_.size(); ++index) {
-        auto sigil = std::make_unique<EffectObject3D>();
+        auto sigil = std::make_unique<engine::EffectObject3D>();
         sigil->Initialize(boss_.GetObjectCommon());
         // 紋章データを読めない枠は配置せず、他の枠の準備を続ける。
         if (!sigil->LoadFromJson(kFireChantEffect))
             continue;
         sigil->SetName("MagmaSlime_FireColumnSigil_" + std::to_string(index));
-        sigil->SetBlendMode(BlendMode::kAdd);
+        sigil->SetBlendMode(engine::BlendMode::kAdd);
         sigil->SetRevealProgress(0.0f);
         sigil->SetIsVisible(false);
         fireColumnSigils_[index] = std::move(sigil);
@@ -69,14 +69,14 @@ void MagmaFireColumnAttack::CreateFireColumnSigils() {
 
     // 接続線は指定した演出を読み込めた辺だけ、線の始点から伸びる設定で登録する。
     for (std::size_t index = 0; index < fireColumnLinks_.size(); ++index) {
-        auto link = std::make_unique<EffectObject3D>();
+        auto link = std::make_unique<engine::EffectObject3D>();
         link->Initialize(boss_.GetObjectCommon());
         // 接続線のデータが無い辺だけを省き、火柱の進行と他の辺の準備は続ける。
         if (!link->LoadFromJson(kFireColumnLinkEffect)) {
             continue;
         }
         link->SetName("MagmaSlime_FireColumnLink_" + std::to_string(index));
-        link->SetBlendMode(BlendMode::kAdd);
+        link->SetBlendMode(engine::BlendMode::kAdd);
         link->SetRevealMode(1);
         link->SetRevealProgress(0.0f);
         link->SetIsVisible(false);
@@ -96,7 +96,7 @@ void MagmaFireColumnAttack::UpdateFireColumnSigils(float deltaTime) {
     const float fade = windingUp ? 1.0f : SmoothStep01(std::clamp(boss_.attackTimer_ / 0.95f, 0.0f, 1.0f));
 
     for (std::size_t index = 0; index < fireColumnSigils_.size(); ++index) {
-        EffectObject3D* sigil = fireColumnSigils_[index].get();
+        engine::EffectObject3D* sigil = fireColumnSigils_[index].get();
         // 作れなかった紋章の更新を飛ばし、残りの円を動かす。
         if (!sigil)
             continue;
@@ -126,7 +126,7 @@ void MagmaFireColumnAttack::UpdateFireColumnSigils(float deltaTime) {
     const float linkReveal = SmoothStep01(std::clamp((windupProgress - 0.38f) / 0.52f, 0.0f, 1.0f));
 
     for (std::size_t index = 0; index < fireColumnLinks_.size(); ++index) {
-        EffectObject3D* link = fireColumnLinks_[index].get();
+        engine::EffectObject3D* link = fireColumnLinks_[index].get();
         // 作れなかった辺は位置や角度を更新しない。
         if (!link)
             continue;

@@ -5,6 +5,8 @@
 #include <d3d12.h>
 #include <stdint.h>
 
+namespace engine {
+
 // 担当：キューブマップを背景として描画するメッシュと資源を管理する。
 // 関連：Camera（視点）、Object3DCommon（背景パイプライン）、LightManager（環境設定）
 // 主な入口：Initialize / SetTextureHandle / Draw
@@ -42,3 +44,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 };
+
+} // namespace engine

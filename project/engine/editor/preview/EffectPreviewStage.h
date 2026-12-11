@@ -9,7 +9,9 @@
 
 namespace engine { class DirectXCommon; }
 namespace engine { class Object3D; }
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：VFX確認用の床・照明・カメラと、再生操作・計測表示を管理する。
 // 関連：各VFX Editor（利用）、CameraEditor / LightManager（環境）、SceneManager（配置）
@@ -54,7 +56,7 @@ public:
     static EffectPreviewStage* GetInstance();
 
     /// プレビュー用Object生成に必要なシーンと描画共通参照を保持する。
-    void Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
+    void Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
 
     // プレビュー空間と再生状態を更新する。
     void Update();
@@ -182,7 +184,7 @@ private:
     void ResetPerformanceMeasurement(bool clearResult);
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     engine::DirectXCommon* dxCommon_ = nullptr;
 
     bool enabled_ = false;
@@ -295,3 +297,5 @@ private:
 
     ToolKind performanceMeasurementTool_ = ToolKind::kNone;
 };
+
+} // namespace engine

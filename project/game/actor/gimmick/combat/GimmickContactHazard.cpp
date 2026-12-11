@@ -47,7 +47,7 @@ void GimmickContactHazard::Initialize(engine::Object3DCommon* common, const std:
 
 void GimmickContactHazard::OnTriggerEnter(const engine::CollisionEvent& event) {
     auto* player = dynamic_cast<Player*>(event.other);
-    auto* scenes = SceneManager::GetInstance();
+    auto* scenes = engine::SceneManager::GetInstance();
     // 接触したのが生存プレイヤーで、シーンが実行中の場合だけダメージを検討する。
     if (!player || player->IsDead() || !scenes || !scenes->IsPlaying())
         return;

@@ -210,15 +210,3 @@ engine::Vector3 CinematicAnchorLocalPosition(const engine::Vector3& world, const
 } // namespace engine
 
 // 既存呼び出しとの互換名。新規コードは engine:: の正式名を使用する。
-using engine::CinematicObjectBinding;
-using engine::CinematicTransformKey;
-using engine::CinematicTransformTrack;
-using engine::CinematicVfxTrackData;
-using engine::CinematicCameraShot;
-using engine::CinematicAnimationClipData;
-using engine::CinematicAudioClipData;
-using engine::CinematicSignalMarker;
-using engine::CinematicEventMarker;
-using engine::CinematicSequence;
-using engine::CinematicAnchorPosition;
-using engine::CinematicAnchorLocalPosition;

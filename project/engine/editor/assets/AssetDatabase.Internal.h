@@ -15,6 +15,8 @@
 #include <string>
 #include <system_error>
 
+namespace engine {
+
 namespace assetDatabaseInternal {
 namespace fs = std::filesystem;
 
@@ -109,3 +111,5 @@ inline bool ReadFileStamp(
 }
 
 } // namespace assetDatabaseInternal
+
+} // namespace engine

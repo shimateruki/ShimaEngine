@@ -215,7 +215,7 @@ void SettingsMenuOverlay::Commit() {
         fs::create_directories(userPath.parent_path());
 
         // 一時ファイルを保存先へ移せなければ、適用済みの基準とカメラ感度は変更せず失敗を示す。
-        if (!atomicFile::Write(userPath, j.dump(4))) {
+        if (!engine::atomicFile::Write(userPath, j.dump(4))) {
             fail();
             return;
         }
@@ -316,10 +316,10 @@ void SettingsMenuOverlay::SetEditorViewport(std::int32_t left, std::int32_t top,
 // 入力の位置を、設定レイアウトが使う1280×720の座標へ変換する。
 engine::Vector2 SettingsMenuOverlay::Pointer() const {
     engine::Vector2 p = input_->GetMousePosition();
-    const auto area = WinApp::CalculateGameViewRect(WinApp::GetWindowWidth(), WinApp::GetWindowHeight());
+    const auto area = engine::WinApp::CalculateGameViewRect(engine::WinApp::GetWindowWidth(), engine::WinApp::GetWindowHeight());
     // 黒帯のクリックは画面外のまま扱い、端のボタンへ吸い寄せません。
-    WinApp::ClientToGamePosition(p.x, p.y, area, p.x, p.y);
-    float w = static_cast<float>(WinApp::GetClientWidth()), h = static_cast<float>(WinApp::GetClientHeight());
+    engine::WinApp::ClientToGamePosition(p.x, p.y, area, p.x, p.y);
+    float w = static_cast<float>(engine::WinApp::GetClientWidth()), h = static_cast<float>(engine::WinApp::GetClientHeight());
 #ifdef USE_IMGUI
     // エディターのゲームビューが指定されている場合、OSのスクリーン座標をその矩形の相対座標にする。
     if (sHasEditorViewport) {
@@ -564,7 +564,7 @@ void SettingsMenuOverlay::Picture(const std::string& texture, float x, float y, 
     s->SetTextureRect({0, 0}, {static_cast<float>(meta.width), static_cast<float>(meta.height)});
 
     // Spriteの投影サイズと一致させ、表示とPointerの逆変換で余白の差を作らない。
-    const engine::Vector2 scale{WinApp::GetClientWidth() / 1280.f, WinApp::GetClientHeight() / 720.f};
+    const engine::Vector2 scale{engine::WinApp::GetClientWidth() / 1280.f, engine::WinApp::GetClientHeight() / 720.f};
     s->SetAnchorPoint({0, 0});
     s->SetPosition({x * scale.x, y * scale.y});
     s->SetSize({w * scale.x, h * scale.y});

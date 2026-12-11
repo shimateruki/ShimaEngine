@@ -2,6 +2,8 @@
 
 #include <filesystem>
 
+namespace engine {
+
 namespace cinematicAssetPath {
 
 // 実在する指定先を優先し、旧形式のルート直下の名前だけをシーン別フォルダーから探す。
@@ -29,3 +31,5 @@ inline std::filesystem::path Resolve(const std::filesystem::path& root, const st
 }
 
 } // namespace cinematicAssetPath
+
+} // namespace engine

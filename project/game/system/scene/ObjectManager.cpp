@@ -37,7 +37,7 @@ bool ShouldDrawStageGateFrame(const std::unique_ptr<engine::Object3D>& obj) {
 void ObjectManager::Update(float deltaTime) {
     bool selectedActorUpdating = false;
 #ifdef USE_IMGUI
-    selectedActorUpdating = SelectedActorSession::Current() && SelectedActorSession::Current()->IsActive();
+    selectedActorUpdating = engine::SelectedActorSession::Current() && engine::SelectedActorSession::Current()->IsActive();
 #endif
 
     // 入力を処理しないフレームが挟まっても、古い床の速度を持ち越さない。
@@ -294,7 +294,7 @@ void ObjectManager::DrawShadow() {
     if (objects_.empty())
         return;
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     // 使用中のカメラから影投影の基準を取れない場合は、影を描けないので戻る。
     if (!camera)
         return;

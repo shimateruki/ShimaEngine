@@ -20,6 +20,8 @@
 
 using json = nlohmann::json;
 
+namespace engine {
+
 // 連続発生の待ち時間を初期状態に戻す。粒子の設定とGPU資源はここで作らない。
 void GpuParticleEditor::Initialize() {
     emitTimer_ = 0.0f;
@@ -765,3 +767,5 @@ bool GpuParticleEditor::Load(const std::filesystem::path& path) {
     config_ = std::move(loaded);
     return true;
 }
+
+} // namespace engine

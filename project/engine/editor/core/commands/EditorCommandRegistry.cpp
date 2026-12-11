@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+namespace engine {
+
 EditorCommandRegistry* EditorCommandRegistry::GetInstance() {
     static EditorCommandRegistry sInstance;
     return &sInstance;
@@ -149,3 +151,5 @@ std::vector<const EditorCommand*> EditorCommandRegistry::GetCommands() const {
 
     return result;
 }
+
+} // namespace engine

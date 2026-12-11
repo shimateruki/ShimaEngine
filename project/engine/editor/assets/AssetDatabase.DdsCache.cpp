@@ -21,11 +21,13 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-using namespace assetDatabaseInternal;
+using namespace engine::assetDatabaseInternal;
 
 namespace {
 std::uintmax_t gDdsNotificationSizeBeforeBuild = 0;
 }
+
+namespace engine {
 
 bool AssetDatabase::StartDdsCacheBuild() {
     // DDS 変換をエディタープロセスから分離して起動します。
@@ -172,3 +174,5 @@ void AssetDatabase::CloseDdsCacheProcessHandle() {
     CloseHandle(static_cast<HANDLE>(ddsCacheProcessHandle_));
     ddsCacheProcessHandle_ = nullptr;
 }
+
+} // namespace engine

@@ -5,6 +5,8 @@
 #include "GraphicsPipelineBuilder.h"
 #include <cassert>
 
+namespace engine {
+
 void engine::ParticleCommon::Initialize(engine::DirectXCommon* dxCommon) {
     // 初期化済みの描画基盤から、粒子が使うルート構成と合成方式別のPSOを順に作る。
     assert(dxCommon);
@@ -96,27 +98,27 @@ void engine::ParticleCommon::CreatePipeline() {
         ParticleBlendMode pMode = static_cast<ParticleBlendMode>(i);
 
         // 粒子用のモードを、PSOビルダーが使う共通の合成方式へ変換する。
-        ::BlendMode globalMode = ::BlendMode::kNormal;
+        engine::BlendMode globalMode = engine::BlendMode::kNormal;
 
         switch (pMode) {
         // 通常粒子は自身のアルファで背景色と混ぜる。
-        case ParticleBlendMode::kAlpha:    globalMode = ::BlendMode::kNormal;
+        case ParticleBlendMode::kAlpha:    globalMode = engine::BlendMode::kNormal;
         break;
 
         // 光などの粒子を背景へ足し合わせる。
-        case ParticleBlendMode::kAdd:      globalMode = ::BlendMode::kAdd;
+        case ParticleBlendMode::kAdd:      globalMode = engine::BlendMode::kAdd;
         break;
 
         // 着色した粒子の分だけ背景から引く。
-        case ParticleBlendMode::kSubtract: globalMode = ::BlendMode::kSubtract;
+        case ParticleBlendMode::kSubtract: globalMode = engine::BlendMode::kSubtract;
         break;
 
         // 粒子の色を背景へ掛ける。
-        case ParticleBlendMode::kMultiply: globalMode = ::BlendMode::kMultiply;
+        case ParticleBlendMode::kMultiply: globalMode = engine::BlendMode::kMultiply;
         break;
 
         // 明るい背景ほど加算を弱めるスクリーン合成を選ぶ。
-        case ParticleBlendMode::kScreen:   globalMode = ::BlendMode::kScreen;
+        case ParticleBlendMode::kScreen:   globalMode = engine::BlendMode::kScreen;
         break;
         }
 
@@ -129,3 +131,5 @@ void engine::ParticleCommon::CreatePipeline() {
         builder.Build(device, graphicsPipelines_[i].GetAddressOf());
     }
 }
+
+} // namespace engine

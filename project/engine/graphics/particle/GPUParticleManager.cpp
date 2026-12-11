@@ -19,7 +19,7 @@ namespace fs = std::filesystem;
 
 namespace {
 // GPUパーティクルの描画状態と容量から、共有可能なSystemを識別するキーを作ります。
-std::string MakeParticleSystemKey(const GpuParticleConfig& config) {
+std::string MakeParticleSystemKey(const engine::GpuParticleConfig& config) {
     // 粒子ごとに持たない描画設定をキーに含め、同じSystemへ異なる材質状態が混ざるのを防ぐ。
     // softParticleFadeや衝突設定など、このキーに含まれない値の共有範囲にも注意する。
     std::ostringstream key;
@@ -39,10 +39,12 @@ std::string MakeParticleSystemKey(const GpuParticleConfig& config) {
         << "_lightStrength" << config.lightingStrength
         << "_lightDir" << config.lightDirection.x << ',' << config.lightDirection.y << ',' << config.lightDirection.z
         << "_lightColor" << config.lightColor.x << ',' << config.lightColor.y << ',' << config.lightColor.z
-        << "_capacity" << GpuParticleManager::ResolveParticleCapacity(config);
+        << "_capacity" << engine::GpuParticleManager::ResolveParticleCapacity(config);
     return key.str();
 }
 }
+
+namespace engine {
 
 GpuParticleManager* GpuParticleManager::GetInstance() {
     static GpuParticleManager sInstance;
@@ -593,7 +595,11 @@ bool GpuParticleManager::ShowAuthoringPreview(const std::string& preset, const e
     return true;
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 void GpuParticleManager::BeginEditorSession() {
     // すでにプレビューへ切替済みなら、退避先と通常用システムを再交換しない。
     if (editorSession_) return;
@@ -612,4 +618,6 @@ void GpuParticleManager::EndEditorSession() {
     timeScale_ = savedEditorScale_; updatedThisFrame_ = false; editorSession_ = false;
     SetEmitterMesh(savedEditorMesh_, savedEditorMeshCount_, savedEditorMeshStride_, savedEditorMeshBones_);
 }
+
+} // namespace engine
 #endif

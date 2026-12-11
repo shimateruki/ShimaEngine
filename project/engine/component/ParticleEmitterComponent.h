@@ -4,6 +4,8 @@
 
 #include <string>
 
+namespace engine {
+
 // 担当：CPU・GPU粒子の設定名と、発生間隔の経過時間を保持する。
 // 関連：ObjectComponent（共通型）、Object3D（発生処理）、ParticleManager / GpuParticleManager
 // 主な入口：GetCpuParticle / GetGpuParticle / ResetEmissionTimer
@@ -36,3 +38,5 @@ private:
     std::string gpuParticle_; // GPU粒子の設定名。空なら未設定。
     float emissionTimer_ = 0.0f; // 前回の発生からの蓄積秒数。
 };
+
+} // namespace engine

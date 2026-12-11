@@ -10,7 +10,9 @@
 using json = nlohmann::json;
 
 namespace engine { class Object3DCommon; }
-class BaseScene;
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 担当：単体Preset・複数ObjectのPrefab・Variantを保存し、生成と差分適用を行う。
 // 関連：Object3D（設定対象）、EditorPropertyRegistry（項目）、PresetEditor（UI）
@@ -137,7 +139,7 @@ public:
     /// Prefab Asset更新前後を比較し、Scene内の未変更Instanceだけを新しいSourceへ同期する。
     std::int32_t SynchronizePrefabInstances(
         const std::map<std::string, json>& beforePrefabs,
-        BaseScene& scene,
+        engine::BaseScene& scene,
         engine::Object3DCommon* common);
 
     /// コピー型Presetを、リンク型Prefab Assetへ明示的に変換する。
@@ -237,3 +239,5 @@ private:
     std::map<std::string, json> prefabs_;
     bool suppressPrefabAssetTransaction_ = false;
 };
+
+} // namespace engine

@@ -3,6 +3,8 @@
 #include "IEditable.h"
 #include <string>
 
+namespace engine {
+
 // 担当：画面効果のパラメータを編集し、設定ファイルへ保存する。
 // 関連：PostEffect（適用先）、DebugEditor（表示）
 // 主な入口：Initialize / DrawImGui / SaveParams / LoadParams
@@ -26,3 +28,5 @@ void DrawImGui() override;
 private:
     PostEffect* targetEffect_ = nullptr;
 };
+
+} // namespace engine

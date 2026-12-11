@@ -14,6 +14,8 @@
 #include <unordered_set>
 #include <Windows.h>
 
+namespace engine {
+
 namespace {
 std::string NormalizePath(std::string path) {
     // 同じAssetが区切り文字の違いで重複しないよう正規化する。
@@ -754,3 +756,5 @@ SceneDependencyReport ScenePreloader::Inspect(
     const std::shared_ptr<ScenePreloadData> data = Prepare(manifest, nullptr);
     return data ? data->dependencyReport : SceneDependencyReport{};
 }
+
+} // namespace engine

@@ -7,6 +7,8 @@
 #include "Transform.h"
 #include "Object3D.h"
 
+namespace engine {
+
 /// <summary>タイムラインから起動できる演出の種類です。</summary>
 enum class VfxEventType {
     kGpuParticle = 0,
@@ -21,6 +23,7 @@ enum class VfxEventType {
     kCameraFovPulse = 9,
     kDebris = 10
 };
+
 
 /// <summary>発火時刻と種類別パラメータをまとめたタイムラインイベントです。</summary>
 // 関連：VfxSequencer（この型を使う機能の本体）
@@ -81,6 +84,7 @@ struct VfxEvent {
     float appliedWobbleIntensity = 0.0f;
     float appliedBloomIntensity = 0.0f;
 };
+
 
 // 担当：時刻に応じてVFXイベントを発火し、単発演出とフィードバックを管理する。
 // 関連：VfxEvent（定義）、MeshEffectManager / GpuParticleManager（発生）、VfxSequencerEditor
@@ -208,3 +212,5 @@ private:
     bool useRootPosition_ = false;
     std::string sequenceName_;
 };
+
+} // namespace engine

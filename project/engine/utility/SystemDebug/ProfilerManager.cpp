@@ -11,6 +11,8 @@
 #endif
 
 
+namespace engine {
+
 ProfilerManager* ProfilerManager::GetInstance() {
     static ProfilerManager sInstance;
     return &sInstance;
@@ -583,3 +585,5 @@ void ProfilerManager::DrawImGui() {
     ImGui::End();
 #endif
 }
+
+} // namespace engine

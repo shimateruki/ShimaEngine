@@ -12,8 +12,10 @@
 #include <algorithm>
 #include <array>
 
+namespace engine {
+
 // Play停止後の状態復元と編集履歴に使う、シーン管理とエディターを借用します。
-void PlayModeChangeTracker::Initialize(SceneManager* sceneManager, DebugEditor* editor) {
+void PlayModeChangeTracker::Initialize(engine::SceneManager* sceneManager, DebugEditor* editor) {
     sceneManager_ = sceneManager;
     editor_ = editor;
 }
@@ -113,7 +115,7 @@ void PlayModeChangeTracker::CaptureBaseline() {
     // シーン管理やエディターが無い場合、あるいは遷移中は比較基準を作らない。
     if (!sceneManager_ || !editor_ || sceneManager_->IsTransitioning())
         return;
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     // 現在シーンが取得できなければ、対象の記録を行えない。
     if (!scene)
         return;
@@ -138,7 +140,7 @@ void PlayModeChangeTracker::CaptureRuntimeChanges() {
     // 比較基準が空か必要な管理が無い場合は、持ち帰り候補の検出を見送る。
     if (!sceneManager_ || !editor_ || baselineByGuid_.empty())
         return;
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     // 停止直前のシーンを取得できなければ、比較を行わない。
     if (!scene)
         return;
@@ -296,5 +298,7 @@ void PlayModeChangeTracker::Draw() {
     ImGui::TextDisabled("%s", statusMessage_.c_str());
     ImGui::End();
 }
+
+} // namespace engine
 
 #endif

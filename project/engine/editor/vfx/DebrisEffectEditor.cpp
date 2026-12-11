@@ -74,10 +74,10 @@ void DrawModelCombo(const char* label, std::array<char, 128>& buffer, const std:
 void DrawMaterialTypeCombo(engine::MaterialType& materialType) {
 #ifdef USE_IMGUI
     // 定義済みタイプは選択式にし、未知値は失わず直接調整できるようにする。
-    constexpr std::int32_t kMaterialTypeCount = static_cast<std::int32_t>(materialRenderPolicy::kLegacyMaterials.size());
-    std::array<const char*, materialRenderPolicy::kLegacyMaterials.size()> names{};
+    constexpr std::int32_t kMaterialTypeCount = static_cast<std::int32_t>(engine::materialRenderPolicy::kLegacyMaterials.size());
+    std::array<const char*, engine::materialRenderPolicy::kLegacyMaterials.size()> names{};
     for (std::size_t i = 0; i < names.size(); ++i)
-        names[i] = materialRenderPolicy::kLegacyMaterials[i].displayName;
+        names[i] = engine::materialRenderPolicy::kLegacyMaterials[i].displayName;
     std::int32_t currentMaterialType = ToMaterialId(materialType);
 
     // 未知の番号を選択欄の添字に使えない場合は、表示用の番号だけを0にする。
@@ -108,7 +108,9 @@ void DrawMaterialTypeCombo(engine::MaterialType& materialType) {
 }
 }
 
-void DebrisEffectEditor::Initialize(SceneManager* sceneManager) {
+namespace engine {
+
+void DebrisEffectEditor::Initialize(engine::SceneManager* sceneManager) {
     // プリセットとモデル候補を揃え、最初の編集状態に岩の破片設定を用意します。
     sceneManager_ = sceneManager;
     RefreshLists();
@@ -535,3 +537,5 @@ void DebrisEffectEditor::ApplyQuickPresetPebble() {
     config_.color = { 0.58f, 0.58f, 0.54f, 1.0f };
 
 }
+
+} // namespace engine

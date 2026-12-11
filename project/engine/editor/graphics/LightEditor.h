@@ -10,6 +10,8 @@
 namespace engine { class Model; }
 namespace engine { class Object3DCommon; }
 
+namespace engine {
+
 // 担当：ライト・空・環境プロファイルを編集し、設定ファイルへ保存する。
 // 関連：LightManager（保持・適用）、Object3DCommon（ギズモ描画）
 // 主な入口：Initialize / Update / Draw3D / DrawImGui
@@ -74,3 +76,5 @@ private:
     std::vector<std::unique_ptr<engine::Object3D>> pointLightGizmos_;
     std::vector<std::unique_ptr<engine::Object3D>> spotLightGizmos_;
 };
+
+} // namespace engine

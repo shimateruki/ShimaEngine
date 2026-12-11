@@ -11,7 +11,7 @@
 #include <string>
 #include <wrl.h>
 
-class WinApp;
+namespace engine { class WinApp; }
 
 namespace engine {
 

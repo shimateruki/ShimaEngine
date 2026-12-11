@@ -65,12 +65,12 @@ void GimmickArenaEncounter::Initialize(engine::Object3DCommon* common, const std
     properties.Parameter("ボス出現まで", "shakeDuration", &Parameter::shakeDuration, 0.05f, 3.0f);
     properties.Parameter("遭遇を有効にする", "startActive", &Parameter::startActive);
     properties.Parameter("登場演出JSON", "cinematicPath", &Parameter::cinematicPath, 0.0f, 0.0f,
-        nullptr, {}, {.assetDirectory = "Resources/json/scenario", .assetEditor = EditorPropertyAssetEditor::kScenario});
+        nullptr, {}, {.assetDirectory = "Resources/json/scenario", .assetEditor = engine::EditorPropertyAssetEditor::kScenario});
 }
 
 void GimmickArenaEncounter::Update(float deltaTime) {
     // 編集中は進行を巻き戻し、再生中だけ封鎖からボス登場までの猶予を数えます。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // プレイを停止したら入場判定と編集表示を待機状態へ戻し、戦闘の時計を進めない。
@@ -111,7 +111,7 @@ void GimmickArenaEncounter::Update(float deltaTime) {
 
 // ゲーム中は入場判定だけを使い、編集時に範囲モデルを描画する。
 void GimmickArenaEncounter::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource) {
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     if (!sceneManager || !sceneManager->IsPlaying()) {
         // 編集中だけ進入範囲を可視化し、ゲーム中は判定とイベント接続だけを残します。
@@ -193,7 +193,7 @@ void GimmickArenaEncounter::BeginEncounter() {
     // 中ボスでは配置された敵の種別から封鎖効果を選び、高冠戦の登場はシーンの演出に任せます。
     if (!IsHighCrownMode()) {
         const auto& effects = IsMagmaMode() ? MidbossEncounterEffects::Magma() : MidbossEncounterEffects::Prism();
-        VfxSequencer::PlayOneShot(effects.seal, GetWorldPosition(), {4.0f, 1.0f, 4.0f});
+        engine::VfxSequencer::PlayOneShot(effects.seal, GetWorldPosition(), {4.0f, 1.0f, 4.0f});
     }
 
     introTimelineActive_ = StartBossPresentation();
@@ -225,7 +225,7 @@ void GimmickArenaEncounter::CompleteEncounter() {
 
     // 高冠戦では連番イベントから報酬を解決し、その位置と報酬受け取り演出を使う。
     if (IsHighCrownMode()) {
-        BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+        engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
         const std::int32_t rewardEventId = GetTargetId() + GetBarrierCount() + 1;
 
         // シーンが取得できた場合だけ、連番で指定した報酬を探す。
@@ -244,17 +244,17 @@ void GimmickArenaEncounter::CompleteEncounter() {
 
     // 高冠戦は報酬用の専用VFXを発生させる。
     if (IsHighCrownMode()) {
-        VfxSequencer::PlayOneShot(kHighCrownReleaseSequence, cuePosition, {1.25f, 1.25f, 1.25f});
+        engine::VfxSequencer::PlayOneShot(kHighCrownReleaseSequence, cuePosition, {1.25f, 1.25f, 1.25f});
     // 中ボス戦の解除は、対象ボスの種別に合わせた解除VFXを発生させる。
     } else {
         const auto& effects = IsMagmaMode() ? MidbossEncounterEffects::Magma() : MidbossEncounterEffects::Prism();
-        VfxSequencer::PlayOneShot(effects.release, cuePosition, {4.0f, 1.0f, 4.0f});
+        engine::VfxSequencer::PlayOneShot(effects.release, cuePosition, {4.0f, 1.0f, 4.0f});
     }
 }
 
 bool GimmickArenaEncounter::IsBossDefeated() const {
     // 最終撃破演出の保留中は HP がゼロでも解放を始めません。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // 現在のシーンか正のボスIDがなければ、撃破を確認できない。
     if (!scene || GetTargetId() <= 0) {
@@ -277,7 +277,7 @@ bool GimmickArenaEncounter::IsBossDefeated() const {
 
 void GimmickArenaEncounter::SetBossActive(bool active) {
     // Target ID が指すボスへ有効状態を送ります。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // シーンと有効なボスIDを取得できなければ、状態通知を送らない。
     if (!scene || GetTargetId() <= 0) {
@@ -289,7 +289,7 @@ void GimmickArenaEncounter::SetBossActive(bool active) {
 
 void GimmickArenaEncounter::SetBarriersActive(bool active) {
     // ボスの後続 ID を隔離壁の連番として扱います。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // シーンかボスIDが有効でなければ、そこから壁の位置を求められない。
     if (!scene || GetTargetId() <= 0) {
@@ -305,7 +305,7 @@ void GimmickArenaEncounter::SetBarriersActive(bool active) {
 
 void GimmickArenaEncounter::SetRewardActive(bool active) {
     // 報酬はボスと壁の連番の直後に配置されます。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // シーンかボスIDが有効でなければ、そこから報酬IDを求められない。
     if (!scene || GetTargetId() <= 0) {
@@ -322,7 +322,7 @@ bool GimmickArenaEncounter::StartBossPresentation() {
         return false;
     }
 
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
     auto* gameplay = dynamic_cast<GamePlayScene*>(scene);
     // 登場演出を扱うGamePlaySceneが取得できなければ、通常の遅延起動に任せる。
     if (!gameplay) {
@@ -337,7 +337,7 @@ bool GimmickArenaEncounter::StartBossPresentation() {
 
 void GimmickArenaEncounter::ActivateBossFromTimeline() {
     // 対象の遭遇が封鎖中のときだけ、DirectorのSignalで戦闘を始める。
-    SceneManager* manager = SceneManager::GetInstance();
+    engine::SceneManager* manager = engine::SceneManager::GetInstance();
     // 有効なプレイ中の高冠戦が封鎖段階にあり、登場演出が進行中の場合だけ信号を受け付ける。
     if (!manager || !manager->IsPlaying() || !IsHighCrownMode() || state_ != State::kSealing ||
         !introTimelineActive_) {
@@ -367,7 +367,7 @@ bool GimmickArenaEncounter::IsHighCrownMode() const {
 
 bool GimmickArenaEncounter::IsMagmaMode() const {
     // 配置先ボスの型から封鎖・解放 VFX を選びます。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
     const engine::Object3D* boss = scene && GetTargetId() > 0 ? scene->FindObjectByEventId(GetTargetId()) : nullptr;
     return boss && boss->GetEnemyType() == "MagmaSlime";
 }

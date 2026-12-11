@@ -58,8 +58,8 @@ void GimmickChainCollapseFloor::Update(float deltaTime) {
     if (!initializedStart_) {
         // 岩の系統なら両方のモデルを先読みし、踏んだ瞬間のディスク読み込みを避ける。
         if (GetModelName().find("Gimmicks/crumbling_rock_block") == 0) {
-            ModelManager::GetInstance()->LoadModel("Gimmicks/crumbling_rock_block");
-            ModelManager::GetInstance()->LoadModel("Gimmicks/crumbling_rock_block_intact");
+            engine::ModelManager::GetInstance()->LoadModel("Gimmicks/crumbling_rock_block");
+            engine::ModelManager::GetInstance()->LoadModel("Gimmicks/crumbling_rock_block_intact");
             UpdateRockAppearance();
         }
         startPosition_ = GetTransform()->translate;
@@ -68,7 +68,7 @@ void GimmickChainCollapseFloor::Update(float deltaTime) {
     }
 
     // ゲームの再生中に待機している床だけ、衝突通知に加えてプレイヤーの足元を調べる。
-    if (state_ == State::kIdle && SceneManager::GetInstance()->IsPlaying())
+    if (state_ == State::kIdle && engine::SceneManager::GetInstance()->IsPlaying())
         CheckPlayerContact();
 
     switch (state_) {
@@ -239,7 +239,7 @@ void GimmickChainCollapseFloor::ChangeState(State state) {
 
 void GimmickChainCollapseFloor::CheckPlayerContact() {
     // Sweepで床の直前に停止した場合と、薄い床を一フレームで通過した場合を拾う。
-    BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene();
+    engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene();
     // 現在のシーンが見つからない場合は、そのフレームの補助接地判定を行わない。
     if (!scene) return;
     Player* player = GetScenePlayer(scene);
@@ -310,7 +310,7 @@ void GimmickChainCollapseFloor::TriggerNextFloor() {
         return;
 
     // 現在のシーンを取得できた場合に、連鎖先IDへ起動イベントを送る。
-    if (BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+    if (engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
         scene->TriggerEvent(targetId);
     }
 }

@@ -224,7 +224,7 @@ void BulletManager::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spo
     // 特殊マテリアル弾は後段で描くため、この不透明描画から除く。
     for (auto& bullet : bullets_) {
         // 専用マテリアルの弾は、通常パスから外して後段のDrawSpecial()に渡す。
-        if (materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
+        if (engine::materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
             continue;
         }
 
@@ -236,7 +236,7 @@ bool BulletManager::HasSpecialMaterialBullets() const {
     // 専用描画パスが必要な生存弾の有無を問い合わせる。
     for (const auto& bullet : bullets_) {
         // 終了前で専用マテリアルを使う弾が一つでもあれば、専用パスが必要と返す。
-        if (!bullet->IsDead() && materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
+        if (!bullet->IsDead() && engine::materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
             return true;
         }
     }
@@ -248,7 +248,7 @@ void BulletManager::DrawSpecial(uint32_t depthSrvHandle, uint32_t grabSrvHandle)
     // 深度や画面コピーが揃った段階で特殊マテリアル弾だけ描く。
     for (auto& bullet : bullets_) {
         // 終了済みの弾や通常マテリアルの弾は、このパスの対象から外す。
-        if (bullet->IsDead() || !materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
+        if (bullet->IsDead() || !engine::materialRenderPolicy::IsSpecial(bullet->GetMaterialType())) {
             continue;
         }
 

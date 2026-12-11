@@ -21,7 +21,9 @@
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
-using namespace assetDatabaseInternal;
+using namespace engine::assetDatabaseInternal;
+
+namespace engine {
 
 AssetDatabase* AssetDatabase::GetInstance() {
     // インデックスの所有者を一つにし、各Editorから同じGUID対応を参照します。
@@ -596,3 +598,5 @@ bool AssetDatabase::ShouldSkipPath(const fs::path& path) const {
 
     return false;
 }
+
+} // namespace engine

@@ -15,6 +15,8 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 
+namespace engine {
+
 namespace vfxAuthoringEditor {
 
 /// 曲線キーの補間方法を UI に表示する名前へ変換します。
@@ -358,4 +360,6 @@ inline bool DrawLodSettings(
 }
 
 } // namespace vfxAuthoringEditor
+
+} // namespace engine
 #endif

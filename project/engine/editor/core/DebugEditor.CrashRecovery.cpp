@@ -178,6 +178,8 @@ namespace {
 // 初期化
 // ========================================================================
 
+namespace engine {
+
 void DebugEditor::InitializeCrashRecovery() {
     // 前回セッションの候補を読む前に新しい保存先を作らず、復元の機会を残します。
     LoadCrashRecoveryCandidate();
@@ -600,4 +602,6 @@ void DebugEditor::ResolveCrashRecoveryCandidate(const std::string& resolution) {
     manifest["resolvedAt"] = NowIsoString();
     WriteJsonFileSafe(manifestPathText, manifest);
 }
+
+} // namespace engine
 

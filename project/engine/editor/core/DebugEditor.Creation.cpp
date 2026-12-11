@@ -60,6 +60,8 @@ namespace fs = std::filesystem;
 // シーン内の床合わせ・モデル分割・GameViewへの配置
 // ========================================================================
 
+namespace engine {
+
 void DebugEditor::DropToFloor() {
     // 選択物または編集中のシーンがなければ、下に落とす対象を確定できない。
     if (!selectedObject_ || !sceneManager_->GetCurrentScene())
@@ -153,7 +155,7 @@ void DebugEditor::SplitSelectedModelIntoMeshChildren() {
         return;
     }
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
     engine::Object3DCommon* objectCommon = currentScene->GetObject3DCommon();
     engine::Model* sourceModel = selectedObject_->GetModel();
     const std::string sourceModelName = selectedObject_->GetModelName();
@@ -289,7 +291,7 @@ void DebugEditor::InstantiateModelAtCursor(const std::string& modelName) {
     // 配置先のシーンがなければモデルを生成しない。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     // ドロップされたアセットを、独立したモデルオブジェクトとして読み込む。
     auto newObj = std::make_unique<engine::Object3D>();
@@ -316,7 +318,7 @@ void DebugEditor::InstantiatePresetAtCursor(const std::string& presetName) {
     // プリセットに含まれる親子関係を保ったまま、ルートだけ配置点へ移動する。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     engine::Object3DCommon* common = currentScene->GetObject3DCommon();
     // シーンに描画用の共通情報がなければ、プリセットの物体を生成できない。
@@ -344,7 +346,7 @@ void DebugEditor::InstantiatePrefabAtCursor(const std::string& prefabName) {
     // Prefabもプリセットと同じRay配置規則を使い、インスタンスの親子構造を維持する。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     engine::Object3DCommon* common = currentScene->GetObject3DCommon();
     // 描画用の共通情報を取得できる場合にだけ、Prefab の物体を生成する。
@@ -373,7 +375,7 @@ void DebugEditor::InstantiateParticleAtCursor(const std::string& particleName) {
     // 配置先のシーンがなければ、粒子の編集用オブジェクトを生成しない。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     // GPU 粒子の設定名を保持する編集用オブジェクトを用意する。
     auto newObj = std::make_unique<engine::Object3D>();
@@ -400,3 +402,5 @@ void DebugEditor::InstantiateParticleAtCursor(const std::string& particleName) {
     DebugConsole::GetInstance()->AddLog("Dropped Particle: " + particleName);
 
 }
+
+} // namespace engine

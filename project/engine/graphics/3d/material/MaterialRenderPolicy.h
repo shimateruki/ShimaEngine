@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string_view>
 
+namespace engine {
+
 // 保存済みの整数は互換用の固定値。新しい通常材質は文字列IDを使用する。
 namespace materialRenderPolicy {
 enum class Pass : std::uint8_t { kOpaque, kTransparent, kLocalFog, kSpecial };
@@ -98,3 +100,5 @@ constexpr bool ValidCatalog() noexcept {
 }
 static_assert(ValidCatalog(), "Legacy material IDs must remain unique and stable");
 } // namespace materialRenderPolicy
+
+} // namespace engine

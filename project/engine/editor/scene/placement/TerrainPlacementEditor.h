@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
-class BaseScene;
-class DebugEditor;
+namespace engine { class BaseScene; }
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
+
+namespace engine {
 
 // 担当：選択地形への道の作成と、指定範囲へのプリセット配置を編集・確認する。
 // 関連：DebugEditor（選択・Undo・シーン保存）、TerrainRoadMesh（道モデルの書き出し）。
@@ -37,7 +39,7 @@ private:
     bool LoadSelected(DebugEditor& editor);
     void SetGround(DebugEditor& editor, engine::Object3D& ground);
 
-    BaseScene* scene_ = nullptr; // 入力を開始したシーン。現在の所有シーンと照合するだけに使う。
+    engine::BaseScene* scene_ = nullptr; // 入力を開始したシーン。現在の所有シーンと照合するだけに使う。
     std::string sceneFilename_;
     bool open_ = false;
     Input input_ = Input::kNone;
@@ -61,5 +63,7 @@ private:
     bool previewReady_ = false;
     std::string status_;
 };
+
+} // namespace engine
 
 #endif

@@ -6,9 +6,11 @@
 #include <string>
 #include <vector>
 
-class SceneManager;
+namespace engine { class SceneManager; }
 namespace engine { class Object3D; }
-class BaseScene;
+namespace engine { class BaseScene; }
+
+namespace engine {
 
 // 担当：軌跡VFXの追従・発生設定を編集し、ダミー対象で確認する。
 // 関連：TrailEmitter（再生）、TrailEmitterConfig（設定）、EffectPreviewStage（確認環境）
@@ -16,7 +18,7 @@ class BaseScene;
 class TrailEmitterEditor : public IEditable {
 public:
     // シーンへの接続と、軌跡の編集・ダミー確認を準備する。
-    void Initialize(SceneManager* sceneManager);
+    void Initialize(engine::SceneManager* sceneManager);
 
         // プレビュー中のトレイル発生や寿命を更新します。
 void Update(float deltaTime);
@@ -43,8 +45,8 @@ private:
     // 実キャラクターがいなくても往復するダミーを動かし、Trail発生条件を確認する。
     void StepDummyPreview(float deltaTime, bool allowLoop);
 
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
-    BaseScene* lastScene_ = nullptr;
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::BaseScene* lastScene_ = nullptr;
 
     // 編集対象のトレイル本体。
     TrailEmitter emitter_;
@@ -72,3 +74,5 @@ private:
     std::vector<std::string> meshEffectList_;
     std::vector<std::string> gpuParticleList_;
 };
+
+} // namespace engine

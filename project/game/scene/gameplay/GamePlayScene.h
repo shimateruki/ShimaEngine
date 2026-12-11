@@ -27,7 +27,7 @@ namespace goalPresentationRuntimeProbe { struct Access; }
 namespace engine { class SceneRenderCommands; }
 namespace engine { class SceneLighting; }
 namespace engine { class InputManager; }
-class SceneManager;
+namespace engine { class SceneManager; }
 class LevelLoader;
 class LockOnSystem;
 class GameRule;
@@ -38,8 +38,8 @@ namespace engine { class Object3DCommon; }
 namespace engine { class ParticleCommon; }
 namespace engine { class ParticleSystem; }
 namespace engine { class SpriteCommon; }
-class Text;
-class Skybox;
+namespace engine { class Text; }
+namespace engine { class Skybox; }
 class ISceneController;
 class ControlsGuideOverlay;
 class PauseMenuOverlay;
@@ -51,7 +51,7 @@ class SaveIndicatorOverlay;
 /// </summary>
 // 関連：BaseSceneの共通基盤を使い、Player・GameRule・HUDとステージ固有の演出をつなぐ。
 // 主な入口：Initialize / Update / Draw / Finalize
-class GamePlayScene : public BaseScene, public IStageProgressScene, public ISceneGameplayAccess {
+class GamePlayScene : public engine::BaseScene, public IStageProgressScene, public ISceneGameplayAccess {
   public:
     /// <summary>シーン固有リソースをInitializeで作るため、初期状態だけ用意する。</summary>
     GamePlayScene();
@@ -79,7 +79,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     void OnActivated() override;
 
     /// <summary>ステージで使うScene Assetと依存リソースの先読み一覧を作る。</summary>
-    SceneLoadManifest BuildAsyncLoadManifest() const override;
+    engine::SceneLoadManifest BuildAsyncLoadManifest() const override;
 
     /// <summary>ゲームプレイ中に所有した描画・演出リソースを終了処理する。</summary>
     void Finalize() override;
@@ -202,7 +202,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     void RestoreReplaySceneState(const json& state) override;
 
     /// <summary>このシーンのスカイボックスへの非所有参照を返す。</summary>
-    Skybox* GetSkybox() override { return skybox_.get(); }
+    engine::Skybox* GetSkybox() override { return skybox_.get(); }
 
     /// <summary>このシーンの粒子システムへの非所有参照を返す。</summary>
     engine::ParticleSystem* GetParticleSystem() override { return particleSystem_.get(); }
@@ -294,7 +294,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     std::unique_ptr<engine::ParticleSystem> particleSystem_;
 
     // デバッグ文字表示と、ゲームルール・シーン制御の実行単位。
-    std::unique_ptr<Text> debugText_;
+    std::unique_ptr<engine::Text> debugText_;
     std::unique_ptr<GameRule> gameRule_;
     std::unique_ptr<ISceneController> sceneController_;
 
@@ -361,7 +361,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     // 同じ更新内でのみ保持する非所有参照。開始前にシーン内の所有を確認する。
     class EnemyFalseKingSlime* pendingCrownFinaleBoss_ = nullptr;
     // 王冠継承のDirector素材を所有し、装飾・VFX・カメラを同じ時計で再生する。
-    CinematicPlayer crownFinalePlayer_;
+    engine::CinematicPlayer crownFinalePlayer_;
 
     // ゲーム側は撃破の確定とPlayerの操作状態だけを保持する。
     struct CrownDefeatState {
@@ -370,8 +370,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
         float playerYaw = 0.0f, victoryYaw = 0.0f, victoryTime = 0.0f;
     } crownDefeat_;
     // 撃破演出全体の素材と再生状態。一時Objectはエンジンの再生器が所有する。
-    CinematicSequence crownDefeatVfxSequence_;
-    CinematicPlayer crownDefeatVfxPlayer_;
+    engine::CinematicSequence crownDefeatVfxSequence_;
+    engine::CinematicPlayer crownDefeatVfxPlayer_;
 
     /// <summary>最終ボス撃破ムービーの時刻と配置を進める。</summary>
     void UpdateCrownDefeat(float deltaTime);
@@ -491,7 +491,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     bool isDrawLockOn_ = false;
 
     // ステージの空とその画像ハンドル。
-    std::unique_ptr<Skybox> skybox_;
+    std::unique_ptr<engine::Skybox> skybox_;
     uint32_t skyboxTextureHandle_ = 0;
 
     // デバッグ用アニメーションプレビューの表示Object。
@@ -592,8 +592,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     float arenaBossIntroMessageOutTime_ = 5.1f;
 
     // GhostDirectorの登場カメラ演出。ゲートとボスのゲーム状態は各Objectが管理する。
-    CinematicSequence arenaBossIntroSequence_;
-    CinematicPlayer arenaBossIntroPlayer_;
+    engine::CinematicSequence arenaBossIntroSequence_;
+    engine::CinematicPlayer arenaBossIntroPlayer_;
 
     float arenaBossIntroCinemaBarBaseHeight_ = 0.0f;
 
@@ -612,8 +612,8 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     float arenaBossRewardReturnStart_ = 1.82f;
     float arenaBossRewardDuration_ = 2.78f;
     float arenaBossRewardCinemaBarBaseHeight_ = 0.0f;
-    CinematicSequence arenaBossRewardSequence_;
-    CinematicPlayer arenaBossRewardPlayer_;
+    engine::CinematicSequence arenaBossRewardSequence_;
+    engine::CinematicPlayer arenaBossRewardPlayer_;
     engine::Object3D* arenaBossRewardObject_ = nullptr;
     engine::Vector3 arenaBossRewardGameplayEye_ = engine::Vector3::kZero;
     engine::Vector3 arenaBossRewardGameplayTarget_ = engine::Vector3::kZero;
@@ -662,7 +662,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
 
     // ゴール専用のプレイヤー姿勢、タイムライン、再生状態。
     GoalClearPlayerAnimator goalClearPlayerAnimator_;
-    CinematicPlayer goalCinematicPlayer_;
+    engine::CinematicPlayer goalCinematicPlayer_;
     GoalPresentationTuning goalPresentationTuning_;
     std::unique_ptr<engine::Camera> goalPresentationCamera_;
     std::unique_ptr<engine::Sprite> goalOverlayReturnPrompt_; // 帰還先のラベルと帯を焼き込んだ画像。
@@ -983,7 +983,7 @@ class GamePlayScene : public BaseScene, public IStageProgressScene, public IScen
     /// <param name="target">シーケンスが指定した対象。現在のシグナルでは使用しません。</param>
     /// <param name="signal">発火したシグナル。</param>
     /// <param name="isPreview">Editor プレビューからの呼び出しかどうか。現在のシグナルでは使用しません。</param>
-    void HandleGoalCinematicSignal(engine::Object3D* target, const CinematicSignalMarker& signal, bool isPreview);
+    void HandleGoalCinematicSignal(engine::Object3D* target, const engine::CinematicSignalMarker& signal, bool isPreview);
 
     /// <summary>ゴール演出の調整値を保存ファイルから読み込む。</summary>
     void LoadGoalPresentationTuning();

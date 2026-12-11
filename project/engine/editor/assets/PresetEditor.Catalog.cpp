@@ -14,6 +14,8 @@
 
 #ifdef USE_IMGUI
 
+namespace engine {
+
 // プリセットの生成、分類、検索、モデル候補の解決を担当します。
 void PresetEditor::HandleDeferredDelete() {
     // 削除要求が無いか対象が選択されていない場合は、一覧を変更しない。
@@ -324,6 +326,8 @@ std::vector<PresetEditor::TypeOption> PresetEditor::GetGimmickOptions() const {
         options.push_back({type.id.c_str(), type.displayName.c_str()});
     return options;
 }
+
+} // namespace engine
 
 
 #endif

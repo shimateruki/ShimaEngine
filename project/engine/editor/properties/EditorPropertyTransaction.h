@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+namespace engine {
+
 namespace editorPropertyTransaction {
 
 // ImGui の直前に描いた項目の有効化から編集終了までを一つの Undo/Redo にまとめます。
@@ -63,3 +65,5 @@ void RegisterDiscrete(
 }
 
 } // namespace editorPropertyTransaction
+
+} // namespace engine

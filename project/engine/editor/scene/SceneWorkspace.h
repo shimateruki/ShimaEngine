@@ -11,9 +11,11 @@
 #include <unordered_set>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
 namespace engine { class Object3D; }
-class SceneManager;
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：Scene保存値とは別に、一時非表示と編集視点ブックマークを管理する。
 // 関連：SceneManager（シーン識別）、DebugEditor（選択）、CameraEditor（編集視点）
@@ -22,7 +24,7 @@ class SceneManager;
 class SceneWorkspace {
 public:
     // SceneManager と DebugEditor を借用し、編集用ブックマークを読み込む。
-    void Initialize(SceneManager* sceneManager, DebugEditor* editor);
+    void Initialize(engine::SceneManager* sceneManager, DebugEditor* editor);
 
     // Editor専用の非表示状態を復元してからブックマークを保存します。
     void Finalize();
@@ -102,7 +104,7 @@ private:
     void ResetSceneRuntimeState();
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     DebugEditor* editor_ = nullptr;
     std::uint64_t observedSceneGeneration_ = 0; // 一時表示状態が属するシーン世代。
     bool isolationActive_ = false;
@@ -110,5 +112,7 @@ private:
     std::unordered_map<std::string, std::array<CameraBookmark, kBookmarkCount>> bookmarksByScene_; // シーン識別子ごとの編集視点の保存枠。
     std::string bookmarkStatePath_ = "output/editor_state/scene_workspace_bookmarks.json"; // Scene JSONとは別のブックマーク保存先。
 };
+
+} // namespace engine
 
 #endif

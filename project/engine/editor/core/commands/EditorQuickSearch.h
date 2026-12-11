@@ -7,8 +7,10 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
-class SceneManager;
+namespace engine { class DebugEditor; }
+namespace engine { class SceneManager; }
+
+namespace engine {
 
 // 担当：操作・Object・Scene・Assetを横断検索し、選んだ候補を実行する。
 // 関連：EditorCommandRegistry（操作）、AssetDatabase（資産）、DebugEditor（選択・移動）
@@ -17,7 +19,7 @@ class EditorQuickSearch {
 public:
     /// シーン・エディターの参照と、非表示のパネルを開くコールバックを登録します。
     void Initialize(
-        SceneManager* sceneManager,
+        engine::SceneManager* sceneManager,
         DebugEditor* editor,
         std::function<void()> ensureEditorPanelsVisible);
 
@@ -106,7 +108,7 @@ private:
 
 private:
     // 外部の管理者は所有せず、候補と UI 状態のみこのクラスが保持します。
-    SceneManager* sceneManager_ = nullptr;
+    engine::SceneManager* sceneManager_ = nullptr;
     DebugEditor* editor_ = nullptr;
     std::function<void()> ensureEditorPanelsVisible_;
     std::vector<SearchItem> results_;
@@ -128,5 +130,7 @@ private:
 
     std::string statePath_ = "output/editor_state/editor_quick_search.json";
 };
+
+} // namespace engine
 
 #endif

@@ -6,7 +6,7 @@
 void BaseGimmick::Initialize(engine::Object3DCommon* common, const std::string& modelName) {
     engine::Object3D::Initialize(common);
 
-    ModelManager::GetInstance()->LoadModel(modelName);
+    engine::ModelManager::GetInstance()->LoadModel(modelName);
     SetModel(modelName);
 
     // 派生側が判定を上書きするまで、各軸1のOBBを使う。

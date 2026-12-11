@@ -8,7 +8,7 @@
 #include "game/system/scene/RuntimePresetCatalog.h"
 
 // 前方宣言
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class Object3D; class Object3DCommon; }
 
 // JSON に保存されたステージ配置データを、シーン上のオブジェクトへ復元するローダー
@@ -20,13 +20,13 @@ class LevelLoader {
     /// 分割 JSON が一つでもあればカテゴリ別ファイルを優先して読み込む。
     /// 生成後に GUID を優先して親子関係を結び、敵の Player 参照を設定する。
     /// </summary>
-    void LoadObjectLayout(BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath = true);
+    void LoadObjectLayout(engine::BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath = true);
 
     /// <summary>ゲームシーンの配置を数フレームに分けて復元するための開始処理。</summary>
-    void BeginObjectLayoutLoad(BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath = true);
+    void BeginObjectLayoutLoad(engine::BaseScene* scene, const std::string& filename, bool resolveSceneAssetPath = true);
 
     /// <summary>最大 maxObjects 件を生成する。全ファイルの生成と参照解決が終わると true。</summary>
-    bool ContinueObjectLayoutLoad(BaseScene* scene, size_t maxObjects);
+    bool ContinueObjectLayoutLoad(engine::BaseScene* scene, size_t maxObjects);
 
     /// <summary>現在のファイルと生成済み件数から、配置復元の概算進捗を返す。</summary>
     float GetObjectLayoutLoadProgress() const;
@@ -34,19 +34,19 @@ class LevelLoader {
     /// <summary>
     /// スプライト配置データを読み込む。Scene Asset の参照先へ解決してから配置する。
     /// </summary>
-    void LoadSpriteLayout(BaseScene* scene, const std::string& filename);
+    void LoadSpriteLayout(engine::BaseScene* scene, const std::string& filename);
 
     /// <summary>Replay復元後の敵へ、Player参照と派生敵の生成Callbackを接続し直す。</summary>
-    static void ConfigureEnemyRuntimeReferences(BaseScene* scene);
+    static void ConfigureEnemyRuntimeReferences(engine::BaseScene* scene);
 
   private:
     /// <summary>現在の配置JSONから残り件数内のObjectを生成する。</summary>
     /// <returns>現在のファイルを処理し終えたら true。件数上限で同じファイルを次回も処理する場合は false。</returns>
-    bool LoadSingleJson(BaseScene* scene, const std::string& filename, size_t& remainingObjects);
+    bool LoadSingleJson(engine::BaseScene* scene, const std::string& filename, size_t& remainingObjects);
 
     /// <summary>同名Objectを再利用するか、Factoryで生成してシーンへ登録する。</summary>
     engine::Object3D* FindOrCreateLayoutObject(
-        BaseScene* scene, engine::Object3DCommon* object3dCommon, const std::vector<std::unique_ptr<engine::Object3D>>& objects,
+        engine::BaseScene* scene, engine::Object3DCommon* object3dCommon, const std::vector<std::unique_ptr<engine::Object3D>>& objects,
         const nlohmann::json& objData, const std::string& name);
 
     /// <summary>生成・登録済みのObjectへコンポーネント、描画、衝突、配置値を適用する。</summary>

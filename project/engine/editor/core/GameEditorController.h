@@ -9,28 +9,30 @@
 #include <cstdint>
 #include <string>
 
-class AssetReferenceExplorer;
-class DebugEditor;
-class EditorQuickSearch;
-class DebrisEffectEditor;
+namespace engine { class AssetReferenceExplorer; }
+namespace engine { class DebugEditor; }
+namespace engine { class EditorQuickSearch; }
+namespace engine { class DebrisEffectEditor; }
 namespace engine { class DirectXCommon; }
-class EngineManualWindow;
-class GhostDirector;
-class GhostRecorder;
-class GpuParticleEditor;
+namespace engine { class EngineManualWindow; }
+namespace engine { class GhostDirector; }
+namespace engine { class GhostRecorder; }
+namespace engine { class GpuParticleEditor; }
 struct ID3D12Resource;
 struct ID3D12GraphicsCommandList;
-class MeshEffectEditor;
-class ParticleEditor;
-class PostEffectEditor;
-class PlayModeSnapshot;
-class SelectedActorSession;
-class SceneManager;
-class SceneWorkspace;
-class PlayModeChangeTracker;
-class SpriteDebugEditor;
-class TrailEmitterEditor;
-class VfxSequencerEditor;
+namespace engine { class MeshEffectEditor; }
+namespace engine { class ParticleEditor; }
+namespace engine { class PostEffectEditor; }
+namespace engine { class PlayModeSnapshot; }
+namespace engine { class SelectedActorSession; }
+namespace engine { class SceneManager; }
+namespace engine { class SceneWorkspace; }
+namespace engine { class PlayModeChangeTracker; }
+namespace engine { class SpriteDebugEditor; }
+namespace engine { class TrailEmitterEditor; }
+namespace engine { class VfxSequencerEditor; }
+
+namespace engine {
 
 // EditorFrameStateは、Sprite操作やギズモ操作などカメラ入力へ影響するUI状態をまとめます。
 // 関連：GameEditorController（この型を使う機能の本体）
@@ -38,6 +40,7 @@ struct EditorFrameState {
 	bool spriteEditorBusy = false; // Sprite操作中でカメラ入力を抑えるか。
 	bool gizmoBusy = false; // ギズモ操作中でカメラ入力を抑えるか。
 };
+
 
 // GameViewAreaは、エディタ内ゲームビューの画面上の位置とサイズを表します。
 // 関連：GameEditorController（この型を使う機能の本体）
@@ -48,6 +51,7 @@ struct GameViewArea {
 	float width = 0.0f;
 	float height = 0.0f;
 };
+
 
 // 担当：ゲーム本体とEditor各ツールを接続し、編集・Play切替と画面配置を統括する。
 // 関連：Game（呼出元）、DebugEditor（編集操作）、PlayModeSnapshot（停止時復元）
@@ -61,7 +65,7 @@ public:
 	~GameEditorController();
 
 	/// <summary>各Editorツールを生成し、シーン管理とDirectX基盤へ接続する。</summary>
-void Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
+void Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
 
 	/// <summary>Editorツールを終了して接続を外す。</summary>
 	void Finalize();
@@ -70,10 +74,10 @@ void Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon);
 void BeginFrame();
 
 	/// <summary>ゲームビューを描画し、カメラ入力に影響するUI状態を返す。</summary>
-	EditorFrameState DrawGameView(SceneManager* sceneManager, bool isPlaying);
+	EditorFrameState DrawGameView(engine::SceneManager* sceneManager, bool isPlaying);
 
 	/// <summary>再生停止やシーン切り替えなどのメインメニューを描画する。</summary>
-void DrawMainMenuBar(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
+void DrawMainMenuBar(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
 
 	/// <summary>各Editorツールの更新処理をまとめて呼び出す。</summary>
 void UpdateTools(float deltaTime, bool isPlaying, float timeScale);
@@ -184,16 +188,16 @@ private:
 	void SetupDefaultDockspace();
 
 	/// <summary>ゲームビューへドロップされた素材を画面範囲に基づいて処理する。</summary>
-	void HandleGameViewDropTargets(SceneManager* sceneManager, const GameViewArea& area);
+	void HandleGameViewDropTargets(engine::SceneManager* sceneManager, const GameViewArea& area);
 
 	/// <summary>ゲームビュー内にGhostのプレビューを描画する。</summary>
 	void DrawGhostPreview(bool isPlaying, const GameViewArea& area);
 
 	/// <summary>未保存変更の確認を含むゲーム再生を要求する。</summary>
-	void RequestPlay(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
+	void RequestPlay(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
 
 	/// <summary>ゲーム再生を開始し、再生元シーンを記録する。</summary>
-	void StartPlay(SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
+	void StartPlay(engine::SceneManager* sceneManager, bool& isPlaying, const std::string& currentSceneName);
 
 	/// <summary>指定位置からの再生開始を保留する。</summary>
 	void RequestPlayFromPosition(const engine::Vector3& position, const std::string& label);
@@ -222,7 +226,7 @@ bool HasUnsavedEditorChanges() const;
 
 private:
 	// 外部のシーン管理と再生状態を借用する。各ツールは下の unique_ptr が所有する。
-	SceneManager* sceneManager_ = nullptr;
+	engine::SceneManager* sceneManager_ = nullptr;
 	bool* activePlayState_ = nullptr; // Game側のPlayフラグへの借用参照。
 	std::string activeSceneName_; // 現在Editorへ通知したシーン名。
 
@@ -266,7 +270,7 @@ private:
 	bool sceneTransitionStateCleared_ = false; // 遷移前のEditor参照を解除済みか。
 	uint64_t playOriginSceneGeneration_ = 0; // Play開始元のシーン世代。
 	std::string playOriginSceneName_; // Play開始元のシーン名。
-	SceneLoadContext playOriginSceneLoadContext_; // Play停止時に戻す読込設定。
+	engine::SceneLoadContext playOriginSceneLoadContext_; // Play停止時に戻す読込設定。
 
 	bool dockspaceInitialized_ = false;
 	bool openUnsavedExitConfirm_ = false;
@@ -279,5 +283,7 @@ private:
     engine::Vector3 pendingPlayStartPosition_ = engine::Vector3::kZero; // 次のPlay開始で使うワールド位置。
     std::string pendingPlayStartLabel_; // 開始位置の表示用ラベル。
 };
+
+} // namespace engine
 
 #endif

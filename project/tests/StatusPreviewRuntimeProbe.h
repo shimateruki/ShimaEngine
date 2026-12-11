@@ -22,7 +22,7 @@ struct StatusPreviewRuntimeProbe {
     static void Require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
     static void Near(float a, float b, const char* message) { Require(std::abs(a-b) < 0.01f, message); }
 
-    static void Check(SceneManager* scenes, DebugEditor* editor, std::ofstream& log) {
+    static void Check(engine::SceneManager* scenes, engine::DebugEditor* editor, std::ofstream& log) {
         auto* scene = scenes->GetCurrentScene();
         auto* manager = GameplayStatusManager::GetInstance();
         auto& service = EnemyAttackPreviewRegistry::GetStatusEditor();
@@ -61,7 +61,7 @@ struct StatusPreviewRuntimeProbe {
 
         auto& preview = *GetGameActorDebugPanel();
         preview.SelectStatusTarget("FireSlime");
-        EditorManager::GetInstance()->SetSelectedObject(&preview);
+        engine::EditorManager::GetInstance()->SetSelectedObject(&preview);
         preview.enabled_ = true; preview.CreatePreviewObjects(); preview.playing_ = false;
         Require(preview.previewEnemy_ && !preview.IsPlayerCopyMode(), "enemy target selection");
         Near(preview.previewEnemy_->GetParameters()->maxHp, 140, "enemy preview did not use edited status");
@@ -118,16 +118,16 @@ struct StatusPreviewRuntimeProbe {
         log << "OK live play target selection does not start isolated preview" << std::endl;
         // 実際のInspector描画経路を通った回数で、UIが非表示のまま成功するのを防ぎます。
         auto observedEditor = service;
-        observedEditor.draw = [draw = service.draw](BaseScene* targetScene, const std::string& type) {
+        observedEditor.draw = [draw = service.draw](engine::BaseScene* targetScene, const std::string& type) {
             ++sDrawnStatusFrames;
             return draw(targetScene, type);
         };
         EnemyAttackPreviewRegistry::RegisterStatusEditor(std::move(observedEditor));
         // 通常フレームで統合欄を描かせ、登録コールバックからImGuiへの接続も通します。
-        EditorManager::GetInstance()->SetSelectedObject(&preview);
+        engine::EditorManager::GetInstance()->SetSelectedObject(&preview);
     }
 
-    static void AfterDraw(SceneManager* scenes, DebugEditor* editor, const std::string& path) {
+    static void AfterDraw(engine::SceneManager* scenes, engine::DebugEditor* editor, const std::string& path) {
         if (!Enabled() || !scenes || !editor) return;
         static std::ofstream log(path, std::ios::trunc);
         static std::int32_t sPhase = 0, sFrames = 0;
@@ -139,14 +139,14 @@ struct StatusPreviewRuntimeProbe {
             if (sPhase == 1) { Check(scenes, editor, log); sPhase = 2; sFrames = 0; return; }
             if (sPhase == 2) {
                 auto* preview = GetGameActorDebugPanel();
-                Require(EditorManager::GetInstance()->GetSelectedObject() == preview, "integrated inspector selection lost");
+                Require(engine::EditorManager::GetInstance()->GetSelectedObject() == preview, "integrated inspector selection lost");
                 Require(sDrawnStatusFrames > 0, "integrated status panel was not drawn" );
                 log << "PASS: integrated character status, live apply, preview refresh, persistence and normal UI frames" << std::endl;
-                sDone = true; WinApp::CloseNow();
+                sDone = true; engine::WinApp::CloseNow();
             }
         } catch (const std::exception& e) {
             log << "FAIL: " << e.what() << std::endl;
-            sDone = true; WinApp::CloseNow();
+            sDone = true; engine::WinApp::CloseNow();
         }
     }
 };

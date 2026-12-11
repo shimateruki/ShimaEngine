@@ -44,7 +44,7 @@ std::string AssetKey(const std::string& file, const char* root) {
     return relative.replace_extension().generic_string();
 }
 
-bool SelectJson(const char* label, const char* directory, std::string& path, ProjectWindow* assets = nullptr) {
+bool SelectJson(const char* label, const char* directory, std::string& path, engine::ProjectWindow* assets = nullptr) {
     // JSONを名前で絞り込み、表示範囲に入った候補だけサムネイルを要求する。
     bool changed = false;
     const std::string selectedName = path.empty() ? "選択してください" : std::filesystem::path(path).stem().string();
@@ -114,7 +114,7 @@ void ActorDebugPanel::StopPlacementPreview() {
         authoringGestureOpen_ = false;
     }
 
-    GpuParticleManager::GetInstance()->ClearAuthoringPreview();
+    engine::GpuParticleManager::GetInstance()->ClearAuthoringPreview();
 
     // プレビューが現シーンに残っている場合だけ配置物を削除し、隠していた術者とダミーの表示を戻します。
     if (sceneManager_ && sceneManager_->GetCurrentScene() == previewScene_ && previewScene_) {
@@ -138,7 +138,7 @@ void ActorDebugPanel::StopPlacementPreview() {
     placementMessage_.clear();
     // 作成済みのメッシュエフェクト範囲があれば停止し、作成前の状態へ戻す。
     if (placementScope_)
-        MeshEffectManager::GetInstance()->StopEffectScope(placementScope_);
+        engine::MeshEffectManager::GetInstance()->StopEffectScope(placementScope_);
     placementScope_ = 0;
     placementPreset_.clear();
     placementPreview_ = false;
@@ -275,7 +275,7 @@ void ActorDebugPanel::UpdatePlacementPreview() {
         // 素材・姿勢・時刻に変化があった時だけGPUプレビューを作り直します。
         if (signature != placementGpuSignature_) {
             placementGpuSignature_ = signature;
-            auto* gpu = GpuParticleManager::GetInstance();
+            auto* gpu = engine::GpuParticleManager::GetInstance();
             gpu->ClearAuthoringPreview();
             if (!primary.empty()) {
                 placementMessage_ = "選択した素材の単独表示です。寿命を過ぎると粒子は見えません。";
@@ -300,7 +300,7 @@ void ActorDebugPanel::UpdatePlacementPreview() {
     const auto& track = attack->sequence.tracks[selectedTrack_];
     if (track.type != "mesh_vfx")
         return; // 判定はViewportに実寸の輪を表示します。
-    auto* effects = MeshEffectManager::GetInstance();
+    auto* effects = engine::MeshEffectManager::GetInstance();
 
     // 素材の変更時は以前のスコープを止める。新しいスコープに素材を置いて時刻を評価する。
     if (placementPreset_ != track.preset || !placementScope_) {
@@ -815,7 +815,7 @@ bool ActorDebugPanel::DrawAttackAuthoringHierarchy() {
 
         // 選択した種類に応じて、モデル、GPU粒子、表示プリセット、球判定、術者クリップの入口を切り替える。
         if (sKind == 0 && ImGui::BeginCombo("モデルを選択", "素材を選ぶと追加します")) {
-            for (const auto& model : ModelManager::GetInstance()->GetAvailableModelNames())
+            for (const auto& model : engine::ModelManager::GetInstance()->GetAvailableModelNames())
                 if (ImGui::Selectable(model.c_str())) {
                     picked = model;
                     add = true;
@@ -1291,7 +1291,7 @@ void ActorDebugPanel::DrawProjectileInspector() {
         } else if (projectileSection_ == 1) {
             // 見た目の編集では、モデル・描画方式・表示倍率をまとめて選ぶ。
             if (ImGui::BeginCombo("モデル", part.model.c_str())) {
-                for (const auto& model : ModelManager::GetInstance()->GetAvailableModelNames()) {
+                for (const auto& model : engine::ModelManager::GetInstance()->GetAvailableModelNames()) {
                     if (ImGui::Selectable(model.c_str(), model == part.model)) {
                         part.model = model;
                         changed = true;
@@ -1539,7 +1539,7 @@ void ActorDebugPanel::DrawAttackOverlay(float x, float y, float width, float hei
         DrawPlacementGizmo(x, y, width, height);
     if (!enabled_ || !showAttackRadii_ || !sceneManager_ || sceneManager_->IsPlaying() || crownMovieMode_)
         return;
-    const auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+    const auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     // カメラまたは正の表示寸法がなければ、判定の投影を行わない。
     if (!camera || width <= 0 || height <= 0)
         return;
@@ -1793,7 +1793,7 @@ void ActorDebugPanel::DrawPlacementControls() {
     if (ImGui::Button("選択位置へカメラを寄せる")) {
         engine::Vector3 p,r,s;
 
-        if (GetPlacementTransform(p,r,s)) if (auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+        if (GetPlacementTransform(p,r,s)) if (auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera()) {
             const auto delta = camera->GetEye() - camera->GetTargetPoint();
             camera->SetFollowTarget(nullptr);
             camera->SetTarget(p);
@@ -1817,7 +1817,7 @@ void ActorDebugPanel::DrawPlacementGizmo(float x,float y,float width,float heigh
     engine::Vector3 position, rotation, scale;
     if (!GetPlacementTransform(position,rotation,scale))
         return;
-    auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+    auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
     if (!camera)
         return;
     auto* attack = GetSelectedAttackDefinition();

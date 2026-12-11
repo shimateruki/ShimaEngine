@@ -11,7 +11,7 @@
 #include <string>
 #include <system_error>
 
-using namespace gameEditorControllerImplementation;
+using namespace engine::gameEditorControllerImplementation;
 
 namespace {
 namespace fs = std::filesystem;
@@ -57,19 +57,21 @@ bool OpenHelpDocument(const fs::path& relativePath, const char* label) {
     // 両方の起点から探しても見つからなければ、相対パスをログに出して起動を中止する。
     if (guide.empty()) {
         const auto path = relativePath.generic_u8string();
-        DebugConsole::GetInstance()->AddLog(std::string(label) + "が見つかりません: " + std::string(path.begin(), path.end()));
+        engine::DebugConsole::GetInstance()->AddLog(std::string(label) + "が見つかりません: " + std::string(path.begin(), path.end()));
         return false;
     }
 
     // 32以下はWindowsからの起動エラーです。日本語を含むパスもワイド文字のまま渡します。
     if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", guide.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32) {
         const auto path = guide.generic_u8string();
-        DebugConsole::GetInstance()->AddLog(std::string(label) + "を開けません: " + std::string(path.begin(), path.end()));
+        engine::DebugConsole::GetInstance()->AddLog(std::string(label) + "を開けません: " + std::string(path.begin(), path.end()));
         return false;
     }
     return true;
 }
 } // namespace
+
+namespace engine {
 
 // エディターのコマンドとツール登録。
 void GameEditorController::RegisterEditorCommands() {
@@ -223,7 +225,11 @@ void GameEditorController::RegisterEditorCommands() {
 		[]() { ProfilerManager::GetInstance()->Open(); }, this });
 }
 
+} // namespace engine
+
 // 生成済みツールを設定画面へ登録し、起動時の対象切り替えを共通化する。
+
+namespace engine {
 
 void GameEditorController::RegisterEditorTools() {
     auto& settings = EditorToolSettings::Get();
@@ -326,6 +332,8 @@ void GameEditorController::RegisterEditorTools() {
     // 登録後に保存済みの設定を読み、対象フラグへ反映します。
     settings.Load();
 }
+
+} // namespace engine
 
 
 #endif

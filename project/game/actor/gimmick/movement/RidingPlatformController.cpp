@@ -24,7 +24,7 @@ float DistanceXZ(const engine::Vector3& a, const engine::Vector3& b) {
 
 } // namespace
 
-BaseEnemy* RidingPlatformController::FindEnemy(BaseScene& scene, const std::string& name) const {
+BaseEnemy* RidingPlatformController::FindEnemy(engine::BaseScene& scene, const std::string& name) const {
     // 指定名に一致する最初の有効オブジェクトを返す。同名でもリプレイから除外されていれば探索を続ける。
     for (auto& object : scene.GetObjects()) {
         // 有効な最初の同名オブジェクトが敵ならそのポインターを返す。型が違えばnullptrになる。
@@ -35,7 +35,7 @@ BaseEnemy* RidingPlatformController::FindEnemy(BaseScene& scene, const std::stri
     return nullptr;
 }
 
-void RidingPlatformController::Reset(GimmickMovingFloor& floor, BaseScene& scene) {
+void RidingPlatformController::Reset(GimmickMovingFloor& floor, engine::BaseScene& scene) {
     // 床・敵・当たり判定を演出開始前の配置へ戻し、再乗車できる状態にする。
     player_.Stop(false);
     floor.SetTranslate(start_);
@@ -74,7 +74,7 @@ void RidingPlatformController::Reset(GimmickMovingFloor& floor, BaseScene& scene
 
 void RidingPlatformController::Update(GimmickMovingFloor& floor, float deltaTime) {
     // Timeline の信号と床の軌跡を再生し、乗員と敵を同じフレームの移動量で運ぶ。
-    auto* manager = SceneManager::GetInstance();
+    auto* manager = engine::SceneManager::GetInstance();
     auto* scene = manager ? manager->GetCurrentScene() : nullptr;
     // シーンを取得できなければ、信号の対象や乗員を解決できないため更新を終える。
     if (!scene)
@@ -99,7 +99,7 @@ void RidingPlatformController::Update(GimmickMovingFloor& floor, float deltaTime
                              [](const auto& signal) { return signal.enabled && signal.signal == "ride.ferry"; });
         // 読み込みに失敗した場合はパスをログに残し、タイムラインを開始しない。
         if (!ready_) {
-            DebugConsole::GetInstance()->AddLog("乗車床: タイムラインを読み込めません: " + path);
+            engine::DebugConsole::GetInstance()->AddLog("乗車床: タイムラインを読み込めません: " + path);
             return;
         }
 
@@ -154,7 +154,7 @@ void RidingPlatformController::Update(GimmickMovingFloor& floor, float deltaTime
         }
 
         // 再生中の信号で水柱・飛沫・火山弾を起動し、乗り込み通知は対象の敵を進行可能にします。
-        player_.SetSignalCallback([this, &floor](engine::Object3D* target, const CinematicSignalMarker& signal, bool preview) {
+        player_.SetSignalCallback([this, &floor](engine::Object3D* target, const engine::CinematicSignalMarker& signal, bool preview) {
             // プレビュー中や接続先が解決できなかった信号では、ゲーム内の水柱・粒子・敵を動かさない。
             if (preview || !target)
                 return;
@@ -170,7 +170,7 @@ void RidingPlatformController::Update(GimmickMovingFloor& floor, float deltaTime
             // ride.splash信号は床の現在位置で着水飛沫を出す。
             if (signal.signal == "ride.splash") {
                 // GPU粒子の管理機能が初期化済みの場合だけ発生を依頼する。
-                if (auto* particles = GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
+                if (auto* particles = engine::GpuParticleManager::GetInstance(); particles && particles->IsInitialized())
                     particles->Emit("shared/raft_water_landing", floor.GetTranslate());
                 return;
             }

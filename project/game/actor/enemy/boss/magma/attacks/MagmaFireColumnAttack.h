@@ -35,8 +35,8 @@ class MagmaFireColumnAttack final : public MagmaAttack {
     // 最後の要素は中央の主柱、先頭3要素は外周の柱。
     std::array<std::unique_ptr<engine::Object3D>, 4> fireColumnVisuals_{};
     // 主柱の紋章は末尾。外周の紋章は柱と同じ番号で対応する。
-    std::array<std::unique_ptr<EffectObject3D>, 4> fireColumnSigils_{};
-    std::array<std::unique_ptr<EffectObject3D>, 3> fireColumnLinks_{};
+    std::array<std::unique_ptr<engine::EffectObject3D>, 4> fireColumnSigils_{};
+    std::array<std::unique_ptr<engine::EffectObject3D>, 3> fireColumnLinks_{};
 
     engine::Vector3 fireColumnCenter_{}; // 中央の主柱のワールド座標。
     std::array<engine::Vector3, 3> fireColumnOuterPositions_{}; // 外周3本のワールド座標。

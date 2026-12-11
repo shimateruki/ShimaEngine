@@ -5,6 +5,8 @@
 
 namespace engine { class DirectXCommon; }
 
+namespace engine {
+
 // 担当：モデルで共有するDirectX基盤とCompute Skinning用パイプラインを保持する。
 // 関連：ModelManager（共有）、Model（スキニング実行）、DirectXCommon
 // 主な入口：Initialize / IsComputeSkinningAvailable
@@ -40,3 +42,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> computeSkinningRootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> computeSkinningPipelineState_;
 };
+
+} // namespace engine

@@ -23,7 +23,7 @@ namespace fs = std::filesystem;
 namespace {
 
 std::string StripResourcesPrefix(const std::string& path) {
-    const std::string normalized = AssetReferenceExplorer::Normalize(path);
+    const std::string normalized = engine::AssetReferenceExplorer::Normalize(path);
     // 索引ではResourcesからの相対指定も受け付けるため、先頭の共通ディレクトリ名を取り除く。
     constexpr const char* kPrefix = "resources/";
     return normalized.rfind(kPrefix, 0) == 0 ? normalized.substr(std::strlen(kPrefix)) : normalized;
@@ -51,6 +51,8 @@ std::int32_t CommonPrefixScore(const std::string& lhs, const std::string& rhs) {
 }
 
 } // namespace
+
+namespace engine {
 
 // 参照一覧を表示するエディターを借用する。
 void AssetReferenceExplorer::Initialize(DebugEditor* editor) {
@@ -457,5 +459,7 @@ void AssetReferenceExplorer::SelectAssetByPath(const std::string& path) {
     if (asset)
         selectedGuid_ = asset->guid;
 }
+
+} // namespace engine
 
 #endif // USE_IMGUI

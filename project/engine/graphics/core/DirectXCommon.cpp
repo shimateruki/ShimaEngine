@@ -465,7 +465,7 @@ void DirectXCommon::Finalize() {
 		WaitForSingleObject(fenceEvent_, INFINITE);
 		const auto waitMs = std::chrono::duration<double, std::milli>(
 			std::chrono::steady_clock::now() - waitStart).count();
-		LogSlowLoadingOperation("DirectXCommon GPU fence wait", waitMs);
+		engine::LogSlowLoadingOperation("DirectXCommon GPU fence wait", waitMs);
 	}
 
 	// --- コマンドリストが開いていたら安全に閉じる ---
@@ -532,7 +532,7 @@ void DirectXCommon::PostDraw() {
 
 	// 最初のPresent呼び出しだけを、起動計測の終点として記録する。
 	if (!sFirstPresentLogged) {
-		LogStartupProfileCheckpoint("first Present");
+		engine::LogStartupProfileCheckpoint("first Present");
 		sFirstPresentLogged = true;
 	}
 
@@ -540,7 +540,7 @@ void DirectXCommon::PostDraw() {
 		std::chrono::steady_clock::now() - presentStart).count();
 	// Presentに40ミリ秒以上かかった場合は、遅い処理として記録を試みる。
 	if (presentMs >= 40.0) {
-		LogSlowLoadingOperation("DirectXCommon Present", presentMs);
+		engine::LogSlowLoadingOperation("DirectXCommon Present", presentMs);
 	}
 
 	// フェンスの目標値をインクリメントします。
@@ -559,7 +559,7 @@ void DirectXCommon::PostDraw() {
 			std::chrono::steady_clock::now() - waitStart).count();
 		// フェンスの待機が40ミリ秒以上の場合は、Presentとは別にGPU待ちとして記録を試みる。
 		if (waitMs >= 40.0) {
-			LogSlowLoadingOperation("DirectXCommon frame GPU fence wait", waitMs);
+			engine::LogSlowLoadingOperation("DirectXCommon frame GPU fence wait", waitMs);
 		}
 	}
 }
@@ -992,7 +992,7 @@ void SignalAndWaitForGpu(ID3D12CommandQueue& queue, ID3D12Fence& fence, UINT64& 
 		WaitForSingleObject(event, INFINITE);
 		const auto waitMs = std::chrono::duration<double, std::milli>(
 			std::chrono::steady_clock::now() - waitStart).count();
-		LogSlowLoadingOperation(label, waitMs);
+		engine::LogSlowLoadingOperation(label, waitMs);
 	}
 }
 }

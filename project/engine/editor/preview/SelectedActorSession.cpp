@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <cmath>
 namespace { constexpr float kStep = 1.0f / 60.0f; constexpr uint32_t kActorHidden = 1u << 12; }
+namespace engine {
+
 // シーン管理を登録し、必要ならゲーム側のプレビュー準備も接続します。
-void SelectedActorSession::Initialize(SceneManager* manager) {
+void SelectedActorSession::Initialize(engine::SceneManager* manager) {
     manager_ = manager; sCurrent = this;
     // 初期化サービスが登録済みの場合だけ、ゲーム側へセッションを渡す。
     if (auto& call = ServicesTable().initialize) call(manager, *this);
@@ -139,4 +141,6 @@ void SelectedActorSession::DrawOverlay(float x,float y,float width,float height)
     // 選択先と画面表示サービスがある場合に、指定領域へオーバーレイを描く。
     if (GetTarget() && ServicesTable().overlay) ServicesTable().overlay(x,y,width,height);
 }
+
+} // namespace engine
 #endif

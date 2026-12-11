@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 // 担当：単体Objectの見た目姿勢をキーフレームとして保持・補間する。
 // 関連：AnimationClipEditor（編集）、Object3D（姿勢適用）、AnimatorControllerRuntime（状態再生）
 // 主な入口：Evaluate / IsValid / GetDuration
@@ -73,3 +75,5 @@ private:
     bool loopDefault_ = true; // 再生開始時の既定ループ指定。
     std::vector<Key> keys_; // 時刻順に評価する姿勢キー。
 };
+
+} // namespace engine

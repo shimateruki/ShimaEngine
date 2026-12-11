@@ -118,7 +118,7 @@ void GimmickCopyMemoryStation::Initialize(engine::Object3DCommon* common, const 
             effect->SetEnableLighting(false);
             effect->SetEnableEnvMap(false);
             effect->SetCastShadow(false);
-            effect->SetBlendMode(BlendMode::kAdd);
+            effect->SetBlendMode(engine::BlendMode::kAdd);
             effect->SetEmissive(1.0f);
             effect->SetIsVisible(false);
         }
@@ -175,7 +175,7 @@ void GimmickCopyMemoryStation::Initialize(engine::Object3DCommon* common, const 
 
 void GimmickCopyMemoryStation::Update(float deltaTime) {
     // 接触が途切れた時に選択ラッチを外し、再入場で同じ能力を選び直せます。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
     const bool isPlaying = sceneManager && sceneManager->IsPlaying();
 
     // プレイ中にだけ、取得できる状態と接触継続を更新する。
@@ -229,7 +229,7 @@ void GimmickCopyMemoryStation::Draw(ID3D12Resource* pointLightResource, ID3D12Re
 bool GimmickCopyMemoryStation::OnCollision(engine::Object3D* other) {
     // コアごとの接触を調べ、同じ接触が続く間の連続取得を防ぎます。
     auto* player = dynamic_cast<Player*>(other);
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // プレイ中に有効な台座とプレイヤーが接触した場合にだけ、コアの選択へ進む。
     if (!player || !sceneManager || !sceneManager->IsPlaying() || !runtimeEnabled_) {
@@ -319,7 +319,7 @@ void GimmickCopyMemoryStation::UpdateCoreVisuals(float deltaTime) {
     // 無効な時間差を除外し、登録済みの見本モデルを配置と設定に追従させます。
     deltaTime = std::isfinite(deltaTime) ? std::clamp(deltaTime, 0.0f, 0.1f) : 0.0f;
     visualTimer_ = std::fmod(visualTimer_ + deltaTime, 600.0f);
-    SceneManager* manager = SceneManager::GetInstance();
+    engine::SceneManager* manager = engine::SceneManager::GetInstance();
     Player* player = manager && manager->IsPlaying() && manager->GetCurrentScene()
                          ? GetScenePlayer(manager->GetCurrentScene())
                          : nullptr;
@@ -408,7 +408,7 @@ void GimmickCopyMemoryStation::UpdateCoreVisuals(float deltaTime) {
             // 取得後0.32秒までは、プレイヤーの現在位置か最後に保存した位置へコアを移しながら縮める。
             if (elapsed < 0.32f) {
                 const float t = elapsed / 0.32f;
-                const float eased = Easing::SmoothStep(t);
+                const float eased = engine::Easing::SmoothStep(t);
                 const engine::Vector3 target =
                     player ? player->GetWorldPosition() + engine::Vector3{0.0f, 0.5f, 0.0f} : transferTargets_[index];
                 transferTargets_[index] = target;
@@ -632,5 +632,5 @@ void GimmickCopyMemoryStation::ActivateCore(Player& player, size_t index) {
     selectionCooldown_ = kSelectionCooldown;
     corePulseTimers_[index] = kPulseDuration;
     transferTargets_[index] = player.GetWorldPosition() + engine::Vector3{0.0f, 0.5f, 0.0f};
-    VfxSequencer::PlayOneShot(kActivationCue, player.GetWorldPosition(), {0.65f, 0.65f, 0.65f});
+    engine::VfxSequencer::PlayOneShot(kActivationCue, player.GetWorldPosition(), {0.65f, 0.65f, 0.65f});
 }

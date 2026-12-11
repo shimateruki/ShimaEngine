@@ -20,14 +20,14 @@ struct AttackPreviewRegistryRuntimeProbe {
     static void Require(bool value, const char* message) {
         if (!value) throw std::runtime_error(message);
     }
-    static void AfterDraw(SceneManager* manager, DebugEditor* editor, const std::string& path) {
+    static void AfterDraw(engine::SceneManager* manager, engine::DebugEditor* editor, const std::string& path) {
         static std::ofstream log(path, std::ios::trunc);
         static std::int32_t sPhase=0, sWait=0;
         static size_t sIndex=0;
         static std::vector<Case> sCases;
         static bool sDone=false;
         if (sDone || !manager || !editor || manager->IsTransitioning()) return;
-        auto finish=[&](const std::string& text) { log<<text<<std::endl; sDone=true; WinApp::CloseNow(); };
+        auto finish=[&](const std::string& text) { log<<text<<std::endl; sDone=true; engine::WinApp::CloseNow(); };
         try {
             if (sPhase==0) { manager->SetIsPlaying(false); manager->ChangeScene("GAMEPLAY"); sPhase=1; return; }
             if (manager->GetCurrentSceneName()!="GAMEPLAY" || ++sWait<3) return;
@@ -75,7 +75,7 @@ struct AttackPreviewRegistryRuntimeProbe {
                     !EnemyAttackPreviewRegistry::FindOption("Slime","unknown"),"unknown ID accepted");
                 log<<"OK 9 legacy types, attack IDs, wrong-type guards, atomic rejection; cases="<<sCases.size()<<std::endl;
                 preview.loop_=false;
-                EditorManager::GetInstance()->SetSelectedObject(&preview);
+                engine::EditorManager::GetInstance()->SetSelectedObject(&preview);
                 sPhase=2;
             }
             if(sPhase==2) {

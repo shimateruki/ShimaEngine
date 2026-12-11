@@ -61,7 +61,7 @@ std::filesystem::path FindReleaseResourceRoot() {
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 
     // 起動処理を計測できるように、サービスを作る前にプロファイルを開始する。
-    BeginStartupProfile();
+    engine::BeginStartupProfile();
 
 #ifndef USE_IMGUI
     // シェーダー、シーン、設定が相対パスを開く前に、Releaseの作業フォルダーを確定する。

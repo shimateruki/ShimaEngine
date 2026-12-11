@@ -26,6 +26,8 @@ constexpr const char* kLabels[] = {"演出対象", "基準オブジェクト", "
 constexpr engine::Vector3 kOrigin{16000.0f, 10000.0f, 16000.0f};
 } // namespace
 
+namespace engine {
+
 std::int32_t GhostDirector::GetRoleIndex(const std::string& name) {
     // 保存された役割名を制作空間の仮オブジェクト番号へ変換します。
     for (std::int32_t index = 0; index < 3; ++index)
@@ -454,3 +456,5 @@ void GhostDirector::DrawTimelinePanel() {
     ImGui::End();
 #endif
 }
+
+} // namespace engine

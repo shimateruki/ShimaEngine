@@ -17,10 +17,10 @@ void Check(bool ok, const char* message) {
 
 int main() {
     try {
-        AnimatorControllerAsset asset;
+        engine::AnimatorControllerAsset asset;
         Check(asset.Load("Resources/json/animator/player_slime.json"), "player_slime.json could not be loaded");
 
-        AnimatorControllerRuntime runtime;
+        engine::AnimatorControllerRuntime runtime;
         runtime.SetController(&asset);
         Check(runtime.IsPlayingState("Idle"), "entry state should be Idle");
 
@@ -46,7 +46,7 @@ int main() {
         Check(!runtime.IsTransitioning(), "transition did not complete");
 
         // 能力Stateの参照先は、実行時に読み込めるBody Clipでなければならない。
-        for (const AnimatorStateDefinition& state : asset.states) {
+        for (const engine::AnimatorStateDefinition& state : asset.states) {
             if (state.name.rfind("player_", 0) != 0) {
                 continue;
             }

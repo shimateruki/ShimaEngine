@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+namespace engine {
+
 // 担当：ゲーム固有型の生成関数と表示用型一覧を、Editorへ登録する。
 // 関連：Object3D（生成結果）、HierarchyWindow / PresetManager（生成要求）
 // 主な入口：Register / RegisterTypes / GetTypes / Create
@@ -87,3 +89,5 @@ class EditorObjectFactoryRegistry {
         return sFactories;
     }
 };
+
+} // namespace engine

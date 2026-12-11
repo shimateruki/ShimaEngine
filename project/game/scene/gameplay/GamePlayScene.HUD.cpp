@@ -110,8 +110,8 @@ void GamePlayScene::UpdateDashSpeedLines(float deltaTime) {
 
     // 半周期ずつずらした二枚を交互に拡大し、画面端へ流れ続けるように見せる。
     dashSpeedLinePhase_ = std::fmod(dashSpeedLinePhase_ + (1.8f + strength * 1.6f) * deltaTime, 1.0f);
-    const float width = static_cast<float>(WinApp::GetClientWidth());
-    const float height = static_cast<float>(WinApp::GetClientHeight());
+    const float width = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float height = static_cast<float>(engine::WinApp::GetClientHeight());
     for (size_t i = 0; i < dashSpeedLineSprites_.size(); ++i) {
         auto& line = dashSpeedLineSprites_[i];
         // 片方の画像しかなければ、存在する側だけを更新する。
@@ -336,9 +336,9 @@ void GamePlayScene::CollectStarCoin(std::int32_t coinIndex, const engine::Vector
 
 engine::Vector2 GamePlayScene::ProjectWorldToScreen(const engine::Vector3& worldPosition) const {
     // ワールド上の取得位置を画面座標へ変換し、カメラ不在や異常値では中央を使う。
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
-    const float screenW = static_cast<float>(WinApp::GetClientWidth());
-    const float screenH = static_cast<float>(WinApp::GetClientHeight());
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
+    const float screenW = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float screenH = static_cast<float>(engine::WinApp::GetClientHeight());
 
     // カメラがなければワールド位置を投影できないため、画面中央を返す。
     if (!camera) {
@@ -432,7 +432,7 @@ void GamePlayScene::UpdateStageStarHUD(float deltaTime, bool visible) {
         StageStarUiFlyParticle& particle = *it;
         particle.timer += deltaTime;
         const float t = particle.duration > 0.0f ? std::clamp(particle.timer / particle.duration, 0.0f, 1.0f) : 1.0f;
-        const float eased = Easing::SmoothStep01(t);
+        const float eased = engine::Easing::SmoothStep01(t);
         const engine::Vector2 position = QuadraticBezier(particle.start, particle.control, particle.end, eased);
         const float fade = particle.fillsSlot ? 1.0f : std::clamp(1.0f - (t - 0.62f) / 0.38f, 0.0f, 1.0f);
         const float size = particle.baseSize * (particle.fillsSlot ? (1.0f + (1.0f - t) * 0.20f) : (1.0f - t * 0.38f));
@@ -723,9 +723,9 @@ void GamePlayScene::UpdateBossHud(const BossHudDisplay& display, float deltaTime
         // ボス本体の登場進捗も枠の開きに反映し、HPバーは名前より遅れて見せる。
         prismBossHudTimer_ += deltaTime;
         const float appearanceProgress = display.appearanceProgress;
-        frameReveal = (std::max)(Easing::SmoothStep01(prismBossHudTimer_ / 0.34f), Easing::SmoothStep01(appearanceProgress * 1.25f));
-        nameReveal = Easing::SmoothStep01((prismBossHudTimer_ - 0.08f) / 0.32f);
-        prismBossHudDisplayedRate_ = Easing::SmoothStep01((prismBossHudTimer_ - 0.42f) / 1.06f);
+        frameReveal = (std::max)(engine::Easing::SmoothStep01(prismBossHudTimer_ / 0.34f), engine::Easing::SmoothStep01(appearanceProgress * 1.25f));
+        nameReveal = engine::Easing::SmoothStep01((prismBossHudTimer_ - 0.08f) / 0.32f);
+        prismBossHudDisplayedRate_ = engine::Easing::SmoothStep01((prismBossHudTimer_ - 0.42f) / 1.06f);
         prismBossHudDelayedRate_ = prismBossHudDisplayedRate_;
         prismBossHudPreviousHp_ = currentHp;
         visualAlpha = 1.0f;
@@ -782,7 +782,7 @@ void GamePlayScene::UpdateBossHud(const BossHudDisplay& display, float deltaTime
         prismBossHudTimer_ += deltaTime;
         frameReveal = 1.0f;
         nameReveal = 1.0f;
-        visualAlpha = 1.0f - Easing::SmoothStep01(prismBossHudTimer_ / kDismissDuration);
+        visualAlpha = 1.0f - engine::Easing::SmoothStep01(prismBossHudTimer_ / kDismissDuration);
 
         // 消去フェードが0.38秒に達したら、表示状態を非表示に切り替える。
         if (prismBossHudTimer_ >= kDismissDuration) {
@@ -808,7 +808,7 @@ void GamePlayScene::UpdateBossHud(const BossHudDisplay& display, float deltaTime
     const float damagePulseRate = (std::clamp)(prismBossHudDamagePulseTimer_ / 0.44f, 0.0f, 1.0f);
     const float damageImpact = std::sin((1.0f - damagePulseRate) * kPi) * damagePulseRate;
     const float barShake = damagePulseRate > 0.0f ? std::sin(prismBossHudDamagePulseTimer_ * 96.0f) *
-                                                        spriteLayoutScaler::ScaleDesignX(4.0f) * damagePulseRate
+                                                        engine::spriteLayoutScaler::ScaleDesignX(4.0f) * damagePulseRate
                                                   : 0.0f;
     const float barScale = 0.12f + frameReveal * 0.88f;
     const float displayedRate = (std::clamp)(prismBossHudDisplayedRate_, 0.0f, 1.0f);
@@ -956,7 +956,7 @@ void GamePlayScene::UpdateBossHud(const BossHudDisplay& display, float deltaTime
     const float nameScale = 0.82f + nameReveal * 0.18f + damageImpact * 0.035f;
     updateSprite(prismBossHudName_, hudVisible && nameReveal > 0.001f,
                  {prismBossHudName_.basePosition.x + barShake * 0.45f,
-                  prismBossHudName_.basePosition.y - spriteLayoutScaler::ScaleDesignY((1.0f - nameReveal) * 11.0f)},
+                  prismBossHudName_.basePosition.y - engine::spriteLayoutScaler::ScaleDesignY((1.0f - nameReveal) * 11.0f)},
                  {prismBossHudName_.baseSize.x * nameScale, prismBossHudName_.baseSize.y * nameScale},
                  {nameColor.x, nameColor.y, nameColor.z,
                   prismBossHudName_.baseColor.w * visualAlpha * nameReveal});
@@ -998,7 +998,7 @@ void GamePlayScene::UpdateBossHud(const BossHudDisplay& display, float deltaTime
 
         updateSprite(crown, showFalseKingPhases,
                      {crown.basePosition.x + barShake,
-                      crown.basePosition.y - markerPulse * spriteLayoutScaler::ScaleDesignY(2.5f)},
+                      crown.basePosition.y - markerPulse * engine::spriteLayoutScaler::ScaleDesignY(2.5f)},
                      {crown.baseSize.x * markerScale, crown.baseSize.y * markerScale}, markerColor,
                      currentPhase ? std::sin(prismBossHudAnimationTimer_ * 4.2f) * 0.035f : 0.0f);
     }

@@ -32,7 +32,7 @@ void GamePlayScene::StartLifeLostPresentation(std::int32_t beforeLives, std::int
 
     // 専用カメラが用意されている場合にだけ、演出側へ視点を切り替える。
     if (lifeLostCamera_) {
-        CameraManager::GetInstance()->SetActiveCamera(lifeLostCamera_.get());
+        engine::CameraManager::GetInstance()->SetActiveCamera(lifeLostCamera_.get());
     }
 }
 
@@ -40,7 +40,7 @@ void GamePlayScene::StartLifeLostPresentation(std::int32_t beforeLives, std::int
 void GamePlayScene::HideLifeLostPresentationOverlay() {
     // 残機減少演出のカメラとSpriteを片付け、通常シーンへ描画を戻す。
     lifeLostState_.Hide();
-    CameraManager::GetInstance()->SetActiveCamera(nullptr);
+    engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
     // 残機アイコンがある場合は、通常画面へ戻る前に隠す。
     if (lifeLostIcon_.sprite)
         lifeLostIcon_.sprite->SetVisible(false);
@@ -68,8 +68,8 @@ void GamePlayScene::UpdateLifeLostPresentation(float deltaTime) {
     if (!lifeLostState_.IsActive()) {
         // 演出完了後もシーン切り替えまで黒画面を保持します。
         if (lifeLostState_.HoldsBlack()) {
-            const float screenW = static_cast<float>(WinApp::GetClientWidth());
-            const float screenH = static_cast<float>(WinApp::GetClientHeight());
+            const float screenW = static_cast<float>(engine::WinApp::GetClientWidth());
+            const float screenH = static_cast<float>(engine::WinApp::GetClientHeight());
 
             // 背景スプライトを取得できる場合は、画面全体を黒で覆う。
             if (lifeLostBackdrop_.sprite) {
@@ -161,8 +161,8 @@ void GamePlayScene::UpdateLifeLostPresentation(float deltaTime) {
     }
 
     const std::int32_t displayLives = lifeLostState_.DidDropNumber() ? lifeLostState_.AfterLives() : lifeLostState_.BeforeLives();
-    const float screenW = static_cast<float>(WinApp::GetClientWidth());
-    const float screenH = static_cast<float>(WinApp::GetClientHeight());
+    const float screenW = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float screenH = static_cast<float>(engine::WinApp::GetClientHeight());
     const float centerX = screenW * 0.5f;
     const float centerY = screenH * 0.5f;
     // 数字を減らす前は周期的にわずかに伸縮し、減らした瞬間は大きくして0.42秒で等倍へ戻す。
@@ -279,7 +279,7 @@ void GamePlayScene::InitializeLifeLostPresentationObjects() {
     lifeLostSlimeObject_->Initialize(GetObject3DCommon());
     lifeLostSlimeObject_->SetName("LifeLostSlime");
     lifeLostSlimeObject_->SetModel("Characters/slime");
-    lifeLostSlimeObject_->SetBlendMode(BlendMode::kNormal);
+    lifeLostSlimeObject_->SetBlendMode(engine::BlendMode::kNormal);
     lifeLostSlimeObject_->SetEnableEnvMap(false);
     lifeLostSlimeObject_->SetEmissive(1.22f);
     lifeLostSlimeObject_->SetColor({0.38f, 0.92f, 1.0f, 1.0f});
@@ -290,7 +290,7 @@ void GamePlayScene::InitializeLifeLostPresentationObjects() {
     lifeLostStunObject_->SetName("LifeLostStun");
     lifeLostStunObject_->SetModel("Primitives/sphere");
     lifeLostStunObject_->SetMaterialType(engine::MaterialType::kStunBind);
-    lifeLostStunObject_->SetBlendMode(BlendMode::kNormal);
+    lifeLostStunObject_->SetBlendMode(engine::BlendMode::kNormal);
     lifeLostStunObject_->SetColor({1.0f, 0.94f, 0.28f, 0.78f});
     lifeLostStunObject_->SetIsVisible(false);
 
@@ -314,7 +314,7 @@ void GamePlayScene::UpdateLifeLostPresentationWorld(float deltaTime) {
 
     // 専用カメラが用意できている場合だけ、経過秒数に応じて高さをわずかに揺らす。
     if (lifeLostCamera_) {
-        CameraManager::GetInstance()->SetActiveCamera(lifeLostCamera_.get());
+        engine::CameraManager::GetInstance()->SetActiveCamera(lifeLostCamera_.get());
         lifeLostCamera_->ConfigFixedPoint({0.0f, 2.25f + std::sin(t * 0.9f) * 0.04f, -7.2f}, {0.10f, 0.0f, 0.0f});
         lifeLostCamera_->Update();
     }
@@ -343,7 +343,7 @@ void GamePlayScene::DrawLifeLostPresentationWorld(const engine::SceneLighting& l
     // 専用スライムが存在し表示が有効な場合だけ、3D描画へ切り替える。
     if (lifeLostSlimeObject_ && lifeLostSlimeObject_->GetIsVisible()) {
         GetObject3DCommon()->SetGraphicsCommand();
-        GetObject3DCommon()->SetPipelineState(BlendMode::kNormal);
+        GetObject3DCommon()->SetPipelineState(engine::BlendMode::kNormal);
         lighting.Draw(*lifeLostSlimeObject_, &engine::Object3D::Draw);
     }
 

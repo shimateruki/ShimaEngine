@@ -6,7 +6,9 @@
 #include <future>
 #include <string>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：ビルド済みEXEと必要資源を、配布用フォルダーへまとめる。
 // 関連：DebugEditor（表示）、PackageRequest（作成条件）、PackageResult（非同期結果）
@@ -84,3 +86,5 @@ private:
     std::future<PackageResult> task_; // 配布フォルダー作成処理の完了待ち。
     std::string statusText_ = "設定を選んで作成してください。";
 };
+
+} // namespace engine

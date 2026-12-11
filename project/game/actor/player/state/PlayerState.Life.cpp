@@ -20,7 +20,7 @@ namespace {
 engine::Vector2 CalculatePlayerIrisCenter(Player* player) {
     // プレイヤーを画面へ投影し、暗転へ渡す正規化中心を求める。既定値は中央。
     engine::Vector2 irisCenter = {0.5f, 0.5f};
-    engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // プレイヤーかカメラが無ければ投影できないため、中央を返す。
     if (!player || !cam) {
@@ -43,7 +43,7 @@ engine::Vector2 CalculatePlayerIrisCenter(Player* player) {
 
 GamePlayScene* GetCurrentGamePlayScene() {
     // 残機表示の通知先として、現在のゲームプレイシーンを取得する。
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // シーン管理が取得できなければ、残機表示を通知できない。
     if (!sceneManager) {
@@ -66,7 +66,7 @@ void StartLifeLostPresentationOnScene() {
 // 死亡状態 (Dead)
 // 死亡演出の時計と状態を初期化します。実戦では残機に応じてカメラを固定し、操作を止めます。
 void PlayerStateDead::Enter(Player* player) {
-    DebugConsole::GetInstance()->AddLog("Enter: Dead");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Dead");
     timer_ = 0.0f;
     sceneChangeRequested_ = false;
     lifePresentationStarted_ = false;
@@ -80,7 +80,7 @@ void PlayerStateDead::Enter(Player* player) {
         return;
     }
 
-    Fade::GetInstance()->Stop();
+    engine::Fade::GetInstance()->Stop();
 
     // プレイヤーが存在する場合だけ、被弾時の無敵を解除して死亡モーションを開始する。
     if (player) {
@@ -92,7 +92,7 @@ void PlayerStateDead::Enter(Player* player) {
             hookMarker->SetIsVisible(false);
         }
 
-        engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+        engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
 
         // カメラがあり、槍雨ムービーがそのカメラを使用中でなければ視点を固定する。
         if (cam && !(GetCurrentGamePlayScene() && GetCurrentGamePlayScene()->IsSealBarrageMovieActive())) {
@@ -149,7 +149,7 @@ void PlayerStateDead::Update(Player* player, float deltaTime) {
     // 死亡演出の時計がまだ進んでいない場合は、最初に視点固定を試す。
     if (timer_ == 0.0f)
         // 現在のカメラを取得できた場合だけ視点を固定する。
-        if (engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera())
+        if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera())
             camera->SetFreezeEye(true);
     timer_ += deltaTime;
     finalDeath_ = finalDeath_ || GameDataManager::GetInstance()->GetLives() <= 0;
@@ -159,13 +159,13 @@ void PlayerStateDead::Update(Player* player, float deltaTime) {
     const float irisDuration = finalDeath_ ? 1.45f : 1.25f;
     // 死亡モーションが暗転可能で、残機表示が未開始かつフェードが無いときに暗転を開始する。
     if (deathAnimation_.IsReadyForFade() && !lifePresentationStarted_ &&
-        Fade::GetInstance()->GetStatus() == Fade::Status::kNone) {
-        Fade::GetInstance()->StartIrisOut(irisDuration, irisCenter_);
+        engine::Fade::GetInstance()->GetStatus() == engine::Fade::Status::kNone) {
+        engine::Fade::GetInstance()->StartIrisOut(irisDuration, irisCenter_);
     }
 
     // 暗転完了後、残機表示が未開始なら、このフレームで残機表示へ引き渡す。
-    if (!lifePresentationStarted_ && Fade::GetInstance()->IsFinished()) {
-        Fade::GetInstance()->Stop();
+    if (!lifePresentationStarted_ && engine::Fade::GetInstance()->IsFinished()) {
+        engine::Fade::GetInstance()->Stop();
         lifePresentationStarted_ = true;
         StartLifeLostPresentationOnScene();
         return;
@@ -185,7 +185,7 @@ void PlayerStateDead::Update(Player* player, float deltaTime) {
 
     // 再度遷移を要求されないようフラグを立て、次のシーンへ移る前に現在のカメラ固定を解除します。
     sceneChangeRequested_ = true;
-    engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // 現在のカメラがあれば、次のシーンへ視点固定を持ち越さないようにする。
     if (cam) {
@@ -199,12 +199,12 @@ void PlayerStateDead::Update(Player* player, float deltaTime) {
 
     // 残機が無ければ、フェードを停止してゲームオーバーへ移る。
     if (GameDataManager::GetInstance()->GetLives() <= 0) {
-        Fade::GetInstance()->Stop();
-        SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEOVER");
+        engine::Fade::GetInstance()->Stop();
+        engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEOVER");
     // 残機がある場合は、次のステージ開始時に画面を開くよう予約する。
     } else {
         GameDataManager::GetInstance()->RequestRespawnIrisIn();
-        SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY", true);
+        engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY", true);
     }
 }
 
@@ -216,7 +216,7 @@ void PlayerStateDead::Exit(Player* player) {
         player->SetIsControlActive(true);
     }
 
-    engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // 現在のカメラがあれば、退出時にも視点の固定を解除する。
     if (cam) {
@@ -236,7 +236,7 @@ void PlayerStateFallingOut::Enter(Player* player) {
         return;
     player->SetIsControlActive(false);
     irisCenter_ = CalculatePlayerIrisCenter(player);
-    engine::Camera* cam = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* cam = engine::CameraManager::GetInstance()->GetActiveCamera();
 
     // アクティブなカメラを取得できれば、落下を見せる間の視点を固定する。
     if (cam) {
@@ -256,8 +256,8 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
 
     // アイリスの開閉中に、保存した正規化中心を後処理の定数へ渡す。現行の Fade の連番描画は画面中央に置かれる。
     if (phase_ == Phase::kIrisOut || phase_ == Phase::kIrisIn) {
-        PostEffect::GetInstance()->GetParams()->irisCenterX = irisCenter_.x;
-        PostEffect::GetInstance()->GetParams()->irisCenterY = irisCenter_.y;
+        engine::PostEffect::GetInstance()->GetParams()->irisCenterX = irisCenter_.x;
+        engine::PostEffect::GetInstance()->GetParams()->irisCenterY = irisCenter_.y;
     }
 
     switch (phase_) {
@@ -267,7 +267,7 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
 
         // 落下を見せる時間が1.55秒に達したら、1.35秒の暗転を始める。
         if (waitTimer_ >= 1.55f) {
-            Fade::GetInstance()->StartIrisOut(1.35f, irisCenter_);
+            engine::Fade::GetInstance()->StartIrisOut(1.35f, irisCenter_);
             phase_ = Phase::kIrisOut;
         }
 
@@ -276,8 +276,8 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
     // 暗転が終わってから残機減少演出へ渡します。
     case Phase::kIrisOut:
         // 暗転を閉じ終えたフレームで、残機減少の表示へ切り替える。
-        if (Fade::GetInstance()->IsFinished()) {
-            Fade::GetInstance()->Stop();
+        if (engine::Fade::GetInstance()->IsFinished()) {
+            engine::Fade::GetInstance()->Stop();
             StartLifeLostPresentationOnScene();
             phase_ = Phase::kLifeLost;
             break;
@@ -297,9 +297,9 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
 
         // 残機が尽きた場合は再配置せず、視点固定とフェードを解除してゲームオーバーへ移る。
         if (GameDataManager::GetInstance()->GetLives() <= 0) {
-            CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
-            Fade::GetInstance()->Stop();
-            SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEOVER");
+            engine::CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
+            engine::Fade::GetInstance()->Stop();
+            engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEOVER");
             return;
         }
 
@@ -308,9 +308,9 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
         player->SetVelocity({0, 0, 0});
 
         // 追従カメラを一度更新し、復帰地点を映す視点を固定し直す。
-        CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
-        CameraManager::GetInstance()->GetActiveCamera()->Update(deltaTime);
-        CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(true);
+        engine::CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
+        engine::CameraManager::GetInstance()->GetActiveCamera()->Update(deltaTime);
+        engine::CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(true);
 
         irisCenter_ = CalculatePlayerIrisCenter(player);
 
@@ -319,15 +319,15 @@ void PlayerStateFallingOut::Update(Player* player, float deltaTime) {
             scene->HideLifeLostPresentationOverlay();
         }
 
-        Fade::GetInstance()->StartIrisIn(1.25f, irisCenter_);
+        engine::Fade::GetInstance()->StartIrisIn(1.25f, irisCenter_);
         phase_ = Phase::kIrisIn;
         break;
 
     // 復帰位置で画面を開き切ってから、待機状態に移し入力を戻します。
     case Phase::kIrisIn:
         // 復帰先でアイリスを開き切ったら、待機へ遷移して入力を再開する。
-        if (Fade::GetInstance()->IsFinished()) {
-            Fade::GetInstance()->Stop();
+        if (engine::Fade::GetInstance()->IsFinished()) {
+            engine::Fade::GetInstance()->Stop();
             player->ChangeState(std::make_unique<PlayerStateIdle>());
             player->SetIsControlActive(true);
         }
@@ -343,5 +343,5 @@ void PlayerStateFallingOut::Exit(Player* player) {
     }
 
     // 落下状態を抜けるときに、現在のカメラの視点固定を解除する。
-    CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
+    engine::CameraManager::GetInstance()->GetActiveCamera()->SetFreezeEye(false);
 }

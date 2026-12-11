@@ -10,6 +10,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace engine {
+
 /// エディターが拡張子から識別する資産の種類。
 enum class EditorAssetType {
     kUnknown,
@@ -21,6 +23,7 @@ enum class EditorAssetType {
     kFont,
     kBinary,
 };
+
 
 /// ソースファイルと .meta を合わせた一件分の索引情報。
 // 関連：AssetDatabase（この型を使う機能の本体）
@@ -35,10 +38,12 @@ struct EditorAssetRecord {
     nlohmann::json importSettings = nlohmann::json::object();
 };
 
+
 enum class AssetDatabaseIssueSeverity {
     kWarning,
     kError,
 };
+
 
 /// 走査中に見つけた問題。path は表示と原因特定に使用します。
 // 関連：AssetDatabase（この型を使う機能の本体）
@@ -47,6 +52,7 @@ struct AssetDatabaseIssue {
     std::string path;
     std::string message;
 };
+
 
 /// 更新で作成・再利用した件数。初回走査の進捗表示にも使用します。
 // 関連：AssetDatabase（この型を使う機能の本体）
@@ -61,6 +67,7 @@ struct AssetDatabaseRefreshResult {
     bool loadedPersistentCache = false;
 };
 
+
 /// DDS キャッシュを作る外部プロセスの状態。
 enum class DdsCacheBuildState {
     kIdle,
@@ -69,6 +76,7 @@ enum class DdsCacheBuildState {
     kSucceeded,
     kFailed,
 };
+
 
 // 担当：Resourcesと.metaを索引化し、GUID・パス・欠損情報を管理する。
 // 関連：ProjectWindow / AssetReferenceExplorer（利用）、EditorAssetRecord（索引項目）
@@ -323,3 +331,5 @@ private:
     bool buildDdsCacheAfterIndex_ = false; // 初回索引の完了後にDDS生成を実行するか。
     bool refreshAfterDdsCacheBuild_ = false;
 };
+
+} // namespace engine

@@ -1,6 +1,8 @@
 #include "DebugConsole.h"
 #include <Windows.h> 
 
+namespace engine {
+
 DebugConsole* DebugConsole::GetInstance() {
     static DebugConsole sInstance;
     return &sInstance;
@@ -186,3 +188,5 @@ void DebugConsole::DrawImGui() {
     ImGui::End();
 #endif
 }
+
+} // namespace engine

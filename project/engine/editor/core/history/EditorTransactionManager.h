@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace engine {
+
 /// Editor全体で共有する1回分のUndo/Redo操作です。
 // 関連：EditorTransactionManager（この型を使う機能の本体）
 struct EditorTransaction {
@@ -17,6 +19,7 @@ struct EditorTransaction {
     std::function<void()> undo;
     std::function<void()> redo;
 };
+
 
 // 担当：各編集ツールのUndo/Redoを、一つの履歴と操作グループへ統合する。
 // 関連：EditorTransaction（操作）、DebugEditor / EditorPropertyDrawer（登録元）
@@ -79,3 +82,5 @@ private:
     bool isApplying_ = false;
     std::optional<InteractiveTransaction> interactiveTransaction_;
 };
+
+} // namespace engine

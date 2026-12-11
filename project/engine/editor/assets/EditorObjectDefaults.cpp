@@ -65,6 +65,8 @@ bool ShouldApplyGroundDefaults(engine::Object3D* object) {
 
 }
 
+namespace engine {
+
 void editorObjectDefaults::ApplyGroundCollision(engine::Object3D* object) {
     // 地形の候補に当てはまらないオブジェクトは設定を変更しない。
     if (!ShouldApplyGroundDefaults(object)) {
@@ -89,3 +91,5 @@ void editorObjectDefaults::ApplyGroundCollision(engine::Object3D* object) {
         object->SetCollisionMask(0xFFFFFFFFu);
     }
 }
+
+} // namespace engine

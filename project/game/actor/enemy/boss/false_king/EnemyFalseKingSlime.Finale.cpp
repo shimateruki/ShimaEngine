@@ -32,7 +32,7 @@ class CrownSealTarget final : public BaseEnemy {
     }
 };
 
-void UpdateFinaleLayer(EffectObject3D* effect, float deltaTime, bool visible, const engine::Vector3& position,
+void UpdateFinaleLayer(engine::EffectObject3D* effect, float deltaTime, bool visible, const engine::Vector3& position,
                        const engine::Vector3& scale, const engine::Vector4& color, const engine::Vector3& rotation = {}) {
     // 生成された演出層だけ時間と姿勢を進め、表示切替の後で描画前の行列を確定する。
     if (!effect)
@@ -50,7 +50,7 @@ void UpdateFinaleLayer(EffectObject3D* effect, float deltaTime, bool visible, co
 // XZ平面のオーラをカメラへ向け、横から見ても光の厚みを保ちます。
 engine::Vector3 FinaleBillboardRotation(const engine::Vector3& center) {
     // アクティブカメラがあれば中心から視点への向きをラジアンで返す。なければ既定の姿勢を使う。
-    if (const auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+    if (const auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera()) {
         const engine::Vector3 toEye = camera->GetEye() - center;
         return {kPi * 0.5f - std::atan2(toEye.y, std::sqrt(toEye.x * toEye.x + toEye.z * toEye.z)),
                 std::atan2(toEye.x, toEye.z), 0.0f};
@@ -88,7 +88,7 @@ void EnemyFalseKingSlime::OpenCrownArmor() {
     if (battlePhase_ != 3 || crownInterlude_)
         return;
     armorOpenTimer_ = CrownFinaleTuning::Get().armorOpenTime;
-    VfxSequencer::PlayOneShot(kPhaseShiftSequence, GetWorldPosition(), {1.1f, 1.1f, 1.1f});
+    engine::VfxSequencer::PlayOneShot(kPhaseShiftSequence, GetWorldPosition(), {1.1f, 1.1f, 1.1f});
 }
 
 void EnemyFalseKingSlime::ResetCrownFinale() {
@@ -190,7 +190,7 @@ void EnemyFalseKingSlime::InitializeCrownSeals() {
             if (visual) visual->SetIsVisible(false);
         }
         if (seal.link) {
-            seal.link->SetBlendMode(BlendMode::kNone);
+            seal.link->SetBlendMode(engine::BlendMode::kNone);
             seal.link->SetEnableLighting(false);
         }
     }
@@ -217,10 +217,10 @@ void EnemyFalseKingSlime::InitializeCrownSeals() {
         spellChant_.reset();
     // 読み込めた演出層だけを非表示で先に再生し、必要な時刻で表示を切り替えます。
     auto makeShield = [this](const char* path, const char* name) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(GetObjectCommon());
         if (!effect->LoadFromJson(path))
-            return std::unique_ptr<EffectObject3D>{};
+            return std::unique_ptr<engine::EffectObject3D>{};
         effect->SetName(name);
         effect->SetIsVisible(false);
         effect->Play(100.0f);
@@ -250,7 +250,7 @@ void EnemyFalseKingSlime::InitializeCrownSeals() {
                                             engine::MaterialType::kGatePortal, {0.30f, 0.86f, 1.0f, 0.84f}, 2.4f);
     // 障壁の実体が作れた場合は隠しておき、描画時にカメラ遮蔽で薄くする設定を適用する。
     if (crownShieldBarrier_) {
-        crownShieldBarrier_->SetBlendMode(BlendMode::kNormal);
+        crownShieldBarrier_->SetBlendMode(engine::BlendMode::kNormal);
         crownShieldBarrier_->SetCastShadow(false);
         // 敵本体や床の予告は残し、視界を塞ぐ王冠バリアだけを個別に透過許可する。
         crownShieldBarrier_->SetCameraOcclusionMode(engine::Object3D::CameraOcclusionMode::kFade);
@@ -291,9 +291,9 @@ void EnemyFalseKingSlime::InitializeCrownSeals() {
     for (size_t index = 0; index < crownBarrageLayers_.size(); ++index)
         crownBarrageLayers_[index] = makeShield(layerPaths[index], "FalseKing_SealBarrageLayer");
     // 封印破壊や放電を最初に出すフレームのため、破片と粒子システムを先に準備します。
-    DebrisEffectManager::GetInstance()->PrewarmPreset("shared/false_king_seal_shatter");
-    DebrisEffectManager::GetInstance()->PrewarmPreset(kSealCrystalBreakPreset);
-    GpuParticleManager::GetInstance()->PreloadPresetSystems(
+    engine::DebrisEffectManager::GetInstance()->PrewarmPreset("shared/false_king_seal_shatter");
+    engine::DebrisEffectManager::GetInstance()->PrewarmPreset(kSealCrystalBreakPreset);
+    engine::GpuParticleManager::GetInstance()->PreloadPresetSystems(
         {"enemy/false_king/false_king_seal_embers", "enemy/false_king/false_king_seal_impact", "enemy/false_king/false_king_seal_dissolve",
          "enemy/false_king/false_king_seal_ground_sparks", "enemy/false_king/false_king_seal_air_aura",
          kSealChantMotes});
@@ -342,10 +342,10 @@ void EnemyFalseKingSlime::TryBreakCrownSeal(const engine::Vector3& impact, std::
     }
 
     // 主カメラがある場合に破壊をシェイクで示し、先に破壊した結晶の数に応じて強くする。
-    if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera())
+    if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera())
         camera->StartShake(0.32f, 0.11f + brokenSeals_ * 0.025f, 24.0f, {0.6f, 0.5f, 0.25f});
     // 結晶の足元を着地面として、破壊確定時に一度だけ破片を飛ばします。
-    DebrisEffectManager::GetInstance()->SpawnOnGround(kSealCrystalBreakPreset, origin, seal.position.y);
+    engine::DebrisEffectManager::GetInstance()->SpawnOnGround(kSealCrystalBreakPreset, origin, seal.position.y);
     ++brokenSeals_;
 
     // 最後の結晶なら詠唱を止め、王冠継承を待つ段階へ移す。
@@ -378,7 +378,7 @@ void EnemyFalseKingSlime::UpdateCrownSeals(float deltaTime) {
     // 結晶が壊れた状態を表示へ反映し、それから現在の封印段階を進める。
     const float crownArrivalGlow = UpdateSealCrystals(deltaTime, tuning);
     const engine::Vector3 ground = UpdateSealBarrierVisuals(deltaTime, crownArrivalGlow, tuning);
-    const auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    const auto* scene = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
     const auto visuals = UpdateSealArenaVisuals(deltaTime, ground, scene, tuning);
 
     switch (sealState_) {
@@ -709,7 +709,7 @@ void EnemyFalseKingSlime::UpdateBrokenSeals() {
 
     // 全破壊から1.2秒以上たち、現在のシーンがゲーム本編であれば継承を予約する。
     if (sealStateTimer_ >= 1.2f) {
-        auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+        auto* scene = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
 
         // 本編を離れたフレームでは継承演出の受け手がいない。
         if (scene) {
@@ -777,7 +777,7 @@ void EnemyFalseKingSlime::UpdateSealChant(const engine::Vector3& ground, const S
 
 void EnemyFalseKingSlime::BeginSealBarrage(const engine::Vector3& ground, const CrownFinaleTuning& tuning) {
     // 失敗が確定してから操作を止める。詠唱中の結晶破壊は最後まで可能です。
-    auto* gameplay = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    auto* gameplay = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
     const engine::Vector3 heroGround = GetTarget() ? FindGroundPoint(GetTarget()->GetWorldPosition()) : ground;
     // 本編のシーンに限って、対象の地表を基準に操作制限を伴う槍雨ムービーを始める。
     if (gameplay && debugPreviewAttackId_.empty())
@@ -789,11 +789,11 @@ void EnemyFalseKingSlime::BeginSealBarrage(const engine::Vector3& ground, const 
     sealBarrageDamageApplied_ = false;
     sealBarrage_.clear();
     const auto makeEffect = [this](const char* path) {
-        auto effect = std::make_unique<EffectObject3D>();
+        auto effect = std::make_unique<engine::EffectObject3D>();
         effect->Initialize(GetObjectCommon());
         // 演出データを読めない層は空として返し、槍の進行は続ける。
         if (!effect->LoadFromJson(path))
-            return std::unique_ptr<EffectObject3D>{};
+            return std::unique_ptr<engine::EffectObject3D>{};
         effect->SetIsVisible(false);
         effect->Play(8.0f);
         return effect;
@@ -977,7 +977,7 @@ void EnemyFalseKingSlime::UpdateSealBarrage(float deltaTime, const engine::Vecto
     if (sealStateTimer_ >= dissolveStart && sealStateTimer_ - deltaTime < dissolveStart) {
         for (const auto& spear : sealBarrage_) {
             const engine::Vector3 breakup = spear.ground + engine::Vector3{0.0f, 3.4f * spear.size, 0.0f};
-            DebrisEffectManager::GetInstance()->SpawnOnGround("shared/false_king_seal_shatter", breakup, spear.ground.y);
+            engine::DebrisEffectManager::GetInstance()->SpawnOnGround("shared/false_king_seal_shatter", breakup, spear.ground.y);
             EmitPreset("enemy/false_king/false_king_seal_dissolve", breakup);
         }
     }
@@ -1004,7 +1004,7 @@ void EnemyFalseKingSlime::UpdateSealBarrage(float deltaTime, const engine::Vecto
             EmitDirectedPreset("enemy/false_king/false_king_seal_impact", spear.ground + engine::Vector3{0.0f, 0.2f, 0.0f},
                 {0.0f, 1.0f, 0.0f}, spear.hero ? 2.0f : 1.0f);
         // 主カメラが利用できる場合は、全域放電に合わせて揺らす。
-        if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera())
+        if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera())
             camera->StartShake(0.65f, 0.22f, 23.0f, {0.7f, 0.7f, 0.35f});
     }
 
@@ -1114,7 +1114,7 @@ void EnemyFalseKingSlime::DrawFinaleEditor() {
     if (sSaveResult)
         ImGui::TextUnformatted(sSaveResult > 0 ? "設定を反映しました" : "設定ファイルを開けませんでした");
     // 再生中で幕間・最終闘技場・技プレビューのどれにも入っていない場合だけ、進行の確認操作を出す。
-    if (SceneManager::GetInstance()->IsPlaying() && !crownInterlude_ && !finalArenaStarted_ &&
+    if (engine::SceneManager::GetInstance()->IsPlaying() && !crownInterlude_ && !finalArenaStarted_ &&
         debugPreviewAttackId_.empty()) {
         if (ImGui::Button("第2形態から確認"))
             TriggerDebugPhaseTwoTransition();

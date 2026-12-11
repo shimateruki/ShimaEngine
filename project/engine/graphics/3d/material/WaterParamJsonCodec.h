@@ -7,6 +7,8 @@
 #include "MeshRenderer.h"
 #include "json.hpp"
 
+namespace engine {
+
 namespace waterParamJsonCodec {
 
 // シーンと単体Objectの保存経路で、同じ authored パラメータだけを書き出します。
@@ -78,3 +80,5 @@ inline void Read(const nlohmann::json& value, engine::MeshRenderer::WaterParamFo
 }
 
 } // namespace waterParamJsonCodec
+
+} // namespace engine

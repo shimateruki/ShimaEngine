@@ -82,7 +82,7 @@ engine::Vector3 MakeDiveEffectRotation(const engine::Vector3& direction, float p
 
 void SpawnMeshEffectAtSafe(const char* path, const engine::Vector3& position, const engine::Vector3& rotation, const engine::Vector3& scale) {
     // 演出マネージャーがない環境では攻撃本体を止めず、表示だけ省く。
-    if (auto* meshEffect = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffect = engine::MeshEffectManager::GetInstance()) {
         meshEffect->SpawnEffectAt(path, position, rotation, scale);
     }
 }
@@ -101,7 +101,7 @@ void SpawnDebrisOnGroundSafe(const char* presetName, const engine::Vector3& posi
     effectPosition.y += lift;
 
     // 破片管理が使える場合だけ床への着地を含む演出を生成する。
-    if (auto* debrisEffect = DebrisEffectManager::GetInstance()) {
+    if (auto* debrisEffect = engine::DebrisEffectManager::GetInstance()) {
         debrisEffect->SpawnOnGround(presetName, effectPosition, groundPosition.y);
     }
 }
@@ -110,7 +110,7 @@ void SpawnDebrisOnGroundSafe(const char* presetName, const engine::Vector3& posi
 
 void EmitGpuPresetSafe(const char* presetName, const engine::Vector3& position) {
     // GPU粒子が未初期化のプレビューでも、攻撃処理を継続する。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // 管理オブジェクトが存在し、GPUリソースも初期化済みなら指定プリセットを発生させる。
     if (particles && particles->IsInitialized()) {
@@ -578,13 +578,13 @@ void EnemySlime::UpdateDive(float deltaTime) {
 
     // 水平速度は設定の攻撃時間に対する進行率に合わせ、前半から後半へ加速する。
     const float activeDuration = (std::max)(0.01f, GetAttackDefinition(kDiveAttackId).activeDuration);
-    const float curveRate = Easing::SmoothStep01(diveTimer_ / activeDuration);
+    const float curveRate = engine::Easing::SmoothStep01(diveTimer_ / activeDuration);
     const float targetSpeed = diveSpeed_ * (1.0f + curveRate * 0.34f);
     const float velocityRate = deltaTime * (kDiveSteerStrength + curveRate * 5.5f);
     SetVelocityX(LerpFloat(GetVelocity().x, diveDirection_.x * targetSpeed, velocityRate));
     SetVelocityZ(LerpFloat(GetVelocity().z, diveDirection_.z * targetSpeed, velocityRate));
 
-    const float diveRate = Easing::SmoothStep01(diveTimer_ / activeDuration);
+    const float diveRate = engine::Easing::SmoothStep01(diveTimer_ / activeDuration);
     // 突進開始時の下向き速度から終盤の目標速度へ近づけ、横方向の追尾と独立して落下を加速します。
     const float targetYSpeed = LerpFloat(kDiveStartDownSpeed, kDiveDropSpeed, diveRate);
     SetVelocityY(LerpFloat(GetVelocity().y, targetYSpeed, deltaTime * 22.0f));
@@ -746,7 +746,7 @@ void EnemySlime::SpawnDiveTrailEffect(float deltaTime) {
     position.z -= diveDirection_.z * 0.52f;
     const EnemyAttackDefinition& attack = GetAttackDefinition(kDiveAttackId);
     const float activeDuration = (std::max)(0.01f, attack.activeDuration);
-    const float diveRate = Easing::SmoothStep01(diveTimer_ / activeDuration);
+    const float diveRate = engine::Easing::SmoothStep01(diveTimer_ / activeDuration);
     const float scaleZ = 1.35f + diveRate * 0.80f;
     const char* activeVfx = attack.activeVfx.empty() ? kDiveTrailEffectPath : attack.activeVfx.c_str();
     SpawnMeshEffectAtSafe(activeVfx, position, MakeDiveEffectRotation(diveDirection_, -0.52f), {0.58f, 0.58f, scaleZ});
@@ -794,8 +794,8 @@ void EnemySlime::ApplySlimeAnimation(float deltaTime) {
     if (moveState_ == MoveState::kCharge) {
         // 溜めが深くなるほど縦に縮め、離陸直前の踏ん張りを見せます。
         const float windupDuration = (std::max)(0.01f, GetAttackDefinition(kDiveAttackId).windupDuration);
-        const float chargeRate = Easing::SmoothStep01(chargeTimer_ / windupDuration);
-        const float finalCompression = Easing::SmoothStep01((chargeRate - 0.76f) / 0.24f);
+        const float chargeRate = engine::Easing::SmoothStep01(chargeTimer_ / windupDuration);
+        const float finalCompression = engine::Easing::SmoothStep01((chargeRate - 0.76f) / 0.24f);
         const float tremble = std::sin(idleTimer_ * 31.0f) * 0.018f * chargeRate;
         targetVisualScale = {1.0f + chargeRate * 0.25f + finalCompression * 0.08f + tremble,
                              1.0f - chargeRate * 0.24f - finalCompression * 0.12f,
@@ -805,7 +805,7 @@ void EnemySlime::ApplySlimeAnimation(float deltaTime) {
         targetVisualRotation.z = diveDirection_.x * wobble;
     } else if (moveState_ == MoveState::kRise) {
         // 離陸直後の勢いと上昇速度に合わせ、頭上方向への伸びを作ります。
-        const float release = 1.0f - Easing::SmoothStep01(riseTimer_ / 0.30f);
+        const float release = 1.0f - engine::Easing::SmoothStep01(riseTimer_ / 0.30f);
         const float verticalSpeedRate = Clamp01(std::abs(GetVelocity().y) / kRiseJumpSpeed);
         const float riseStretch = 0.34f + verticalSpeedRate * 0.16f + release * 0.10f;
         targetVisualScale = {1.0f - riseStretch * 0.42f, 1.0f + riseStretch, 1.0f - riseStretch * 0.34f};
@@ -813,7 +813,7 @@ void EnemySlime::ApplySlimeAnimation(float deltaTime) {
     } else if (moveState_ == MoveState::kDive) {
         // 速度と進行度で進行方向に伸ばし、横幅は逆平方根で抑えて体積の急増を防ぐ。
         const float activeDuration = (std::max)(0.01f, GetAttackDefinition(kDiveAttackId).activeDuration);
-        const float divePose = Easing::SmoothStep01(diveTimer_ / activeDuration);
+        const float divePose = engine::Easing::SmoothStep01(diveTimer_ / activeDuration);
         const float planarSpeed = PlanarLength(GetVelocity());
         const float totalSpeed = std::sqrt(planarSpeed * planarSpeed + GetVelocity().y * GetVelocity().y);
         const float speedRate = Clamp01((totalSpeed - 18.0f) / 38.0f);
@@ -832,17 +832,17 @@ void EnemySlime::ApplySlimeAnimation(float deltaTime) {
 
         // 着地直後は縦につぶれた姿勢から少し高さを取り戻す。
         if (recoveryProgress < 0.30f) {
-            const float phase = Easing::SmoothStep01(recoveryProgress / 0.30f);
+            const float phase = engine::Easing::SmoothStep01(recoveryProgress / 0.30f);
             targetVisualScale = {LerpFloat(1.40f, 1.23f, phase), LerpFloat(0.56f, 0.72f, phase),
                                  LerpFloat(1.32f, 1.18f, phase)};
         // 中盤は反動を強め、横幅を絞って一度上へ伸ばす。
         } else if (recoveryProgress < 0.64f) {
-            const float phase = Easing::SmoothStep01((recoveryProgress - 0.30f) / 0.34f);
+            const float phase = engine::Easing::SmoothStep01((recoveryProgress - 0.30f) / 0.34f);
             targetVisualScale = {LerpFloat(1.23f, 0.92f, phase), LerpFloat(0.72f, 1.24f, phase),
                                  LerpFloat(1.18f, 0.94f, phase)};
         // 硬直の後半で伸びを減らして元の寸法に戻す。
         } else {
-            const float phase = Easing::SmoothStep01((recoveryProgress - 0.64f) / 0.36f);
+            const float phase = engine::Easing::SmoothStep01((recoveryProgress - 0.64f) / 0.36f);
             targetVisualScale = {LerpFloat(0.92f, 1.0f, phase), LerpFloat(1.24f, 1.0f, phase),
                                  LerpFloat(0.94f, 1.0f, phase)};
         }

@@ -46,7 +46,7 @@ engine::Vector3 NormalizePlanar(engine::Vector3 value);
 
 void SpawnThunderShockHitBurst(engine::Object3D* target) {
     // 対象の横幅・高さに合わせて電撃を周囲へ分散し、大型敵でも接触位置を見せる。
-    auto* manager = GpuParticleManager::GetInstance();
+    auto* manager = engine::GpuParticleManager::GetInstance();
 
     // 対象または初期化済みの粒子管理を取得できなければ、電撃の位置を組み立てない。
     if (!target || !manager || !manager->IsInitialized()) {
@@ -101,7 +101,7 @@ engine::Vector3 ResolveBodyHitPosition(engine::Object3D* target, engine::Object3
 
 void SpawnFireDamageHit(engine::Object3D* target, engine::Object3D* attacker, const engine::Vector3& knockbackVelocity) {
     // 攻撃方向に炎と火の粉を飛ばし、ノックバックが無い場合は上向きへ補う。
-    auto* manager = GpuParticleManager::GetInstance();
+    auto* manager = engine::GpuParticleManager::GetInstance();
 
     // 被弾対象か粒子管理を利用できなければ、炎と火の粉を生成しない。
     if (!target || !manager || !manager->IsInitialized()) {
@@ -124,7 +124,7 @@ void SpawnFireDamageHit(engine::Object3D* target, engine::Object3D* attacker, co
 
 void SpawnExplosionDamageHit(engine::Object3D* target, engine::Object3D* attacker, const engine::Vector3& knockbackVelocity) {
     // 衝突面から爆発の核と火花を出し、煙だけは上昇方向へ流す。
-    auto* manager = GpuParticleManager::GetInstance();
+    auto* manager = engine::GpuParticleManager::GetInstance();
 
     // 被弾対象か粒子管理を利用できなければ、爆発の粒子を生成しない。
     if (!target || !manager || !manager->IsInitialized()) {
@@ -192,23 +192,23 @@ void SpawnPlayerPuniDamageHit(engine::Object3D* target, engine::Object3D* attack
     const engine::Vector3 effectScale = {readableScale, readableScale, readableScale};
     const engine::Vector3 effectRotation = {0.0f, std::atan2(incomingDirection.x, incomingDirection.z), 0.0f};
 
-    VfxSequencer::PlayOneShot(kDamagePuniBurstSequence, effectPosition, effectScale, effectRotation);
+    engine::VfxSequencer::PlayOneShot(kDamagePuniBurstSequence, effectPosition, effectScale, effectRotation);
 }
 } // namespace
 
 void HitEffectDirector::SpawnSlimeElasticHit(const engine::Vector3& position) {
     // 弾力のある命中演出はVFXシーケンス側の時間設定で再生する。
-    VfxSequencer::PlayOneShot(kSlimeElasticSequence, position);
+    engine::VfxSequencer::PlayOneShot(kSlimeElasticSequence, position);
 }
 
 void HitEffectDirector::SpawnPullBindHit(const engine::Vector3& position) {
     // 引き寄せの拘束開始を単発シーケンスへ委ねる。
-    VfxSequencer::PlayOneShot(kPullBindSequence, position);
+    engine::VfxSequencer::PlayOneShot(kPullBindSequence, position);
 }
 
 void HitEffectDirector::SpawnPullCatchHit(const engine::Vector3& position) {
     // 対象を捕まえた時点の演出を拘束開始とは別に再生する。
-    VfxSequencer::PlayOneShot(kPullCatchSequence, position);
+    engine::VfxSequencer::PlayOneShot(kPullCatchSequence, position);
 }
 
 void HitEffectDirector::SpawnThrowSlamShockwave(const engine::Vector3& position, float impactSpeed) {
@@ -219,11 +219,11 @@ void HitEffectDirector::SpawnThrowSlamShockwave(const engine::Vector3& position,
     engine::Vector3 effectPos = groundPos;
     effectPos.y += kGroundEffectLift;
 
-    VfxSequencer::PlayOneShot(kThrowSlamSequence, effectPos);
+    engine::VfxSequencer::PlayOneShot(kThrowSlamSequence, effectPos);
     SpawnDebris(kThrowSlamDebrisPreset, effectPos, groundPos.y);
 
     // メッシュ効果の管理を取得できる場合は、共通VFXと破片に輪を重ねる。
-    if (auto* meshEffect = MeshEffectManager::GetInstance()) {
+    if (auto* meshEffect = engine::MeshEffectManager::GetInstance()) {
         meshEffect->SpawnRingWaveEffect(effectPos);
 
         // 補正後の衝撃の強さが1.1を超えた場合だけ、少し高い位置に二枚目の輪を重ねる。
@@ -238,13 +238,13 @@ void HitEffectDirector::SpawnBombExplosionHit(const engine::Vector3& position) {
     const engine::Vector3 groundPos = ResolveGroundEffectPosition(position);
     const engine::Vector3 effectBase = groundPos + engine::Vector3{0.0f, kGroundEffectLift, 0.0f};
 
-    VfxSequencer::PlayOneShot(kBombExplosionSequence, effectBase);
+    engine::VfxSequencer::PlayOneShot(kBombExplosionSequence, effectBase);
     SpawnDebris(kBombDebrisPreset, effectBase, groundPos.y);
 }
 
 void HitEffectDirector::SpawnEnemyAbilityHit(const engine::Vector3& position) {
     // 能力攻撃の共通ヒット演出は一つのシーケンス名から解決する。
-    VfxSequencer::PlayOneShot(kEnemyAbilitySequence, position);
+    engine::VfxSequencer::PlayOneShot(kEnemyAbilitySequence, position);
 }
 
 void HitEffectDirector::SpawnDamageEventHit(engine::Object3D* target, engine::Object3D* attacker, const engine::Vector3& knockbackVelocity,
@@ -261,7 +261,7 @@ void HitEffectDirector::SpawnDamageEventHit(engine::Object3D* target, engine::Ob
     if (auto* player = dynamic_cast<Player*>(attacker);
         player && player->IsPinkSlimeMorphed() && damageType == DamageType::kPhysical && targetClass != "Player") {
         // メッシュ効果の管理を取得できる場合にだけ、打撃の核と放射状の線を出す。
-        if (auto* meshes = MeshEffectManager::GetInstance()) {
+        if (auto* meshes = engine::MeshEffectManager::GetInstance()) {
             const engine::Vector3 position = ResolveBodyHitPosition(target, attacker, knockbackVelocity);
             const engine::Vector3 direction = NormalizePlanar(target->GetWorldPosition() - attacker->GetWorldPosition());
             // +Zを基準にワールドの水平角を求め、攻撃者から敵へ向けて短い線を扇状に分ける。
@@ -318,7 +318,7 @@ engine::Vector3 HitEffectDirector::ResolveGroundEffectPosition(const engine::Vec
 
 void HitEffectDirector::EmitGpu(const char* presetName, const engine::Vector3& position) {
     // 先読み前などManager未初期化の場面では放出を見送る。
-    auto* manager = GpuParticleManager::GetInstance();
+    auto* manager = engine::GpuParticleManager::GetInstance();
 
     // 粒子管理が未初期化の場合を含め、発生先を使えなければ要求を出さない。
     if (!manager || !manager->IsInitialized()) {
@@ -330,7 +330,7 @@ void HitEffectDirector::EmitGpu(const char* presetName, const engine::Vector3& p
 
 void HitEffectDirector::SpawnDebris(const char* presetName, const engine::Vector3& position, float groundY) {
     // 地面の高さを明示して破片の着地位置を決める。
-    if (auto* manager = DebrisEffectManager::GetInstance()) {
+    if (auto* manager = engine::DebrisEffectManager::GetInstance()) {
         manager->SpawnOnGround(presetName, position, groundY);
     }
 }

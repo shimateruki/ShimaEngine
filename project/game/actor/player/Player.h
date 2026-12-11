@@ -93,7 +93,7 @@ class Player : public Character {
     // アニメーション・状態管理 (State Pattern)
     /// <summary>現在の状態を終了し、新しいアニメーション状態へ移ります。</summary>
     /// <param name="newState">所有権を受け取る次の状態。</param>
-    void ChangeState(std::unique_ptr<IAnimationState> newState);
+    void ChangeState(std::unique_ptr<engine::IAnimationState> newState);
 
     /// <summary>指定名の本体アニメーションを再生します。</summary>
     /// <param name="loop">末尾から繰り返す場合は true。</param>
@@ -104,12 +104,12 @@ class Player : public Character {
     bool ReloadSlimeAnimatorController() { return slimeAnimator_.ReloadController(); }
 
     /// <summary>現在読み込まれているスライム用Controllerアセットを返します。</summary>
-    const AnimatorControllerAsset* GetSlimeAnimatorControllerAsset() const {
+    const engine::AnimatorControllerAsset* GetSlimeAnimatorControllerAsset() const {
         return slimeAnimator_.GetControllerAsset();
     }
 
     /// <summary>再生状態を変更するスライム用Controllerランタイムを返します。</summary>
-    AnimatorControllerRuntime* GetSlimeAnimatorControllerRuntime() {
+    engine::AnimatorControllerRuntime* GetSlimeAnimatorControllerRuntime() {
         return slimeAnimator_.GetControllerRuntime();
     }
 
@@ -322,7 +322,7 @@ class Player : public Character {
         slimeAnimator_.SetWhipPose(scale, rotation, shear);
     }
     // 描画に渡す鞭の本体の拡縮・回転・せん断を返す。
-    const BodyAnimationClip::Sample& GetWhipBodyPose() const { return slimeAnimator_.GetWhipPose(); }
+    const engine::BodyAnimationClip::Sample& GetWhipBodyPose() const { return slimeAnimator_.GetWhipPose(); }
     float GetSlimePullProgress() const { return slimeAnimator_.GetPullProgress(); }
     void ClearWhipBodyPose();
     engine::Vector3 GetWhipVisualOrigin() const;
@@ -336,7 +336,7 @@ class Player : public Character {
     void CancelWhipReturn();
     // 描画終了の受け渡し待ちに保持している鞭か確認する。
     bool IsWhipReturnPending(const PlayerWhipVisual* visual) const { return pendingWhipReturn_.get() == visual; }
-    void SetWhipReturnPose(const BodyAnimationClip::Sample& pose) { slimeAnimator_.SetWhipReturnPose(pose); }
+    void SetWhipReturnPose(const engine::BodyAnimationClip::Sample& pose) { slimeAnimator_.SetWhipReturnPose(pose); }
 
     /// <summary>通常移動と同じカメラ基準で、現在押している移動方向を返します。</summary>
     /// <remarks>操作制限中にも読めるため、攻撃中の方向転換に使用できます。</remarks>
@@ -549,7 +549,7 @@ class Player : public Character {
     std::shared_ptr<PlayerWhipVisual> returningWhipVisual_;
     std::shared_ptr<PlayerWhipVisual> pendingWhipReturn_;
     std::shared_ptr<class PlayerWhipDeformer> whipDeformer_;
-    std::unique_ptr<IAnimationState> state_; // 現在のアクション状態。
+    std::unique_ptr<engine::IAnimationState> state_; // 現在のアクション状態。
     PlayerSlimeAnimator slimeAnimator_;
     PlayerGateReturnAnimation gateReturnAnimation_;
     std::unique_ptr<PlayerBaseCombatController> baseCombatController_;
@@ -560,7 +560,7 @@ class Player : public Character {
     float copyPreviewGroundHeight_ = 0.0f;
 
     // 装飾を破棄するまで保持し、本体の描画専用姿勢を親行列として渡す。
-    Transform copyAdornmentAnchor_;
+    engine::Transform copyAdornmentAnchor_;
     // コピー能力中だけ表示する装飾Objectを所有する。
     std::unique_ptr<engine::Object3D> copyAdornment_;
 
@@ -774,7 +774,7 @@ class Player : public Character {
     engine::Vector3 electricShockBaseRotation_ = engine::Vector3::kZero;
 
     // 感電中にPlayerへ追従するオーラの表示Object。
-    std::unique_ptr<EffectObject3D> electricShockAuraEffect_;
+    std::unique_ptr<engine::EffectObject3D> electricShockAuraEffect_;
 
     // 変身前のモデル・画像・アニメーション・色を保存し、解除時に戻す。
     std::string savedMorphModelName_;

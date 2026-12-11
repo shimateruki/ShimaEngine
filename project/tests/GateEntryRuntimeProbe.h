@@ -25,7 +25,7 @@ inline std::int32_t phase = 0;
 inline bool WantsPlay() { return phase != 3; }
 inline void Require(bool value,const char* message) { if (!value) throw std::runtime_error(message); }
 inline bool Near(float a,float b) { return std::abs(a-b)<0.001f; }
-inline GimmickStageGate* FindGate(BaseScene* scene,bool node = false) {
+inline GimmickStageGate* FindGate(engine::BaseScene* scene,bool node = false) {
     for (const auto& object : scene->GetObjects()) {
         auto* gate = dynamic_cast<GimmickStageGate*>(object.get());
         if (gate && gate->IsStageSelectNodeMode()==node && (!node || gate->GetStageIndex()==0)) return gate;
@@ -34,7 +34,7 @@ inline GimmickStageGate* FindGate(BaseScene* scene,bool node = false) {
 }
 inline void Capture(const std::string& path) {
     auto* dx = engine::DirectXCommon::GetInstance();
-    auto* texture = PostEffect::GetInstance()->GetRenderTexture();
+    auto* texture = engine::PostEffect::GetInstance()->GetRenderTexture();
     DirectX::ScratchImage image, converted;
     Require(SUCCEEDED(DirectX::CaptureTexture(dx->GetCommandQueue(),texture,false,image,
         D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)),"GPU capture failed");
@@ -68,12 +68,12 @@ inline void Start(GimmickStageGate* gate,Player* player) {
     Require(!gate->OnCollision(player), "contact alone started a presentation");
     bool accepted = false;
     WithJumpPressed([&](const engine::InputManager& input) {
-        accepted = GimmickStageGate::UpdateSceneEntryInput(*SceneManager::GetInstance()->GetCurrentScene(), input) ==
+        accepted = GimmickStageGate::UpdateSceneEntryInput(*engine::SceneManager::GetInstance()->GetCurrentScene(), input) ==
             GimmickStageGate::EntryInputResult::kTransitionStarted;
     });
     // 最初の進入と、停止解除後の再入場で、失敗した時点の条件を記録する。
     if (!accepted) {
-        const auto* manager = SceneManager::GetInstance();
+        const auto* manager = engine::SceneManager::GetInstance();
         std::ostringstream reasons;
         reasons << "gate did not accept player input (playing=" << manager->IsPlaying()
                 << ", transitioning=" << manager->IsTransitioning()
@@ -86,7 +86,7 @@ inline void Start(GimmickStageGate* gate,Player* player) {
         throw std::runtime_error(reasons.str());
     }
     Require(gate->IsEntryPresentationActive(),"gate bypassed entry presentation");
-    Require(!SceneManager::GetInstance()->IsTransitioning(),"transition started before dissolve");
+    Require(!engine::SceneManager::GetInstance()->IsTransitioning(),"transition started before dissolve");
     Require(!gate->OnCollision(player),"duplicate collision was accepted");
 }
 inline void CheckDissolve(Player* player) {
@@ -99,16 +99,16 @@ inline void CheckDissolve(Player* player) {
         if (auto* m=child->GetMaterialData()) Require(m->portalClipEnabled>0.5f,"child model did not dissolve");
     }
 }
-inline void AfterDraw(SceneManager* manager,const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager,const std::string& path) {
     static std::ofstream log(path,std::ios::trunc);
     static ULONGLONG sStarted=GetTickCount64();
     static bool sDone=false,sCapturedEarly=false,sCapturedLate=false,sSawSelectDissolve=false,sSawGameplayDissolve=false;
     static std::int32_t sFrames=0;
     static uint32_t sAttribute=0,sMask=0;
     static float sEmissive=0;
-    static BlendMode sBlend=BlendMode::kNormal;
+    static engine::BlendMode sBlend=engine::BlendMode::kNormal;
     static engine::Vector3 sScale{};
-    auto finish=[&](const std::string& message) { log<<message<<std::endl;sDone=true;WinApp::CloseNow(); };
+    auto finish=[&](const std::string& message) { log<<message<<std::endl;sDone=true;engine::WinApp::CloseNow(); };
     if (sDone) return;
     try {
         Require(GetTickCount64()-sStarted<600000,"gate runtime timeout");

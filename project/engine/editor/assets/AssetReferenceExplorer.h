@@ -9,7 +9,9 @@
 #include <unordered_map>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：資産の参照元と欠損を索引化し、修復候補を提示・適用する。
 // 関連：AssetDatabase（GUID・パス解決）、DebugEditor（対象選択）
@@ -139,5 +141,7 @@ private:
     std::string statusMessage_;
     bool requestDeleteConfirm_ = false;
 };
+
+} // namespace engine
 
 #endif

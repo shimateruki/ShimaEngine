@@ -78,7 +78,7 @@ void LockOnSystem::Update(const std::vector<std::unique_ptr<engine::Object3D>>& 
     player->SetLockOn(false);
     player->SetLockOnAimPoint({}, false);
     // 編集停止中・死亡・演出ロック・ゲート帰還中は、今のロックを解除する。
-    if (!SceneManager::GetInstance()->IsPlaying() || player->IsDead() || player->IsCinematicLocked() ||
+    if (!engine::SceneManager::GetInstance()->IsPlaying() || player->IsDead() || player->IsCinematicLocked() ||
         player->IsGateReturnAnimationActive()) {
         ResetLockOn(camera);
         return;
@@ -152,7 +152,7 @@ engine::Object3D* LockOnSystem::FindBestTarget(const std::vector<std::unique_ptr
     };
 
     // 追従を設定するメインカメラとは別に、プレイヤーが見ている画面で候補を並べる。
-    const auto* activeCamera = CameraManager::GetInstance()->GetActiveCamera();
+    const auto* activeCamera = engine::CameraManager::GetInstance()->GetActiveCamera();
     const auto& viewCamera = activeCamera ? *activeCamera : *camera;
     const auto& viewProjection = viewCamera.GetViewProjectionMatrix();
     const auto& projection = viewCamera.GetProjectionMatrix();

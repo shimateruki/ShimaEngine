@@ -59,6 +59,8 @@ namespace fs = std::filesystem;
 
 
 
+namespace engine {
+
 void DebugEditor::SetSelectedObject(engine::Object3D* obj) {
     // 現在のSceneに属するObjectだけ選択し、古いSceneのポインタは保持しません。
     selectedObjects_.clear();
@@ -930,4 +932,6 @@ void DebugEditor::ClearInvalidSelectedObject() {
         EditorManager::GetInstance()->ClearSelection();
     }
 }
+
+} // namespace engine
 

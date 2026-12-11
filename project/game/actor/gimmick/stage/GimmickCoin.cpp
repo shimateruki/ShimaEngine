@@ -252,7 +252,7 @@ void GimmickCoin::Collect() {
     GameDataManager::GetInstance()->AddCoin(1);
 
     // 所持コインの100枚繰り上がりとは別に、シーン再生中は成立した取得をリザルト集計へ伝える。
-    if (auto* scenes = SceneManager::GetInstance(); scenes && scenes->IsPlaying()) {
+    if (auto* scenes = engine::SceneManager::GetInstance(); scenes && scenes->IsPlaying()) {
         // GamePlaySceneの再生中だけ、ステージ内の取得数へ加算する。
         if (auto* gameplay = dynamic_cast<GamePlayScene*>(scenes->GetCurrentScene())) {
             gameplay->RecordStageCoinPickup();
@@ -261,13 +261,13 @@ void GimmickCoin::Collect() {
 
     const std::int32_t currentCoins = GameDataManager::GetInstance()->GetCoins();
     const std::int32_t currentLives = GameDataManager::GetInstance()->GetLives();
-    DebugConsole::GetInstance()->AddLog("Coin Collected! (" + std::to_string(currentCoins) +
+    engine::DebugConsole::GetInstance()->AddLog("Coin Collected! (" + std::to_string(currentCoins) +
                                         "/100) Lives: " + std::to_string(currentLives));
 }
 
 void GimmickCoin::RequestSelfRemove() {
     // 描画・衝突の走査中に直接破棄せず、シーンの遅延削除へ依頼します。
-    BaseScene* scene = SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+    engine::BaseScene* scene = engine::SceneManager::GetInstance() ? engine::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 
     // 現在のシーンを取得できるときだけ削除依頼を渡す。
     if (scene) {

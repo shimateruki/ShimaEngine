@@ -36,7 +36,7 @@ void Character::Update(float deltaTime) {
     if (externalImpulseTimer_ > 0.0f) {
         const float duration = (std::max)(externalImpulseDuration_, 0.001f);
         const float remaining = std::clamp(externalImpulseTimer_ / duration, 0.0f, 1.0f);
-        const float weight = Easing::SmoothStep(remaining);
+        const float weight = engine::Easing::SmoothStep(remaining);
         velocity_.x = engine::Math::Lerp(velocity_.x, externalImpulseVelocity_.x, weight);
         velocity_.z = engine::Math::Lerp(velocity_.z, externalImpulseVelocity_.z, weight);
 

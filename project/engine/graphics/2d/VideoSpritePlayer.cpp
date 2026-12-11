@@ -20,8 +20,8 @@
 using Microsoft::WRL::ComPtr;
 
 namespace {
-constexpr size_t kRowBytes = VideoSpritePlayer::kWidth * 4;
-constexpr size_t kFrameBytes = kRowBytes * VideoSpritePlayer::kHeight;
+constexpr size_t kRowBytes = engine::VideoSpritePlayer::kWidth * 4;
+constexpr size_t kFrameBytes = kRowBytes * engine::VideoSpritePlayer::kHeight;
 
 /// <summary>デコードした1コマの画素、ループ先頭からの表示時刻、周回開始の印を描画側へ渡す。</summary>
 struct VideoFrame {
@@ -48,14 +48,14 @@ bool CopySample(IMFSample& sample, LONG stride, std::vector<uint8_t>& pixels) {
         return false;
     const auto pitch = std::abs(static_cast<int64_t>(stride));
     // 行末の余白も含めて最後の行の開始位置まで進み、コピーする画素列全体がバッファ内に収まるか確認します。
-    const auto required = pitch * (VideoSpritePlayer::kHeight - 1) + kRowBytes;
+    const auto required = pitch * (engine::VideoSpritePlayer::kHeight - 1) + kRowBytes;
     const bool valid = firstRow && pitch >= kRowBytes && (use2D || required <= length);
     // 先頭行と行幅が有効な場合だけコピーする。通常バッファでは最終行までが取得サイズに収まることも確かめる。
     if (valid) {
         // 負のストライドで先頭が物理バッファの先頭を指す場合は、画像の論理的な最上行へ移してから降順に読みます。
         if (!use2D && stride < 0)
-            firstRow += pitch * (VideoSpritePlayer::kHeight - 1);
-        for (uint32_t y = 0; y < VideoSpritePlayer::kHeight; ++y) {
+            firstRow += pitch * (engine::VideoSpritePlayer::kHeight - 1);
+        for (uint32_t y = 0; y < engine::VideoSpritePlayer::kHeight; ++y) {
             auto* destination = pixels.data() + y * kRowBytes;
             std::memcpy(destination, firstRow + static_cast<ptrdiff_t>(y) * stride, kRowBytes);
             // RGB32の未定義バイトを不透明なアルファへ揃える。
@@ -81,7 +81,7 @@ bool ReadFormat(IMFSourceReader& reader, LONG& stride) {
     if (FAILED(reader.GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &actual)) ||
         FAILED(actual->GetGUID(MF_MT_SUBTYPE, &subtype)) || subtype != MFVideoFormat_RGB32 ||
         FAILED(MFGetAttributeSize(actual.Get(), MF_MT_FRAME_SIZE, &width, &height)) ||
-        width != VideoSpritePlayer::kWidth || height != VideoSpritePlayer::kHeight)
+        width != engine::VideoSpritePlayer::kWidth || height != engine::VideoSpritePlayer::kHeight)
         return false;
     // 既定ストライドを取得できた場合は、通知された値を使う。
     if (SUCCEEDED(actual->GetUINT32(MF_MT_DEFAULT_STRIDE, &pitch)))
@@ -108,6 +108,8 @@ bool OpenReader(const std::filesystem::path& path, ComPtr<IMFSourceReader>& read
         ReadFormat(*reader.Get(), stride);
 }
 }
+
+namespace engine {
 
 /// <summary>デコード要求と先読みキューをワーカーと共有し、描画側で選んだフレームと再生位置を保持する。</summary>
 struct VideoSpritePlayer::Playback {
@@ -365,3 +367,5 @@ bool VideoSpritePlayer::HasError() const {
     std::lock_guard lock(playback_->mutex);
     return playback_->error;
 }
+
+} // namespace engine

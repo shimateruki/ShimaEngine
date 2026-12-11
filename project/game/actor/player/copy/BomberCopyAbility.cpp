@@ -93,8 +93,8 @@ class BomberCopyAbility final : public ICopyAbilitySession {
   private:
     void SpawnBomb(Player& player, bool placed) {
         // 現在のシーンと描画基盤から、この爆弾を生成できるかを確かめる。
-        SceneManager* manager = SceneManager::GetInstance();
-        BaseScene* scene = manager ? manager->GetCurrentScene() : nullptr;
+        engine::SceneManager* manager = engine::SceneManager::GetInstance();
+        engine::BaseScene* scene = manager ? manager->GetCurrentScene() : nullptr;
         // シーンかオブジェクトの描画基盤が無ければ、生成を行わない。
         if (!scene || !scene->GetObject3DCommon())
             return;

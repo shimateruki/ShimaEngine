@@ -7,6 +7,8 @@
 #endif
 #include <cassert>
 
+namespace engine {
+
 void Skybox::Initialize(engine::Object3DCommon* common, uint32_t textureHandle) {
     // 描画基盤とテクスチャを確定してから、空を囲むメッシュを一度だけ作る。
     assert(common);
@@ -122,3 +124,5 @@ void Skybox::Draw(ID3D12Resource* vpResource) {
     commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
     engine::RenderStats::GetInstance()->RecordIndexedDraw(36);
 }
+
+} // namespace engine

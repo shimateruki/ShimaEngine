@@ -11,7 +11,7 @@ namespace engine { class Object3D; }
 /// <summary>フックで対象物を引き寄せる状態とロープ表示を管理します。</summary>
 // 関連：フック対象への接続を維持し、Playerと対象の位置関係を更新する。
 // 主な入口：Enter / Update / Exit
-class PlayerStatePullObject : public IAnimationState {
+class PlayerStatePullObject : public engine::IAnimationState {
   public:
     PlayerStatePullObject(engine::Object3D* targetObject, const engine::Vector3& targetPos, bool alreadyHit = false,
                          std::shared_ptr<PlayerWhipVisual> whipVisual = {})

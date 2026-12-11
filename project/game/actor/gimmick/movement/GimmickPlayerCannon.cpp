@@ -187,7 +187,7 @@ void GimmickPlayerCannon::UpdatePrompt(engine::SpriteCommon* common, bool gamepa
     visiblePrompt_ = &layout;
 }
 
-void GimmickPlayerCannon::UpdateScene(BaseScene& scene, float deltaTime, bool jumpPressed, bool gamepadMode) {
+void GimmickPlayerCannon::UpdateScene(engine::BaseScene& scene, float deltaTime, bool jumpPressed, bool gamepadMode) {
     auto* player = GetScenePlayer(&scene);
     // 入力を受け取れない更新では、次の通常フレームで搭乗を保持する。
     if (!player || deltaTime <= 0.0f || !std::isfinite(deltaTime)) {
@@ -250,7 +250,7 @@ void GimmickPlayerCannon::UpdateScene(BaseScene& scene, float deltaTime, bool ju
     nearest->UpdatePrompt(scene.GetSpriteCommon(), gamepadMode, false);
 }
 
-void GimmickPlayerCannon::DrawScenePrompt(const BaseScene& scene, engine::Camera* camera) {
+void GimmickPlayerCannon::DrawScenePrompt(const engine::BaseScene& scene, engine::Camera* camera) {
     const auto* player = GetScenePlayer(&scene);
     // 通常プレイの描画先が無い場合や退場中は、古い案内を描かない。
     if (!camera || !player || player->IsDead() || player->IsCinematicLocked()) {
@@ -268,7 +268,7 @@ void GimmickPlayerCannon::DrawScenePrompt(const BaseScene& scene, engine::Camera
     }
 }
 
-void GimmickPlayerCannon::ResetScene(BaseScene& scene) {
+void GimmickPlayerCannon::ResetScene(engine::BaseScene& scene) {
     auto* player = GetScenePlayer(&scene);
     // 停止や遷移の前に、乗り込みが保持していた衝突と操作を返す。
     if (player && player->IsCannonRiding()) {

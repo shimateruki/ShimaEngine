@@ -13,12 +13,12 @@
 namespace tutorialPromptRuntimeProbe {
 using json = nlohmann::json;
 inline bool Enabled() { return GetEnvironmentVariableA("CG2_TUTORIAL_PROMPT_TEST", nullptr, 0) > 0; }
-inline void AfterDraw(SceneManager* manager, const std::string& path) {
+inline void AfterDraw(engine::SceneManager* manager, const std::string& path) {
     static std::ofstream log(path, std::ios::trunc);
     static bool sRequested = false, sDone = false;
     static ULONGLONG sStarted = GetTickCount64();
     if (sDone) return;
-    auto finish = [&](const char* message) { log << message << std::endl; sDone = true; WinApp::CloseNow(); };
+    auto finish = [&](const char* message) { log << message << std::endl; sDone = true; engine::WinApp::CloseNow(); };
     if (GetTickCount64() - sStarted > 180000) { finish("FAIL: tutorial loading timeout"); return; }
     if (manager->IsTransitioning()) return;
     if (!sRequested) { manager->ChangeScene("TUTORIAL"); sRequested = true; return; }

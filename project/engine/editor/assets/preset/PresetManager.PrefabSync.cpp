@@ -3,7 +3,9 @@
 #include <cstdint>
 #include "BaseScene.h"
 
-using namespace presetManagerImplementation;
+using namespace engine::presetManagerImplementation;
+
+namespace engine {
 
 // Variantの差分を基底Prefabへ適用し、継承後の階層を更新する。
 void PresetManager::RefreshPrefabInheritance() {
@@ -464,7 +466,7 @@ bool PresetManager::UpdatePrefabFromObject(const std::string& prefabName, engine
 // 配置済みInstanceにアセット更新を同期する。戻り値は対象や生成、削除の件数を合計した値。
 std::int32_t PresetManager::SynchronizePrefabInstances(
     const std::map<std::string, json>& beforePrefabs,
-    BaseScene& scene,
+    engine::BaseScene& scene,
     engine::Object3DCommon* common) {
     const auto& sceneObjects = scene.GetObjects();
 
@@ -699,3 +701,5 @@ std::int32_t PresetManager::SynchronizePrefabInstances(
 
     return synchronizedObjects;
 }
+
+} // namespace engine

@@ -8,6 +8,8 @@
 #include "imgui.h"
 #endif
 
+namespace engine {
+
 // 敵の種類を選び、登録されている型のモデル・衝突・能力の初期値を反映します。
 void InspectorWindow::DrawEnemyTypeSelector() {
 #ifdef USE_IMGUI
@@ -50,3 +52,5 @@ void InspectorWindow::DrawEnemyTypeSelector() {
     ImGui::TextDisabled("種類と初期値はゲーム側の登録を使用します。動作は下の調整欄で確認できます。");
 #endif
 }
+
+} // namespace engine

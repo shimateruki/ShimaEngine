@@ -12,6 +12,8 @@
 namespace engine { class DirectXCommon; }
 namespace engine { class Object3D; class Object3DCommon; }
 
+namespace engine {
+
 // モデル・プリセット・VFX・PBR素材を専用の描画先に描き、サムネイルを保持する。
 // ProjectWindowやInspectorへ表示用のGPUハンドルを渡し、ゲームのSceneには登録しない。
 // 主な入口：Initialize / GetModelThumbnailGpuPtr / CapturePendingThumbnails
@@ -119,3 +121,5 @@ private:
     bool isStudioCameraInitialized_ = false;
     bool hudPortraitAutoScanDone_ = false;
 };
+
+} // namespace engine

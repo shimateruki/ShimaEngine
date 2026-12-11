@@ -57,7 +57,7 @@ void PrismSpikesAttack::PreparePrismSpikePoints() {
 
     // 扇形の表示を作れた場合に、判定と同じ全角を度へ変換してメッシュへ反映する。
     if (boss_.prismSpikeSector_) {
-        boss_.prismSpikeSector_->SetMeshSetting(&EffectObject3D::MeshSettings::slashAngle, sectorAngle * (180.0f / kPi));
+        boss_.prismSpikeSector_->SetMeshSetting(&engine::EffectObject3D::MeshSettings::slashAngle, sectorAngle * (180.0f / kPi));
         boss_.prismSpikeSector_->UpdateProceduralMesh();
     }
 
@@ -68,9 +68,9 @@ void PrismSpikesAttack::PreparePrismSpikePoints() {
         // 魔法陣の一部を作れなければ、その弧または境界線だけを省く。
         if (!sigil)
             continue;
-        sigil->SetBlendMode(BlendMode::kAdd);
-        sigil->SetMeshSetting(&EffectObject3D::MeshSettings::innerRadius, sigilIndex < 3 ? 0.975f : 0.06f);
-        sigil->SetMeshSetting(&EffectObject3D::MeshSettings::slashAngle, sigilIndex < 3 ? sectorAngle * (180.0f / kPi) : 1.25f);
+        sigil->SetBlendMode(engine::BlendMode::kAdd);
+        sigil->SetMeshSetting(&engine::EffectObject3D::MeshSettings::innerRadius, sigilIndex < 3 ? 0.975f : 0.06f);
+        sigil->SetMeshSetting(&engine::EffectObject3D::MeshSettings::slashAngle, sigilIndex < 3 ? sectorAngle * (180.0f / kPi) : 1.25f);
         sigil->UpdateProceduralMesh();
     }
 
@@ -132,8 +132,8 @@ void PrismSpikesAttack::SpawnNextPrismSpike() {
     const float groundEffectScale = isCenterSpike ? 1.34f : 0.74f;
 
     // 地面の閃光は生成先があり、主棘または偶数番の棘の場合だけ出す。
-    if ((isCenterSpike || actionIndex_ % 2 == 0) && MeshEffectManager::GetInstance()) {
-        MeshEffectManager* effects = MeshEffectManager::GetInstance();
+    if ((isCenterSpike || actionIndex_ % 2 == 0) && engine::MeshEffectManager::GetInstance()) {
+        engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance();
         effects->SpawnEffectAt(kPrismSpikeGroundEffect, visual.groundPosition + engine::Vector3{0.0f, 0.045f, 0.0f},
                                {0.0f, static_cast<float>(actionIndex_) * 0.37f, 0.0f},
                                {groundEffectScale, 1.0f, groundEffectScale});

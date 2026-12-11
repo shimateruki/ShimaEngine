@@ -9,7 +9,9 @@
 #include <string>
 #include <vector>
 
-class DebugEditor;
+namespace engine { class DebugEditor; }
+
+namespace engine {
 
 // 担当：アセット監査結果から容量・未使用候補・欠損を表示し、整理を支援する。
 // 関連：AssetDatabase（資産情報）、Model / TextureManager（プレビュー）、DebugEditor
@@ -104,3 +106,5 @@ private:
     std::map<std::string, uint32_t> previewTextureHandles_;
     std::map<std::string, uint32_t> previewAudioHandles_;
 };
+
+} // namespace engine

@@ -18,12 +18,12 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
     explicit WindSlimeCopyAbility(EnemyAttackProfile profile) : ICopyAbilitySession(std::move(profile)) {
         // 同じ技の各描画レイヤーを後から個別に評価・停止できるよう、先にスコープIDを確保する。
         for (auto& scope : tornadoScopes_)
-            scope = MeshEffectManager::GetInstance()->CreateEffectScope();
-        windScope_ = MeshEffectManager::GetInstance()->CreateEffectScope();
+            scope = engine::MeshEffectManager::GetInstance()->CreateEffectScope();
+        windScope_ = engine::MeshEffectManager::GetInstance()->CreateEffectScope();
         for (auto& scope : liftLaunchScopes_)
-            scope = MeshEffectManager::GetInstance()->CreateEffectScope();
+            scope = engine::MeshEffectManager::GetInstance()->CreateEffectScope();
         for (auto& scope : vortexScopes_)
-            scope = MeshEffectManager::GetInstance()->CreateEffectScope();
+            scope = engine::MeshEffectManager::GetInstance()->CreateEffectScope();
     }
 
     ~WindSlimeCopyAbility() override {
@@ -136,7 +136,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         }
 
         // 外周と内周はそれぞれの高さと向きで再生し、風が互いに逆方向へ回るようにする。
-        auto* effects = MeshEffectManager::GetInstance();
+        auto* effects = engine::MeshEffectManager::GetInstance();
         for (size_t i = 0; i < tornadoScopes_.size(); ++i) {
             const bool inner = i >= 5;
             const float layer = static_cast<float>(inner ? i - 5 : i);
@@ -216,7 +216,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         player.StopSlimeAbilityMotion(0.12f);
         player.SetSlimeAbilityPose(PlayerSlimeAnimator::AbilityPose::kNone);
         // メッシュ演出の管理が使える場合は、踏み切りリングと緩降下の風もまとめて停止する。
-        if (auto* effects = MeshEffectManager::GetInstance()) effects->StopEffectScope(windScope_);
+        if (auto* effects = engine::MeshEffectManager::GetInstance()) effects->StopEffectScope(windScope_);
     }
 
     // 物理更新後のY速度で頂点を検出する。天井で上向き速度が止まった時も下降へ移る。
@@ -286,7 +286,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         liftLaunchStartY_ = player.GetTranslate().y;
         liftLaunchAge_ = 0.0f;
         // 描画の管理が利用できる場合だけ、踏み切りの位置を基準に全レイヤーを開始する。
-        if (auto* effects = MeshEffectManager::GetInstance()) {
+        if (auto* effects = engine::MeshEffectManager::GetInstance()) {
             for (std::size_t i = 0; i < liftLaunchScopes_.size(); ++i) {
                 const bool inner = i == liftLaunchScopes_.size() - 1;
                 effects->StartTimelineEffect(liftLaunchScopes_[i], inner
@@ -308,7 +308,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         }
         liftLaunchAge_ += frameDeltaTime;
 
-        auto* effects = MeshEffectManager::GetInstance();
+        auto* effects = engine::MeshEffectManager::GetInstance();
         // 描画の管理が利用できない場合は、時刻の更新だけで戻る。
         if (!effects) return;
         // 開始時の床からどこまで上がったかを使い、上昇風の高さと消え方を調整する。
@@ -338,7 +338,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         if (liftLaunchAge_ >= kLiftLaunchDuration) return;
         liftLaunchAge_ = kLiftLaunchDuration;
         // 管理が利用できる場合だけ、確保した全レイヤーを停止する。
-        if (auto* effects = MeshEffectManager::GetInstance())
+        if (auto* effects = engine::MeshEffectManager::GetInstance())
             for (const auto scope : liftLaunchScopes_)
                 effects->StopEffectScope(scope);
     }
@@ -356,7 +356,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         recovery_.Start(CopyAttackMovement(GetProfile(), "player_wind_vortex"), false);
         // 本体の縮みと足元の風を、離れて進む竜巻の起点にする。
         player.TriggerSlimeImpulse({1.22f, 0.72f, 1.22f}, 0.13f);
-        auto* effects = MeshEffectManager::GetInstance();
+        auto* effects = engine::MeshEffectManager::GetInstance();
         // 外側の帯、逆回転する内側、専用の芯を別素材として開始する。
         for (std::size_t layer = 0; layer < vortexScopes_.size(); ++layer) {
             const char* path = "Resources/json/effect/player/copy/wind/effect_player_wind_vortex_core.json";
@@ -379,7 +379,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         vortexPhaseRemaining_ = 0.0f;
         vortexNextHit_.clear();
         // 描画の管理が使える場合だけ、飛行用と消散用の風帯をすべて停止する。
-        if (auto* effects = MeshEffectManager::GetInstance()) {
+        if (auto* effects = engine::MeshEffectManager::GetInstance()) {
             for (auto scope : vortexScopes_)
                 effects->StopEffectScope(scope);
         }
@@ -400,7 +400,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
 
     // 判定中心にクリスタル由来の風帯とE専用の芯を重ねる。releaseは消散の進行率（0～1）。
     void DrawVortexLayers(float release) {
-        auto* effects = MeshEffectManager::GetInstance();
+        auto* effects = engine::MeshEffectManager::GetInstance();
         // 消える間も回転を止めず、消失の進捗に合わせて帯の半径と高さを落とす。
         const float spinTime = vortexAge_ + release * kVortexDissipationDuration;
         const float dissolve = SmoothStep(release);
@@ -505,7 +505,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         const float height = vortexSettings_.vortexVisualHeight;
         const auto center = engine::Vector3{vortexPosition_.x, bottom + height * 0.5f, vortexPosition_.z};
         const auto extent = engine::Vector3{radius, height * 0.5f, radius};
-        Transform transform;
+        engine::Transform transform;
         transform.translate = center;
         transform.UpdateMatrix();
         engine::Collider cylinder(&transform);
@@ -640,7 +640,7 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
         StopWindLaunch();
         StopVortex();
         // 管理が残っている場合は、踏み切りの輪や緩降下の風を保持するスコープも閉じる。
-        if (auto* effects = MeshEffectManager::GetInstance()) effects->StopEffectScope(windScope_);
+        if (auto* effects = engine::MeshEffectManager::GetInstance()) effects->StopEffectScope(windScope_);
     }
 
     void StopTornado(Player& player) {
@@ -659,14 +659,14 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
     void ClearTornadoEffects() {
         // 能力専用スコープを閉じ、他のプレイヤー演出へ影響させない。
         // 描画管理を取得できる場合だけ、七つの竜巻レイヤーを停止する。
-        if (auto* effects = MeshEffectManager::GetInstance())
+        if (auto* effects = engine::MeshEffectManager::GetInstance())
             for (auto scope : tornadoScopes_)
                 effects->StopEffectScope(scope);
         tornadoVisualsReady_ = false;
         tornadoVisualAge_ = 0.0f;
     }
 
-    std::array<MeshEffectManager::EffectScopeId, 7> tornadoScopes_{};
+    std::array<engine::MeshEffectManager::EffectScopeId, 7> tornadoScopes_{};
     // 一定間隔で採取する見た目の起点と、そこから次の採取までの経過秒数。
     engine::Vector3 tornadoSamplePosition_{};
     float tornadoSampleTime_ = 0.0f;
@@ -681,10 +681,10 @@ class WindSlimeCopyAbility final : public ICopyAbilitySession {
     enum class VortexPhase { kIdle, kTraveling, kHolding, kDissipating };
     VortexPhase vortexPhase_ = VortexPhase::kIdle;
     float vortexPhaseRemaining_ = 0.0f; // 現在の段階の残り秒数。
-    std::array<MeshEffectManager::EffectScopeId, kVortexOuterLayers + 2> vortexScopes_{};
-    MeshEffectManager::EffectScopeId windScope_{};
+    std::array<engine::MeshEffectManager::EffectScopeId, kVortexOuterLayers + 2> vortexScopes_{};
+    engine::MeshEffectManager::EffectScopeId windScope_{};
     static constexpr float kLiftLaunchDuration = 0.34f; // 打ち上げ竜巻の表示時間（秒）。
-    std::array<MeshEffectManager::EffectScopeId, 4> liftLaunchScopes_{};
+    std::array<engine::MeshEffectManager::EffectScopeId, 4> liftLaunchScopes_{};
     engine::Vector3 liftLaunchBase_{}; // ワールド座標の踏み切り位置。
     float liftLaunchStartY_ = 0.0f; // 高さ追従に使う踏み切り時のプレイヤー座標。
     float liftLaunchAge_ = kLiftLaunchDuration; // 表示開始からの秒数。寿命と同値なら停止中。

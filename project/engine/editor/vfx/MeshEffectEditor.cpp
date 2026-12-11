@@ -20,6 +20,8 @@
 #include "VfxAssetCandidates.h"
 
 using json = nlohmann::json;
+namespace engine {
+
 static const char* kEasingNames[] = {
     "Linear (等速)",
     "InSine", "OutSine", "InOutSine",
@@ -34,9 +36,11 @@ static const char* kEasingNames[] = {
     "InBounce", "OutBounce", "InOutBounce"
 };
 
+} // namespace engine
+
 namespace {
 // 追加レイヤーは本体と同じ形状を使い、当たり判定の設定はレイヤーごとに保持する。
-void SyncAdditionalPreviewMesh(EffectObject3D& layer, const EffectObject3D::MeshSettings& shape, std::int32_t type) {
+void SyncAdditionalPreviewMesh(engine::EffectObject3D& layer, const engine::EffectObject3D::MeshSettings& shape, std::int32_t type) {
     const auto ownSettings = layer.GetMeshSettings();
     auto settings = shape;
     settings.hasCollision = ownSettings.hasCollision;
@@ -49,8 +53,8 @@ void SyncAdditionalPreviewMesh(EffectObject3D& layer, const EffectObject3D::Mesh
 }
 
 // 本体の形状を確定してから、所有する追加レイヤーを同じ形状で作り直します。
-void SyncPreviewMesh(EffectObject3D& preview,
-    const std::vector<std::unique_ptr<EffectObject3D>>& layers, std::int32_t type) {
+void SyncPreviewMesh(engine::EffectObject3D& preview,
+    const std::vector<std::unique_ptr<engine::EffectObject3D>>& layers, std::int32_t type) {
     preview.SetProceduralType(type);
     preview.UpdateProceduralMesh();
     for (const auto& layer : layers) {
@@ -59,7 +63,9 @@ void SyncPreviewMesh(EffectObject3D& preview,
 }
 }
 
-void MeshEffectEditor::Initialize(SceneManager* sceneManager) {
+namespace engine {
+
+void MeshEffectEditor::Initialize(engine::SceneManager* sceneManager) {
     // プレビューが使うシーン管理を保持し、画像の選択候補を先に読み込みます。
     sceneManager_ = sceneManager;
     RefreshTextureList();
@@ -127,7 +133,7 @@ void MeshEffectEditor::Update(float deltaTime) {
         return;
     }
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     // 現在のシーンが切り替わった場合は、以前の描画基盤や追従先を引き継ぎません。
     if (lastScene_ != currentScene) {
@@ -440,7 +446,7 @@ void MeshEffectEditor::Draw() {
         return;
     }
 
-    BaseScene* currentScene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
     // 有効な現在シーンで最後に更新したプレビューだけを描画します。
     if (lastScene_ != currentScene || !currentScene) {
@@ -1233,3 +1239,5 @@ void MeshEffectEditor::SyncTextureIndices() {
     currentNoiseTextureIndex_ = findIndex(editNoiseTexturePath_);
     currentRampTextureIndex_ = findIndex(editRampTexturePath_);
 }
+
+} // namespace engine

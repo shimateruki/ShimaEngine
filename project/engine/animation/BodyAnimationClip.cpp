@@ -31,11 +31,13 @@ engine::Vector3 ReadVector3(const json& object, const char* key, const engine::V
     };
 }
 
-animationInterpolation::EasingType ToEasing(std::int32_t value) {
+engine::animationInterpolation::EasingType ToEasing(std::int32_t value) {
     // JSONの不正な番号で補間テーブルの範囲外を参照しないよう制限する。
-    return static_cast<animationInterpolation::EasingType>(std::clamp(value, 0, 4));
+    return static_cast<engine::animationInterpolation::EasingType>(std::clamp(value, 0, 4));
 }
 }
+
+namespace engine {
 
 void BodyAnimationClip::Clear() {
     // 読込失敗時に前回のキーが残らないよう、メタ情報と姿勢をまとめて消す。
@@ -226,3 +228,5 @@ std::string BodyAnimationClip::ResolveAssetPath(const std::string& assetNameOrPa
     // 両方に見つからない場合は、呼び出し側が失敗を報告できるよう現行側の候補を返す。
     return primary.generic_string();
 }
+
+} // namespace engine

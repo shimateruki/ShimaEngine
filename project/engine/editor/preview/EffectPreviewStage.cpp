@@ -76,28 +76,28 @@ bool IsPreviewEnvironmentName(const std::string& name) {
     return name.rfind(kEnvironmentPrefix, 0) == 0;
 }
 
-const char* GetToolKindName(EffectPreviewStage::ToolKind kind) {
+const char* GetToolKindName(engine::EffectPreviewStage::ToolKind kind) {
     // プレビューを共有する編集ツールの種類を、画面表示用の名称へ変換する。
     switch (kind) {
-    case EffectPreviewStage::ToolKind::kCpuParticle:
+    case engine::EffectPreviewStage::ToolKind::kCpuParticle:
         return "CPU Particle";
 
-    case EffectPreviewStage::ToolKind::kGpuParticle:
+    case engine::EffectPreviewStage::ToolKind::kGpuParticle:
         return "GPU Particle";
 
-    case EffectPreviewStage::ToolKind::kMeshEffect:
+    case engine::EffectPreviewStage::ToolKind::kMeshEffect:
         return "Mesh Effect";
 
-    case EffectPreviewStage::ToolKind::kVfxSequence:
+    case engine::EffectPreviewStage::ToolKind::kVfxSequence:
         return "VFX Sequence";
 
-    case EffectPreviewStage::ToolKind::kDebris:
+    case engine::EffectPreviewStage::ToolKind::kDebris:
         return "Debris";
 
-    case EffectPreviewStage::ToolKind::kTrail:
+    case engine::EffectPreviewStage::ToolKind::kTrail:
         return "Trail";
 
-    case EffectPreviewStage::ToolKind::kNone:
+    case engine::EffectPreviewStage::ToolKind::kNone:
     default:
         return "None";
     }
@@ -108,13 +108,15 @@ ImU32 ToImU32(const engine::Vector4& color) {
 }
 }
 
+namespace engine {
+
 EffectPreviewStage* EffectPreviewStage::GetInstance() {
     // 複数のエフェクト編集ツールが同じプレビュー空間を共有する。
     static EffectPreviewStage sInstance;
     return &sInstance;
 }
 
-void EffectPreviewStage::Initialize(SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
+void EffectPreviewStage::Initialize(engine::SceneManager* sceneManager, engine::DirectXCommon* dxCommon) {
     appliedEnvironmentLayout.reset();
     // Scene と描画クリア色の変更先は外部所有として参照だけ保持する。
     sceneManager_ = sceneManager;
@@ -1024,7 +1026,7 @@ void EffectPreviewStage::CreateFloor() {
     // シーン管理または現在のシーンが無ければ環境を生成できません。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     // 現在のシーンに3D描画基盤が無い間は、床やグリッドの生成を待ちます。
     if (!scene->GetObject3DCommon())
         return;
@@ -1105,7 +1107,7 @@ void EffectPreviewStage::CreateEnvironmentObject(const std::string& name) {
     // 環境を追加できるシーンが無ければ生成しません。
     if (!sceneManager_ || !sceneManager_->GetCurrentScene())
         return;
-    BaseScene* scene = sceneManager_->GetCurrentScene();
+    engine::BaseScene* scene = sceneManager_->GetCurrentScene();
     // 描画基盤を取得できないか、同名の環境がすでにあれば、新たな実体を生成しません。
     if (!scene->GetObject3DCommon() || FindEnvironmentObject(name))
         return;
@@ -1305,3 +1307,5 @@ void EffectPreviewStage::RestoreCameraState() {
     CameraEditor::GetInstance()->SetMode(static_cast<CameraEditor::Mode>(storedCameraMode_));
     hasCapturedCamera_ = false;
 }
+
+} // namespace engine

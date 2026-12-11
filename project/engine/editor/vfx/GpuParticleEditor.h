@@ -7,6 +7,8 @@
 #include "engine/utility/math/Math.h"
 #include <string>
 
+namespace engine {
+
 // 担当：GPU粒子の形状・色・寿命・画像を編集し、保存・プレビューする。
 // 関連：GpuParticleManager（発生）、GpuParticleConfig（設定）、EffectPreviewStage（確認環境）
 // 主な入口：Initialize / Update / DrawImGui / Save / Load
@@ -46,3 +48,5 @@ private:
         // 現在の設定で一度発生させ、見た目を即確認できるようにします。
 void EmitWithPreview();
 };
+
+} // namespace engine

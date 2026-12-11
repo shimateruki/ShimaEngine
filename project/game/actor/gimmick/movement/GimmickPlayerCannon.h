@@ -3,7 +3,7 @@
 #include "BaseGimmick.h"
 #include "game/ui/SpriteGuideLayout.h"
 
-class BaseScene;
+namespace engine { class BaseScene; }
 class Player;
 namespace engine { class Camera; }
 
@@ -18,11 +18,11 @@ public:
     std::unique_ptr<engine::Object3D> Clone() const override;
 
     // 通常更新のPlayerより先に呼ぶ。deltaTimeは秒、jumpPressedは押したフレームだけtrue。
-    static void UpdateScene(BaseScene& scene, float deltaTime, bool jumpPressed, bool gamepadMode);
+    static void UpdateScene(engine::BaseScene& scene, float deltaTime, bool jumpPressed, bool gamepadMode);
     // HUDのSprite描画中に呼び、選択した砲台の案内をPlayer付近に投影する。
-    static void DrawScenePrompt(const BaseScene& scene, engine::Camera* camera);
+    static void DrawScenePrompt(const engine::BaseScene& scene, engine::Camera* camera);
     // シーンを離れる際やPlay停止時に、乗員を元の足場へ戻す。
-    static void ResetScene(BaseScene& scene);
+    static void ResetScene(engine::BaseScene& scene);
 
 private:
     enum class Phase { kIdle, kBoarding, kSeated, kDismounting };

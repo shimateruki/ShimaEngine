@@ -27,6 +27,8 @@
 #pragma comment(lib, "mfuuid.lib")
 #pragma comment(lib, "uuid.lib")
 
+namespace engine {
+
 // 担当：XAudio2のバッファ再生完了をデコード処理へ通知する。
 // 関連：SoundDataStreaming（待機イベント）、AudioPlayer（再生管理）
 // 主な入口：OnBufferEnd
@@ -55,6 +57,7 @@ public:
 	// このコールバックではエラー処理を行わない。
 	void OnVoiceError(void* pBufferContext, HRESULT Error) override {}
 };
+
 
 /// <summary>Media Foundation で逐次デコードする音声の再生状態です。</summary>
 // 関連：AudioPlayer（再生状態の管理）、AudioVoiceCallback（完了通知）
@@ -206,6 +209,7 @@ private:
 	float currentBgmBaseVolume_ = 1.0f;
 };
 
+
 /// <summary>SE の候補、音量・ピッチ揺らぎ、多重数、距離減衰の設定です。</summary>
 // 関連：AudioEventSystem（定義の読込・候補選択）、AudioPlayer（音声再生）
 struct AudioEventDefinition {
@@ -219,6 +223,7 @@ struct AudioEventDefinition {
     float minDistance = 2.0f;
     float maxDistance = 30.0f;
 };
+
 
 // 担当：SE定義から音源を選び、多重数や距離減衰を考慮して再生する。
 // 関連：AudioEventDefinition（定義）、AudioPlayer（音声再生）
@@ -275,3 +280,5 @@ private:
     std::vector<ActiveInstance> activeInstances_;
     std::mt19937 randomEngine_{ std::random_device{}() };
 };
+
+} // namespace engine

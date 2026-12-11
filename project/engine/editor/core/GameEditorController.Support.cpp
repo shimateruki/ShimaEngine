@@ -1,7 +1,9 @@
 ﻿#include "engine/editor/core/GameEditorController.Internal.h"
 
 #ifdef USE_IMGUI
-using namespace gameEditorControllerImplementation;
+using namespace engine::gameEditorControllerImplementation;
+
+namespace engine {
 
 // 補助処理の定義を一か所に保持し、共有状態と呼び出し順を維持します。
 namespace gameEditorControllerImplementation {
@@ -41,13 +43,13 @@ void DrawViewportLetterbox(const ImVec2& canvasScreenPos, const ImVec2& canvasSi
 }
 
 // 借用中のObjectが現在のシーンにまだ所有されているか確認します。
-bool IsObjectInCurrentScene(SceneManager* sceneManager, engine::Object3D* object) {
+bool IsObjectInCurrentScene(engine::SceneManager* sceneManager, engine::Object3D* object) {
 	// 前のシーンのポインターが残っていても編集対象にしないよう、現シーンの所有物だけを受け付ける。
 	if (!object) {
 		return false;
 	}
 
-	BaseScene* currentScene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
+	engine::BaseScene* currentScene = sceneManager ? sceneManager->GetCurrentScene() : nullptr;
 
 	// シーン管理または現在のシーンを取得できない場合は、所有物を確認できない。
 	if (!currentScene) {
@@ -250,5 +252,7 @@ void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* cam
 	}
 }
 }
+
+} // namespace engine
 
 #endif

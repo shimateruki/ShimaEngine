@@ -3,6 +3,8 @@
 #include "SpriteCommon.h"
 #include "TextureManager.h" // GetMetadata用
 
+namespace engine {
+
 // Spriteの描画基盤を借用し、固定幅フォントの画像を読み込みます。
 void Text::Initialize(engine::SpriteCommon* common, const std::string& fontTextureName) {
     common_ = common;
@@ -83,3 +85,5 @@ void Text::Draw() {
         }
     }
 }
+
+} // namespace engine

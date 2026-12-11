@@ -6,9 +6,11 @@
 #include <memory>
 #include <string>
 
-class BaseScene;
+namespace engine { class BaseScene; }
 namespace engine { class Object3D; }
 namespace engine { class Object3DCommon; }
+
+namespace engine {
 
 /// <summary>地面や壁へ沿わせる薄い投影面の生成設定。</summary>
 // 関連：DecalSystem（この型を使う機能の本体）
@@ -31,6 +33,7 @@ struct DecalSpawnDesc {
     bool transient = false; // 一時的な描画物として扱うか。
 };
 
+
 // 担当：表面位置と法線に沿う、Forward描画用のデカールを生成する。
 // 関連：DecalSpawnDesc（生成条件）、Object3D（デカール本体）、BaseScene（登録先）
 // 主な入口：Create / Spawn / AlignToSurface
@@ -45,14 +48,14 @@ public:
 
     /// <summary>指定面にデカールを生成してシーンへ登録する。</summary>
     static engine::Object3D* Spawn(
-        BaseScene& scene,
+        engine::BaseScene& scene,
         const engine::Vector3& surfacePoint,
         const engine::Vector3& surfaceNormal,
         const DecalSpawnDesc& desc = DecalSpawnDesc{});
 
     /// <summary>レイが最初に当たった面へデカールを生成する。</summary>
     static engine::Object3D* SpawnFromRaycast(
-        BaseScene& scene,
+        engine::BaseScene& scene,
         const engine::Vector3& rayStart,
         const engine::Vector3& rayDirection,
         float maxDistance,
@@ -67,3 +70,5 @@ public:
         float rotationRadians,
         float depthOffset);
 };
+
+} // namespace engine

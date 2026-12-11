@@ -198,7 +198,7 @@ void SaveIndicatorOverlay::LoadLayout(const std::string& layoutPath) {
     }
 
     // 有効な要素だけを同じ解像度換算で生成し、後の名前結び付けに備えます。
-    const auto layoutScale = spriteLayoutScaler::Make(root);
+    const auto layoutScale = engine::spriteLayoutScaler::Make(root);
 
     for (const auto& spriteData : root["sprites"]) {
         // 配列内のオブジェクトだけを個別のスプライト定義として扱う。
@@ -206,7 +206,7 @@ void SaveIndicatorOverlay::LoadLayout(const std::string& layoutPath) {
             continue;
         }
 
-        auto sprite = spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "save_indicator_sprite");
+        auto sprite = engine::spriteLayoutFactory::Create(spriteCommon_, spriteData, layoutScale, "save_indicator_sprite");
         sprite->Update();
         sprites_.push_back(std::move(sprite));
     }
@@ -260,7 +260,7 @@ void SaveIndicatorOverlay::CaptureBaseState(SpriteState& state) {
 void SaveIndicatorOverlay::ApplyVisibilityAnimation(float alpha) {
     // 共通透明度に対して、パネルの拡大・アイコンの脈動・文字の揺れを別々に重ねる。
     // 経過秒を出現秒数で割り、わずかに行き過ぎてから等倍へ戻る補間に使う。
-    const float appear = Easing::OutBack01(std::min(timer_ / kFadeInDuration, 1.0f));
+    const float appear = engine::Easing::OutBack01(std::min(timer_ / kFadeInDuration, 1.0f));
     const float pulse = std::sin(timer_ * 5.0f);
 
     // パネルをわずかに拡大しながら、基準の位置へ滑り込ませます。

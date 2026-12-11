@@ -115,7 +115,7 @@ void PrismSummonAttack::PrepareSummonPortals() {
     ++summonRandomSerial_;
 }
 
-std::unique_ptr<EffectObject3D> PrismSummonAttack::CreateSummonPortalEffect(bool glow) const {
+std::unique_ptr<engine::EffectObject3D> PrismSummonAttack::CreateSummonPortalEffect(bool glow) const {
     // 召喚陣は結晶円の材質を使い、名前だけを用途に合わせて区別する。
     auto effect = boss_.CreateCrystalCircleEffect(glow);
 

@@ -18,7 +18,7 @@ bool EnemyFalseKingSlime::UpdateEncounterState(float deltaTime) {
         return false;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // 編集時は毎回配置姿勢へ戻し、プレイ中の状態を編集画面に持ち込みません。
     if (!sceneManager || !sceneManager->IsPlaying()) {
@@ -188,7 +188,7 @@ void EnemyFalseKingSlime::BeginAppearance() {
     effectPosition.y += 0.2f;
     // 専用ポータルの登場ではTimeline側の粒子を使うため、通常の一回再生を省く。
     if (!introPortalEnabled_)
-        VfxSequencer::PlayOneShot(kAppearanceSequence, effectPosition, {2.4f, 2.4f, 2.4f});
+        engine::VfxSequencer::PlayOneShot(kAppearanceSequence, effectPosition, {2.4f, 2.4f, 2.4f});
 }
 
 void EnemyFalseKingSlime::SetIntroPresentationActive(bool active, float duration) {
@@ -389,7 +389,7 @@ void EnemyFalseKingSlime::CompleteFinalDefeat() {
     SetIsVisible(false);
 
     // 継承演出で使う本体はシーンに残し、通知先IDと現在のシーンが有効な場合だけ撃破を通知する。
-    if(auto* scene=SceneManager::GetInstance()->GetCurrentScene();scene && GetTargetId()>0)
+    if(auto* scene=engine::SceneManager::GetInstance()->GetCurrentScene();scene && GetTargetId()>0)
         scene->TriggerEvent(GetTargetId());
 }
 
@@ -448,7 +448,7 @@ void EnemyFalseKingSlime::UpdateIntroPortal(float time, float frameDeltaTime) {
         visual->SetColliderType(engine::ColliderType::kNone);
         visual->SetCollisionAttribute(0);
         visual->SetMaterialType(engine::MaterialType::kGatePortal);
-        visual->SetBlendMode(BlendMode::kNormal);
+        visual->SetBlendMode(engine::BlendMode::kNormal);
         visual->SetEnableLighting(false);
         visual->SetEmissive(1.0f);
         visual->SetCameraOcclusionMode(engine::Object3D::CameraOcclusionMode::kKeepVisible);
@@ -505,12 +505,12 @@ void EnemyFalseKingSlime::UpdateIntroPortal(float time, float frameDeltaTime) {
         v->effectType = -4; v->billboardScale = 1; v->effectScaleX = v->effectScaleY = v->effectScaleZ = 1;
     }
     // 発生ごとに登録済みの粒子設定をコピーし、位置・速度・大きさだけを演出に合わせます。
-    auto* particles = GpuParticleManager::GetInstance();
+    auto* particles = engine::GpuParticleManager::GetInstance();
     auto emit = [&](const char* name, const engine::Vector3& position, const engine::Vector3& velocity,
                     float size, std::int32_t count, const engine::Vector3& area) {
         // GPU粒子の管理が初期化されていなければこの発生要求を飛ばす。
         if (!particles || !particles->IsInitialized()) return;
-        const auto found = vfxAssetPath::FindPreset(particles->GetPresets(), name);
+        const auto found = engine::vfxAssetPath::FindPreset(particles->GetPresets(), name);
         // 名前に対応するプリセットを解決できなければ、発生設定を作らない。
         if (found == particles->GetPresets().end()) return;
         auto config = found->second;
@@ -561,7 +561,7 @@ void EnemyFalseKingSlime::ClearBossAura() {
 // 通常戦闘中の状態から表示の強さを選ぶ。登場中の表示更新はUpdateIntroPortal()から行う。
 void EnemyFalseKingSlime::UpdateBossAura(float frameDeltaTime) {
     // 編集時や撃破処理中は戦闘オーラを破棄し、描画・粒子の更新を止めます。
-    const auto* manager = SceneManager::GetInstance();
+    const auto* manager = engine::SceneManager::GetInstance();
     // 停止・不可視・撃破に該当する間は、戦闘用オーラの実体とタイマーを解放する。
     if (!manager || !manager->IsPlaying() || IsDead() || !GetIsVisible() ||
         finalDefeatHeld_ || ShouldHandleDefeatEffect()) {
@@ -620,7 +620,7 @@ void EnemyFalseKingSlime::UpdateAuraVisual(float strength, float poseBurst, floa
         bossAura_->SetColliderType(engine::ColliderType::kNone);
         bossAura_->SetCollisionAttribute(0);
         bossAura_->SetMaterialType(engine::MaterialType::kGatePortal);
-        bossAura_->SetBlendMode(BlendMode::kNormal);
+        bossAura_->SetBlendMode(engine::BlendMode::kNormal);
         bossAura_->SetEnableLighting(false);
         bossAura_->SetEmissive(1);
         bossAura_->SetCameraOcclusionMode(engine::Object3D::CameraOcclusionMode::kKeepVisible);
@@ -636,7 +636,7 @@ void EnemyFalseKingSlime::UpdateAuraVisual(float strength, float poseBurst, floa
     bossAura_->SetColor({.35f,.13f,.92f,strength*style.auraOpacity*(.85f+.25f*poseBurst)*breath});
     bossAura_->Update(frameDeltaTime);
     // 板を視点に向けてから粒子の発生を判定し、不可視・停止中・間隔待ちでは粒子を出しません。
-    auto* camera=CameraManager::GetInstance()->GetActiveCamera();
+    auto* camera=engine::CameraManager::GetInstance()->GetActiveCamera();
     AlignBossAura(camera);
     bossAuraTimer_ -= frameDeltaTime;
     // 非表示、強さ不足、時間停止、発生間隔のいずれかに該当するフレームは描画更新だけで戻る。
@@ -648,7 +648,7 @@ void EnemyFalseKingSlime::UpdateAuraVisual(float strength, float poseBurst, floa
     const float length=std::sqrt(forward.x*forward.x+forward.z*forward.z);
     forward=length>.001f?forward/length:engine::Vector3{0,0,1};
     const engine::Vector3 right{forward.z,0,-forward.x};
-    auto* particles=GpuParticleManager::GetInstance();
+    auto* particles=engine::GpuParticleManager::GetInstance();
     // GPU粒子が使えない間は、板の表示を維持して粒子生成だけ中止する。
     if (!particles || !particles->IsInitialized()) return;
     // カメラに対して左右の輪郭に発生位置を置き、各プリセットを現在のオーラの強さに合わせます。
@@ -656,7 +656,7 @@ void EnemyFalseKingSlime::UpdateAuraVisual(float strength, float poseBurst, floa
         const auto pos=GetWorldPosition()+right*(side*introWidth_*(.43f+.04f*std::sin(bossAuraTime_*2.6f+side)))+
             engine::Vector3{0,introHeight_*.18f,0}+forward*.12f;
         for (const char* name:{"enemy/false_king/false_king_intro_wisp","enemy/false_king/false_king_intro_gold"}) {
-            const auto found=vfxAssetPath::FindPreset(particles->GetPresets(), name);
+            const auto found=engine::vfxAssetPath::FindPreset(particles->GetPresets(), name);
             // 登録のない粒子は飛ばし、その側で残っている別のプリセットは引き続き処理する。
             if(found==particles->GetPresets().end())continue;
             auto config=found->second;

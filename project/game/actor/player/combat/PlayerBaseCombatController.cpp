@@ -52,14 +52,14 @@ engine::Object3D* FindEnemyRoot(engine::Object3D* object) {
 void SpawnEffect(const char* path, const engine::Vector3& position, const engine::Vector3& rotation = {},
                  const engine::Vector3& scale = {1.0f, 1.0f, 1.0f}) {
     // メッシュエフェクト管理が取得できた場合だけ、出現要求を送る。
-    if (MeshEffectManager* effects = MeshEffectManager::GetInstance()) {
+    if (engine::MeshEffectManager* effects = engine::MeshEffectManager::GetInstance()) {
         effects->SpawnEffectAt(path, position, rotation, scale);
     }
 }
 
 // 指定した方向を使う粒子をワールド位置に発生させます。
 void EmitDirectedPreset(const char* preset, const engine::Vector3& position, const engine::Vector3& direction, float scale = 1.0f) {
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     // GPU粒子の管理を取得でき、初期化済みの場合だけ粒子を出す。
     if (particles && particles->IsInitialized()) {
@@ -297,7 +297,7 @@ void PlayerBaseCombatController::UpdatePress(Player& player, float deltaTime) {
         // 直接命中せず、接地したか落下の時間上限に達した場合は、広い着地衝撃を出す。
         } else if (player.IsGrounded() || timer_ <= 0.0f) {
             DamagePress(player, true);
-            VfxSequencer::PlayOneShot("player/base/player_base_press_land_cue",
+            engine::VfxSequencer::PlayOneShot("player/base/player_base_press_land_cue",
                                       player.GetWorldPosition() + engine::Vector3{0.0f, 0.06f, 0.0f});
             phase_ = Phase::kPressRecovery;
             timer_ = kPressRecoveryDuration;
@@ -331,7 +331,7 @@ void PlayerBaseCombatController::DamageBash(Player& player) {
         }
 
         DispatchDamage(player, target, 9.0f, {direction_.x * 10.0f, 4.5f, direction_.z * 10.0f});
-        VfxSequencer::PlayOneShot("player/base/player_base_bash_hit_cue", target->GetWorldPosition() + engine::Vector3{0.0f, 0.55f, 0.0f});
+        engine::VfxSequencer::PlayOneShot("player/base/player_base_bash_hit_cue", target->GetWorldPosition() + engine::Vector3{0.0f, 0.55f, 0.0f});
     }
 }
 
@@ -355,7 +355,7 @@ void PlayerBaseCombatController::DamagePress(Player& player, bool landingImpact)
         engine::Vector3 knockback = NormalizePlanar(target->GetWorldPosition() - center);
         DispatchDamage(player, target, landingImpact ? 8.0f : 12.0f,
                        {knockback.x * 7.5f, landingImpact ? 7.0f : 10.0f, knockback.z * 7.5f});
-        VfxSequencer::PlayOneShot("player/base/player_base_press_enemy_hit_cue",
+        engine::VfxSequencer::PlayOneShot("player/base/player_base_press_enemy_hit_cue",
                                   target->GetWorldPosition() + engine::Vector3{0.0f, 0.45f, 0.0f},
                                   landingImpact ? engine::Vector3{1.15f, 1.15f, 1.15f} : engine::Vector3{0.86f, 0.86f, 0.86f});
         // 直接命中だけを、跳ね返りへ切り替える印として保持する。

@@ -6,6 +6,8 @@
 #include "ParticleSystem.h"
 #include "engine/utility/math/Math.h"
 
+namespace engine {
+
 // 担当：CPU粒子の設定を保存・読込し、ParticleSystemへ発生を要求する。
 // 関連：ParticleSystem（実行）、ParticleEditor（編集）
 // 主な入口：Initialize / SaveParam / LoadParam / Emit
@@ -60,3 +62,5 @@ private:
     // JSON保存先パス
     const std::string kDirectoryPath = "Resources/json/particle/";
 };
+
+} // namespace engine

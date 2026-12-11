@@ -64,7 +64,7 @@ bool GimmickTimedSwitch::OnCollision(engine::Object3D* other) {
         // 接続先が設定されている場合は、現在のシーンへスイッチの通知を送ります。
         if (targetId != -1) {
             // 現在のシーンがある場合だけ、設定された宛先IDへイベントを送る。
-            if (BaseScene* scene = SceneManager::GetInstance()->GetCurrentScene()) {
+            if (engine::BaseScene* scene = engine::SceneManager::GetInstance()->GetCurrentScene()) {
                 scene->TriggerEvent(targetId);
             }
         }

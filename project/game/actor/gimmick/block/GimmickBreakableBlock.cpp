@@ -146,16 +146,16 @@ void GimmickBreakableBlock::Break() {
         if (isGiantGate) {
             const engine::Aabb bounds = GetModelWorldAabb();
             const float groundY = std::isfinite(bounds.min.y) ? bounds.min.y : myPos.y - 4.2f;
-            DebrisEffectManager::GetInstance()->SpawnOnGround("shared/star_garden_gate_glass_shatter", myPos, groundY);
+            engine::DebrisEffectManager::GetInstance()->SpawnOnGround("shared/star_garden_gate_glass_shatter", myPos, groundY);
         // 巨大な門以外は、通常サイズのガラス片をワールド位置から出す。
         } else {
-            DebrisEffectManager::GetInstance()->Spawn("shared/star_garden_glass_shatter", myPos);
+            engine::DebrisEffectManager::GetInstance()->Spawn("shared/star_garden_glass_shatter", myPos);
         }
 
         // GPU粒子を呼べる場合は、ガラス片に閃光と飛散を重ねる。
-        if (GpuParticleManager::GetInstance()) {
-            GpuParticleManager::GetInstance()->Emit("shared/star_garden_glass_shards", myPos);
-            GpuParticleManager::GetInstance()->Emit("shared/hit_bomb_flash_core", myPos);
+        if (engine::GpuParticleManager::GetInstance()) {
+            engine::GpuParticleManager::GetInstance()->Emit("shared/star_garden_glass_shards", myPos);
+            engine::GpuParticleManager::GetInstance()->Emit("shared/hit_bomb_flash_core", myPos);
         }
 
         // ガラスの演出が終わったら戻り、石ブロック用の爆発を重ねません。
@@ -163,16 +163,16 @@ void GimmickBreakableBlock::Break() {
     }
 
     // 石の破壊では、メッシュ演出を呼べる場合に小規模な爆発を出す。
-    if (MeshEffectManager::GetInstance()) {
-        MeshEffectManager::GetInstance()->SpawnEffectAt("Resources/json/effect/shared/effect_bakuhatu.json", myPos,
+    if (engine::MeshEffectManager::GetInstance()) {
+        engine::MeshEffectManager::GetInstance()->SpawnEffectAt("Resources/json/effect/shared/effect_bakuhatu.json", myPos,
                                                         {0.0f, 0.0f, 0.0f}, {0.5f, 0.5f, 0.5f});
     }
 
-    DebrisEffectManager::GetInstance()->Spawn("shared/bomb_hit_fragment_burst", myPos);
+    engine::DebrisEffectManager::GetInstance()->Spawn("shared/bomb_hit_fragment_burst", myPos);
 
     // GPU粒子を呼べる場合は、石片に火花を重ねる。
-    if (GpuParticleManager::GetInstance()) {
-        GpuParticleManager::GetInstance()->Emit("shared/star_sparkleGet", myPos);
+    if (engine::GpuParticleManager::GetInstance()) {
+        engine::GpuParticleManager::GetInstance()->Emit("shared/star_sparkleGet", myPos);
     }
 }
 

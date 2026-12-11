@@ -60,6 +60,8 @@ namespace fs = std::filesystem;
 // Scene Assetの管理とシーン保存
 // ========================================================================
 
+namespace engine {
+
 std::vector<SceneSerializer::SceneAssetInfo> DebugEditor::GetSceneAssets() const {
     // ファイル一覧の探索は Serializer に集約し、UI はメタデータを受け取る。
     return serializer_.DiscoverSceneAssets();
@@ -290,7 +292,7 @@ bool DebugEditor::OpenSceneAsset(
     }
 
     // Scene Asset で指定した実行クラスと Object・Sprite・環境データを一つの読込文脈へ渡す。
-    SceneLoadContext context;
+    engine::SceneLoadContext context;
     context.sceneAssetId = asset->id;
     context.displayName = asset->displayName;
     context.runtimeScene = asset->runtimeScene;
@@ -509,4 +511,6 @@ std::string DebugEditor::MakeSavePreviewTitle(SaveMode mode) const {
         return "シーン全体保存: " + baseName;
     }
 }
+
+} // namespace engine
 

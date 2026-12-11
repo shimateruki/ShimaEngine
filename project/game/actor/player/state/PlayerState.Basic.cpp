@@ -9,7 +9,7 @@
 
 // 待機状態 (Idle)
 void PlayerStateIdle::Enter(Player* player) {
-    DebugConsole::GetInstance()->AddLog("Enter: Idle");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Idle");
 
     // 対象があれば、待機アニメーションを選んでジャンプの溜め表示を消す。
     if (player) {
@@ -49,7 +49,7 @@ void PlayerStateIdle::Exit(Player* player) {
 // 走り状態 (Run)
 void PlayerStateRun::Enter(Player* player) {
     // 走行モーションへ切り替え、移動速度はプレイヤー本体側で管理する。
-    DebugConsole::GetInstance()->AddLog("Enter: Run");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Run");
 
     // 対象があれば走行姿勢をアニメーターへ渡す。
     if (player) {
@@ -86,7 +86,7 @@ void PlayerStateRun::Exit(Player* player) {
 
 // ジャンプ状態 (Jump)
 void PlayerStateJump::Enter(Player* player) {
-    DebugConsole::GetInstance()->AddLog("Enter: Jump");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Jump");
 
     // 対象があれば、空中アニメーションを選ぶ。
     if (player) {
@@ -117,7 +117,7 @@ void PlayerStateJump::Exit(Player* player) {
 // 回避ダッシュ状態 (Dash)
 void PlayerStateDash::Enter(Player* player) {
     // ダッシュ開始時の進行方向を変形アニメーションへ渡す。
-    DebugConsole::GetInstance()->AddLog("Enter: Dash");
+    engine::DebugConsole::GetInstance()->AddLog("Enter: Dash");
     timer_ = 0.0f;
 
     // 対象があれば、現在の速度をダッシュのアニメーション方向に使う。

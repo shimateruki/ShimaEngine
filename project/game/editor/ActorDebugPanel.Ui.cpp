@@ -181,8 +181,8 @@ void ActorDebugPanel::DrawPlayerCopySettings() {
         }
         ImGui::TextWrapped("%s", copy->bookmarkHelp.c_str());
         ImGui::Text("現在の演出: メッシュ %d / 3D破片 %d",
-            static_cast<std::int32_t>(MeshEffectManager::GetInstance()->GetActiveEffects().size()),
-            static_cast<std::int32_t>(DebrisEffectManager::GetInstance()->GetActivePieceCount()));
+            static_cast<std::int32_t>(engine::MeshEffectManager::GetInstance()->GetActiveEffects().size()),
+            static_cast<std::int32_t>(engine::DebrisEffectManager::GetInstance()->GetActivePieceCount()));
     }
 
     // プレビュー中にボタンを押すと、一時停止と再生を切り替える。
@@ -400,7 +400,7 @@ void ActorDebugPanel::DrawImGui() {
         // 斜め前の視点を選び主カメラがあれば、標的方向を基準に追従を外して構図を設定する。
         if (ImGui::Button("術者を斜め前から見る", ImVec2(-1.0f, 0.0f))) {
 
-            if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+            if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
                 const engine::Vector3 boss = prismSlime->GetWorldPosition();
                 engine::Vector3 forward = previewTarget_
                     ? previewTarget_->GetWorldPosition() - boss : engine::Vector3{ 0.0f, 0.0f, 1.0f };
@@ -419,7 +419,7 @@ void ActorDebugPanel::DrawImGui() {
                 camera->SetRotation({ std::atan2(offset.y, std::sqrt(offset.x * offset.x + offset.z * offset.z)),
                     -azimuth, 0.0f });
                 camera->Update();
-                CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+                engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
             }
         }
 
@@ -430,7 +430,7 @@ void ActorDebugPanel::DrawImGui() {
     if (dynamic_cast<EnemyFalseKingSlime*>(previewEnemy_)) {
         // ボスの近接表示とは分け、標的周辺と上空から来る攻撃を一緒に観察する。
         const auto frameAttack = [this]() {
-            engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+            engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
             // 確認に使う主カメラが無ければ、構図は変更しない。
             if (!camera)
                 return;
@@ -446,7 +446,7 @@ void ActorDebugPanel::DrawImGui() {
             camera->SetTarget(target);
             camera->SetRotation({std::atan2(height, distance), -azimuth, 0.0f});
             camera->Update();
-            CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+            engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
         };
 
         // 全景ボタンは攻撃と標的を一緒に収め、空中魔法陣のボタンは主カメラがある場合に側面へ移す。
@@ -454,7 +454,7 @@ void ActorDebugPanel::DrawImGui() {
             frameAttack();
         if (ImGui::Button("空中魔法陣を横から見る", ImVec2(-1.0f, 0.0f))) {
 
-            if (engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera()) {
+            if (engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera()) {
                 engine::Vector3 focus = GetGroundPosition();
                 focus.z += IsSealBarragePreview() ? 0.0f : targetDistance_;
                 focus.y += 6.0f;
@@ -465,7 +465,7 @@ void ActorDebugPanel::DrawImGui() {
                 camera->SetRotation({std::atan2(offset.y, std::sqrt(offset.x * offset.x + offset.z * offset.z)),
                                      -std::atan2(offset.x, -offset.z), 0.0f});
                 camera->Update();
-                CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kEditor);
+                engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kEditor);
             }
         }
 
@@ -1166,7 +1166,7 @@ void ActorDebugPanel::DrawAttackProfileEditor() {
         if (ImGui::TreeNode("演出参照")) {
             // 炎スライムはControllerの状態名を選び、他の敵は従来の文字列参照を使う。
             if (std::string(GetSelectedEnemyType()) == "FireSlime") {
-                static AnimatorControllerAsset sFireSlimeController;
+                static engine::AnimatorControllerAsset sFireSlimeController;
                 static bool sLoaded = sFireSlimeController.Load("Resources/json/animator/enemy_fire_slime.json");
                 // 再読込が押された場合だけControllerを再取得する。失敗時は状態を選べないことを表示する。
                 if (ImGui::SmallButton("炎スライムControllerを再読込"))
@@ -1268,7 +1268,7 @@ bool ActorDebugPanel::DrawStatusSettings() {
 }
 
 
-void ActorDebugPanel::DrawSelectedInspector(ProjectWindow* assets) {
+void ActorDebugPanel::DrawSelectedInspector(engine::ProjectWindow* assets) {
     // プレビューセッションの対象がプレイヤーか敵である場合に、配置物のインスペクターへ操作を出します。
     const auto* source = session_ ? session_->GetTarget() : nullptr;
     if (!source || (source->GetClassName() != "Player" && source->GetEnemyType().empty())) return;

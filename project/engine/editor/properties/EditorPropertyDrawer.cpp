@@ -38,6 +38,8 @@ float ReadArrayNumber(const json& value, std::size_t index, float fallback = 0.0
 
 }
 
+namespace engine {
+
 // 登録済みの型に合わせて入力 UI を選び、変更があった場合だけ呼び出し元へ通知します。
 bool editorPropertyDrawer::DrawValue(
     const EditorPropertyDescriptor& property,
@@ -297,3 +299,5 @@ bool editorPropertyDrawer::DrawValue(
     return false;
 #endif
 }
+
+} // namespace engine

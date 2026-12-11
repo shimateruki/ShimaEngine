@@ -16,10 +16,12 @@
 #include <dwrite.h>
 #include <wincodec.h>
 
-class DebugEditor;
-class SceneManager;
+namespace engine { class DebugEditor; }
+namespace engine { class SceneManager; }
 namespace engine { class Sprite; }
 namespace engine { class SpriteCommon; }
+
+namespace engine {
 
 // 担当：文字列を透過PNGへ描画し、Spriteとして確認・配置する。
 // 関連：Sprite / TextureManager（表示）、SceneManager（配置）、DebugEditor（Game View）
@@ -31,7 +33,7 @@ public:
     ~TextSpriteGenerator() override;
 
     /// シーンとエディタ参照を保持し、フォント一覧や生成状態を初期化する。
-    void Initialize(SceneManager* sceneManager, DebugEditor* editor);
+    void Initialize(engine::SceneManager* sceneManager, DebugEditor* editor);
 
     /// リアルタイムプレビューの遅延更新や通知タイマーを毎フレーム進める。
     void Update();
@@ -75,7 +77,7 @@ private:
     void UpdateOutputNameFromText();
 
 private:
-    SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
+    engine::SceneManager* sceneManager_ = nullptr; // 現在シーンの取得元。借用参照。
     DebugEditor* editor_ = nullptr;
 
     // Direct2D/DirectWrite/WICの生成用リソース。
@@ -145,3 +147,5 @@ private:
     float exportNoticeTimer_ = 0.0f; // 書出し結果の通知を表示する残り秒数。
     bool exportNoticeSuccess_ = false;
 };
+
+} // namespace engine

@@ -42,6 +42,8 @@ std::string NormalizeSpritePath(std::string path) {
 }
 
 
+namespace engine {
+
 // 元のJSONと各Spriteの元データを保持し、配置以外の項目も保存時に引き継ぎます。
 struct SpriteDebugEditor::LayoutDocument {
     SpriteList sprites;
@@ -89,12 +91,12 @@ SpriteDebugEditor::SpriteDebugEditor() = default;
 SpriteDebugEditor::~SpriteDebugEditor() = default;
 
 // 独立レイアウトを開いていれば編集用の配列を返し、それ以外は現シーンの一覧を借りる。
-const SpriteDebugEditor::SpriteList& SpriteDebugEditor::GetEditingSprites(const BaseScene& scene) const {
+const SpriteDebugEditor::SpriteList& SpriteDebugEditor::GetEditingSprites(const engine::BaseScene& scene) const {
     return layoutDocument_ ? layoutDocument_->sprites : scene.GetSprites();
 }
 
 // 現在の編集対象へSpriteの所有権を渡し、登録済みSpriteの参照を返す。
-engine::Sprite* SpriteDebugEditor::AddEditingSprite(BaseScene& scene, std::unique_ptr<engine::Sprite> sprite) {
+engine::Sprite* SpriteDebugEditor::AddEditingSprite(engine::BaseScene& scene, std::unique_ptr<engine::Sprite> sprite) {
     // シーン編集ではシーンの登録処理へ任せる。
     if (!layoutDocument_)
         return scene.AddSprite(std::move(sprite));
@@ -110,7 +112,7 @@ engine::Sprite* SpriteDebugEditor::AddEditingSprite(BaseScene& scene, std::uniqu
 }
 
 // 表示対象の一覧から指定Spriteを削除する。見つからなければfalse。
-bool SpriteDebugEditor::DeleteEditingSprite(BaseScene& scene, engine::Sprite* sprite) {
+bool SpriteDebugEditor::DeleteEditingSprite(engine::BaseScene& scene, engine::Sprite* sprite) {
     // シーン編集ならシーン側に削除を依頼する。
     if (!layoutDocument_)
         return scene.DestroySprite(sprite);
@@ -135,7 +137,7 @@ bool SpriteDebugEditor::DeleteEditingSprite(BaseScene& scene, engine::Sprite* sp
 }
 
 // 描画順の配列を指定した個数だけ前後に移す。offsetは添字の差。
-void SpriteDebugEditor::MoveEditingSprite(BaseScene& scene, engine::Sprite* sprite, std::int32_t offset) {
+void SpriteDebugEditor::MoveEditingSprite(engine::BaseScene& scene, engine::Sprite* sprite, std::int32_t offset) {
     // シーンを編集中ならシーン側の描画順を変更する。
     if (!layoutDocument_) {
         scene.MoveSprite(sprite, offset);
@@ -156,7 +158,7 @@ void SpriteDebugEditor::SetSelectedSprite(engine::Sprite* sprite) {
         selectedSprite_ = sprite;
 }
 
-void SpriteDebugEditor::Initialize(SceneManager* sceneManager, engine::InputManager* inputManager) {
+void SpriteDebugEditor::Initialize(engine::SceneManager* sceneManager, engine::InputManager* inputManager) {
     // Sceneと入力を借用し、前SceneのSprite選択とギズモ操作を初期化します。
 	sceneManager_ = sceneManager;
 	inputManager_ = inputManager;
@@ -198,7 +200,7 @@ void SpriteDebugEditor::Update(const engine::Vector2& localMousePos, bool isHove
 	if (sceneManager_ == nullptr)
 		return;
 
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
 	// シーンが閉じられていたら無効になり得る選択だけ解除する。
 	if (currentScene == nullptr) {
@@ -394,7 +396,7 @@ void SpriteDebugEditor::DrawHierarchyWindow() {
 	// シーンとSprite共通基盤が揃ってから階層と作成操作を描く。
 	if (!sceneManager_)
 		return;
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 	if (!currentScene)
 		return;
 
@@ -674,7 +676,7 @@ std::int32_t SpriteDebugEditor::FixSpriteAspectInCurrentScene(bool textOnly, boo
 		return 0;
 	}
 
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
 	// 現シーンがなければ編集対象を取得できないので0件を返す。
 	if (!currentScene) {
@@ -721,7 +723,7 @@ void SpriteDebugEditor::DrawInspectorWindow() {
 	// 現シーンを取得できる場合だけ編集欄を開く。
 	if (!sceneManager_)
 		return;
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 	if (!currentScene)
 		return;
 
@@ -1155,7 +1157,7 @@ void SpriteDebugEditor::DrawProjectWindow() {
 }
 
 
-void SpriteDebugEditor::DrawLayoutFileControls(BaseScene& scene) {
+void SpriteDebugEditor::DrawLayoutFileControls(engine::BaseScene& scene) {
 #ifdef USE_IMGUI
     // 独立レイアウトの欄を閉じている間は、ファイル操作を描かない。
     if (!ImGui::CollapsingHeader("独立レイアウト", ImGuiTreeNodeFlags_DefaultOpen))
@@ -1397,7 +1399,7 @@ void SpriteDebugEditor::SaveSpriteLayout(const std::string& filename) {
 	// 管理クラスかシーンがなければ、書き出す配置を取得できない。
 	if (sceneManager_ == nullptr)
 		return;
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 	if (currentScene == nullptr)
 		return;
 
@@ -1507,7 +1509,7 @@ void SpriteDebugEditor::Draw() {
 		return;
 	}
 
-	BaseScene* currentScene = sceneManager_->GetCurrentScene();
+	engine::BaseScene* currentScene = sceneManager_->GetCurrentScene();
 
 	if (currentScene == nullptr) {
 		return;
@@ -1591,3 +1593,5 @@ void SpriteDebugEditor::Draw() {
 	gizmoArrowY_->Draw();
 #endif
 }
+
+} // namespace engine

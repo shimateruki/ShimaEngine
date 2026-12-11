@@ -30,7 +30,7 @@ bool EnemyMagmaSlime::UpdateEncounterState(float deltaTime) {
         return false;
     }
 
-    SceneManager* sceneManager = SceneManager::GetInstance();
+    engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
 
     // シーン管理を使えないか再生中でなければ、編集状態へ戻して戦闘AIを止める。
     if (!sceneManager || !sceneManager->IsPlaying()) {
@@ -201,7 +201,7 @@ void EnemyMagmaSlime::BeginEncounterAppearance() {
     SetVelocity({0.0f, 0.0f, 0.0f});
     ClearTransientVisuals();
     HideAttackTelegraph();
-    VfxSequencer::PlayOneShot(MidbossEncounterEffects::Magma().appearance, encounterBasePosition_ + engine::Vector3{0.0f, 0.18f, 0.0f},
+    engine::VfxSequencer::PlayOneShot(MidbossEncounterEffects::Magma().appearance, encounterBasePosition_ + engine::Vector3{0.0f, 0.18f, 0.0f},
                               {1.55f, 1.55f, 1.55f});
 }
 

@@ -76,7 +76,7 @@ void GamePlayScene::Draw() {
     // 近距離では自キャラのモデルが視界を塞ぐため、通常パス・半透明パス・特殊材質パスで
     // 同じ「プレイヤーとその子を描かない」判定を使います。王冠演出中は専用カメラなので除外します。
     bool isFirstPerson = false;
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
 #ifndef _DEBUG
     // このビルドでは、追従先がある一人称カメラなら、距離を測らずプレイヤーを描画対象から外す。
     if (camera->GetFollowTarget() && camera->GetFollowMode() == engine::Camera::FollowMode::kFirstPerson) {
@@ -109,9 +109,9 @@ void GamePlayScene::Draw() {
     BeginWorldObjectDrawing(skybox_.get(), camera);
 
     // 不透明パスでは、別のパイプラインを必要とする霧・流体・半透明を除きます。
-    GetObject3DCommon()->SetPipelineState(BlendMode::kNone); // 不透明設定
+    GetObject3DCommon()->SetPipelineState(engine::BlendMode::kNone); // 不透明設定
 
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kOpaque, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kOpaque, lighting,
         player_, isFirstPerson, true, [this](engine::Object3D* object) { return IsVisible(object); });
 
     // 王冠の継承・撃破演出が所有するモデルは通常の配置集合と別に描きます。
@@ -131,10 +131,10 @@ void GamePlayScene::Draw() {
     // 弾と攻撃予兆は背景・地形の後、半透明の粒子より前のパスで描きます。
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // 半透明モデルは不透明物の深度が決まった後に描画します。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kTransparent, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kTransparent, lighting,
         player_, isFirstPerson, true, {});
 
     // 敵が所有する加算・半透明の攻撃表示は、床を含むシーンの深度が揃ってから重ねます。
@@ -174,13 +174,13 @@ bool GamePlayScene::DrawDepthReadingEffects(
     }
 
     // GPU粒子には背景色が必要な種類と深度だけを読む種類があるため、コピー要否を分けます。
-    GpuParticleManager* gpuParticleManager = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* gpuParticleManager = engine::GpuParticleManager::GetInstance();
     const bool hasGpuParticles = !gpuParticleManager->IsEmpty();
     const bool gpuParticlesNeedGrab = hasGpuParticles && gpuParticleManager->RequiresSceneColorCopy();
     bool sceneColorCopied = false;
 
     // 本編の誘導視点と領域構図で、自機を追うメインカメラだけが遮蔽シルエットを描く。
-    auto* cameras = CameraManager::GetInstance();
+    auto* cameras = engine::CameraManager::GetInstance();
     const bool drawSilhouette = !isFirstPerson && &camera == cameras->GetMainCamera() && cameras->GetVisibilityFrame().enabled &&
         (camera.IsGuidedGameplay() || camera.IsOverridden()) && player_ && camera.GetFollowTarget() == player_ &&
         player_->GetIsRenderVisible() && player_->GetMeshRenderer() && camera.GetVisibilitySettings().silhouetteColor[3] > 0.0f;
@@ -282,7 +282,7 @@ void GamePlayScene::DrawUi() {
                            (pauseMenuOverlay_ && pauseMenuOverlay_->IsActive()) ||
                            (settingsOverlay_ && settingsOverlay_->IsActive());
     // 図鑑などが動画を再生する前に、看板側の共有転送先を解放します。
-    drawGuideSigns(modalOpen ? nullptr : CameraManager::GetInstance()->GetActiveCamera());
+    drawGuideSigns(modalOpen ? nullptr : engine::CameraManager::GetInstance()->GetActiveCamera());
     // モーダルが無い間だけ、疾走線をHUDの背後に重ねる。
     if (!modalOpen) {
         for (const auto& line : dashSpeedLineSprites_)
@@ -306,7 +306,7 @@ void GamePlayScene::DrawUi() {
 
     // 通常操作中だけ、近くにあるゲートや砲台の案内を描画する。
     if (!modalOpen && objectManager_) {
-        auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+        auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
         GimmickStageGate::DrawSceneEntryPrompt(*this, camera);
         GimmickPlayerCannon::DrawScenePrompt(*this, camera);
     }
@@ -365,5 +365,5 @@ bool GamePlayScene::IsVisible(engine::Object3D* obj) {
         return true;
     }
 
-    return IsSceneObjectVisibleByFrustum(obj, CameraManager::GetInstance()->GetActiveCamera());
+    return IsSceneObjectVisibleByFrustum(obj, engine::CameraManager::GetInstance()->GetActiveCamera());
 }

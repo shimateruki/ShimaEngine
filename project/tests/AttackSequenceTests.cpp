@@ -298,9 +298,9 @@ int main(int argc, char** argv) {
             loadedCombo.tracks[4].playbackSpeed == 1.5f && loadedCombo.tracks[4].loop &&
             loadedCombo.tracks[4].blendOut == 0.08f && loadedCombo.tracks[5].conditionTrack == 1,
             "animation/branch JSON round trip lost settings");
-        BodyAnimationClip body;
-        Check(body.Load(BodyAnimationClip::ResolveAssetPath(combo.tracks[4].preset)), "sample body clip missing");
-        BodyAnimationClip::Sample poseA, poseB, poseEnd;
+        engine::BodyAnimationClip body;
+        Check(body.Load(engine::BodyAnimationClip::ResolveAssetPath(combo.tracks[4].preset)), "sample body clip missing");
+        engine::BodyAnimationClip::Sample poseA, poseB, poseEnd;
         Check(body.Evaluate(0.2f, false, poseA) && body.Evaluate(0.2f + body.GetDuration(), true, poseB), "body sampling failed");
         Check(std::abs(poseA.scale.y - poseB.scale.y) < 0.0001f, "body loop sampling diverged");
         Check(body.Evaluate(100, false, poseEnd), "body end hold failed");

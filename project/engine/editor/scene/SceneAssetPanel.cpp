@@ -17,6 +17,8 @@
 #include <iterator>
 #include <vector>
 
+namespace engine {
+
 // 一覧操作と保存要求を委譲するDebugEditorを借用する。
 void SceneAssetPanel::Initialize(DebugEditor* editor) {
     editor_ = editor;
@@ -86,7 +88,7 @@ void SceneAssetPanel::DrawList() {
 
     // 選んだAssetと実行中のAssetが同じ場合に、保存設定と実行時の差を調べる。
     if (selectedAssetIsActive && editor_->GetSceneManager()) {
-        const SceneLoadContext& activeContext = editor_->GetSceneManager()->GetActiveSceneLoadContext();
+        const engine::SceneLoadContext& activeContext = editor_->GetSceneManager()->GetActiveSceneLoadContext();
         selectedRuntimeNeedsReload =
             selectedAsset->runtimeScene != activeContext.runtimeScene ||
             selectedAsset->controllerName != activeContext.controllerName ||
@@ -357,14 +359,14 @@ void SceneAssetPanel::RequestOpen(const std::string& filename) {
         const auto asset = std::find_if(assets.begin(), assets.end(), [&](const SceneSerializer::SceneAssetInfo& candidate) {
             return candidate.filename == filename;
         });
-        SceneManager* sceneManager = editor_->GetSceneManager();
+        engine::SceneManager* sceneManager = editor_->GetSceneManager();
 
         // 保存データか実行側の構成を参照できない場合は、現在のシーンを開き直さない。
         if (asset == assets.end() || !sceneManager) {
             return;
         }
 
-        const SceneLoadContext& activeContext = sceneManager->GetActiveSceneLoadContext();
+        const engine::SceneLoadContext& activeContext = sceneManager->GetActiveSceneLoadContext();
         const bool settingsMatch =
             asset->runtimeScene == activeContext.runtimeScene &&
             asset->controllerName == activeContext.controllerName &&
@@ -834,3 +836,5 @@ void SceneAssetPanel::DrawDialogs() {
     }
 #endif
 }
+
+} // namespace engine

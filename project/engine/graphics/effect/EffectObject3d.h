@@ -7,6 +7,8 @@
 #include <wrl.h>
 #include <nlohmann/json_fwd.hpp>
 
+namespace engine {
+
 // 担当：Object3D を土台に、メッシュ VFX の寿命・色・拡大・ディゾルブを制御する。
 // 関連：Object3D（共通機能）、MeshEffectManager（生成・再利用）、MeshEffectEditor（編集）
 // 主な入口：Initialize / Play / Update / Draw / ResetForReuse
@@ -343,3 +345,5 @@ private:
     void GenerateTriangleVertices(float size);
 
 };
+
+} // namespace engine

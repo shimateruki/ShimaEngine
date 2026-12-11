@@ -12,9 +12,9 @@
 using namespace enemyFalseKingSlimeImplementation;
 
 namespace {
-BlendMode GetOwnedVisualBlendMode(engine::Object3D* visual) {
+engine::BlendMode GetOwnedVisualBlendMode(engine::Object3D* visual) {
     // EffectObject3dは合成方式を基底とは別に保持するため、実際の描画設定で振り分ける。
-    if (auto* effect = dynamic_cast<EffectObject3D*>(visual)) {
+    if (auto* effect = dynamic_cast<engine::EffectObject3D*>(visual)) {
         return effect->GetBlendMode();
     }
     return visual->GetBlendMode();
@@ -64,7 +64,7 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
     deltaTime = (std::max)(0.0f, deltaTime);
 
     // プレイ中の最終決着は姿勢を維持する。編集へ戻ったら専用状態を解除して配置の復元へ進む。
-    if (finalDefeatHeld_ && SceneManager::GetInstance()->IsPlaying())
+    if (finalDefeatHeld_ && engine::SceneManager::GetInstance()->IsPlaying())
         return;
     if (finalDefeatHeld_)
         CancelFinalDefeat();
@@ -83,7 +83,7 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
 
     // 最終局面のHP消滅は通常の死亡処理へ渡す前に、専用決着演出へ引き継ぎます。
     if (finalArenaStarted_ && battlePhase_ == 3 && GetParameters() && GetParameters()->hp <= 0 && !IsDead()) {
-        auto* scene=dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+        auto* scene=dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
         // 現在のシーンが決着演出を引き受けた場合だけ、ここで更新を終える。
         if (scene && scene->StartCrownDefeat(this))
             return;
@@ -241,7 +241,7 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std
     const auto visit = [&](engine::Object3D* visual) {
         // 通常材質の部品は両方のカメラで同じ可視性・合成条件を使う。
         if (visual && visual->GetIsVisible() &&
-            (GetOwnedVisualBlendMode(visual) != BlendMode::kNone) == transparent) {
+            (GetOwnedVisualBlendMode(visual) != engine::BlendMode::kNone) == transparent) {
             draw(visual);
         }
     };
@@ -274,7 +274,7 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std
     }
 
     for (const auto& orb : attacks_->astralReaver.astralReaverOrbs_) {
-        for (EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
+        for (engine::EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
             visit(effect);
         }
     }
@@ -285,7 +285,7 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std
     visit(attacks_->astralReaver.astralReaverImpactCore_.get());
 
     const auto& nightfall = attacks_->nightfallLances.nightfallLances_;
-    for (EffectObject3D* effect :
+    for (engine::EffectObject3D* effect :
          {nightfall.skySigil.get(), nightfall.skyCounterSigil.get(),
           nightfall.skyOuterRing.get(), nightfall.skyInnerRing.get(),
           nightfall.targetSigil.get(), nightfall.targetRing.get(), nightfall.innerRing.get(),
@@ -305,13 +305,13 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std
     }
 
     for (const auto& satellite : sealNightfallSatellites_) {
-        for (EffectObject3D* effect : {satellite.sigil.get(), satellite.core.get(), satellite.glow.get()}) {
+        for (engine::EffectObject3D* effect : {satellite.sigil.get(), satellite.core.get(), satellite.glow.get()}) {
             visit(effect);
         }
     }
 
     // 結晶戦の障壁・地表・天空の各レイヤーも、ボス本体と別に合成方式を調べられるよう渡す。
-    for (EffectObject3D* effect : {crownShieldRing_.get(), crownShieldShell_.get(),
+    for (engine::EffectObject3D* effect : {crownShieldRing_.get(), crownShieldShell_.get(),
                                    crownCastFloor_.get(), crownArenaRing_.get(), crownBarrageFlash_.get(),
                                    crownBarrageSkySigil_.get(), crownBarrageSkyCounterSigil_.get(),
                                    crownBarrageSkyOuterRing_.get(), crownBarrageSkyInnerRing_.get()}) {
@@ -322,7 +322,7 @@ void EnemyFalseKingSlime::ForEachOwnedStandardVisual(bool transparent, const std
     }
     for (const auto& spear : sealBarrage_) {
         visit(spear.model.get());
-        for (EffectObject3D* effect : {spear.glow.get(), spear.portal.get(), spear.impactLightning.get(),
+        for (engine::EffectObject3D* effect : {spear.glow.get(), spear.portal.get(), spear.impactLightning.get(),
                                        spear.groundArc.get(), spear.impactArc.get(), spear.impactBeam.get()}) {
             visit(effect);
         }
@@ -478,7 +478,7 @@ bool EnemyFalseKingSlime::HasOwnedSpecialMaterialVisuals() const {
 
 void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisuals(uint32_t depthSrvHandle, uint32_t grabSrvHandle) {
     // 本番カメラの向きへオーラを揃え、可視の特殊材質部品を材質別の描画経路へ出す。
-    AlignBossAura(CameraManager::GetInstance()->GetActiveCamera());
+    AlignBossAura(engine::CameraManager::GetInstance()->GetActiveCamera());
     for (auto* visual : {introPortal_.get(), bossAura_.get(), introShockwave_.get()}) {
         if (visual && visual->GetIsVisible()) {
             visual->RefreshRenderCameraData();
@@ -660,7 +660,7 @@ size_t EnemyFalseKingSlime::GetDebugVisibleAttackVisualCount() const {
 
     // 回転刃以降の重ね描きは、生成済みかつ可視の部品を個別に数える。
     for (const auto& orb : attacks_->astralReaver.astralReaverOrbs_) {
-        for (EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
+        for (engine::EffectObject3D* effect : {orb.halo.get(), orb.blade.get(), orb.arc.get(), orb.core.get()}) {
             if (effect && effect->GetIsVisible())
                 ++visibleCount;
         }
@@ -671,13 +671,13 @@ size_t EnemyFalseKingSlime::GetDebugVisibleAttackVisualCount() const {
             ++visibleCount;
     }
 
-    for (EffectObject3D* effect : {attacks_->astralReaver.astralReaverTargetRing_.get(), attacks_->astralReaver.astralReaverImpactCore_.get()}) {
+    for (engine::EffectObject3D* effect : {attacks_->astralReaver.astralReaverTargetRing_.get(), attacks_->astralReaver.astralReaverImpactCore_.get()}) {
         if (effect && effect->GetIsVisible())
             ++visibleCount;
     }
 
     const auto& nightfall = attacks_->nightfallLances.nightfallLances_;
-    for (EffectObject3D* effect :
+    for (engine::EffectObject3D* effect :
          {nightfall.skySigil.get(), nightfall.skyCounterSigil.get(),
           nightfall.skyOuterRing.get(), nightfall.skyInnerRing.get(),
           nightfall.targetSigil.get(), nightfall.targetRing.get(), nightfall.innerRing.get(),
@@ -711,14 +711,14 @@ size_t EnemyFalseKingSlime::GetDebugVisibleAttackVisualCount() const {
     for (const auto& spear : sealBarrage_) {
         if (spear.model && spear.model->GetIsVisible())
             ++visibleCount;
-        for (EffectObject3D* effect : {spear.glow.get(), spear.portal.get(), spear.impactLightning.get(),
+        for (engine::EffectObject3D* effect : {spear.glow.get(), spear.portal.get(), spear.impactLightning.get(),
                                        spear.groundArc.get(), spear.impactArc.get(), spear.impactBeam.get()}) {
             if (effect && effect->GetIsVisible())
                 ++visibleCount;
         }
     }
 
-    for (EffectObject3D* effect : {crownBarrageSkySigil_.get(), crownBarrageSkyCounterSigil_.get(),
+    for (engine::EffectObject3D* effect : {crownBarrageSkySigil_.get(), crownBarrageSkyCounterSigil_.get(),
                                    crownBarrageSkyOuterRing_.get(), crownBarrageSkyInnerRing_.get()}) {
         if (effect && effect->GetIsVisible())
             ++visibleCount;
@@ -1193,7 +1193,7 @@ void EnemyFalseKingSlime::UpdateSpellChant(float deltaTime) {
     if (battlePhase_ == 2 &&
         (debugPreviewAttackId_.empty() || debugPreviewAttackId_ == kSealBarragePreviewId)) {
         // 封印のムービーと実戦は別の時計を使います。紋章は最初に組み立て、操作復帰で描き直しません。
-        const auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene());
+        const auto* scene = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
         const float movieTime = scene && sealState_ == SealState::kReveal ? scene->GetSealRevealMovieTime() : 0.0f;
         frame.casting = movieTime >= SealRevealTiming::ChantStart || sealState_ == SealState::kChant;
         frame.windupProgress = sealState_ == SealState::kChant ? 1.0f :
@@ -1201,7 +1201,7 @@ void EnemyFalseKingSlime::UpdateSpellChant(float deltaTime) {
                            (SealRevealTiming::Launch - SealRevealTiming::ChantStart), 0.0f, 1.0f);
 
         // ムービーのカメラは敵の更新後に切り替わるので、カットで使う視点の方向を先に渡します。
-        const auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+        const auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
         const engine::Vector3 offset = movieTime > 0.0f ? SealRevealTiming::CasterShotOffset :
             (camera ? camera->GetEye() - frame.casterPosition : frame.forward);
         const engine::Vector3 towardView{offset.x, 0.0f, offset.z};
@@ -1331,13 +1331,13 @@ void EnemyFalseKingSlime::BeginPhaseShift(std::int32_t nextPhase) {
     SetVelocity({0.0f, 0.0f, 0.0f});
     // 本番で第二形態に入るとき、現在がゲームプレイシーンなら結晶召喚のカメラ演出を依頼する。
     if (pendingBattlePhase_ == 2 && debugPreviewAttackId_.empty()) {
-        if (auto* scene = dynamic_cast<GamePlayScene*>(SceneManager::GetInstance()->GetCurrentScene())) {
+        if (auto* scene = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene())) {
             const auto center = FindGroundPoint(authoredPosition_ +
                 engine::Vector3{0, 0, CrownFinaleTuning::Get().sealCenterOffsetZ});
             scene->StartSealRevealMovie(this, center);
         }
     }
-    VfxSequencer::PlayOneShot(kPhaseShiftSequence, FindGroundPoint(GetTranslate()) + engine::Vector3{0.0f, 0.15f, 0.0f},
+    engine::VfxSequencer::PlayOneShot(kPhaseShiftSequence, FindGroundPoint(GetTranslate()) + engine::Vector3{0.0f, 0.15f, 0.0f},
                               {2.1f + static_cast<float>(pendingBattlePhase_) * 0.25f,
                                2.1f + static_cast<float>(pendingBattlePhase_) * 0.25f,
                                2.1f + static_cast<float>(pendingBattlePhase_) * 0.25f});
@@ -1592,7 +1592,7 @@ void EnemyFalseKingSlime::UpdateRoyalGlow(float deltaTime) {
 
 void EnemyFalseKingSlime::EmitPreset(const char* presetName, const engine::Vector3& position) const {
     // 粒子管理が未初期化のプレビューでは放出を省略します。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {
         particles->Emit(presetName, position);
@@ -1602,7 +1602,7 @@ void EnemyFalseKingSlime::EmitPreset(const char* presetName, const engine::Vecto
 void EnemyFalseKingSlime::EmitDirectedPreset(const char* presetName, const engine::Vector3& position, const engine::Vector3& direction,
                                              float speedScale) const {
     // 方向付き粒子も管理側が使える時だけ発行します。
-    GpuParticleManager* particles = GpuParticleManager::GetInstance();
+    engine::GpuParticleManager* particles = engine::GpuParticleManager::GetInstance();
 
     if (particles && particles->IsInitialized() && presetName && presetName[0] != '\0') {
         particles->EmitDirected(presetName, position, direction, speedScale);
@@ -1652,7 +1652,7 @@ void EnemyFalseKingSlime::DrawOwnedSpecialMaterialVisualsForCamera(engine::Camer
             if (visual && visual->GetIsVisible())
                 visual->DrawSpecialMaterialForCamera(camera, depthSrvHandle, grabSrvHandle, previewBufferIndex);
         // プレビューの向きを通常描画へ持ち越さないようにします。
-        AlignBossAura(CameraManager::GetInstance()->GetActiveCamera());
+        AlignBossAura(engine::CameraManager::GetInstance()->GetActiveCamera());
     }
     if (!camera) {
         return;

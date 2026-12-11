@@ -32,12 +32,12 @@ float SmoothProgress(float time, float duration) {
 }
 }
 
-void EndingScene::SetSceneLoadContext(const SceneLoadContext& context) {
+void EndingScene::SetSceneLoadContext(const engine::SceneLoadContext& context) {
     if (context.IsSceneAsset() && context.runtimeScene == "ENDING") {
         GamePlayScene::SetSceneLoadContext(context);
         return;
     }
-    SceneLoadContext court;
+    engine::SceneLoadContext court;
     court.sceneAssetId = "stage4_ending";
     court.displayName = "ステージ4・エンディング";
     court.runtimeScene = "ENDING";
@@ -48,7 +48,7 @@ void EndingScene::SetSceneLoadContext(const SceneLoadContext& context) {
     GamePlayScene::SetSceneLoadContext(court);
 }
 
-SceneLoadManifest EndingScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest EndingScene::BuildAsyncLoadManifest() const {
     auto manifest = GamePlayScene::BuildAsyncLoadManifest();
     manifest.AddSpriteLayout(kEndingReturnLayout);
     manifest.AddTexture("Resources/sprite/ui/settings/settings_footer_button_selected.png");
@@ -247,7 +247,7 @@ void EndingScene::UpdateCrownPlacement() {
         phase_ = Phase::kCelebrate;
         time_ = 0.0f;
         GameAudioSettings::GetInstance()->PlaySE("ending.fanfare");
-        VfxSequencer::PlayOneShot("ending/celebration", crownHome_);
+        engine::VfxSequencer::PlayOneShot("ending/celebration", crownHome_);
     }
 }
 
@@ -271,12 +271,12 @@ void EndingScene::TryCelebrateStage4() {
 
     // 移動や視点は奪わず、王冠を基準に編集された紙吹雪と花火を時系列で再生する。
     stage4Celebrated_ = true;
-    VfxSequencer::PlayOneShot("ending/stage4_celebration", origin);
+    engine::VfxSequencer::PlayOneShot("ending/stage4_celebration", origin);
     GameAudioSettings::GetInstance()->PlaySE("ending.fanfare");
 }
 
 void EndingScene::UpdateCamera(float deltaTime) {
-    auto* camera = CameraManager::GetInstance()->GetMainCamera();
+    auto* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     if (!camera) return;
     auto eye = kWalkEye;
     auto target = kAt;
@@ -312,14 +312,14 @@ void EndingScene::UpdateCamera(float deltaTime) {
                                      std::atan2(lookDirection.x, lookDirection.z), 0.0f};
     camera->ConfigFixedPoint(eye, rotation);
     camera->ApplyReplayView(eye, target, rotation, fieldOfView, camera->GetNearClip(), camera->GetFarClip());
-    CameraManager::GetInstance()->SetActiveCamera(nullptr);
+    engine::CameraManager::GetInstance()->SetActiveCamera(nullptr);
     RefreshRenderCameraData();
 }
 
 void EndingScene::DrawUi() {
     BeginSpriteDrawing();
-    const float width = static_cast<float>(WinApp::GetClientWidth());
-    const float height = static_cast<float>(WinApp::GetClientHeight());
+    const float width = static_cast<float>(engine::WinApp::GetClientWidth());
+    const float height = static_cast<float>(engine::WinApp::GetClientHeight());
     const float scale = (std::min)(width / 1280.0f, height / 720.0f);
     auto draw = [width, height, scale](engine::Sprite* sprite, float y, float w, float h, float alpha) {
         if (!sprite) return;

@@ -2,6 +2,8 @@
 
 #include <string>
 
+namespace engine {
+
 /// <summary>Scene Asset から実行シーンへ渡す初期化情報です。</summary>
 // 関連：SceneSerializer（設定解決）、SceneManager / BaseScene（受渡し）
 struct SceneLoadContext {
@@ -24,3 +26,5 @@ struct SceneLoadContext {
         return !sceneAssetId.empty() && !runtimeScene.empty();
     }
 };
+
+} // namespace engine

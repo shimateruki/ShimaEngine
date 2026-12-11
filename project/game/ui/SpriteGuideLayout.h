@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace engine { class Camera; class SpriteCommon; struct Vector3; }
-class VideoSpritePlayer;
+namespace engine { class VideoSpritePlayer; }
 
 // Spriteエディターで作成した案内の表示を所有する。課題の判定や遷移は呼び出し元が担当する。
 // 主な入口は Show / ShowCompletion / Close。再生と描画は Update / Draw / DrawAtWorldPosition で進める。
@@ -46,6 +46,6 @@ private:
     static std::unique_ptr<Layout> Load(engine::SpriteCommon* common, std::string_view layoutPath);
 
     std::unique_ptr<Layout> layout_;
-    std::unique_ptr<VideoSpritePlayer> videoPlayer_;
+    std::unique_ptr<engine::VideoSpritePlayer> videoPlayer_;
     bool videoRequested_ = false; // 現在の案内の映像を開く要求がある。
 };

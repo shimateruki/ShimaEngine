@@ -18,7 +18,9 @@
 #include <CollisionManager.h>
 using json = nlohmann::json;
 
-engine::Object3D* FindMeshEffectTarget(BaseScene* scene, const std::string& name) {
+namespace engine {
+
+engine::Object3D* FindMeshEffectTarget(engine::BaseScene* scene, const std::string& name) {
     // シーンか名前がない場合は、追従先を探せないため空の参照を返す。
     if (!scene || name.empty()) {
         return nullptr;
@@ -48,6 +50,8 @@ engine::Object3D* FindMeshEffectTarget(BaseScene* scene, const std::string& name
     return nullptr;
 }
 
+} // namespace engine
+
 namespace {
 // 解析済みのプリセットと取得できた更新時刻。時刻が一致するときだけ再読込を省く。
 struct EffectJsonCacheEntry {
@@ -61,7 +65,7 @@ bool LoadEffectJsonCached(const std::string& jsonFilePath, json& outJson) {
     static std::unordered_map<std::string, EffectJsonCacheEntry> sCache;
 
     std::error_code ec;
-    const auto path = vfxAssetPath::ResolveDependency(std::filesystem::path(std::u8string(jsonFilePath.begin(), jsonFilePath.end())));
+    const auto path = engine::vfxAssetPath::ResolveDependency(std::filesystem::path(std::u8string(jsonFilePath.begin(), jsonFilePath.end())));
     const auto writeTime = std::filesystem::last_write_time(path, ec);
     const bool hasWriteTime = !ec;
 
@@ -95,6 +99,8 @@ bool LoadEffectJsonCached(const std::string& jsonFilePath, json& outJson) {
     return true;
 }
 }
+
+namespace engine {
 
 MeshEffectManager* MeshEffectManager::GetInstance() {
     static MeshEffectManager sInstance;
@@ -171,7 +177,7 @@ void MeshEffectManager::PreloadEffect(const std::string& jsonFilePath) {
 
     // 共有描画基盤が未接続なら、現在のシーンから借りられるか調べる。
     if (!common_) {
-        SceneManager* sm = SceneManager::GetInstance();
+        engine::SceneManager* sm = engine::SceneManager::GetInstance();
 
         // シーン管理と現在のシーンの両方が存在する場合に、共有3D基盤を取得する。
         if (sm && sm->GetCurrentScene()) {
@@ -478,9 +484,11 @@ void MeshEffectManager::EvaluateTimelineEffect(EffectScopeId scopeId, float time
     }
 }
 
+} // namespace engine
+
 namespace {
 // 追従生成と座標指定生成で共有する描画設定。scaleはプリセットの開始・終了サイズへ掛ける倍率。
-void ApplySpawnVisualSettings(EffectObject3D& effect, nlohmann::json& j, const engine::Vector3& scale) {
+void ApplySpawnVisualSettings(engine::EffectObject3D& effect, nlohmann::json& j, const engine::Vector3& scale) {
     // 再利用個体にも同じ初期状態を適用してから、プリセットで指定した値を反映する。
     effect.SetProceduralType(0);
     effect.SetEnableNoiseTexture(false);
@@ -569,7 +577,7 @@ void ApplySpawnVisualSettings(EffectObject3D& effect, nlohmann::json& j, const e
         effect.SetEnableDistortion(j["EnableDistortion"]);
     // 合成方式の番号があれば、描画側が使う合成方式へ変換する。
     if (j.contains("BlendMode"))
-        effect.SetBlendMode(static_cast<BlendMode>(j["BlendMode"].get<std::int32_t>()));
+        effect.SetBlendMode(static_cast<engine::BlendMode>(j["BlendMode"].get<std::int32_t>()));
     // 旧形式の出現フラグがあれば、基本の出現方式として適用する。
     if (j.contains("EnableReveal"))
         effect.SetEnableReveal(j["EnableReveal"]);
@@ -585,10 +593,12 @@ void ApplySpawnVisualSettings(EffectObject3D& effect, nlohmann::json& j, const e
 }
 }
 
+namespace engine {
+
 void MeshEffectManager::SpawnEffect(const std::string& jsonFilePath, engine::Object3D* baseObject, const engine::Vector3& extOffset, const engine::Vector3& extRot, const engine::Vector3& extScale) {
     // 描画基盤が未接続の場合は、現在のシーンから借りる。
     if (!common_) {
-        SceneManager* sm = SceneManager::GetInstance();
+        engine::SceneManager* sm = engine::SceneManager::GetInstance();
 
         // シーン管理と現在のシーンを取得できる場合に限り、3D描画基盤を取り出す。
         if (sm && sm->GetCurrentScene()) {
@@ -625,7 +635,7 @@ void MeshEffectManager::SpawnEffect(const std::string& jsonFilePath, engine::Obj
 
     // 指定ボーンは位置に使う。向きは従来の基準がなければ指定ボーンを使う。
     if (j.contains("TargetName")) {
-        SceneManager* sceneManager = SceneManager::GetInstance();
+        engine::SceneManager* sceneManager = engine::SceneManager::GetInstance();
         // 指定した名前の実体が見つかれば、位置を合わせる対象として使う。
         if (auto* found = FindMeshEffectTarget(sceneManager ? sceneManager->GetCurrentScene() : nullptr,
                 j["TargetName"].get<std::string>())) {
@@ -801,7 +811,7 @@ void MeshEffectManager::SpawnEffectAt(const std::string& jsonFilePath, const eng
     const engine::Vector3& scale, float lifetimeOverride) {
     // ワールド座標で発生する入口でも、未接続の描画基盤を現在のシーンから探す。
     if (!common_) {
-        SceneManager* sm = SceneManager::GetInstance();
+        engine::SceneManager* sm = engine::SceneManager::GetInstance();
 
         // シーン管理とシーンが存在する場合は、シーンが持つ3D描画基盤を使う。
         if (sm && sm->GetCurrentScene()) {
@@ -930,7 +940,7 @@ void MeshEffectManager::SpawnEffectAtScoped(
 void MeshEffectManager::SpawnRingWaveEffect(const engine::Vector3& position) {
     // 描画基盤がなければ、波紋のメッシュを作る前にシーンから取得を試す。
     if (!common_) {
-        auto sm = SceneManager::GetInstance();
+        auto sm = engine::SceneManager::GetInstance();
 
         // 現在のシーンが利用できれば、共通の3D描画基盤を取得する。
         if (sm->GetCurrentScene()) {
@@ -1005,7 +1015,7 @@ void MeshEffectManager::SpawnRingWaveEffect(const engine::Vector3& position) {
 void MeshEffectManager::SpawnPortalEffect(const engine::Vector3& position, float lifetime) {
     // 描画基盤が未接続なら、ポータルの生成前に現在のシーンから取得を試す。
     if (!common_) {
-        auto sm = SceneManager::GetInstance();
+        auto sm = engine::SceneManager::GetInstance();
 
         // 現在のシーンが利用できる場合は、共通の3D描画基盤を取得する。
         if (sm->GetCurrentScene()) {
@@ -1077,7 +1087,11 @@ void MeshEffectManager::SpawnPortalEffect(const engine::Vector3& position, float
     activeEffects_.push_back(std::move(effect));
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 void MeshEffectManager::BeginEditorSession() {
     // 編集セッションがすでに始まっていれば、退避した通常再生の情報を上書きしない。
     if (editorSession_) return;
@@ -1099,4 +1113,6 @@ void MeshEffectManager::EndEditorSession() {
     // 借用していたデバッグ表示先は通常個体を戻してから復元する。
     previewEffectForDebug_ = savedEditorDebugEffect_; savedEditorDebugEffect_ = nullptr;
 }
+
+} // namespace engine
 #endif

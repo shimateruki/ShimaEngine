@@ -13,6 +13,8 @@
 
 using json = nlohmann::json;
 
+namespace engine {
+
 // 保存前の差分を確認し、保存・取消の判断を受け付けます。
 SceneSavePreview::Action SceneSavePreview::Draw() {
 #ifdef USE_IMGUI
@@ -102,7 +104,11 @@ SceneSavePreview::Action SceneSavePreview::Draw() {
 #endif
 }
 
+} // namespace engine
+
 #ifdef USE_IMGUI
+namespace engine {
+
 void SceneSavePreview::DrawSummaryCards() const {
     // ファイル数とObject差分を先に示し、詳細を見る前に変更量を判断できます。
     if (ImGui::BeginTable("SceneSavePreviewSummaryCards", 4, ImGuiTableFlags_SizingStretchSame)) {
@@ -346,4 +352,6 @@ const char* SceneSavePreview::GetKindLabel(ChangeKind kind) const {
         return "No Change";
     }
 }
+
+} // namespace engine
 #endif

@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace engine {
+
 // キャラクター、カメラ、演出オブジェクトで共通利用する補間関数です。
 // フレームレートに依存しない追従と、回転の最短経路補間を一か所へまとめます。
 namespace animationInterpolation {
@@ -147,3 +149,5 @@ inline float SegmentRate(float time, float startTime, float endTime) {
 }
 
 } // namespace animationInterpolation
+
+} // namespace engine

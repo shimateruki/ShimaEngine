@@ -98,15 +98,15 @@ engine::Vector3 MakeLookAtEuler(const engine::Vector3& eye, const engine::Vector
 
 // シーン切替フェード中なら導入演出の時計を止めるためtrueを返します。
 bool IsFadePlayingForSceneIntro() {
-    const Fade::Status status = Fade::GetInstance()->GetStatus();
-    return status == Fade::Status::kFadeIn || status == Fade::Status::kFadeOut || status == Fade::Status::kIrisIn ||
-           status == Fade::Status::kIrisOut;
+    const engine::Fade::Status status = engine::Fade::GetInstance()->GetStatus();
+    return status == engine::Fade::Status::kFadeIn || status == engine::Fade::Status::kFadeOut || status == engine::Fade::Status::kIrisIn ||
+           status == engine::Fade::Status::kIrisOut;
 }
 } // namespace
 
-SceneLoadManifest GameOverScene::BuildAsyncLoadManifest() const {
+engine::SceneLoadManifest GameOverScene::BuildAsyncLoadManifest() const {
     // シーン Asset があればその配置を優先し、旧固定パスでもロードできるようにする。
-    SceneLoadManifest manifest;
+    engine::SceneLoadManifest manifest;
     manifest.AddObjectLayout(HasSceneAssetContext() && !GetSceneLoadContext().objectLayoutPath.empty()
                                  ? GetSceneLoadContext().objectLayoutPath
                                  : kGameOverObjectLayout);
@@ -122,20 +122,20 @@ void GameOverScene::Initialize() {
     // このシーン専用の描画・粒子・カメラを構築し、配置 JSON を読み込む。
     inputManager_ = engine::InputManager::GetInstance();
 
-    ModelManager::GetInstance()->LoadModel("Characters/player");
+    engine::ModelManager::GetInstance()->LoadModel("Characters/player");
     LOG("GameOverScene Initialized!");
 
 
     // 固定カメラの更新先に入力を接続し、配置を読む前に粒子とライトの描画基盤を用意します。
-    CameraManager::GetInstance()->Initialize();
-    CameraManager::GetInstance()->SetInputManager(inputManager_);
+    engine::CameraManager::GetInstance()->Initialize();
+    engine::CameraManager::GetInstance()->SetInputManager(inputManager_);
 
 
     particleSystem_ = std::make_unique<engine::ParticleSystem>();
     particleSystem_->Initialize(GetParticleCommon(), "Resources/sprite/common/white.png");
-    ParticleManager::GetInstance()->Initialize(particleSystem_.get());
+    engine::ParticleManager::GetInstance()->Initialize(particleSystem_.get());
 
-    LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
+    engine::LightEditor::GetInstance()->SetObject3DCommon(GetObject3DCommon());
 
     // ゲームオーバー専用の配置集合とルールを作り、弾の管理もこの集合の衝突環境へ接続します。
     objectManager_ = std::make_unique<ObjectManager>();
@@ -158,34 +158,34 @@ void GameOverScene::Initialize() {
 
     // 照明とカメラをシーンの設定へ合わせ、初回の描画前に視点を確定します。
     engine::LightManager::GetInstance()->LoadState(ResolveSceneLightPath("Resources/json/light/gameOverScene.json"));
-    CameraEditor::GetInstance()->Initialize();
-    CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("gameOver_camera.json"));
-    CameraEditor::GetInstance()->SetMode(CameraEditor::Mode::kGame);
-    CameraEditor::GetInstance()->Update(nullptr, false);
-    CameraManager::GetInstance()->Update();
+    engine::CameraEditor::GetInstance()->Initialize();
+    engine::CameraEditor::GetInstance()->LoadFile(ResolveSceneCameraPath("gameOver_camera.json"));
+    engine::CameraEditor::GetInstance()->SetMode(engine::CameraEditor::Mode::kGame);
+    engine::CameraEditor::GetInstance()->Update(nullptr, false);
+    engine::CameraManager::GetInstance()->Update();
 }
 
 void GameOverScene::OnActivated() {
     // 再訪時にも前回の選択・演出時刻・ポストエフェクトを残さない。
-    BaseScene::OnActivated();
+    engine::BaseScene::OnActivated();
     sceneTime_ = 0.0f;
     titleRevealTimer_ = 0.0f;
     selectedIndex_ = 0;
     retryExitActive_ = false;
     retrySceneChangeRequested_ = false;
     retryExitTimer_ = 0.0f;
-    VfxSequencer::ClearOneShots();
+    engine::VfxSequencer::ClearOneShots();
     ResetGameOverPostEffects();
 
     // 描画用の定数を取得できたら、以前の危険表示を消した状態で開始する。
-    if (PostEffect::Params* params = PostEffect::GetInstance()->GetParams()) {
+    if (engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams()) {
         params->dangerVignette = 0.0f;
     }
 
     // 役者の初期姿勢と視点を決めてから、文字とメニューの0秒時点を組み立てます。
     InitializeGameOverPresentation();
     UpdateGameOverCamera();
-    CameraManager::GetInstance()->Update(0.0f);
+    engine::CameraManager::GetInstance()->Update(0.0f);
     UpdateMenuSprites(0.0f);
 
     // 初回フレームから切り替え後のカメラとUIが使われるよう、描画データをここで準備します。
@@ -202,7 +202,7 @@ void GameOverScene::OnActivated() {
 void GameOverScene::Finalize() {
     // シーンに属する生ポインタを所有物の破棄と同時に無効化する。
     ResetGameOverPostEffects();
-    VfxSequencer::ClearOneShots();
+    engine::VfxSequencer::ClearOneShots();
     engine::CollisionManager::GetInstance()->ClearObjects();
     BulletManager::GetInstance()->Finalize();
 
@@ -227,7 +227,7 @@ void GameOverScene::Update(float deltaTime) {
     titleRevealTimer_ = std::max(0.0f, sceneTime_ - presentationTuning_.titleRevealStartTime);
 
     // フェードが終わり、タイトルとメニューが表示済みになった場合だけ入力を処理します。
-    if (SceneManager::GetInstance()->IsPlaying() && canAdvanceIntro && !retryExitActive_ &&
+    if (engine::SceneManager::GetInstance()->IsPlaying() && canAdvanceIntro && !retryExitActive_ &&
         !retrySceneChangeRequested_ && IsTitleRevealComplete()) {
         UpdateMenuInput();
     }
@@ -238,10 +238,10 @@ void GameOverScene::Update(float deltaTime) {
     objectManager_->Update(deltaTime);
     UpdateGameOverPresentation(introDeltaTime);
 
-    LightEditor::GetInstance()->Update();
-    CameraEditor::GetInstance()->Update(player_, false);
+    engine::LightEditor::GetInstance()->Update();
+    engine::CameraEditor::GetInstance()->Update(player_, false);
     UpdateGameOverCamera();
-    CameraManager::GetInstance()->Update(deltaTime);
+    engine::CameraManager::GetInstance()->Update(deltaTime);
 
     // カメラ更新後の行列で同一フレームのモデルを描画する。
     for (auto& object : objectManager_->GetObjects())
@@ -267,7 +267,7 @@ void GameOverScene::Draw() {
     DrawBackgroundSprite();
 
     bool isFirstPerson = false;
-    engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
 #ifndef _DEBUG
     // 追従対象がいて一人称のときだけ、描画側に一人称用の判定を渡す。
     if (camera->GetFollowTarget() && camera->GetFollowMode() == engine::Camera::FollowMode::kFirstPerson) {
@@ -281,15 +281,15 @@ void GameOverScene::Draw() {
 
     auto& objects = objectManager_->GetObjects();
 
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kOpaque, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kOpaque, lighting,
         player_, isFirstPerson, false, {});
 
     DrawEnemyTelegraphs(*this, lighting);
     lighting.Draw(*BulletManager::GetInstance(), &BulletManager::Draw);
-    LightEditor::GetInstance()->Draw3D();
+    engine::LightEditor::GetInstance()->Draw3D();
 
     // 不透明の深度ができてから半透明物と粒子を重ねます。
-    DrawSceneObjectPass(objects, materialRenderPolicy::Pass::kTransparent, lighting,
+    DrawSceneObjectPass(objects, engine::materialRenderPolicy::Pass::kTransparent, lighting,
         player_, isFirstPerson, false, {});
 
     particleSystem_->Draw();
@@ -485,18 +485,18 @@ void GameOverScene::UpdateDizzyStars(float deltaTime) {
     // 3D の頭部位置を画面へ投影し、モデルが見えない間は画面中央寄りに配置する。
     (void)deltaTime;
 
-    engine::Vector2 center = {static_cast<float>(WinApp::GetClientWidth()) * 0.5f,
-                      static_cast<float>(WinApp::GetClientHeight()) * 0.57f};
+    engine::Vector2 center = {static_cast<float>(engine::WinApp::GetClientWidth()) * 0.5f,
+                      static_cast<float>(engine::WinApp::GetClientHeight()) * 0.57f};
 
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // 頭上の目印を投影できる場合だけ、画面内の既定位置をモデルに追従する座標へ切り替えます。
     if (camera && IsAlive(gameOverSlimeObject_)) {
         const engine::Vector3 headWorld = gameOverSlimeAnimator_.GetDizzyAnchorWorld();
 
         const engine::Matrix4x4 viewProjection = camera->GetViewProjectionMatrix();
-        const engine::Matrix4x4 viewport = engine::Math::MakeViewportMatrix(0.0f, 0.0f, static_cast<float>(WinApp::GetClientWidth()),
-                                                            static_cast<float>(WinApp::GetClientHeight()), 0.0f, 1.0f);
+        const engine::Matrix4x4 viewport = engine::Math::MakeViewportMatrix(0.0f, 0.0f, static_cast<float>(engine::WinApp::GetClientWidth()),
+                                                            static_cast<float>(engine::WinApp::GetClientHeight()), 0.0f, 1.0f);
         // 視点・射影にビューポートを合成してピクセル位置を求め、深度が0〜1のときだけ使う。
         const engine::Matrix4x4 screenMatrix = engine::Math::Multiply(viewProjection, viewport);
         const engine::Vector3 screen = engine::Math::Transform(headWorld, screenMatrix);
@@ -509,10 +509,10 @@ void GameOverScene::UpdateDizzyStars(float deltaTime) {
 
     // スライムの時計を使い、頭上を回る角度と起き上がり時に消える透明度を同期します。
     const float animationTime = gameOverSlimeAnimator_.GetTimer();
-    const float introAlpha = Easing::OutCubic01((animationTime - 0.16f) / 0.42f) * gameOverSlimeAnimator_.GetDizzyAlpha();
+    const float introAlpha = engine::Easing::OutCubic01((animationTime - 0.16f) / 0.42f) * gameOverSlimeAnimator_.GetDizzyAlpha();
     const float orbitTime = animationTime * 2.45f;
     // 1080ピクセルを基準に、星の画像サイズと楕円軌道の幅・高さを同じ割合で調整する。
-    const float uiScale = static_cast<float>(WinApp::GetClientHeight()) / 1080.0f;
+    const float uiScale = static_cast<float>(engine::WinApp::GetClientHeight()) / 1080.0f;
     const float radiusX = 46.0f * uiScale;
     const float radiusY = 15.0f * uiScale;
 
@@ -590,7 +590,7 @@ void GameOverScene::StartRetryExit() {
 
     // ワールドの右を基準にし、カメラがあれば画面上の右と一致する方向へ変換します。
     engine::Vector3 exitDirection = {1.0f, 0.0f, 0.0f};
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // カメラのYawを得られる場合は、画面右に対応するXZ方向へ置き換える。
     if (camera) {
@@ -605,10 +605,10 @@ void GameOverScene::StartRetryExit() {
     // モデルが無い場合は、退場演出を待てないので直ちに遷移を要求する。
     } else {
         retrySceneChangeRequested_ = true;
-        SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
+        engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
     }
 
-    DebugConsole::GetInstance()->AddLog("[GameOver] Retry selected. Slime exit animation started.");
+    engine::DebugConsole::GetInstance()->AddLog("[GameOver] Retry selected. Slime exit animation started.");
 }
 
 void GameOverScene::UpdateRetryExit(float deltaTime) {
@@ -622,7 +622,7 @@ void GameOverScene::UpdateRetryExit(float deltaTime) {
     // 遷移をまだ要求しておらず、演出完了または4秒経過のどちらかを満たしたらゲームへ戻る。
     if (!retrySceneChangeRequested_ && (gameOverSlimeAnimator_.IsExitAnimationFinished() || retryExitTimer_ >= 4.0f)) {
         retrySceneChangeRequested_ = true;
-        SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
+        engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("GAMEPLAY");
     }
 }
 
@@ -632,7 +632,7 @@ void GameOverScene::UpdateMenuSprites(float deltaTime) {
     RefreshLayoutSpritePointers();
 
     // 編集停止中は登場タイマーが進まないので、配置確認用に完成状態を表示する。
-    const bool layoutPreview = !SceneManager::GetInstance()->IsPlaying();
+    const bool layoutPreview = !engine::SceneManager::GetInstance()->IsPlaying();
     const float visibleTitleTime = layoutPreview ? 100.0f : titleRevealTimer_;
 
     backgroundSprite_ = FindSprite("gameover_background");
@@ -672,8 +672,8 @@ void GameOverScene::UpdateMenuSprites(float deltaTime) {
         // 表示開始時は上から落ちる拡大を使い、登場が終わると小さな脈動へ切り替えます。
         letter->SetVisible(true);
         const float revealRate = Clamp01(revealElapsed / kTitleLetterPopDuration);
-        const float revealEase = Easing::OutCubic01(revealRate);
-        const float popEase = Easing::OutBack01(revealRate);
+        const float revealEase = engine::Easing::OutCubic01(revealRate);
+        const float popEase = engine::Easing::OutBack01(revealRate);
         const float idleScale = 1.0f + pulse * 0.025f;
         const float revealScale = std::clamp(0.55f + popEase * 0.48f, 0.55f, 1.12f);
         const float scale = revealRate < 1.0f ? revealScale : idleScale;
@@ -690,8 +690,8 @@ void GameOverScene::UpdateMenuSprites(float deltaTime) {
     const float menuStartTime = static_cast<float>(titleLetters_.size()) * kTitleLetterInterval + kMenuRevealDelay;
     // タイトルの後でメニューを表示し、リトライ中は退場するモデルを見せるために先に消します。
     const float retryMenuFade =
-        retryExitActive_ && !layoutPreview ? (1.0f - Easing::OutCubic01(retryExitTimer_ / 0.28f)) : 1.0f;
-    const float menuAlpha = Easing::OutCubic01((visibleTitleTime - menuStartTime) / 0.28f) * retryMenuFade;
+        retryExitActive_ && !layoutPreview ? (1.0f - engine::Easing::OutCubic01(retryExitTimer_ / 0.28f)) : 1.0f;
+    const float menuAlpha = engine::Easing::OutCubic01((visibleTitleTime - menuStartTime) / 0.28f) * retryMenuFade;
     const bool menuVisible = menuAlpha > 0.0f;
 
     // 選択画像と基準サイズの倍率を背景とラベルに分けて適用し、同じ透明度で開閉します。
@@ -748,7 +748,7 @@ void GameOverScene::InitializeGameOverPresentation() {
     }
 
     gameOverSlimeAnimator_.Reset(gameOverSlimeObject_);
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // メインカメラを取得できる場合は、追従と手動入力を切って固定視点へ移行する。
     if (camera) {
@@ -820,7 +820,7 @@ void GameOverScene::UpdateGameOverPresentation(float deltaTime) {
 }
 
 void GameOverScene::UpdateGameOverCamera() {
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
     // 視点か基準モデルが無い場合は、シーン専用の位置と注視点を適用できない。
     if (!camera || !gameOverSlimeObject_)
         return;
@@ -852,8 +852,8 @@ void GameOverScene::EmitGameOverImpactCue() {
         return;
     }
 
-    VfxSequencer::PlayOneShot(kGameOverImpactCue, gameOverSlimeObject_->GetWorldPosition());
-    engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
+    engine::VfxSequencer::PlayOneShot(kGameOverImpactCue, gameOverSlimeObject_->GetWorldPosition());
+    engine::Camera* camera = engine::CameraManager::GetInstance()->GetMainCamera();
 
     // メインカメラがある場合にだけ、VFXと同時に視点を短時間揺らす。
     if (camera) {
@@ -863,7 +863,7 @@ void GameOverScene::EmitGameOverImpactCue() {
 
 void GameOverScene::ResetGameOverPostEffects() {
     // 前シーンの被弾・危険表示を持ち込まず、ゲームオーバー画面の色を一定にする。
-    PostEffect::Params* params = PostEffect::GetInstance()->GetParams();
+    engine::PostEffect::Params* params = engine::PostEffect::GetInstance()->GetParams();
 
     // GPU定数を取得できない間は、初期値を設定できない。
     if (!params) {
@@ -936,8 +936,8 @@ void GameOverScene::ConfirmSelection() {
         }
 
         retrySceneChangeRequested_ = true;
-        DebugConsole::GetInstance()->AddLog("[GameOver] Return title selected.");
-        SceneManager::GetInstance()->ChangeSceneWithoutLoading("TITLE");
+        engine::DebugConsole::GetInstance()->AddLog("[GameOver] Return title selected.");
+        engine::SceneManager::GetInstance()->ChangeSceneWithoutLoading("TITLE");
         break;
 
     // 予定している項目以外の値では、シーン変更を要求しない。

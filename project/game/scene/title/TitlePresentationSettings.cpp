@@ -29,7 +29,7 @@ TitlePresentationSettings TitlePresentationSettings::Load() {
     const auto document = Json::parse(stream, nullptr, false);
     // 欠落・破損時にもタイトルを開けるよう、従来の演出値をまとめて返す。
     if (!document.is_object()) {
-        DebugConsole::GetInstance()->AddLog("[Title] Invalid or missing presentation.json");
+        engine::DebugConsole::GetInstance()->AddLog("[Title] Invalid or missing presentation.json");
         return settings;
     }
     // 案内表示のフェードを読み込む。未指定の区画は初期値を使う。
