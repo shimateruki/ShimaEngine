@@ -1195,14 +1195,14 @@ void EnemyFalseKingSlime::UpdateSpellChant(float deltaTime) {
         // 封印のムービーと実戦は別の時計を使います。紋章は最初に組み立て、操作復帰で描き直しません。
         const auto* scene = dynamic_cast<GamePlayScene*>(engine::SceneManager::GetInstance()->GetCurrentScene());
         const float movieTime = scene && sealState_ == SealState::kReveal ? scene->GetSealRevealMovieTime() : 0.0f;
-        frame.casting = movieTime >= SealRevealTiming::ChantStart || sealState_ == SealState::kChant;
+        frame.casting = movieTime >= sealRevealTiming::kChantStart || sealState_ == SealState::kChant;
         frame.windupProgress = sealState_ == SealState::kChant ? 1.0f :
-            std::clamp((movieTime - SealRevealTiming::ChantStart) /
-                           (SealRevealTiming::Launch - SealRevealTiming::ChantStart), 0.0f, 1.0f);
+            std::clamp((movieTime - sealRevealTiming::kChantStart) /
+                           (sealRevealTiming::kLaunch - sealRevealTiming::kChantStart), 0.0f, 1.0f);
 
         // ムービーのカメラは敵の更新後に切り替わるので、カットで使う視点の方向を先に渡します。
         const auto* camera = engine::CameraManager::GetInstance()->GetActiveCamera();
-        const engine::Vector3 offset = movieTime > 0.0f ? SealRevealTiming::CasterShotOffset :
+        const engine::Vector3 offset = movieTime > 0.0f ? sealRevealTiming::kCasterShotOffset :
             (camera ? camera->GetEye() - frame.casterPosition : frame.forward);
         const engine::Vector3 towardView{offset.x, 0.0f, offset.z};
         // 視点への水平成分が十分ある場合だけ、正規化して紋章の向きに使う。

@@ -1,5 +1,6 @@
 #pragma once
 #ifdef USE_IMGUI
+#include <cstdint>
 #include "engine/editor/core/IEditable.h"
 #include "engine/utility/math/Math.h"
 #include <optional>
@@ -61,7 +62,7 @@ private:
     std::vector<Checkpoint> checkpoints_;
     std::string selectedCheckpointId_;
     engine::BaseScene* checkpointScene_ = nullptr; // 一覧を取得したシーン。参照の一致確認にだけ使う。
-    int lastDrawFrame_ = -2; // 閉じた Inspector を開き直したときの一覧更新に使う。
+    std::int32_t lastDrawFrame_ = -2; // 閉じた Inspector を開き直したときの一覧更新に使う。
 
     void DrawCheckpoints(engine::BaseScene& scene, bool refresh);
 };

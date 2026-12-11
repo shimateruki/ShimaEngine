@@ -316,8 +316,8 @@ void GpuParticleEditor::DrawImGui() {
             return !vfxAssetCandidates::IsGpuTexturePath(path);
         });
 
-        static vfxAssetCandidates::CandidateList textureCandidates;
-        const auto& filteredPaths = textureCandidates.Get(vfxAssetCandidates::GpuTextureName, std::move(loadedPaths));
+        static vfxAssetCandidates::CandidateList sTextureCandidates;
+        const auto& filteredPaths = sTextureCandidates.Get(vfxAssetCandidates::GpuTextureName, std::move(loadedPaths));
         std::int32_t currentIndex = -1;
 
         for (std::int32_t i = 0; i < static_cast<std::int32_t>(filteredPaths.size()); ++i) {

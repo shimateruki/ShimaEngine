@@ -15,7 +15,7 @@
 namespace engine {
 
 // 粒子の軸別のばらつきに使う、-1から1までの乱数分布。
-static std::uniform_real_distribution<float> dis(-1.0f, 1.0f);
+static std::uniform_real_distribution<float> sDistribution(-1.0f, 1.0f);
 
 static engine::Math sMath;
 
@@ -97,17 +97,17 @@ void engine::ParticleSystem::SpawnFromParams(const EmitterParams& params, const 
 
     if (params.emitterType == EmitterType::kBox) {
         // Boxは基準位置の各軸へ独立した乱数を加える。
-        pos.x += params.spawnArea.x * dis(randomEngine_);
-        pos.y += params.spawnArea.y * dis(randomEngine_);
-        pos.z += params.spawnArea.z * dis(randomEngine_);
+        pos.x += params.spawnArea.x * sDistribution(randomEngine_);
+        pos.y += params.spawnArea.y * sDistribution(randomEngine_);
+        pos.z += params.spawnArea.z * sDistribution(randomEngine_);
 
         // Boxの速度だけは初速の各軸へ乱数成分を追加する。
-        vel.x += params.velocityRandomness.x * dis(randomEngine_);
-        vel.y += params.velocityRandomness.y * dis(randomEngine_);
-        vel.z += params.velocityRandomness.z * dis(randomEngine_);
+        vel.x += params.velocityRandomness.x * sDistribution(randomEngine_);
+        vel.y += params.velocityRandomness.y * sDistribution(randomEngine_);
+        vel.z += params.velocityRandomness.z * sDistribution(randomEngine_);
     } else if (params.emitterType == EmitterType::kSphere) {
         // Sphereは乱数方向を正規化して球面上の位置を決め、外向きへ飛ばす。
-        engine::Vector3 dir = { dis(randomEngine_), dis(randomEngine_), dis(randomEngine_) };
+        engine::Vector3 dir = { sDistribution(randomEngine_), sDistribution(randomEngine_), sDistribution(randomEngine_) };
 
         float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
         // 一定の長さを持つ乱数方向は、球の半径を掛けられる単位方向へ揃える。
@@ -132,8 +132,8 @@ void engine::ParticleSystem::SpawnFromParams(const EmitterParams& params, const 
         float r = std::tan(angleRad); // 指定角度をX/Z方向の広がり幅へ変換する。
 
         engine::Vector3 dir;
-        dir.x = dis(randomEngine_) * r;
-        dir.z = dis(randomEngine_) * r;
+        dir.x = sDistribution(randomEngine_) * r;
+        dir.z = sDistribution(randomEngine_) * r;
         dir.y = 1.0f; // 上向き
 
         float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
@@ -142,7 +142,7 @@ void engine::ParticleSystem::SpawnFromParams(const EmitterParams& params, const 
             dir = dir / length;
 
         // 発生点は原点から同じ方向へ0～1の範囲で散らす。
-        pos += dir * (dis(randomEngine_) * 0.5f + 0.5f);
+        pos += dir * (sDistribution(randomEngine_) * 0.5f + 0.5f);
 
         // 初速の大きさだけ維持し、向きは放出方向へ合わせる。
         float speed = std::sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
@@ -176,7 +176,7 @@ void engine::ParticleSystem::SpawnFromParams(const EmitterParams& params, const 
     p.colorOverLife = BakeVfxGradient(params.colorOverLife, params.startColor);
     p.rotation = 0.0f;
     // 発生時に選んだ度毎秒の回転速度をラジアン毎秒に変換して保持する。
-    float rotSpeedDeg = params.initialRotationSpeed + dis(randomEngine_) * params.rotationSpeedRandomness;
+    float rotSpeedDeg = params.initialRotationSpeed + sDistribution(randomEngine_) * params.rotationSpeedRandomness;
     p.rotationSpeed = rotSpeedDeg * (std::numbers::pi_v<float> / 180.0f);
 
     particles_.push_back(p);
@@ -249,7 +249,7 @@ void engine::ParticleSystem::SpawnParticles(const engine::Vector3& position, std
         p.hdrIntensity = params_.hdrIntensity;
 
         // 回転速度は度からラジアンへ直してから積分に渡す。
-        float rotSpeedDeg = params_.initialRotationSpeed + dis(randomEngine_) * params_.rotationSpeedRandomness;
+        float rotSpeedDeg = params_.initialRotationSpeed + sDistribution(randomEngine_) * params_.rotationSpeedRandomness;
         p.useAuthoringCurves =
             params_.useAuthoringCurves &&
             !params_.sizeOverLife.keys.empty() &&

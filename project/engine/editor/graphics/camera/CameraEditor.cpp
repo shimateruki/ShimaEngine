@@ -667,7 +667,7 @@ engine::Camera* CameraEditor::PrepareRailPreviewCamera(float aspectRatio, const 
     camera->SetFollowTarget(&subject);
     camera->ResetFollowSmoothing();
     // 静止時の先読みを落ち着かせてから、本編と同じ領域・経路・画面端補正を一度評価する。
-    for (int step = 0; step < 16; ++step) camera->Update(0.1f);
+    for (std::int32_t step = 0; step < 16; ++step) camera->Update(0.1f);
     manager.UpdateCameraRegions(scene->GetObjects(), &subject, 0.0f, true, false);
     camera->Update(0.0f);
 

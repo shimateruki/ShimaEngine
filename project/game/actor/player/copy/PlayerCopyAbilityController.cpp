@@ -67,7 +67,12 @@ const char* GetEnemyTypeForMorph(std::int32_t morphType) {
 
 // 現在のコピー種別と能力セッションの所有者。具体的な能力型を公開ヘッダーから隠す。
 class PlayerCopyAbilityController::Impl {
-  public:
+public:
+    Impl() = default;
+
+private:
+    friend class PlayerCopyAbilityController;
+
     std::int32_t morphType_ = static_cast<std::int32_t>(Player::EnemyMorphType::kNone);
     std::unique_ptr<ICopyAbilitySession> session_;
 };

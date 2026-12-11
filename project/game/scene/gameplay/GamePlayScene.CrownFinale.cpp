@@ -133,7 +133,7 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
     const float previousTime = movie.time;
     movie.time += std::max(0.0f, deltaTime);
     const auto& tuning = CrownFinaleTuning::Get();
-    const float duration = movie.reveal ? SealRevealTiming::Duration : tuning.sealBarrageMovieDuration;
+    const float duration = movie.reveal ? sealRevealTiming::kDuration : tuning.sealBarrageMovieDuration;
 
     // 公開版または失敗版の尺に達したら、カメラと操作を復元します。
     if (movie.time >= duration) {
@@ -163,20 +163,20 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
         pose.fov = std::lerp(movie.fov, pose.fov, open);
 
         // 障壁の完成後に表面で火花を弾かせ、攻撃が王の体まで通らないことを見せる。
-        constexpr float shieldImpactTime = 3.40f;
+        constexpr float kShieldImpactTime = 3.40f;
         const engine::Vector3 towardCamera{.56f, 0, .83f};
         const auto impact = center + towardCamera * tuning.sealBarrierRadius + engine::Vector3{0, 2.6f, 0};
         // 演出用の弾を用意できた場合だけ、発射から跳ね返りの終了までタイムラインで表示します。
         if (auto* shot = movie.shieldDemoShot.get()) {
-            constexpr float launchTime = shieldImpactTime - .52f;
-            constexpr float reboundEnd = shieldImpactTime + .32f;
-            const bool visible = movie.time >= launchTime && movie.time < reboundEnd;
+            constexpr float kLaunchTime = kShieldImpactTime - .52f;
+            constexpr float kReboundEnd = kShieldImpactTime + .32f;
+            const bool visible = movie.time >= kLaunchTime && movie.time < kReboundEnd;
             shot->SetIsVisible(visible);
             // 発射済みで反発終了前の間だけ、弾の軌跡と大きさを更新します。
             if (visible) {
                 // 衝突前は直進し、表面に届いた瞬間から外側へ逸れて縮む。
-                const float approach = std::clamp((movie.time - launchTime) / (shieldImpactTime - launchTime), 0.0f, 1.0f);
-                const float rebound = std::clamp((movie.time - shieldImpactTime) / (reboundEnd - shieldImpactTime), 0.0f, 1.0f);
+                const float approach = std::clamp((movie.time - kLaunchTime) / (kShieldImpactTime - kLaunchTime), 0.0f, 1.0f);
+                const float rebound = std::clamp((movie.time - kShieldImpactTime) / (kReboundEnd - kShieldImpactTime), 0.0f, 1.0f);
                 shot->SetTranslate(impact + towardCamera * (8.0f * (1.0f - approach) + 3.0f * rebound)
                                    + engine::Vector3{rebound * 2.5f, rebound * 2.4f, 0});
                 const float radius = .54f * (1.0f - rebound * .8f);
@@ -186,16 +186,16 @@ void GamePlayScene::UpdateSealBarrageMovie(float deltaTime) {
             }
         }
         // 障壁へ届く時刻を跨いだフレームに一度だけ衝突の火花を出します。
-        if (previousTime < shieldImpactTime && movie.time >= shieldImpactTime)
+        if (previousTime < kShieldImpactTime && movie.time >= kShieldImpactTime)
             engine::VfxSequencer::PlayOneShot("shared/slime_elastic_hit_cue", impact);
 
         // 偽王の周りの紋章と上昇する粒子を見せてから、王冠を離れる光へ視線を移します。
-        const float approachCaster = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::ChantStart) / .36f);
-        pose.eye = CrownLerp(pose.eye, center + SealRevealTiming::CasterShotOffset, approachCaster);
+        const float approachCaster = engine::Easing::SmoothStep01((movie.time - sealRevealTiming::kChantStart) / .36f);
+        pose.eye = CrownLerp(pose.eye, center + sealRevealTiming::kCasterShotOffset, approachCaster);
         pose.target = CrownLerp(pose.target, center + engine::Vector3{0.0f, 2.4f, 1.0f}, approachCaster);
         pose.fov = std::lerp(pose.fov, .86f, approachCaster);
-        const float lookSky = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::Launch) / .69f);
-        const float lookGround = engine::Easing::SmoothStep01((movie.time - SealRevealTiming::SkyPulse - .14f) / .67f);
+        const float lookSky = engine::Easing::SmoothStep01((movie.time - sealRevealTiming::kLaunch) / .69f);
+        const float lookGround = engine::Easing::SmoothStep01((movie.time - sealRevealTiming::kSkyPulse - .14f) / .67f);
         const auto skyEye = center + engine::Vector3{24.0f, 10.0f, 46.0f};
         const auto skyTarget = center + engine::Vector3{0.0f, tuning.sealChantSkyHeight + 5.0f, 0.0f};
         const auto groundEye = center + engine::Vector3{distance * .56f, 25.0f, distance * .96f};

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "engine/editor/scene/placement/TerrainPlacementEditor.h"
 
 #ifdef USE_IMGUI
@@ -135,7 +136,7 @@ void TerrainPlacementEditor::UpdatePoints(DebugEditor& editor, const engine::Obj
             const float distance = dx * dx + dy * dy;
             if (screen.z >= 0.0f && distance < nearest) {
                 nearest = distance;
-                dragIndex_ = static_cast<int>(i);
+                dragIndex_ = static_cast<std::int32_t>(i);
             }
         }
     }
@@ -156,7 +157,7 @@ void TerrainPlacementEditor::UpdatePoints(DebugEditor& editor, const engine::Obj
             status_ = "制御点の上限は64点です。";
             return;
         }
-        dragIndex_ = static_cast<int>(points.size());
+        dragIndex_ = static_cast<std::int32_t>(points.size());
         points.push_back(result.point);
     } else {
         // クリックしただけなら保存済みの位置を丸め直さない。

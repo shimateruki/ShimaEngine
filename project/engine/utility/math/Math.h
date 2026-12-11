@@ -57,7 +57,7 @@ namespace colors {
 inline constexpr Vector4 kWhite{1.0f, 1.0f, 1.0f, 1.0f};
 /// <summary>不透明な黒と完全透明色。アルファ値の違いを明示する。</summary>
 inline constexpr Vector4 kBlack{0.0f, 0.0f, 0.0f, 1.0f};
-inline constexpr Vector4 Transparent = Vector4::kZero;
+inline constexpr Vector4 kTransparent = Vector4::kZero;
 }
 
 /// <summary>四成分で三次元回転を表すクォータニオン。</summary>

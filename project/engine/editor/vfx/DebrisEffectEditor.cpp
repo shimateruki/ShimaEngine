@@ -91,7 +91,7 @@ void DrawMaterialTypeCombo(engine::MaterialType& materialType) {
     }
 
     // 未知の番号は現在値を警告付きで表示し、数値入力で調整できるようにする。
-    int materialId = ToMaterialId(materialType);
+    std::int32_t materialId = ToMaterialId(materialType);
     if (materialId < 0 || materialId >= kMaterialTypeCount) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "未知のマテリアルタイプ: %d", materialId);
         // 数値を編集したときだけ、未知の番号も含めて設定に反映する。

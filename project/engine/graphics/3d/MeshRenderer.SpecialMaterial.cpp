@@ -184,7 +184,7 @@ void MeshRenderer::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spot
                 }};
                 const auto delta = engine::Math::Multiply(engine::Math::Transpose(originalBasis), cameraBasis);
                 // 元の各軸を一緒に回転する。親の非一様な拡縮で傾いた形状も保ち、平行移動には触れない。
-                for (int axis = 0; axis < 3; ++axis) {
+                for (std::int32_t axis = 0; axis < 3; ++axis) {
                     const auto rotated = engine::Math::TransformNormal(axes[axis], delta);
                     world.m[axis][0] = rotated.x;
                     world.m[axis][1] = rotated.y;

@@ -204,7 +204,7 @@ struct CinematicStandbyMaterial {
     std::array<float,4> color{1,1,1,-1};
     std::string texture;
     float metallic = -1, roughness = -1, emissive = -1;
-    int environment = -1; // -1: 維持、0: 無効、1: 有効。
+    std::int32_t environment = -1; // -1: 維持、0: 無効、1: 有効。
 };
 
 // イベントを待つ間、対象の配置に相対的な浮遊・回転・明滅を重ねる。

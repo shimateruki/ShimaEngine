@@ -64,11 +64,11 @@ struct StatusChange {
 
 // 引用符を使わないセルの前後から空白とタブだけを除去する。
 std::string_view Trim(std::string_view field) {
-    constexpr std::string_view blanks = " \t";
-    const auto first = field.find_first_not_of(blanks);
+    constexpr std::string_view kBlanks = " \t";
+    const auto first = field.find_first_not_of(kBlanks);
     // 空欄は数値の変換側でエラーにするため、空のまま返す。
     if (first == std::string_view::npos) return {};
-    return field.substr(first, field.find_last_not_of(blanks) - first + 1);
+    return field.substr(first, field.find_last_not_of(kBlanks) - first + 1);
 }
 
 // この表の項目はすべて1行で表せる。Excel等が出力する引用符付きのセルも受け付ける。
@@ -121,7 +121,7 @@ std::string ReadCsv(const fs::path& path, const GameplayStatusManager& manager, 
 
     // ヘッダー名で列を解決するので、シートで列を並べ替えても同じ項目へ読み込める。
     std::array<size_t, kFieldCount> fieldIndex{};
-    constexpr std::array<std::string_view, kFieldCount> fieldNames{
+    constexpr std::array<std::string_view, kFieldCount> kFieldNames{
         "enemyType", kColumns[0].key, kColumns[1].key, kColumns[2].key};
     std::unordered_set<std::string> seen;
     std::string line;
@@ -136,10 +136,10 @@ std::string ReadCsv(const fs::path& path, const GameplayStatusManager& manager, 
         if (!SplitRow(line, fields)) return CsvError(lineNumber, "CSVには4列が必要です。");
 
         if (lineNumber == 1) {
-            for (size_t i = 0; i < fieldNames.size(); ++i) {
-                const auto found = std::find(fields.begin(), fields.end(), fieldNames[i]);
+            for (size_t i = 0; i < kFieldNames.size(); ++i) {
+                const auto found = std::find(fields.begin(), fields.end(), kFieldNames[i]);
                 if (found == fields.end()) {
-                    return CsvError(lineNumber, "列 " + std::string(fieldNames[i]) + " がありません。");
+                    return CsvError(lineNumber, "列 " + std::string(kFieldNames[i]) + " がありません。");
                 }
                 fieldIndex[i] = static_cast<size_t>(found - fields.begin());
             }
@@ -302,73 +302,73 @@ void DrawChanges(const std::vector<StatusChange>& changes) {
 
 bool characterStatusEditor::DrawEnemyStatusCsv(engine::BaseScene* scene, GameplayStatusManager& manager) {
     // 読み込んだ行は適用か取り消しまで保持する。プレビュー表示だけではゲームの設定を触らない。
-    static std::vector<CsvEnemy> rows;
-    static std::vector<StatusChange> changes;
-    static std::string message;
-    static bool savePending = false;
+    static std::vector<CsvEnemy> sRows;
+    static std::vector<StatusChange> sChanges;
+    static std::string sMessage;
+    static bool sSavePending = false;
     if (!ImGui::TreeNode("敵ステータスのCSV入出力")) return false;
 
     // ファイル選択を確定したときだけ、登録済みタイプの現在値を書き出す。
     if (ImGui::Button("CSV書き出し")) {
-        const auto path = ChooseCsv(true, message);
-        if (!path.empty()) message = WriteCsv(path, manager) ? "敵の基本ステータスを書き出しました。" : "CSVの保存に失敗しました。";
+        const auto path = ChooseCsv(true, sMessage);
+        if (!path.empty()) sMessage = WriteCsv(path, manager) ? "敵の基本ステータスを書き出しました。" : "CSVの保存に失敗しました。";
     }
     ImGui::SameLine();
     // 新しい入力を選んだ時点で前回の候補を破棄し、検証結果から確認表を作る。
     if (ImGui::Button("CSV読み込み")) {
-        const auto path = ChooseCsv(false, message);
+        const auto path = ChooseCsv(false, sMessage);
         if (!path.empty()) {
-            rows.clear();
-            changes.clear();
-            message = ReadCsv(path, manager, rows);
-            if (message.empty()) {
-                changes = BuildChanges(rows, manager);
-                message = changes.empty() ? "変更する項目はありません。" : "差分を確認してから適用してください。";
+            sRows.clear();
+            sChanges.clear();
+            sMessage = ReadCsv(path, manager, sRows);
+            if (sMessage.empty()) {
+                sChanges = BuildChanges(sRows, manager);
+                sMessage = sChanges.empty() ? "変更する項目はありません。" : "差分を確認してから適用してください。";
             } else {
-                rows.clear();
+                sRows.clear();
             }
         }
     }
 
     bool applied = false;
     // 読み込んだ差分を確認してから、編集中に変わった値がないか再照合する。
-    if (!changes.empty()) {
-        DrawChanges(changes);
+    if (!sChanges.empty()) {
+        DrawChanges(sChanges);
         if (ImGui::Button("適用して保存")) {
-            auto current = BuildChanges(rows, manager);
-            if (current != changes) {
-                changes = std::move(current);
-                message = changes.empty() ? "現在の設定と一致しています。" : "現在値が変わったため、差分を更新しました。";
+            auto current = BuildChanges(sRows, manager);
+            if (current != sChanges) {
+                sChanges = std::move(current);
+                sMessage = sChanges.empty() ? "現在の設定と一致しています。" : "現在値が変わったため、差分を更新しました。";
             // 表示済みの内容と一致するときだけ、配置済みの敵と永続データを更新する。
             } else {
-                const std::int32_t objectCount = ApplyChanges(scene, manager, changes);
-                savePending = !manager.SaveIfDirty();
-                message = std::to_string(changes.size()) + " 種類を適用（配置済み " + std::to_string(objectCount) + " 体）。";
-                if (!savePending) message += "保存しました。";
-                rows.clear();
-                changes.clear();
+                const std::int32_t objectCount = ApplyChanges(scene, manager, sChanges);
+                sSavePending = !manager.SaveIfDirty();
+                sMessage = std::to_string(sChanges.size()) + " 種類を適用（配置済み " + std::to_string(objectCount) + " 体）。";
+                if (!sSavePending) sMessage += "保存しました。";
+                sRows.clear();
+                sChanges.clear();
                 applied = true;
             }
         }
         ImGui::SameLine();
         // 確定前のCSVだけを破棄し、次回の取り込みに持ち越さない。
         if (ImGui::Button("取り消し")) {
-            rows.clear();
-            changes.clear();
-            message = "取り込みを取り消しました。";
+            sRows.clear();
+            sChanges.clear();
+            sMessage = "取り込みを取り消しました。";
         }
     }
 
     // 保存に失敗した敵だけが管理器に残る。既存の自動保存やここからの再試行で完了できる。
-    if (savePending) {
+    if (sSavePending) {
         if (!manager.IsDirty() || (ImGui::Button("保存を再試行") && manager.SaveIfDirty())) {
-            savePending = false;
-            message = "保存しました。";
+            sSavePending = false;
+            sMessage = "保存しました。";
         } else {
             ImGui::TextWrapped("未保存の変更があります。対象の設定ファイルを確認してください。");
         }
     }
-    ImGui::TextWrapped("%s", message.c_str());
+    ImGui::TextWrapped("%s", sMessage.c_str());
     ImGui::TreePop();
     return applied;
 }

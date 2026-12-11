@@ -362,12 +362,12 @@ void engine::InputManager::Update() {
     }
 
     // マウスセンサーの微小な揺れでは案内表示を切り替えない。
-    const long MOUSE_MOVE_THRESHOLD = 5;
+    constexpr std::int32_t kMouseMoveThreshold = 5;
 
     // 相対移動のX・Y・ホイールのどれかがしきい値を超えれば、マウス操作として扱う。
-    if (abs(mouseState_.lX) > MOUSE_MOVE_THRESHOLD ||
-        abs(mouseState_.lY) > MOUSE_MOVE_THRESHOLD ||
-        abs(mouseState_.lZ) > MOUSE_MOVE_THRESHOLD) {
+    if (abs(mouseState_.lX) > kMouseMoveThreshold ||
+        abs(mouseState_.lY) > kMouseMoveThreshold ||
+        abs(mouseState_.lZ) > kMouseMoveThreshold) {
         isKeyMouseActive = true;
     }
 
@@ -388,17 +388,17 @@ void engine::InputManager::Update() {
     }
 
     // 操作案内を切り替える際は、各軸の生の値を10000と比較してわずかな揺れを無視する。
-    const short DETECTION_DEADZONE = 10000;
+    constexpr std::int16_t kDetectionDeadzone = 10000;
 
     // 左スティックのいずれか一軸の絶対値が10000を超えれば、パッド操作とする。
-    if (abs(gamepadState_.Gamepad.sThumbLX) > DETECTION_DEADZONE ||
-        abs(gamepadState_.Gamepad.sThumbLY) > DETECTION_DEADZONE) {
+    if (abs(gamepadState_.Gamepad.sThumbLX) > kDetectionDeadzone ||
+        abs(gamepadState_.Gamepad.sThumbLY) > kDetectionDeadzone) {
         isGamepadActive = true;
     }
 
     // 右スティックも、いずれか一軸の絶対値が10000を超えればパッド操作とする。
-    if (abs(gamepadState_.Gamepad.sThumbRX) > DETECTION_DEADZONE ||
-        abs(gamepadState_.Gamepad.sThumbRY) > DETECTION_DEADZONE) {
+    if (abs(gamepadState_.Gamepad.sThumbRX) > kDetectionDeadzone ||
+        abs(gamepadState_.Gamepad.sThumbRY) > kDetectionDeadzone) {
         isGamepadActive = true;
     }
 

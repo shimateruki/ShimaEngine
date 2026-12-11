@@ -16,22 +16,22 @@
 
 namespace {
 enum class LayerRole {
-    Common,
-    KeyboardLabel,
-    GamepadLabel,
-    KeyboardGlyph,
-    GamepadGlyph,
-    Completion,
+    kCommon,
+    kKeyboardLabel,
+    kGamepadLabel,
+    kKeyboardGlyph,
+    kGamepadGlyph,
+    kCompletion,
 };
 
 LayerRole GetLayerRole(std::string_view name) {
     // エディターで指定したレイヤー名を表示条件へ対応させる。背景などの任意名は常時表示する。
-    if (name == "label_keyboard") return LayerRole::KeyboardLabel;
-    if (name == "label_gamepad") return LayerRole::GamepadLabel;
-    if (name == "glyph_keyboard") return LayerRole::KeyboardGlyph;
-    if (name == "glyph_gamepad") return LayerRole::GamepadGlyph;
-    if (name == "completion_check") return LayerRole::Completion;
-    return LayerRole::Common;
+    if (name == "label_keyboard") return LayerRole::kKeyboardLabel;
+    if (name == "label_gamepad") return LayerRole::kGamepadLabel;
+    if (name == "glyph_keyboard") return LayerRole::kKeyboardGlyph;
+    if (name == "glyph_gamepad") return LayerRole::kGamepadGlyph;
+    if (name == "completion_check") return LayerRole::kCompletion;
+    return LayerRole::kCommon;
 }
 }
 
@@ -41,7 +41,7 @@ struct SpriteGuideLayout::Layout {
     struct Layer {
         std::unique_ptr<engine::Sprite> sprite;
         std::string parentName;
-        LayerRole role = LayerRole::Common;
+        LayerRole role = LayerRole::kCommon;
         engine::Vector2 position; // 親基準の通常描画座標。単位はロード時の画面ピクセル。
         engine::Vector2 size; // 通常描画の画像サイズ。ワールド投影の描画後に戻す。
     };
@@ -136,7 +136,7 @@ void SpriteGuideLayout::Draw() {
     for (const auto& layer : layout.layers) {
         auto& sprite = *layer.sprite;
         // チェックは入力案内や動画より前面に重ねるため、最後に描く。
-        if (layer.role == LayerRole::Completion) {
+        if (layer.role == LayerRole::kCompletion) {
             continue;
         }
 
@@ -149,8 +149,8 @@ void SpriteGuideLayout::Draw() {
             continue;
         }
 
-        const bool keyboardLayer = layer.role == LayerRole::KeyboardLabel || layer.role == LayerRole::KeyboardGlyph;
-        const bool gamepadLayer = layer.role == LayerRole::GamepadLabel || layer.role == LayerRole::GamepadGlyph;
+        const bool keyboardLayer = layer.role == LayerRole::kKeyboardLabel || layer.role == LayerRole::kKeyboardGlyph;
+        const bool gamepadLayer = layer.role == LayerRole::kGamepadLabel || layer.role == LayerRole::kGamepadGlyph;
         // 使用中と異なる入力機器の案内を重ねない。
         if ((keyboardLayer && layout.gamepadMode) || (gamepadLayer && !layout.gamepadMode)) {
             continue;
@@ -282,7 +282,7 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
             }
             const LayerRole role = GetLayerRole(name);
             // 特殊レイヤーを控え、達成や入力機器の切替時に名前を検索せず参照する。
-            if (role == LayerRole::Completion) layout->check = sprite.get();
+            if (role == LayerRole::kCompletion) layout->check = sprite.get();
 
             byName.emplace(name, sprite.get());
             const auto position = sprite->GetPosition();

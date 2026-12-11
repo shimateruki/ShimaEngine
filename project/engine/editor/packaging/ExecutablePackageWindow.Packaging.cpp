@@ -432,11 +432,11 @@ bool IsReparsePoint(const fs::path& path) {
 
 // ビルドに使わない制作環境と生成結果は、軽量提出用のprojectコピーから外す。
 bool IsCompactProjectDirectoryExcluded(const std::wstring& relative) {
-    static constexpr std::array<const wchar_t*, 7> roots{
+    static constexpr std::array<const wchar_t*, 7> kRoots{
         L"backups", L"docs", L"engine-study", L"saved", L"generated",
         L"externals/generated", L"resources/tools/blender 4.4"
     };
-    return std::any_of(roots.begin(), roots.end(), [&](const wchar_t* root) {
+    return std::any_of(kRoots.begin(), kRoots.end(), [&](const wchar_t* root) {
         return HasPathPrefix(relative, root);
     });
 }
@@ -524,10 +524,10 @@ bool CopyProjectFiltered(
         // 軽量提出の素材選別はproject/Resourcesだけに適用し、外部ライブラリとビルド入力には波及させない。
         if (compactExclusions) {
             const std::wstring normalized = ToLowerWide(relative.generic_wstring());
-            constexpr std::wstring_view resourcesPrefix = L"resources/";
+            constexpr std::wstring_view kResourcesPrefix = L"resources/";
             const auto extension = ToLowerWide(relative.extension().wstring());
-            const bool unusedResource = normalized.starts_with(resourcesPrefix) &&
-                compactExclusions->contains(normalized.substr(resourcesPrefix.size()));
+            const bool unusedResource = normalized.starts_with(kResourcesPrefix) &&
+                compactExclusions->contains(normalized.substr(kResourcesPrefix.size()));
             const bool debugSymbol = HasPathPrefix(normalized, L"externals") && extension == L".pdb";
             // Debugはmtd、DevelopmentとReleaseはmtをリンクするため、mdd版は提出に不要。
             const bool unusedAssimpVariant = normalized == L"externals/assimp/lib/debug/assimp-vc143-mdd.lib";
@@ -712,7 +712,7 @@ std::unordered_set<std::wstring> CompactProjectExclusions(const engine::RuntimeR
 
 // 使用済みの提出版で縮小を確認した3D素材から、両方の提出コピーで安全に変換できるものだけを選ぶ。
 std::string SelectCompactSubmissionPngs(const fs::path& runtime, const fs::path& project) {
-    static constexpr std::array<const char*, 14> candidates{
+    static constexpr std::array<const char*, 14> kCandidates{
         "3DModel/Gimmicks/basalt_roller/basecolor.png",
         "3DModel/Gimmicks/basalt_roller/orm.png",
         "3DModel/Gimmicks/blob/bomb_baseColor.png",
@@ -730,7 +730,7 @@ std::string SelectCompactSubmissionPngs(const fs::path& runtime, const fs::path&
     };
 
     std::string selected;
-    for (const char* candidate : candidates) {
+    for (const char* candidate : kCandidates) {
         const fs::path png = PathFromUtf8(candidate);
         auto dds = png;
         dds.replace_extension(".dds");
@@ -1176,8 +1176,8 @@ void RecoverPackagePublication(const fs::path& transaction, const fs::path& dest
     }
 
     std::ifstream state(marker, std::ios::binary);
-    const int previousSet = state.get();
-    const int previousZip = state.get();
+    const std::int32_t previousSet = state.get();
+    const std::int32_t previousZip = state.get();
     state.close();
     // 元の有無が確定できない状態では、自動削除も置き換えも行わない。
     if ((previousSet != '0' && previousSet != '1') || (previousZip != '0' && previousZip != '1')) {
@@ -1669,9 +1669,9 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             }
 
             // 軽量提出の上限は650 MB。利用者がさらに低く指定した場合はその値を使う。
-            constexpr std::int32_t compactLimitMB = 650;
-            const auto limitMB = compact && (request.zipLimitMB == 0 || request.zipLimitMB > compactLimitMB)
-                ? compactLimitMB : request.zipLimitMB;
+            constexpr std::int32_t kCompactLimitMB = 650;
+            const auto limitMB = compact && (request.zipLimitMB == 0 || request.zipLimitMB > kCompactLimitMB)
+                ? kCompactLimitMB : request.zipLimitMB;
             const uint64_t limitBytes = static_cast<uint64_t>(limitMB) * 1000000;
             const std::vector<std::wstring> arguments = {
                 L"-StagingDirectory", staging.wstring(), L"-PackageName", Utf8ToWide(packageName),

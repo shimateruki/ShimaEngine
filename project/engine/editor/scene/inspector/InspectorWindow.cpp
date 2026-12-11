@@ -716,7 +716,7 @@ void InspectorWindow::Draw() {
                                          "箱型の草地 PBR (Solid Terrain)"
                 };
 
-                int currentMatType = ToMaterialId(selectedObject->GetMaterialType());
+                std::int32_t currentMatType = ToMaterialId(selectedObject->GetMaterialType());
                 // 未知の材質番号では Combo の配列外を参照しないよう標準材質へ表示を戻す。
                 if (currentMatType < 0)
                     currentMatType = ToMaterialId(engine::MaterialType::kStandard);

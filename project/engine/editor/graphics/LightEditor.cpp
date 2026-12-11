@@ -29,25 +29,25 @@ namespace engine {
 
 // 完成した素材索引からDDS候補を作り、索引が同じ間は一覧を再利用する。
 static const std::vector<std::string>& GetSkyboxTextureCandidates(const AssetDatabase& database) {
-    static std::optional<std::uint64_t> cachedGeneration;
-    static std::vector<std::string> paths;
+    static std::optional<std::uint64_t> sCachedGeneration;
+    static std::vector<std::string> sPaths;
 
     // 初回走査や更新の途中では部分的な一覧へ切り替えず、前回の完成結果を表示する。
     if (!database.IsInitialized() || database.IsInitialIndexBuildInProgress() ||
-        cachedGeneration == database.GetGeneration()) {
-        return paths;
+        sCachedGeneration == database.GetGeneration()) {
+        return sPaths;
     }
 
-    paths.clear();
+    sPaths.clear();
     for (const auto& asset : database.GetAssets()) {
         // 保存パスに使うResources相対表記のまま、従来の小文字のDDSだけを候補にする。
         if (asset.sourcePath.starts_with("Resources/") && asset.sourcePath.ends_with(".dds")) {
-            paths.push_back(asset.sourcePath);
+            sPaths.push_back(asset.sourcePath);
         }
     }
-    std::sort(paths.begin(), paths.end());
-    cachedGeneration = database.GetGeneration();
-    return paths;
+    std::sort(sPaths.begin(), sPaths.end());
+    sCachedGeneration = database.GetGeneration();
+    return sPaths;
 }
 
 static ImVec2 WorldToScreen(const engine::Vector3& worldPos, const engine::Matrix4x4& mat) {

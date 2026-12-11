@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "CameraManager.h"
 #include <cmath>
 #include <format>
@@ -17,10 +18,10 @@ CameraManager* CameraManager::GetInstance() {
 namespace engine {
 
 CameraManager& CameraManager::GetRailPreviewManager() {
-    static CameraManager preview;
+    static CameraManager sPreview;
     // レールプレビューが最初に描画されるまで、専用カメラの描画資源を作らない。
-    if (!preview.mainCamera_) preview.Initialize();
-    return preview;
+    if (!sPreview.mainCamera_) sPreview.Initialize();
+    return sPreview;
 }
 
 } // namespace engine
@@ -339,7 +340,7 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
             // 従来領域は内部と退出余白だけを使い、同順位は現行ショット、次に固定IDを優先する。
             if (!region.Contains(regionPosition, shot.id == activeRegionId_)) continue;
             if (base.object) {
-                const int priority = base.object->GetSceneCameraSettings().region.priority;
+                const std::int32_t priority = base.object->GetSceneCameraSettings().region.priority;
                 if (region.priority < priority || (region.priority == priority && shot.id != activeRegionId_ &&
                     (base.id == activeRegionId_ || shot.id >= base.id))) continue;
             }

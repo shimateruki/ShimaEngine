@@ -387,8 +387,8 @@ void ParticleEditor::DrawImGui() {
         ImGui::Spacing();
         ImGui::Text(ICON_FA_IMAGE " テクスチャ (Texture)");
         const std::string directoryPath(vfxAssetCandidates::kCpuTextureRoot);
-        static vfxAssetCandidates::CandidateList textureCandidates;
-        const auto& files = textureCandidates.Get(vfxAssetCandidates::CpuTextureName);
+        static vfxAssetCandidates::CandidateList sTextureCandidates;
+        const auto& files = sTextureCandidates.Get(vfxAssetCandidates::CpuTextureName);
 
         std::string_view currentPath = params.textureName;
         // CPU 粒子の共通フォルダーが先頭に付くパスは、候補一覧用の相対表記へ揃える。

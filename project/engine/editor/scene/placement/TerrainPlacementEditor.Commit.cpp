@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "engine/editor/scene/placement/TerrainPlacementEditor.h"
 
 #ifdef USE_IMGUI
@@ -25,7 +26,7 @@ using nlohmann::json;
 
 constexpr auto kPlacementKey = "terrainPlacement";
 constexpr auto kMemberKey = "terrainPlacementMember";
-constexpr int kPlacementVersion = 1;
+constexpr std::int32_t kPlacementVersion = 1;
 constexpr std::size_t kMaxStoredPoints = 256;
 
 // 未知コンポーネントはシーンの保存とUndoを通る。現在の版だけをこの編集ツールで解釈する。
@@ -100,10 +101,10 @@ std::string ReadString(const json& settings, const char* key) {
     return it != settings.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-int ReadInteger(const json& settings, const char* key, int fallback, int lower, int upper) {
+std::int32_t ReadInteger(const json& settings, const char* key, std::int32_t fallback, std::int32_t lower, std::int32_t upper) {
     const auto it = settings.find(key);
     const double value = it != settings.end() && it->is_number_integer() ? it->get<double>() : fallback;
-    return static_cast<int>(std::clamp(value, static_cast<double>(lower), static_cast<double>(upper)));
+    return static_cast<std::int32_t>(std::clamp(value, static_cast<double>(lower), static_cast<double>(upper)));
 }
 
 bool IsGeneratedMember(const Object3D& object, const std::string& owner) {
@@ -532,7 +533,7 @@ bool TerrainPlacementEditor::LoadSelected(DebugEditor& editor) {
         scatterGuid_ = object->GetPersistentGuid();
         primaryPreset_ = ReadString(*settings, "primary");
         secondaryPreset_ = ReadString(*settings, "secondary");
-        seed_ = ReadInteger(*settings, "seed", 413, 0, (std::numeric_limits<int>::max)());
+        seed_ = ReadInteger(*settings, "seed", 413, 0, (std::numeric_limits<std::int32_t>::max)());
         targetCount_ = ReadInteger(*settings, "count", 45, 1, 200);
         spacing_ = ReadFloat(*settings, "spacing", 1.25f, 0.05f, 32.0f);
         secondaryRate_ = ReadFloat(*settings, "rate", 0.25f, 0.0f, 1.0f);

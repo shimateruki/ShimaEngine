@@ -711,7 +711,7 @@ void GhostDirector::DrawPreview(const engine::Matrix4x4& viewProjection, const e
         const bool isLast = index == static_cast<std::int32_t>(track.keys.size()) - 1;
         const bool isSelected = index == selectedKeyIndex_;
         // キーが一つだけなら始点の色を使い、選択状態はボックスの透明度だけに反映する。
-        const int boxAlpha = isSelected ? 210 : 115;
+        const std::int32_t boxAlpha = isSelected ? 210 : 115;
         ImU32 markerColor = IM_COL32(255, 170, 65, 255);
         ImU32 boxColor = IM_COL32(255, 170, 65, boxAlpha);
         if (isFirst) {

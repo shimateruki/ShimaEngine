@@ -18,14 +18,14 @@ struct CrownBarrageCameraPose {
 };
 
 // 召喚カット内の秒数。カメラとボスの詠唱描画は同じ時刻に合わせます。
-namespace SealRevealTiming {
-inline constexpr float ChantStart = 3.76f;
-inline constexpr engine::Vector3 CasterShotOffset{16.0f, 15.0f, 24.0f};
-inline constexpr float Launch = 4.48f;
-inline constexpr float SkyAppear = 4.84f;
-inline constexpr float SkyPulse = 5.88f;
-inline constexpr float GroundSurge = 6.40f;
-inline constexpr float Duration = 7.75f;
+namespace sealRevealTiming {
+inline constexpr float kChantStart = 3.76f;
+inline constexpr engine::Vector3 kCasterShotOffset{16.0f, 15.0f, 24.0f};
+inline constexpr float kLaunch = 4.48f;
+inline constexpr float kSkyAppear = 4.84f;
+inline constexpr float kSkyPulse = 5.88f;
+inline constexpr float kGroundSurge = 6.40f;
+inline constexpr float kDuration = 7.75f;
 }
 
 // 開始からの秒数を構図へ変換する。bossとstrikeはワールド座標。

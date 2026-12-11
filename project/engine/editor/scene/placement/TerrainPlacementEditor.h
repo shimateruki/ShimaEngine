@@ -2,6 +2,7 @@
 
 #ifdef USE_IMGUI
 
+#include <cstdint>
 #include "engine/editor/scene/placement/TerrainPlacementGeometry.h"
 #include <optional>
 #include <string>
@@ -43,7 +44,7 @@ private:
     std::string sceneFilename_;
     bool open_ = false;
     Input input_ = Input::kNone;
-    int dragIndex_ = -1; // 編集中の点。負ならマウスを捕捉していない。
+    std::int32_t dragIndex_ = -1; // 編集中の点。負ならマウスを捕捉していない。
     std::string groundGuid_;
     std::string roadGuid_;
     std::string scatterGuid_;
@@ -54,8 +55,8 @@ private:
     float feather_ = 1.5f; // 道の片側に足す、境界のぼかし幅。
     std::string primaryPreset_;
     std::string secondaryPreset_;
-    int seed_ = 413;
-    int targetCount_ = 45;
+    std::int32_t seed_ = 413;
+    std::int32_t targetCount_ = 45;
     float spacing_ = 1.25f; // 配置物の中心同士に設けるワールド単位の最小間隔。
     float secondaryRate_ = 0.25f;
     float primaryRadius_ = 0.0f;

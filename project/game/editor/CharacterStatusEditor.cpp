@@ -365,13 +365,13 @@ void SortEnemyRows(std::vector<EnemyStatusRow>& rows, EnemySortColumn column, bo
             order = a.label.compare(b.label);
             break;
         case EnemySortColumn::kMaxHp:
-            order = static_cast<int>(a.maxHp > b.maxHp) - static_cast<int>(a.maxHp < b.maxHp);
+            order = static_cast<std::int32_t>(a.maxHp > b.maxHp) - static_cast<std::int32_t>(a.maxHp < b.maxHp);
             break;
         case EnemySortColumn::kAttackPower:
-            order = static_cast<int>(a.attackPower > b.attackPower) - static_cast<int>(a.attackPower < b.attackPower);
+            order = static_cast<std::int32_t>(a.attackPower > b.attackPower) - static_cast<std::int32_t>(a.attackPower < b.attackPower);
             break;
         case EnemySortColumn::kSpeed:
-            order = static_cast<int>(a.speed > b.speed) - static_cast<int>(a.speed < b.speed);
+            order = static_cast<std::int32_t>(a.speed > b.speed) - static_cast<std::int32_t>(a.speed < b.speed);
             break;
         }
         // 同値はIDの昇順にして、逆順へ切り替えた場合も同値の行は動かさない。

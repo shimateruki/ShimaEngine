@@ -135,10 +135,10 @@ std::vector<Column> BuildColumns(float halfWidth, float feather) {
             columns.push_back({std::lerp(left, right, t), std::lerp(startU, endU, t)});
         }
     };
-    constexpr float textureInset = 0.001f;
-    band(-halfWidth - feather, -halfWidth, textureInset, kOpaqueUv);
+    constexpr float kTextureInset = 0.001f;
+    band(-halfWidth - feather, -halfWidth, kTextureInset, kOpaqueUv);
     band(-halfWidth, halfWidth, kOpaqueUv, 1.0f - kOpaqueUv);
-    band(halfWidth, halfWidth + feather, 1.0f - kOpaqueUv, 1.0f - textureInset);
+    band(halfWidth, halfWidth + feather, 1.0f - kOpaqueUv, 1.0f - kTextureInset);
     return columns;
 }
 
@@ -290,8 +290,8 @@ std::optional<BakedRoad> Bake(std::span<const engine::Vector3> samples, float ha
 
     // 有効な格子点だけを頂点へ変換し、どの点が投影できたかを索引に保持する。
     const engine::Vector3 origin = points.front();
-    constexpr auto missing = static_cast<std::size_t>(-1);
-    std::vector<std::size_t> grid(rows.size() * columns.size(), missing);
+    constexpr auto kMissing = static_cast<std::size_t>(-1);
+    std::vector<std::size_t> grid(rows.size() * columns.size(), kMissing);
     std::vector<Vertex> vertices;
     std::vector<std::array<std::size_t, 3>> faces;
     vertices.reserve(grid.size() * 2);
@@ -317,7 +317,7 @@ std::optional<BakedRoad> Bake(std::span<const engine::Vector3> samples, float ha
                 grid[y * columns.size() + x], grid[(y - 1) * columns.size() + x]
             };
             // 一つでも地形に接地しない区画は描かない。
-            if (std::find(corner.begin(), corner.end(), missing) != corner.end()) continue;
+            if (std::find(corner.begin(), corner.end(), kMissing) != corner.end()) continue;
             engine::Vector3 center{};
             engine::Vector2 centerUv{};
             for (const auto index : corner) {

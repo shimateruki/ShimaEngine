@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "engine/editor/scene/DebugTeleportEditor.h"
 #ifdef USE_IMGUI
 #include "engine/editor/core/DebugEditor.h"
@@ -27,8 +28,8 @@ bool IsValid(const engine::DebugTeleportEditor::Point& point) {
 namespace engine {
 
 DebugTeleportEditor& DebugTeleportEditor::GetInstance() {
-    static DebugTeleportEditor editor;
-    return editor;
+    static DebugTeleportEditor sEditor;
+    return sEditor;
 }
 
 void DebugTeleportEditor::Configure(Binding binding) { binding_ = binding; }
@@ -182,7 +183,7 @@ void DebugTeleportEditor::DrawImGui() {
         selectedCheckpointId_.clear();
         checkpointScene_ = nullptr;
     }
-    const int frame = ImGui::GetFrameCount();
+    const std::int32_t frame = ImGui::GetFrameCount();
     const bool reopened = lastDrawFrame_ + 1 != frame;
     lastDrawFrame_ = frame;
 
@@ -216,7 +217,7 @@ void DebugTeleportEditor::DrawImGui() {
     // 移動と地点編集を同じ一覧で扱い、削除で参照が無効になる操作はループの末尾に置きます。
     for (std::size_t i = 0; i < points.size(); ++i) {
         auto& point = points[i];
-        ImGui::PushID(static_cast<int>(i));
+        ImGui::PushID(static_cast<std::int32_t>(i));
         ImGui::BeginDisabled(!IsValid(point));
         const std::string title = point.name + " へ移動###move";
         // 有効な地点への移動が押された場合だけ、ゲーム側に移動の予約を依頼する。

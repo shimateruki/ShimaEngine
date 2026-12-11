@@ -103,7 +103,7 @@ constexpr const char* kTitleBackgroundLayoutPath = "Resources/json/3Dobject/titl
 constexpr const char* kTitleSkyboxPath = "Resources/output_skybox.dds";
 constexpr const char* kTitleLightPath = "Resources/json/light/stageSelect.json";
 // プロセス内で一度だけ案内する。セーブデータへは保存しない。
-bool controllerNoticeCompleted = false;
+bool sControllerNoticeCompleted = false;
 
 constexpr const char* kTitleSpriteLayoutPath = "Resources/json/sprite/titleScene.json";
 constexpr float kTitleIntroPi = std::numbers::pi_v<float>;
@@ -482,23 +482,23 @@ void TitleScene::Update(float deltaTime) {
 void TitleScene::InitializeControllerNotice() {
     // 一度案内を閉じていた場合は、タイトルに戻っても表示し直しません。
     controllerNoticeTime_ = 0.0f;
-    controllerNoticeActive_ = !controllerNoticeCompleted;
+    controllerNoticeActive_ = !sControllerNoticeCompleted;
 
     // 暗幕を最初に描き、残りの部品を案内として重ねる。
-    constexpr std::array names{
+    constexpr std::array kNoticeSpriteNames{
         "controllerNoticeBackdrop",
         "controllerNoticeIcon",
         "controllerNoticeText",
         "controllerNoticeKeyboard",
         "controllerNoticeSkip",
     };
-    static_assert(names.size() == std::tuple_size_v<decltype(controllerNoticeSprites_)>);
-    for (size_t i = 0; i < names.size(); ++i) {
-        auto* sprite = GetSpriteByName(names[i]);
+    static_assert(kNoticeSpriteNames.size() == std::tuple_size_v<decltype(controllerNoticeSprites_)>);
+    for (size_t i = 0; i < kNoticeSpriteNames.size(); ++i) {
+        auto* sprite = GetSpriteByName(kNoticeSpriteNames[i]);
         controllerNoticeSprites_[i] = sprite;
         // 配置漏れの部品を記録し、残りの案内部品は初期化する。
         if (!sprite) {
-            engine::DebugConsole::GetInstance()->AddLog(std::string("[Title] Missing controller notice sprite: ") + names[i]);
+            engine::DebugConsole::GetInstance()->AddLog(std::string("[Title] Missing controller notice sprite: ") + kNoticeSpriteNames[i]);
             continue;
         }
         auto color = sprite->GetColor();
@@ -552,7 +552,7 @@ bool TitleScene::UpdateControllerNotice(float deltaTime) {
     // 暗幕の消失まで進んだら表示を終了し、このプロセスでは案内済みとする。
     if (controllerNoticeTime_ >= settings.endSeconds) {
         controllerNoticeActive_ = false;
-        controllerNoticeCompleted = true;
+        sControllerNoticeCompleted = true;
     }
     // 終了したフレームも待ち、スキップに使った入力をメニューへ渡さない。
     return true;

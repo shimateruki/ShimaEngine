@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "engine/utility/math/Math.h"
 
 #include <algorithm>
@@ -29,7 +30,7 @@ namespace detail {
 
 inline constexpr float kRoadStep = 0.8f;
 inline constexpr std::size_t kRoadSampleLimit = 4096;
-inline constexpr int kScatterLimit = 200;
+inline constexpr std::int32_t kScatterLimit = 200;
 
 inline bool IsFinite(const engine::Vector3& point) {
     return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
@@ -128,7 +129,7 @@ inline engine::Vector3 Midpoint(const engine::Vector3& a, const engine::Vector3&
 
 // 制御多角形の長さを上界に使い、端点だけでは拾えない強い曲がりも細かく近似する。
 inline bool AppendBezierSamples(const engine::Vector3& a, const engine::Vector3& b,
-    const engine::Vector3& c, const engine::Vector3& d, int depth, std::vector<engine::Vector3>& out) {
+    const engine::Vector3& c, const engine::Vector3& d, std::int32_t depth, std::vector<engine::Vector3>& out) {
     // 不正座標や上限超過を途中結果として渡すと、道の途中までが保存されるため全体を失敗させる。
     if (out.size() >= kRoadSampleLimit || !IsFinite(a) || !IsFinite(b) || !IsFinite(c) || !IsFinite(d)) {
         return false;
@@ -231,7 +232,7 @@ inline bool IsInsideAreaXZ(const engine::Vector3& point, std::span<const engine:
 // projectは候補を対象地面へ落とし、接地できない場所ではnulloptを返す。
 // spacingは中心間の最小距離(m)、secondaryRateは第2プリセットを選ぶ比較値(0～1)。
 inline std::vector<ScatterPoint> SampleScatter(std::span<const engine::Vector3> area,
-    std::span<const engine::Vector3> road, float roadOuterWidth, unsigned seed, int targetCount,
+    std::span<const engine::Vector3> road, float roadOuterWidth, std::uint32_t seed, std::int32_t targetCount,
     float spacing, float primaryRadius, float secondaryRadius, float secondaryRate,
     const std::function<std::optional<engine::Vector3>(const engine::Vector3&)>& project) {
     // 無効な範囲や投影先では候補を作らない。道路の制御点が未指定なら除外帯なしで使える。
@@ -258,8 +259,8 @@ inline std::vector<ScatterPoint> SampleScatter(std::span<const engine::Vector3> 
     primaryRadius = (std::max)(0.0f, primaryRadius);
     secondaryRadius = (std::max)(0.0f, secondaryRadius);
     secondaryRate = std::clamp(secondaryRate, 0.0f, 1.0f);
-    const int count = (std::min)(targetCount, detail::kScatterLimit);
-    const int attempts = (std::max)(512, count * 48);
+    const std::int32_t count = (std::min)(targetCount, detail::kScatterLimit);
+    const std::int32_t attempts = (std::max)(512, count * 48);
     std::mt19937 generator(seed);
     std::vector<ScatterPoint> result;
     result.reserve(count);
@@ -282,7 +283,7 @@ inline std::vector<ScatterPoint> SampleScatter(std::span<const engine::Vector3> 
         });
     };
 
-    for (int attempt = 0; attempt < attempts && result.size() < static_cast<std::size_t>(count); ++attempt) {
+    for (std::int32_t attempt = 0; attempt < attempts && result.size() < static_cast<std::size_t>(count); ++attempt) {
         // 棄却する候補についても同じ個数の乱数を読み、再試行や描画の順番から乱数を独立させる。
         const float x = std::lerp(minX, maxX, detail::NextUnit(generator));
         const float z = std::lerp(minZ, maxZ, detail::NextUnit(generator));

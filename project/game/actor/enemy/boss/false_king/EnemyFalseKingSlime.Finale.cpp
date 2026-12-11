@@ -599,7 +599,7 @@ EnemyFalseKingSlime::SealArenaVisualState EnemyFalseKingSlime::UpdateSealArenaVi
     float deltaTime, const engine::Vector3& ground, const GamePlayScene* scene, const CrownFinaleTuning& tuning) {
     // ムービーの術式表示と、操作できる詠唱中の制限時間を別の時計で更新する。
     const float revealTime = scene && sealState_ == SealState::kReveal ? scene->GetSealRevealMovieTime() : 0.0f;
-    const float groundAge = revealTime - SealRevealTiming::GroundSurge;
+    const float groundAge = revealTime - sealRevealTiming::kGroundSurge;
     const float groundSpread = SmoothStep01(groundAge / .56f);
     const float groundPulse = groundSpread * (1.0f - SmoothStep01((groundAge - .35f) / .65f));
     const float chantProgress = sealState_ == SealState::kChant
@@ -652,7 +652,7 @@ EnemyFalseKingSlime::SealArenaVisualState EnemyFalseKingSlime::UpdateSealArenaVi
         impactAura, {13.0f, 1.0f, 14.0f},
         {1.0f, 0.035f, 0.008f, discharge * 0.52f}, FinaleBillboardRotation(impactAura));
     // 王冠に集まった光を上へ伸ばし、空の術式が王の詠唱で始まると示します。
-    const float beamAge = revealTime - SealRevealTiming::Launch;
+    const float beamAge = revealTime - sealRevealTiming::kLaunch;
     const float beamRise = SmoothStep01(beamAge / .58f);
     const float beamAlpha = beamRise * (1.0f - SmoothStep01((beamAge - .58f) / .52f));
     const float beamBottom = GetTranslate().y + baseScale_.y * 2.0f;
@@ -667,8 +667,8 @@ EnemyFalseKingSlime::SealArenaVisualState EnemyFalseKingSlime::UpdateSealArenaVi
 
     // 上を向いた時点で全体が読めるよう、紋章は描き進めず明るさだけ立ち上げます。
     const float skyAlpha = sealState_ == SealState::kChant || sealState_ == SealState::kAttack
-        ? 1.0f : SmoothStep01((revealTime - SealRevealTiming::SkyAppear) / .20f);
-    const float skyPulseAge = revealTime - SealRevealTiming::SkyPulse;
+        ? 1.0f : SmoothStep01((revealTime - sealRevealTiming::kSkyAppear) / .20f);
+    const float skyPulseAge = revealTime - sealRevealTiming::kSkyPulse;
     const float skyFlare = sealState_ == SealState::kAttack
         ? (1.0f - SmoothStep01((sealStateTimer_ - .12f) / .39f))
         : SmoothStep01(skyPulseAge / .11f) * (1.0f - SmoothStep01((skyPulseAge - .08f) / .42f));

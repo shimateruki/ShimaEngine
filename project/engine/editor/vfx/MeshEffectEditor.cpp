@@ -713,8 +713,8 @@ void MeshEffectEditor::DrawImGui() {
 
         // 外部モデルを使う設定の場合だけ、モデルの選択を受け付けます。
         if (editProceduralType_ == 0) {
-            static vfxAssetCandidates::CandidateList modelCandidates;
-            const auto& modelNames = modelCandidates.Get(vfxAssetCandidates::ModelName,
+            static vfxAssetCandidates::CandidateList sModelCandidates;
+            const auto& modelNames = sModelCandidates.Get(vfxAssetCandidates::ModelName,
                 ModelManager::GetInstance()->GetLoadedModelNames());
             std::int32_t selectedModel = -1;
 

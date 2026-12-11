@@ -79,9 +79,9 @@ void ReturnPlayerToPracticeCheckpoint(Player& player) {
 // 旧レイアウトの動画だけを既存枠へ描画する。返す寸法は達成アイコンの配置に使う画面ピクセル。
 std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(engine::VideoSpritePlayer& player, engine::Sprite& sprite) {
     const engine::Vector2 frameSize = sprite.GetSize();
-    constexpr float videoWidth = static_cast<float>(engine::VideoSpritePlayer::kWidth);
-    constexpr float videoHeight = static_cast<float>(engine::VideoSpritePlayer::kHeight);
-    const float scale = (std::min)(frameSize.x / videoWidth, frameSize.y / videoHeight);
+    constexpr float kVideoWidth = static_cast<float>(engine::VideoSpritePlayer::kWidth);
+    constexpr float kVideoHeight = static_cast<float>(engine::VideoSpritePlayer::kHeight);
+    const float scale = (std::min)(frameSize.x / kVideoWidth, frameSize.y / kVideoHeight);
     // 配置による非表示も尊重し、正の寸法を持つ枠にだけ動画を描く。
     if (!std::isfinite(scale) || scale <= 0.0f) {
         return std::nullopt;
@@ -90,7 +90,7 @@ std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(engine::VideoSpritePla
     // 配置したアンカーと位置を使い、画面サイズや枠編集によって映像が縦横に伸びないよう収める。
     const auto authoredTexture = sprite.GetTextureHandle();
     const bool authoredVisibility = sprite.IsVisible();
-    const engine::Vector2 videoSize{videoWidth * scale, videoHeight * scale};
+    const engine::Vector2 videoSize{kVideoWidth * scale, kVideoHeight * scale};
     // 先頭フレームの準備中は動画も達成表示も描かず、操作案内を残す。
     if (!player.ApplyFrameTo(sprite)) {
         return std::nullopt;
