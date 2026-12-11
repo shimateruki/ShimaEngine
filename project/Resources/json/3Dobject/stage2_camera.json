@@ -97,9 +97,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    25,
-                    -34
+                    -13.47147,
+                    7.33306,
+                    -7.0134
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -110,7 +110,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.8,
+                "fovY": 0.45,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -118,9 +118,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8,
-                    2,
-                    0
+                    -1.24609,
+                    0.97539,
+                    0.05102
                 ],
                 "version": 1,
                 "region": {
@@ -146,17 +146,17 @@
                     "priority": 20,
                     "activationDelay": 0.12,
                     "exitMargin": 1.0,
-                    "routeEnabled": false,
-                    "endCameraGuid": "",
+                    "routeEnabled": true,
+                    "endCameraGuid": "8b6e0ea1-026a-5f75-abb4-df44861ea18f",
                     "pathStart": [
+                        -462,
                         0,
-                        0,
-                        0
+                        -120.12
                     ],
                     "pathEnd": [
+                        -425,
                         0,
-                        0,
-                        0
+                        -121.62
                     ]
                 }
             },
@@ -214,9 +214,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -32,
-                    27,
-                    0
+                    -24,
+                    18,
+                    -12
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -227,7 +227,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.8,
+                "fovY": 0.76,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -235,22 +235,139 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7,
-                    2,
-                    3
+                    12,
+                    2.3,
+                    -0.48
                 ],
                 "version": 1,
                 "region": {
                     "approachDistance": 8.0,
                     "distanceBlendEnabled": true,
+                    "enabled": false,
+                    "center": [
+                        -422.5,
+                        0.0,
+                        -130.0
+                    ],
+                    "size": [
+                        135,
+                        50,
+                        56
+                    ],
+                    "color": [
+                        0.3,
+                        0.85,
+                        1,
+                        0.8
+                    ],
+                    "priority": 20,
+                    "activationDelay": 0.12,
+                    "exitMargin": 1.0,
+                    "routeEnabled": false,
+                    "endCameraGuid": "",
+                    "pathStart": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "pathEnd": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            },
+            "enemyType": "",
+            "gimmickType": "",
+            "guid": "8b6e0ea1-026a-5f75-abb4-df44861ea18f",
+            "itemType": "",
+            "layer": "Default",
+            "name": "Stage2_Shot_01_Start_End",
+            "parentGuid": "",
+            "parentName": "",
+            "position": [
+                -435.0,
+                14.0,
+                -132.0
+            ],
+            "quaternion": [
+                0,
+                0,
+                0,
+                1
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "saveCategory": "Camera",
+            "scale": [
+                1,
+                1,
+                1
+            ],
+            "tag": "",
+            "type": "Camera"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "camera": {
+                "blendFov": true,
+                "blendInDuration": 1.6,
+                "blendOutDuration": 1.6,
+                "easing": 4,
+                "enabled": true,
+                "eyeFollowMode": 1,
+                "eyeFollowResponse": 5,
+                "eyeObjectName": "player",
+                "eyeOffset": [
+                    -24,
+                    18,
+                    -12
+                ],
+                "eyeReferenceObjectName": "",
+                "eyeSource": 1,
+                "farClip": 1000.0,
+                "fixedTarget": [
+                    -344,
+                    1.8,
+                    -50
+                ],
+                "forwardDistance": 10.0,
+                "fovY": 0.76,
+                "nearClip": 0.10000000149011612,
+                "role": 0,
+                "targetFollowMode": 1,
+                "targetFollowResponse": 5,
+                "targetMode": 1,
+                "targetObjectName": "player",
+                "targetOffset": [
+                    12,
+                    2.3,
+                    -0.48
+                ],
+                "version": 1,
+                "region": {
+                    "approachDistance": 18,
+                    "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        -337.0,
+                        -341.5,
                         0.0,
                         -116.0
                     ],
                     "size": [
-                        44,
+                        53,
                         50,
                         58
                     ],
@@ -266,14 +383,14 @@
                     "routeEnabled": true,
                     "endCameraGuid": "382421dd-1278-5d27-9b30-97618cb9670f",
                     "pathStart": [
-                        -350,
-                        0,
-                        -133
+                        -393,
+                        0.0,
+                        -125.3
                     ],
                     "pathEnd": [
-                        -338,
-                        0,
-                        -94
+                        -352.0,
+                        0.0,
+                        -130.4
                     ]
                 }
             },
@@ -331,9 +448,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    27,
-                    -34
+                    -15.0,
+                    25.0,
+                    -30.0
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -352,9 +469,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0,
-                    2,
-                    8
+                    4.0,
+                    2.0,
+                    9.0
                 ],
                 "version": 1,
                 "region": {
@@ -446,7 +563,7 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
+                    -3,
                     29,
                     -36
                 ],
@@ -467,13 +584,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0,
+                    1,
                     2,
                     9
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 16,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -563,7 +680,7 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
+                    -2,
                     29,
                     -35
                 ],
@@ -590,13 +707,13 @@
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 16,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
                         -365.0,
                         0.0,
-                        -33.5
+                        -36.5
                     ],
                     "size": [
                         70,
@@ -615,12 +732,12 @@
                     "routeEnabled": true,
                     "endCameraGuid": "8b7ebf84-0899-5915-953f-b2d3c23e4649",
                     "pathStart": [
-                        -341,
+                        -338,
                         0,
-                        -35
+                        -37
                     ],
                     "pathEnd": [
-                        -376,
+                        -375,
                         0,
                         -35
                     ]
@@ -680,9 +797,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    35,
+                    16,
                     29,
-                    0
+                    -32
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -701,9 +818,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    -8,
+                    -10,
                     2,
-                    0
+                    8
                 ],
                 "version": 1,
                 "region": {
@@ -822,7 +939,7 @@
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -933,13 +1050,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0,
+                    -4,
                     2,
                     0
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 13,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -1030,8 +1147,8 @@
                 "eyeObjectName": "player",
                 "eyeOffset": [
                     0,
-                    32,
-                    -39
+                    31,
+                    -38
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1042,7 +1159,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.85,
+                "fovY": 0.84,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1052,11 +1169,11 @@
                 "targetOffset": [
                     0,
                     2,
-                    10
+                    9
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -1146,7 +1263,7 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
+                    -2,
                     30,
                     -38
                 ],
@@ -1159,7 +1276,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.87,
+                "fovY": 0.85,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1167,13 +1284,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    3,
+                    2,
                     2,
                     10
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 14,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -1198,14 +1315,14 @@
                     "routeEnabled": true,
                     "endCameraGuid": "df5f25d3-8eb8-5908-ae83-2c27c5fb08c8",
                     "pathStart": [
-                        -373,
+                        -366,
                         0,
-                        147
+                        150
                     ],
                     "pathEnd": [
-                        -328,
+                        -317,
                         0,
-                        155
+                        152
                     ]
                 }
             },
@@ -1263,9 +1380,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -38,
-                    30,
-                    0
+                    -42,
+                    32,
+                    -5
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1276,7 +1393,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.87,
+                "fovY": 0.86,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1284,9 +1401,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    11,
+                    10,
                     2,
-                    2
+                    3
                 ],
                 "version": 1,
                 "region": {
@@ -1378,9 +1495,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -38,
-                    34,
-                    0
+                    -42,
+                    32,
+                    -5
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1391,7 +1508,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.88,
+                "fovY": 0.86,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1399,13 +1516,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8,
+                    10,
                     2,
-                    0
+                    3
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 14,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -1495,9 +1612,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -38,
-                    34,
-                    0
+                    -36,
+                    30,
+                    -17
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1516,13 +1633,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7,
+                    8,
                     2,
-                    0
+                    7
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 13,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -1612,9 +1729,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    34,
-                    -40
+                    -38,
+                    29,
+                    11
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1625,7 +1742,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.9,
+                "fovY": 0.88,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1633,24 +1750,24 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    0,
+                    7,
                     2,
-                    9
+                    -7
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 11,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
                         -248.0,
                         5.0,
-                        99.0
+                        96
                     ],
                     "size": [
                         80,
                         60,
-                        52
+                        46
                     ],
                     "color": [
                         0.3,
@@ -1729,9 +1846,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    44,
-                    20
+                    -38,
+                    31,
+                    -6
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1742,7 +1859,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.95,
+                "fovY": 0.88,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1750,24 +1867,24 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    15,
+                    10,
                     2,
                     3
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 15,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        -124.0,
+                        -125,
                         5.0,
-                        159.0
+                        152
                     ],
                     "size": [
                         174,
                         60,
-                        42
+                        52
                     ],
                     "color": [
                         0.3,
@@ -1846,9 +1963,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    46,
-                    20
+                    -16,
+                    42,
+                    26
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1867,24 +1984,24 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    9,
+                    12,
                     2,
-                    0
+                    15
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 20,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        -81.0,
+                        -76,
                         5.0,
-                        205.5
+                        192
                     ],
                     "size": [
-                        128,
+                        82,
                         60,
-                        51
+                        80
                     ],
                     "color": [
                         0.3,
@@ -1963,9 +2080,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    40,
-                    8
+                    -38,
+                    31,
+                    -6
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -1976,7 +2093,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 1.0,
+                "fovY": 0.88,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -1984,13 +2101,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    7,
+                    10,
                     2,
-                    -6
+                    3
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 14,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -2015,14 +2132,14 @@
                     "routeEnabled": true,
                     "endCameraGuid": "691ffd63-6801-59da-9726-2f548769adce",
                     "pathStart": [
-                        -110,
+                        -88,
                         0,
                         124
                     ],
                     "pathEnd": [
-                        -9,
+                        -11,
                         0,
-                        78
+                        77
                     ]
                 }
             },
@@ -2080,9 +2197,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    40,
-                    10
+                    -6,
+                    31,
+                    39
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -2093,7 +2210,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 1.0,
+                "fovY": 0.88,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -2101,9 +2218,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    4,
+                    7,
                     2,
-                    -9
+                    -13
                 ],
                 "version": 1,
                 "region": {
@@ -2195,9 +2312,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    8,
-                    42,
-                    20
+                    -28,
+                    33,
+                    28
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -2208,7 +2325,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.95,
+                "fovY": 0.9,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -2216,13 +2333,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    -7,
+                    8,
                     2,
-                    2
+                    -8
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 14,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -2339,7 +2456,7 @@
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -2430,8 +2547,8 @@
                 "eyeObjectName": "player",
                 "eyeOffset": [
                     0,
-                    29,
-                    37
+                    32,
+                    39
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -2442,7 +2559,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.82,
+                "fovY": 0.86,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -2450,13 +2567,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    5,
+                    3,
                     2,
-                    -9
+                    -14
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 14,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -2481,14 +2598,14 @@
                     "routeEnabled": true,
                     "endCameraGuid": "84d9bc78-b8df-56cb-835f-85444e8b49d9",
                     "pathStart": [
+                        -12,
                         0,
-                        0,
-                        -48
+                        -47
                     ],
                     "pathEnd": [
-                        32,
+                        27,
                         0,
-                        -69
+                        -70
                     ]
                 }
             },
@@ -2546,9 +2663,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -38,
-                    31,
-                    0
+                    -42,
+                    34,
+                    -7
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -2567,9 +2684,9 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    12,
+                    11,
                     2,
-                    0
+                    1
                 ],
                 "version": 1,
                 "region": {
@@ -2669,12 +2786,12 @@
                 "eyeSource": 0,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    78.0,
-                    -3.6,
-                    -89.0
+                    91,
+                    -1.5,
+                    -79
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.63,
+                "fovY": 0.82,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 0,
@@ -2688,18 +2805,18 @@
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 22,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        94.0,
-                        5.0,
-                        -87.5
+                        93,
+                        2,
+                        -79
                     ],
                     "size": [
-                        98,
-                        60,
-                        85
+                        66,
+                        32,
+                        53
                     ],
                     "color": [
                         0.3,
@@ -2738,9 +2855,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                -10.0,
-                84.0,
-                -89.0
+                26,
+                36,
+                -92
             ],
             "quaternion": [
                 0,
@@ -2898,9 +3015,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    35,
-                    -44
+                    -43,
+                    44,
+                    -21
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -2911,7 +3028,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.86,
+                "fovY": 0.84,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -2919,13 +3036,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8,
+                    12,
                     2,
-                    0
+                    1
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 19,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -2947,17 +3064,17 @@
                     "priority": 25,
                     "activationDelay": 0.12,
                     "exitMargin": 1.0,
-                    "routeEnabled": false,
-                    "endCameraGuid": "",
+                    "routeEnabled": true,
+                    "endCameraGuid": "bf8ddc1b-88e8-54c0-93de-ad7c6366f37d",
                     "pathStart": [
+                        147,
                         0,
-                        0,
-                        0
+                        -69
                     ],
                     "pathEnd": [
+                        188,
                         0,
-                        0,
-                        0
+                        -69
                     ]
                 }
             },
@@ -3015,9 +3132,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    36,
-                    -46
+                    -10,
+                    34,
+                    -43
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3028,7 +3145,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.88,
+                "fovY": 0.86,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3036,13 +3153,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8,
+                    9,
                     2,
                     0
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -3128,49 +3245,49 @@
                 "blendOutDuration": 1.6,
                 "easing": 4,
                 "enabled": true,
-                "eyeFollowMode": 1,
+                "eyeFollowMode": 0,
                 "eyeFollowResponse": 5,
-                "eyeObjectName": "player",
+                "eyeObjectName": "",
                 "eyeOffset": [
-                    9,
-                    32,
-                    -43
+                    0,
+                    0,
+                    0
                 ],
                 "eyeReferenceObjectName": "",
-                "eyeSource": 1,
+                "eyeSource": 0,
                 "farClip": 1000.0,
                 "fixedTarget": [
-                    -344,
-                    1.8,
-                    -50
+                    294,
+                    10,
+                    -48
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.9,
+                "fovY": 0.8,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
-                "targetFollowMode": 1,
+                "targetFollowMode": 0,
                 "targetFollowResponse": 5,
-                "targetMode": 1,
-                "targetObjectName": "player",
+                "targetMode": 0,
+                "targetObjectName": "",
                 "targetOffset": [
-                    -12,
-                    4,
-                    3
+                    0,
+                    0,
+                    0
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        305.5,
-                        0.0,
-                        -58.5
+                        296,
+                        6,
+                        -59.5
                     ],
                     "size": [
-                        33,
-                        56,
-                        69
+                        18,
+                        36,
+                        27
                     ],
                     "color": [
                         0.3,
@@ -3204,9 +3321,9 @@
             "parentGuid": "",
             "parentName": "",
             "position": [
-                314.5,
-                32.0,
-                -101.5
+                302,
+                33,
+                -95
             ],
             "quaternion": [
                 0,
@@ -3249,9 +3366,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    9,
-                    32,
-                    -43
+                    5,
+                    28,
+                    -38
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3262,7 +3379,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.9,
+                "fovY": 0.85,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3270,24 +3387,24 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    -12,
-                    4,
-                    3
+                    -9,
+                    3,
+                    2
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 11,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
                         259.5,
-                        16.75,
-                        -31
+                        15,
+                        -28.5
                     ],
                     "size": [
                         79,
-                        11.5,
-                        38
+                        8,
+                        15
                     ],
                     "color": [
                         0.3,
@@ -3366,9 +3483,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    36,
-                    -44
+                    5,
+                    28,
+                    -38
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3379,7 +3496,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.88,
+                "fovY": 0.85,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3387,22 +3504,22 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    4,
-                    2,
-                    1
+                    -9,
+                    3,
+                    2
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 13,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        205.0,
+                        211,
                         18.0,
                         -20.0
                     ],
                     "size": [
-                        34,
+                        46,
                         16,
                         54
                     ],
@@ -3415,17 +3532,17 @@
                     "priority": 40,
                     "activationDelay": 0.12,
                     "exitMargin": 1.0,
-                    "routeEnabled": false,
-                    "endCameraGuid": "",
+                    "routeEnabled": true,
+                    "endCameraGuid": "420ccd13-3870-546d-bb4b-1bed1f520621",
                     "pathStart": [
+                        207,
                         0,
-                        0,
-                        0
+                        -36
                     ],
                     "pathEnd": [
+                        207,
                         0,
-                        0,
-                        0
+                        -10
                     ]
                 }
             },
@@ -3483,9 +3600,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    35,
-                    -44
+                    -6,
+                    28,
+                    -38
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3496,7 +3613,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.88,
+                "fovY": 0.84,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3505,23 +3622,23 @@
                 "targetObjectName": "player",
                 "targetOffset": [
                     8,
-                    2,
+                    3,
                     0
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 7,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
                         267.5,
                         33.25,
-                        -11.5
+                        -6.5
                     ],
                     "size": [
                         91,
                         29.5,
-                        47
+                        38
                     ],
                     "color": [
                         0.3,
@@ -3529,7 +3646,7 @@
                         1,
                         0.8
                     ],
-                    "priority": 40,
+                    "priority": 38,
                     "activationDelay": 0.12,
                     "exitMargin": 1.0,
                     "routeEnabled": false,
@@ -3600,9 +3717,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -40,
-                    35,
-                    0
+                    -9,
+                    37,
+                    -49
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3613,7 +3730,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.9,
+                "fovY": 0.92,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3621,13 +3738,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    4,
+                    8,
                     2,
-                    0
+                    -5
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 13,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -3717,9 +3834,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    0,
-                    37,
-                    -46
+                    -8,
+                    36,
+                    -50
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3738,24 +3855,24 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    8,
+                    5,
                     2,
-                    4
+                    -4
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 8,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        262.5,
-                        33.25,
-                        -73.5
+                        258.5,
+                        32.5,
+                        -74.5
                     ],
                     "size": [
-                        53,
-                        29.5,
-                        79
+                        43,
+                        33,
+                        77
                     ],
                     "color": [
                         0.3,
@@ -3834,9 +3951,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -9,
+                    -10,
                     33,
-                    -44
+                    -41
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3847,7 +3964,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.91,
+                "fovY": 0.85,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3855,13 +3972,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    13,
+                    12,
                     3,
-                    2
+                    1
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 15,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
@@ -3951,9 +4068,9 @@
                 "eyeFollowResponse": 5,
                 "eyeObjectName": "player",
                 "eyeOffset": [
-                    -6,
+                    -8,
                     30,
-                    -40
+                    -41
                 ],
                 "eyeReferenceObjectName": "",
                 "eyeSource": 1,
@@ -3964,7 +4081,7 @@
                     -50
                 ],
                 "forwardDistance": 10.0,
-                "fovY": 0.86,
+                "fovY": 0.85,
                 "nearClip": 0.10000000149011612,
                 "role": 0,
                 "targetFollowMode": 1,
@@ -3972,13 +4089,13 @@
                 "targetMode": 1,
                 "targetObjectName": "player",
                 "targetOffset": [
-                    4,
-                    2,
-                    1
+                    8,
+                    3,
+                    0
                 ],
                 "version": 1,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 12,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [

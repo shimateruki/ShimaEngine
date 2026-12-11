@@ -37,8 +37,8 @@ class TutorialDirector {
     TutorialDirector();
     ~TutorialDirector();
 
-    // シーン・プレイヤー・入力を借用し、固定の課題と案内を開始できる状態にする。
-    bool Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager);
+    // シーンから受け取ったクリア状態を反映し、未指定の場合は初回として課題と案内を準備する。
+    bool Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared = false);
 
     /// チュートリアルの演出と借用参照を解放する。
     void Finalize();
@@ -75,6 +75,12 @@ class TutorialDirector {
     }
 
     bool IsCinematicPlaying() const { return cinematicActive_; }
+
+    // 導入ムービーの確認ボタンを出せる間だけ true を返す。
+    bool IsIntroCinematicPlaying() const { return cinematicActive_ && currentStep_ == TutorialStep::kIntro; }
+
+    // 導入演出で借りたカメラと操作を戻し、通常終了と同じ移動課題へ進む。
+    void SkipIntroCinematic();
 
     std::int32_t GetCurrentStepIndex() const { return static_cast<std::int32_t>(currentStep_); }
 
@@ -240,7 +246,8 @@ class TutorialDirector {
     // 予告表示は可能にしても、課題完了前のステージ遷移は許可しない。
     void UpdateGateStateForStep();
 
-    void SetGateTransitionEnabled(bool enabled);
+    // 再訪時はすでに開いた状態を復元するため、開放を知らせる発光を省ける。
+    void SetGateTransitionEnabled(bool enabled, bool playUnlockReaction = true);
 
     void SetSpawnEnemyActive(const std::string& objectName, bool active);
 

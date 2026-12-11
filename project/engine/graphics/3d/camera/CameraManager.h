@@ -12,6 +12,10 @@ class CameraManager {
 public:
     /// <summary>共有のカメラ管理インスタンスを取得する。</summary>
     static CameraManager* GetInstance();
+#ifdef USE_IMGUI
+    /// エディターの位置シーク用。ゲーム用インスタンスと切替・追従状態を共有しない。
+    static CameraManager& GetRailPreviewManager();
+#endif
 
     /// <summary>既定のメインカメラと管理状態を初期化する。</summary>
     void Initialize();

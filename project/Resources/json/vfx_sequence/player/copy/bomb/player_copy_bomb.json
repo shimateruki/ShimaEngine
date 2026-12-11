@@ -3,47 +3,185 @@
   "events": [
     {
       "type": 1,
-      "presetName": "player/copy/bomb/effect_copy_bomb_ring",
-      "triggerTime": 0.09,
+      "presetName": "player/copy/bomb/effect_copy_bomb_chant_ribbon",
+      "triggerTime": 0.11,
       "offset": [
         0,
-        0.45,
+        0.145,
         0
       ],
       "scale": [
-        1,
-        1,
-        1
+        1.18,
+        0.19,
+        1.18
+      ],
+      "rotation": [
+        0,
+        -0.34,
+        0
       ]
     },
     {
-      "type": 0,
-      "presetName": "player/copy/bomb/copy_acquire_bomb",
-      "triggerTime": 0.12,
+      "type": 1,
+      "presetName": "player/copy/bomb/effect_copy_bomb_ground_flash",
+      "triggerTime": 0.11,
       "offset": [
         0,
-        0.7,
+        0.042,
         0
       ],
       "scale": [
+        1.08,
         1,
-        1,
-        1
+        1.08
       ]
     },
     {
       "type": 6,
       "presetName": "",
-      "triggerTime": 0.09,
-      "duration": 0.13,
-      "intensity": 1.5,
-      "lightRadius": 2.8,
+      "triggerTime": 0.11,
+      "duration": 0.12,
+      "intensity": 1.72,
+      "lightRadius": 1.75,
       "lightDecay": 2,
       "lightColor": [
         1,
         0.65,
         0.18,
         1
+      ],
+      "offset": [
+        0,
+        0.08,
+        0
+      ]
+    },
+    {
+      "type": 3,
+      "presetName": "player/copy/bomb/copy_acquire_boss_chant_motes",
+      "triggerTime": 0.112,
+      "duration": 0.21,
+      "easingType": 0,
+      "offset": [
+        -0.201,
+        0.055,
+        -0.702
+      ],
+      "controlPoint": [
+        0.826,
+        0.36,
+        -1.041
+      ],
+      "endOffset": [
+        0.795,
+        1.03,
+        0.039
+      ]
+    },
+    {
+      "type": 1,
+      "presetName": "player/copy/bomb/effect_copy_bomb_chant_ribbon_rise",
+      "triggerTime": 0.115,
+      "offset": [
+        0,
+        0.63,
+        0
+      ],
+      "scale": [
+        1.26,
+        0.455,
+        1.26
+      ],
+      "rotation": [
+        0,
+        -0.58,
+        0
+      ]
+    },
+    {
+      "type": 3,
+      "presetName": "player/copy/bomb/copy_acquire_boss_chant_motes",
+      "triggerTime": 0.126,
+      "duration": 0.21,
+      "easingType": 0,
+      "offset": [
+        0.701,
+        0.055,
+        -0.202
+      ],
+      "controlPoint": [
+        1.041,
+        0.36,
+        0.825
+      ],
+      "endOffset": [
+        -0.039,
+        1.03,
+        0.795
+      ]
+    },
+    {
+      "type": 3,
+      "presetName": "player/copy/bomb/copy_acquire_boss_chant_motes",
+      "triggerTime": 0.14,
+      "duration": 0.21,
+      "easingType": 0,
+      "offset": [
+        0.203,
+        0.055,
+        0.701
+      ],
+      "controlPoint": [
+        -0.824,
+        0.36,
+        1.042
+      ],
+      "endOffset": [
+        -0.795,
+        1.03,
+        -0.039
+      ]
+    },
+    {
+      "type": 3,
+      "presetName": "player/copy/bomb/copy_acquire_boss_chant_motes",
+      "triggerTime": 0.154,
+      "duration": 0.21,
+      "easingType": 0,
+      "offset": [
+        -0.701,
+        0.055,
+        0.203
+      ],
+      "controlPoint": [
+        -1.042,
+        0.36,
+        -0.823
+      ],
+      "endOffset": [
+        0.038,
+        1.03,
+        -0.795
+      ]
+    },
+    {
+      "type": 1,
+      "presetName": "player/copy/bomb/effect_copy_bomb_chant_ribbon_counter",
+      "triggerTime": 0.157,
+      "offset": [
+        0,
+        0.61,
+        0
+      ],
+      "scale": [
+        1.18,
+        0.43,
+        1.18
+      ],
+      "rotation": [
+        0,
+        1.83,
+        0
       ]
     }
   ]

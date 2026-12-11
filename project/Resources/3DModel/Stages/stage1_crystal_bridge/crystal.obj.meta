@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "78b80ac4f3474714bf9e0d5c5c4d1745",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_crystal_bridge/crystal.obj",
+  "version": 1
+}

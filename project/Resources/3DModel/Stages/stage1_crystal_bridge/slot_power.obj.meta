@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "a72e2df151c24055b833226ed2e87bcd",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_crystal_bridge/slot_power.obj",
+  "version": 1
+}

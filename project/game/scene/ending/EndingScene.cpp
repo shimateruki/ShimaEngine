@@ -2,6 +2,7 @@
 #include "CameraManager.h"
 #include "InputManager.h"
 #include "SceneManager.h"
+#include "ScenePreloader.h"
 #include "Sprite.h"
 #include "VfxSequencer.h"
 #include "WinApp.h"
@@ -16,7 +17,7 @@ namespace {
 constexpr float kArrivalSeconds = 1.35f;
 constexpr float kStage4LandingStartSeconds = 0.12f;
 constexpr float kStage4LandingEndSeconds = 0.88f;
-constexpr float kStage4ExitLightDelay = 3.35f; // 祝福開始から、最後の花火が収まるまでの秒数。
+constexpr char kEndingReturnLayout[] = "Resources/json/sprite/endingReturn.json";
 constexpr float kPlaceSeconds = 0.62f;
 constexpr float kCelebrateSeconds = 2.1f;
 constexpr float kStage4CelebrationRadius = 6.25f; // 壇の手前で、王冠全体が画面に入る距離。
@@ -47,13 +48,20 @@ void EndingScene::SetSceneLoadContext(const SceneLoadContext& context) {
     GamePlayScene::SetSceneLoadContext(court);
 }
 
+SceneLoadManifest EndingScene::BuildAsyncLoadManifest() const {
+    auto manifest = GamePlayScene::BuildAsyncLoadManifest();
+    manifest.AddSpriteLayout(kEndingReturnLayout);
+    manifest.AddTexture("Resources/sprite/ui/settings/settings_footer_button_selected.png");
+    return manifest;
+}
+
 void EndingScene::OnActivated() {
     GamePlayScene::OnActivated();
-    // 配置済みの王冠と出口を名前で借り、参照が無い試作データでも帰還できるようにする。
+    returnOverlay_.Initialize(*this, kEndingReturnLayout);
+
+    // 奉納や祝福で使う配置物と、島から落ちたときの復帰判定に使う床を参照する。
     for (const auto& object : GetObjects()) {
         if (object->GetName() == "Ending_Crown") crown_ = object.get();
-        if (object->GetName() == "Ending_Exit") exit_ = object.get();
-        if (object->GetName() == "Stage4_ExitLight") stage4ExitLight_ = object.get();
         if (object->GetName() == "Stage4_MonumentCrown") stage4Monument_ = object.get();
         if (object->GetName() == "[Collision] Stage4_Floor") stage4Floor_ = object.get();
     }
@@ -72,11 +80,9 @@ void EndingScene::OnActivated() {
     thanks_ = makeText("ui/ending/thanks.png");
     placePrompt_ = makeText("ui/ending/place.png");
     placeConfirm_ = makeText("ui/ending/place_confirm.png");
-    exitPrompt_ = makeText("ui/ending/exit.png");
     if (GetSceneManager()->IsPlaying()) {
         LockPlayer();
         UpdateStage4Arrival();
-        UpdateStage4ExitLight();
         UpdateCamera(0.0f);
     }
 }
@@ -126,18 +132,40 @@ void EndingScene::Update(float deltaTime) {
     // 配置編集時にタイマーを消費せず、通常の編集用シーン更新だけ行う。
     auto* sceneManager = GetSceneManager();
     if (!sceneManager || !sceneManager->IsPlaying()) {
+        returnOverlay_.Close();
         UpdateFreeRoamScene(deltaTime);
         return;
     }
 
+    // 帰還を予約した後は、ロード画面への切り替えと確認の入力を重ねない。
+    if (phase_ == Phase::kExit) {
+        return;
+    }
+
+    auto& input = *engine::InputManager::GetInstance();
+    const auto result = returnOverlay_.Update(input, GetDebugEditor());
+    // 確認が確定したフレームはプレイヤーを止め、場所に依存せずステージ選択へ移る。
+    if (result == SkipConfirmationOverlay::Result::kConfirmed) {
+        returnOverlay_.Close();
+        phase_ = Phase::kExit;
+        LockPlayer();
+        sceneManager->ChangeScene("SELECT");
+        return;
+    }
+
+    // 開く・取消・選択の入力は島側のジャンプや奉納に渡さず、演出の時計も進めない。
+    if (result == SkipConfirmationOverlay::Result::kConsumed) {
+        return;
+    }
+
     if (phase_ == Phase::kArrival) LockPlayer();
-    const bool confirm = engine::InputManager::GetInstance()->IsActionTriggered("Jump");
+    const bool confirm = input.IsActionTriggered("Jump");
     time_ += deltaTime;
     UpdateStage4Arrival();
 
-    // 決定入力を先に消費して、奉納や帰還をジャンプ操作と重ねない。
+    // 台座での決定を物理より先に処理し、奉納とジャンプを同時に始めない。
     if (confirm) {
-        HandleIslandConfirm(*sceneManager);
+        TryStartCrownPlacement();
     }
 
     // 先に空島の視点を確定し、移動方向や物理更新も同じカメラを参照させる。
@@ -145,19 +173,25 @@ void EndingScene::Update(float deltaTime) {
     UpdateFreeRoamScene(deltaTime);
     KeepPlayerOnIsland();
     TryCelebrateStage4();
-    UpdateStage4ExitLight();
 
     UpdateIslandPhase();
 }
 
-void EndingScene::HandleIslandConfirm(SceneManager& sceneManager) {
-    // 同じ決定入力をジャンプと奉納・帰還の両方に渡さないよう、操作処理より先に判定する。
-    if ((phase_ == Phase::kWalk || (phase_ == Phase::kCelebrate && time_ >= kCelebrateSeconds)) &&
-        (!exit_ || IsNear(exit_->GetWorldPosition(), 2.9f))) {
-        phase_ = Phase::kExit;
-        LockPlayer();
-        sceneManager.ChangeScene("TITLE");
-    } else if (phase_ == Phase::kWalk && crown_ && IsNear(crownHome_, 3.1f)) {
+void EndingScene::FixedUpdate(float fixedDeltaTime) {
+    // 確認中と帰還の予約後は、入力を止めた状態で物理だけが動かないようにする。
+    if (returnOverlay_.IsOpen() || phase_ == Phase::kExit) {
+        return;
+    }
+    GamePlayScene::FixedUpdate(fixedDeltaTime);
+}
+
+bool EndingScene::WantsMouseLook() const {
+    return phase_ != Phase::kExit && !returnOverlay_.IsOpen() && GamePlayScene::WantsMouseLook();
+}
+
+void EndingScene::TryStartCrownPlacement() {
+    // 歩ける段階で、奉納する王冠があり、プレイヤーが台座に届いているときだけ奉納する。
+    if (phase_ == Phase::kWalk && crown_ && IsNear(crownHome_, 3.1f)) {
         phase_ = Phase::kPlacement;
         time_ = 0.0f;
         crownFrom_ = GetPlayer()->GetWorldPosition() + engine::Vector3{0.0f, 1.7f, 0.0f};
@@ -186,7 +220,7 @@ void EndingScene::UpdateIslandPhase() {
         break;
 
     case Phase::kCelebrate:
-        // 祝福を最後まで見せてから、出口へ向かう操作を戻す。
+        // 祝福を最後まで見せてから、島を歩けるように操作を戻す。
         if (time_ >= kCelebrateSeconds) {
             UnlockPlayer();
         }
@@ -194,7 +228,7 @@ void EndingScene::UpdateIslandPhase() {
 
     case Phase::kWalk:
     case Phase::kExit:
-        // 歩行と帰還は決定入力で切り替わるため、時間で進行させない。
+        // 歩行と帰還は操作や確認結果で切り替わるため、時間で進行させない。
         break;
     }
 }
@@ -237,18 +271,8 @@ void EndingScene::TryCelebrateStage4() {
 
     // 移動や視点は奪わず、王冠を基準に編集された紙吹雪と花火を時系列で再生する。
     stage4Celebrated_ = true;
-    time_ = 0.0f;
     VfxSequencer::PlayOneShot("ending/stage4_celebration", origin);
     GameAudioSettings::GetInstance()->PlaySE("ending.fanfare");
-}
-
-void EndingScene::UpdateStage4ExitLight() {
-    if (!stage4ExitLight_) return;
-
-    // 祝福が落ち着いたころに門の内側を灯す。表示だけを更新し、出口は任意のタイミングで使える。
-    const float light = stage4Celebrated_ ? SmoothProgress(time_ - kStage4ExitLightDelay, 0.78f) : 0.0f;
-    stage4ExitLight_->SetIsVisible(light > 0.0f);
-    stage4ExitLight_->SetColor({0.66f, 0.92f, 1.0f, light * 0.88f});
 }
 
 void EndingScene::UpdateCamera(float deltaTime) {
@@ -307,11 +331,15 @@ void EndingScene::DrawUi() {
     };
     if (placed_) draw(thanks_.get(), 0.19f, 950.0f, 168.0f, SmoothProgress(time_ - 0.32f, 0.42f));
 
-    const bool canExit = phase_ == Phase::kWalk || (phase_ == Phase::kCelebrate && time_ >= kCelebrateSeconds);
-    if (canExit && (!exit_ || IsNear(exit_->GetWorldPosition(), 2.9f))) {
-        draw(exitPrompt_.get(), 0.90f, 430.0f, 70.0f, 1.0f);
-    } else if (phase_ == Phase::kWalk && crown_) {
+    // 歩行中だけ奉納の距離に応じた案内を出す。確認パネルは案内の上へ重ねる。
+    if (phase_ == Phase::kWalk && crown_) {
         auto* prompt = IsNear(crownHome_, 3.1f) ? placeConfirm_.get() : placePrompt_.get();
         draw(prompt, 0.90f, 500.0f, 70.0f, 1.0f);
+    }
+
+    // エンディングの再生中は右下から確認を開ける。帰還の暗転中は案内を閉じる。
+    const auto* sceneManager = GetSceneManager();
+    if (sceneManager && sceneManager->IsPlaying() && phase_ != Phase::kExit) {
+        returnOverlay_.Draw();
     }
 }

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "608f4ab9e7344aacdbe44a74ae342551",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/11-thunder-line.dds",
+  "version": 1
+}

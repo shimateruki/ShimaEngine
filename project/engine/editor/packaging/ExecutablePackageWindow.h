@@ -33,6 +33,7 @@ private:
         std::int32_t textureMode = 0;
         bool createZip = true;
         bool includeProject = true;
+        bool compactSubmission = false; // Releaseの提出ZIP用にproject側も選別し、650 MBを上限にする。
         bool includeReadMe = true;
         bool excludeUnusedResources = true;
         std::string additionalKeep; // 動的に指定する素材・フォルダーを改行で列挙します。
@@ -72,6 +73,7 @@ private:
     std::int32_t textureModeIndex_ = 0;
     bool createZip_ = true;
     bool includeProject_ = true;
+    bool compactSubmission_ = true;
     bool includeReadMe_ = true;
     bool excludeUnusedResources_ = true;
     char additionalKeepBuffer_[2048] = {}; // 自動解析に加えて残すResources相対パス。

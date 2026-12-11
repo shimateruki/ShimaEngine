@@ -3,11 +3,11 @@
 #include <memory>
 #include <string_view>
 
-namespace engine { class SpriteCommon; }
+namespace engine { class Camera; class SpriteCommon; struct Vector3; }
 class VideoSpritePlayer;
 
 // Spriteエディターで作成した案内の表示を所有する。課題の判定や遷移は呼び出し元が担当する。
-// 主な入口は Show / ShowCompletion / Close。再生と描画は Update / Draw で進める。
+// 主な入口は Show / ShowCompletion / Close。再生と描画は Update / Draw / DrawAtWorldPosition で進める。
 class SpriteGuideLayout {
 public:
     SpriteGuideLayout();
@@ -33,6 +33,9 @@ public:
 
     // Spriteを描画できるコマンドリストの記録中に呼ぶ。
     void Draw();
+
+    // anchorはワールド座標、widthRatioは画面幅に対するキャンバス幅。下辺中央を投影点へ合わせる。
+    void DrawAtWorldPosition(engine::Camera* camera, const engine::Vector3& anchor, float widthRatio);
 
     bool IsOpen() const { return layout_ != nullptr; }
     bool HasCompletionLayer() const;

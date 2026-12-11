@@ -1,6 +1,7 @@
 #include "TitlePresentationSettings.h"
 #include "DebugConsole.h"
 #include "externals/nlohmann/json.hpp"
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 
@@ -80,40 +81,12 @@ TitlePresentationSettings TitlePresentationSettings::Load() {
         ReadNumber(*section, "glowWidthGainPixels", settings.save.glowWidthGainPixels);
         ReadNumber(*section, "glowHeightGainPixels", settings.save.glowHeightGainPixels);
     }
-    // 主人公の移動と着地姿勢を読み込む。未指定の区画は初期値を使う。
+    // タイトル中央のジャンプを読み、滞空が終わってから次の周期を始める。
     if (const auto section = document.find("hero"); section != document.end() && section->is_object()) {
-        ReadNumber(*section, "cycleSeconds", settings.hero.cycleSeconds, true);
-        ReadNumber(*section, "patrolStartSeconds", settings.hero.patrolStartSeconds);
-        ReadNumber(*section, "patrolEndSeconds", settings.hero.patrolEndSeconds);
-        ReadNumber(*section, "idleCycleSeconds", settings.hero.idleCycleSeconds, true);
-        ReadNumber(*section, "idleJumpSeconds", settings.hero.idleJumpSeconds, true);
-        ReadNumber(*section, "idleHeight", settings.hero.idleHeight);
-        ReadNumber(*section, "idleStretch", settings.hero.idleStretch);
-        ReadNumber(*section, "idleSquashStart", settings.hero.idleSquashStart);
-        ReadNumber(*section, "idleSquashWindow", settings.hero.idleSquashWindow, true);
-        ReadNumber(*section, "idleSquash", settings.hero.idleSquash);
-        ReadNumber(*section, "idleYawRate", settings.hero.idleYawRate);
-        ReadNumber(*section, "idleYawRadians", settings.hero.idleYawRadians);
-        ReadNumber(*section, "idleRollRate", settings.hero.idleRollRate);
-        ReadNumber(*section, "idleRollRadians", settings.hero.idleRollRadians);
-        ReadNumber(*section, "patrolHeight", settings.hero.patrolHeight);
-        ReadNumber(*section, "patrolStretch", settings.hero.patrolStretch);
-        ReadNumber(*section, "patrolSquashPower", settings.hero.patrolSquashPower, true);
-        ReadNumber(*section, "patrolSquash", settings.hero.patrolSquash);
-        ReadNumber(*section, "patrolRollRadians", settings.hero.patrolRollRadians);
-        ReadNumber(*section, "settleSeconds", settings.hero.settleSeconds, true);
-        ReadNumber(*section, "settleDamping", settings.hero.settleDamping);
-        ReadNumber(*section, "settleHeight", settings.hero.settleHeight);
-        ReadNumber(*section, "settleSquashStartSeconds", settings.hero.settleSquashStartSeconds);
-        ReadNumber(*section, "settleSquashWindowSeconds", settings.hero.settleSquashWindowSeconds, true);
-        ReadNumber(*section, "settleYawRate", settings.hero.settleYawRate);
-        ReadNumber(*section, "settleYawRadians", settings.hero.settleYawRadians);
-        ReadNumber(*section, "settleRollRate", settings.hero.settleRollRate);
-        ReadNumber(*section, "settleRollRadians", settings.hero.settleRollRadians);
-        ReadNumber(*section, "horizontalStretchLoss", settings.hero.horizontalStretchLoss);
-        ReadNumber(*section, "verticalSquashLoss", settings.hero.verticalSquashLoss);
-        ReadNumber(*section, "settleStretch", settings.hero.settleStretch);
-        ReadNumber(*section, "settleSquash", settings.hero.settleSquash);
+        ReadNumber(*section, "jumpPeriodSeconds", settings.hero.jumpPeriodSeconds, true);
+        ReadNumber(*section, "airTimeSeconds", settings.hero.airTimeSeconds, true);
+        ReadNumber(*section, "jumpHeight", settings.hero.jumpHeight);
+        settings.hero.jumpPeriodSeconds = std::max(settings.hero.jumpPeriodSeconds, settings.hero.airTimeSeconds);
     }
     // メニューの選択表示を読み込む。未指定の区画は初期値を使う。
     if (const auto section = document.find("menu"); section != document.end() && section->is_object()) {
@@ -135,45 +108,6 @@ TitlePresentationSettings TitlePresentationSettings::Load() {
     const auto& n = settings.notice;
     if (!(n.fadeInSeconds <= n.holdEndSeconds && n.holdEndSeconds < n.textOutEndSeconds && n.textOutEndSeconds < n.endSeconds)) {
         settings.notice = {};
-    }
-    auto& hero = settings.hero;
-    // 待機ジャンプが周期をまたぐ設定では、周期境界で姿勢が跳ぶため関連する秒数を戻す。
-    if (hero.idleJumpSeconds > hero.idleCycleSeconds) {
-        const Hero defaults;
-        hero.idleJumpSeconds = defaults.idleJumpSeconds;
-        hero.idleCycleSeconds = defaults.idleCycleSeconds;
-    }
-    // 一周期に巡回を収められない場合は、三つの時刻だけを既定の組に戻す。
-    if (!(hero.patrolStartSeconds < hero.patrolEndSeconds && hero.patrolEndSeconds < hero.cycleSeconds)) {
-        const Hero defaults;
-        hero.patrolStartSeconds = defaults.patrolStartSeconds;
-        hero.patrolEndSeconds = defaults.patrolEndSeconds;
-        hero.cycleSeconds = defaults.cycleSeconds;
-    }
-
-    // 経路は基準位置からの XZ オフセット。全点が有効なときだけ一括して切り替える。
-    const auto path = document.find("patrolOffsetsXZ");
-    if (path != document.end() && path->is_array() && path->size() >= 2 && path->size() <= 1024) {
-        std::vector<engine::Vector3> offsets;
-        for (const auto& point : *path) {
-            // 欠けた経路の前半だけを再生すると終点が変わるため、既定経路を保持する。
-            if (!point.is_array() || point.size() != 2 || !point[0].is_number() || !point[1].is_number()) {
-                return settings;
-            }
-            const auto x = point[0].get<double>();
-            const auto z = point[1].get<double>();
-            // 極端な座標は行列や補間の計算範囲を外れるため、経路を差し替えない。
-            if (!(std::abs(x) <= 100000.0 && std::abs(z) <= 100000.0)) {
-                return settings;
-            }
-            offsets.push_back({static_cast<float>(x), 0.0f, static_cast<float>(z)});
-        }
-        // 待機・復帰は配置位置から始まるため、巡回の両端を原点につないでおく。
-        const auto& first = offsets.front();
-        const auto& last = offsets.back();
-        if (first.x == 0.0f && first.z == 0.0f && last.x == 0.0f && last.z == 0.0f) {
-            settings.patrolOffsets = std::move(offsets);
-        }
     }
     return settings;
 }

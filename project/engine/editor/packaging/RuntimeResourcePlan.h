@@ -8,10 +8,12 @@
 
 namespace engine {
 
-// シーンの自動採用対象。指定範囲の外でも、参照されるシーンは依存として保持します。
+// シーンと編集用素材の自動採用範囲。範囲外でも明示参照される素材は依存として保持します。
 enum class RuntimeSceneRoots {
     kAllSceneAssets,
-    kGameSceneAssets
+    kGameSceneAssets,
+    kCompactGameSceneAssets,
+    kSubmissionProjectAssets
 };
 
 // 配布するResourcesの依存関係を収集します。元の素材と保存データは読み取りだけに使います。
@@ -33,7 +35,7 @@ struct RuntimeResourcePlan {
     std::vector<Input> inputs;
 };
 
-// ゲーム用ソースとsceneRootsで選んだシーンから依存をたどります。
+// ゲーム用ソースとsceneRootsで選んだシーンから依存をたどります。提出用projectではエディターとテストの明示パスも集めます。
 // additionalKeepは改行区切りの素材・フォルダー指定です。失敗時はfalseを返し、errorへ原因を格納します。
 bool BuildRuntimeResourcePlan(const std::filesystem::path& projectRoot,
                               const std::string& additionalKeep, RuntimeSceneRoots sceneRoots,

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "756a767f60bb320598f31109d4ae3e04",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/21-crown-full.dds",
+  "version": 1
+}

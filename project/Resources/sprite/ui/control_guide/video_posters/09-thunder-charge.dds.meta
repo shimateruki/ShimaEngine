@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "1e68ab9f860d14c645ab7d3696464a97",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/09-thunder-charge.dds",
+  "version": 1
+}

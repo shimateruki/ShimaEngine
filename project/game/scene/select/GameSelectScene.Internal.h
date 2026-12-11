@@ -18,34 +18,22 @@ constexpr float kStageClearCrownBaseScale = 0.42f;
 constexpr float kStageClearCrownHeightOffset = 0.85f;
 
 constexpr const char* kCrownIdleParticlePreset = "shared/crown_idle_sparkle";
-constexpr const char* kCrownUnlockParticlePreset = "shared/crown_get_burst";
-constexpr const char* kCrownUnlockRayParticlePreset = "shared/crown_get_rays";
-constexpr const char* kCrownUnlockFountainParticlePreset = "shared/crown_get_twinkle_fountain";
-constexpr const char* kCrownUnlockAfterglowParticlePreset = "shared/crown_get_afterglow";
+constexpr const char* kCrownRewardParticlePreset = "shared/crown_get_burst";
+constexpr const char* kCrownRewardRayParticlePreset = "shared/crown_get_rays";
+constexpr const char* kCrownRewardFountainParticlePreset = "shared/crown_get_twinkle_fountain";
+constexpr const char* kCrownRewardAfterglowParticlePreset = "shared/crown_get_afterglow";
 
-constexpr const char* kGateUnlockCoreParticlePreset = "shared/gate_entry_core_mist";
-constexpr const char* kGateUnlockSparkParticlePreset = "shared/gate_entry_pull_sparks";
+constexpr const char* kGateEntryCoreParticlePreset = "shared/gate_entry_core_mist";
+constexpr const char* kGateEntrySparkParticlePreset = "shared/gate_entry_pull_sparks";
 
-constexpr const char* kStageGateLockPrefix = "StageSelect_LockSeal_";
-constexpr const char* kStageGateCrownKeyPrefix = "StageSelect_CrownKey_";
-
-constexpr const char* kCrownUnlockFlashRingEffectPath = "Resources/json/effect/shared/effect_crown_get_flash_ring.json";
-constexpr const char* kCrownUnlockRayFlashEffectPath = "Resources/json/effect/shared/effect_crown_get_ray_flash.json";
+constexpr const char* kCrownRewardFlashRingEffectPath = "Resources/json/effect/shared/effect_crown_get_flash_ring.json";
+constexpr const char* kCrownRewardRayFlashEffectPath = "Resources/json/effect/shared/effect_crown_get_ray_flash.json";
 
 constexpr float kCrownCountPresentationDuration = 2.65f;
 constexpr float kCrownCountImpactTime = 1.05f;
 constexpr float kCrownCountParticleInterval = 0.08f;
 
-// ゲート突入の判定・移動経路を配置のTransformから作るための範囲（ワールド単位）。
-// 突入時のカメラと演出秒数はGateEntryPresentationが管理する。
-
-constexpr float kGateEntryMinPlaneThickness = 0.16f;
-constexpr float kGateEntryMaxPlaneThickness = 0.42f;
-
-constexpr float kGateEntryMinHalfWidth = 0.85f;
-constexpr float kGateEntryMaxHalfWidth = 2.45f;
-
-constexpr float kGateEntryPlayerTouchRadius = 0.24f;
+// 帰還経路の起点と奥行きに使う、ゲート面からの距離（ワールド単位）。
 constexpr float kGateEntrySurfaceOffset = 1.18f;
 constexpr float kGateEntryInsideDepth = 1.38f;
 
@@ -117,10 +105,10 @@ float SelectEaseOutBack(float value);
 engine::Vector3 SelectLerp(const engine::Vector3& a, const engine::Vector3& b, float t);
 
 // 開放・選択・解放演出の状態から島とゲートの表示色・発光量を算出する。
-engine::Vector4 GetStageIslandColor(std::int32_t stageIndex, bool unlocked, bool selected, bool unlocking, float pulse);
-float GetStageIslandEmissive(bool unlocked, bool selected, bool unlocking, float pulse);
-engine::Vector4 GetStageGateModelColor(bool unlocked, bool selected, bool cleared, bool unlocking, float pulse);
-float GetStageGateModelEmissive(bool unlocked, bool selected, bool cleared, bool unlocking, float pulse);
+engine::Vector4 GetStageIslandColor(std::int32_t stageIndex, bool selected);
+float GetStageIslandEmissive(bool selected, float pulse);
+engine::Vector4 GetStageGateModelColor(bool selected, bool cleared);
+float GetStageGateModelEmissive(bool selected, bool cleared, float pulse);
 
 // ステージ番号に対応する王冠Object名を生成する。
 std::string MakeStageClearCrownName(std::int32_t stageIndex);

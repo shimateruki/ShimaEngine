@@ -32,6 +32,8 @@
 
 namespace {
 constexpr const char* kCrownFinalePath = "Resources/json/scenario/stage3/crown_finale.json";
+// 王冠の仮ボディを実体に替えるカットでは、操作時の王冠形態と同じ水色を使う。
+constexpr engine::Vector4 kCrownMovieBodyColor{0.58f, 0.89f, 1.0f, 1.0f};
 constexpr std::pair<const char*, float CrownFinaleTuning::*> kFinaleMarkers[] = {
     {"break", &CrownFinaleTuning::movieFragmentBreakTime}, {"land", &CrownFinaleTuning::movieFragmentLandTime},
     {"rage", &CrownFinaleTuning::movieRageTime}, {"pull", &CrownFinaleTuning::movieFragmentPullTime},
@@ -697,7 +699,7 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
 
     }
 
-    // 実Playerの置換面だけを設定する。金色の仮ボディは共通再生器が逆側から形成する。
+    // 実Playerの置換面だけを設定する。水色の仮ボディは共通再生器が逆側から形成する。
     if (t>=bodyTime && t<bodyEnd) {
         const float progress = Easing::SmoothStep01((t-bodyTime)/(bodyEnd-bodyTime));
         player_->SetScale(s.playerScale);
@@ -720,8 +722,8 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
         s.bodyFormed=true;
         player_->ClearPortalClip();
         player_->SetModel("Characters/slime_crown/slime_crown_body.gltf");
-        player_->SetMaterialType(engine::MaterialType::kStandard);
-        player_->SetColor({1,.77f,.25f,1});
+        player_->SetMaterialType(s.playerMaterial);
+        player_->SetColor(kCrownMovieBodyColor);
     }
 
     // 能力付与は見た目の形成完了と一致させ、初めから装備済みに見えないようにします。
@@ -739,6 +741,9 @@ bool GamePlayScene::PrepareCrownFinaleFrame(float previousTime, float timeSecond
             ResetCrownFinaleWorld();
             return false;
         }
+        // 操作へ戻るときの材質と体色を先に使い、形成・飛行・着地で見た目をつなぐ。
+        player_->SetMaterialType(s.playerMaterial);
+        player_->SetColor(kCrownMovieBodyColor);
         player_->SetScale(s.playerScale);
         player_->SetMoveYaw(pullYaw);
     }

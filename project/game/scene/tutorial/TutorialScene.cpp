@@ -20,6 +20,7 @@
 #include "LightManager.h"
 #include <game/system/rules/EventManager.h>
 #include "SceneManager.h"
+#include "Fade.h"
 #include "DebugConsole.h"
 #include "ProfilerManager.h"
 #include "RenderStats.h"
@@ -293,11 +294,13 @@ SceneLoadManifest TutorialScene::BuildAsyncLoadManifest() const {
                                  ? GetSceneLoadContext().spriteLayoutPath
                                  : kTutorialSpriteLayout);
     manifest.AddSpriteLayout(kTutorialControlsLayout);
+    manifest.AddSpriteLayout(GimmickStageGate::kEntryPromptLayout);
 
     // 操作ガイドとコピー能力HUDの画像はcontrolsGuide.jsonの参照から収集します。
     manifest.AddTexture("Resources/sprite/common/circle2.png");
     manifest.AddTexture("Resources/sprite/common/white.png");
     manifest.AddSpriteLayout("Resources/json/sprite/tutorialSkip.json");
+    manifest.AddSpriteLayout(SkipConfirmationOverlay::kMovieLayoutPath);
 
 
     manifest.AddTexture("Resources/sprite/ui/settings/settings_footer_button_selected.png");
@@ -539,8 +542,11 @@ void TutorialScene::InitializeTutorialGuides() {
     InitializeSkipUi();
     tutorialDirector_ = std::make_unique<TutorialDirector>();
 
-    // 手順管理が初期化できた場合だけ、達成時の保存処理を登録する。
-    if (tutorialDirector_->Initialize(this, player_, inputManager_)) {
+    // タイトルと同じクリア記録を渡し、再訪では完了状態から自由に動けるようにする。
+    const bool alreadyCleared = GameDataManager::GetInstance()->IsStageCleared(-1);
+    // 手順管理が初期化できた場合だけ、既存の保存状態と新規達成時の通知を結び付ける。
+    if (tutorialDirector_->Initialize(this, player_, inputManager_, alreadyCleared)) {
+        goalSavePerformed_ = alreadyCleared;
         tutorialDirector_->SetCompletionCallback([this]() { HandleTutorialFlowCompleted(); });
     }
 }
@@ -599,6 +605,7 @@ void TutorialScene::Finalize() {
     // このシーンが所有する表示資源を解放します。HP表示の借用参照はSpriteを消す前に外します。
     saveIndicatorOverlay_.reset();
     skipOverlay_ = {};
+    introMovieSkipOverlay_ = {};
     particleSystem_.reset();
     healthHud_.Reset();
     sprites_.clear();
@@ -607,7 +614,10 @@ void TutorialScene::Finalize() {
 }
 
 void TutorialScene::FixedUpdate(float fixedDeltaTime) {
-    if (!skipOverlay_.IsOpen()) BaseScene::FixedUpdate(fixedDeltaTime);
+    // どちらの確認中も物理を止め、取消で同じ場面から再開する。
+    if (!skipOverlay_.IsOpen() && !introMovieSkipOverlay_.IsOpen()) {
+        BaseScene::FixedUpdate(fixedDeltaTime);
+    }
 }
 
 bool TutorialScene::WantsMouseLook() const {
@@ -660,6 +670,15 @@ void TutorialScene::Update(float deltaTime) {
             saveIndicatorOverlay_->Update(deltaTime);
         }
 
+        return;
+    }
+
+    // 完了保存で出口が開いた後だけ入力を受け、このフレームの通常ジャンプを止める。
+    if (!isGoal_ && inputManager_ && GimmickStageGate::UpdateSceneEntryInput(*this, *inputManager_) ==
+        GimmickStageGate::EntryInputResult::kTransitionStarted) {
+        closePromptVideo();
+        HideExitGuide();
+        UpdateUi();
         return;
     }
 
@@ -793,7 +812,7 @@ void TutorialScene::RetryTutorialCompletionSave(float deltaTime) {
     }
 }
 
-// 保存通知を通常の経過秒で進め、ステージ選択への遷移を要求した場合はtrueを返す。
+// 保存の再試行を進め、ステージ選択への遷移を要求した場合はtrueを返す。
 bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
     goalSaveRetryTimer_ = (std::max)(0.0f, goalSaveRetryTimer_ - deltaTime);
 
@@ -801,9 +820,6 @@ bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
     if (!goalSavePerformed_ && goalSaveRetryTimer_ <= 0.0f) {
         // ステージ番号-1で保存が成功した場合だけ、保存完了の状態にする。
         if (GameDataManager::GetInstance()->CommitStageClear(-1, {})) {
-            // 通知の表示物があれば保存のアイコンを1.35秒表示する。
-            if (saveIndicatorOverlay_)
-                saveIndicatorOverlay_->Play(1.35f);
             goalSavePerformed_ = true;
         // 保存に失敗したときは進行を保留し、5秒後へ再試行を予約する。
         } else {
@@ -818,14 +834,14 @@ bool TutorialScene::UpdateGoalSaveAndReturn(float deltaTime) {
         }
     }
 
-    // 通知が設定されている間は、ゲーム側の時間を止める前に表示を進める。
+    // エディターでプレビューした表示は、ゴール中も通常の経過秒で進める。
     if (saveIndicatorOverlay_) {
         saveIndicatorOverlay_->Update(deltaTime);
     }
 
-    // 保存と通知が終わった状態で確定が入力された場合だけ、ステージ選択へ進む。
-    if (goalSavePerformed_ && (inputManager_->IsKeyTriggered(DIK_SPACE) || inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_A)) &&
-        (!saveIndicatorOverlay_ || !saveIndicatorOverlay_->IsPlaying())) {
+    // 保存に成功していれば、確定入力でステージ選択へ進む。
+    if (goalSavePerformed_ &&
+        (inputManager_->IsKeyTriggered(DIK_SPACE) || inputManager_->IsGamepadButtonTriggered(XINPUT_GAMEPAD_A))) {
         SceneManager::GetInstance()->ChangeScene("SELECT");
         return true;
     }
@@ -881,12 +897,9 @@ void TutorialScene::DrawUi() {
     // 案内と保存通知はゲーム本体のSpriteより手前に置き、表示中に読めるようにします。
     BeginSpriteDrawing();
 
-    // ムービー中は操作案内を隠し、開いているスキップ確認だけを描きます。
+    // ムービー中は通常HUDを隠し、導入演出で使えるスキップだけを描く。
     if (tutorialDirector_ && tutorialDirector_->IsCinematicPlaying()) {
-        // 確認操作に入っている場合は、選択肢を見たまま確定や取消ができるようにする。
-        if (skipOverlay_.IsOpen()) {
-            DrawSkipUi();
-        }
+        DrawSkipUi();
         return;
     }
 
@@ -903,6 +916,10 @@ void TutorialScene::DrawUi() {
     // プレイヤーが存在する場合は、プレイヤー側にUIの描画機会を渡す。
     if (player_)
         player_->DrawUi();
+    // 案内や確認画面の入力を優先する間は、出口のボタンを重ねない。
+    if (!isGoal_ && !skipOverlay_.IsOpen() && !(controlsGuideOverlay_ && controlsGuideOverlay_->IsActive())) {
+        GimmickStageGate::DrawSceneEntryPrompt(*this, CameraManager::GetInstance()->GetActiveCamera());
+    }
     // 動画は課題の案内と一緒に表示し、確認画面や操作ガイドは手前に重ねます。
     if (tutorialDirector_) {
         tutorialDirector_->DrawPromptVideo();
@@ -922,31 +939,65 @@ void TutorialScene::DrawUi() {
 
 void TutorialScene::InitializeSkipUi() {
     skipOverlay_.Initialize(*this, "Resources/json/sprite/tutorialSkip.json");
+    introMovieSkipOverlay_.Initialize(*this, SkipConfirmationOverlay::kMovieLayoutPath);
+}
+
+SkipConfirmationOverlay* TutorialScene::GetActiveSkipOverlay() {
+    // 編集中とゴール後には、スキップのボタンも操作も出さない。
+    if (!SceneManager::GetInstance()->IsPlaying() || isGoal_ || !inputManager_) {
+        return nullptr;
+    }
+
+    // 導入ムービーでは全体スキップを隠す。暗転が明けたら演出用のボタンを出す。
+    if (tutorialDirector_ && tutorialDirector_->IsCinematicPlaying()) {
+        const auto fade = Fade::GetInstance()->GetStatus();
+        const bool fadeClear = fade == Fade::Status::kNone || fade == Fade::Status::kFinished;
+        return fadeClear && tutorialDirector_->IsIntroCinematicPlaying() ? &introMovieSkipOverlay_ : nullptr;
+    }
+    return &skipOverlay_;
 }
 
 bool TutorialScene::UpdateSkipUi() {
-    auto* manager = SceneManager::GetInstance();
-    // 編集中とゴール後は入力を通常更新へ戻す。
-    if (!manager->IsPlaying() || isGoal_ || !inputManager_) {
+    auto* activeOverlay = GetActiveSkipOverlay();
+    // ムービー終了や編集停止で非表示になった確認は、選択状態ごと閉じる。
+    if (activeOverlay != &skipOverlay_) {
         skipOverlay_.Close();
+    }
+    if (activeOverlay != &introMovieSkipOverlay_) {
+        introMovieSkipOverlay_.Close();
+    }
+    if (!activeOverlay) {
         return false;
     }
-    const auto result = skipOverlay_.Update(*inputManager_, GetDebugEditor());
-    // 確定した時だけ完了記録を保存し、失敗した場合は同じ画面に留める。
-    if (result == SkipConfirmationOverlay::Result::kConfirmed) {
-        auto* data = GameDataManager::GetInstance();
-        if (!data->IsStageCleared(-1) && !data->CommitStageClear(-1, {})) {
-            skipOverlay_.ShowSaveError();
-        } else {
-            manager->ChangeScene("SELECT");
-        }
+
+    // 確定前の操作は確認画面だけで受け取り、通常の更新に決定入力を流さない。
+    const auto result = activeOverlay->Update(*inputManager_, GetDebugEditor());
+    if (result != SkipConfirmationOverlay::Result::kConfirmed) {
+        return result != SkipConfirmationOverlay::Result::kPass;
     }
-    return result != SkipConfirmationOverlay::Result::kPass;
+
+    // 導入ムービーの確定は、クリアを保存せず移動課題へ引き渡す。
+    if (activeOverlay == &introMovieSkipOverlay_) {
+        introMovieSkipOverlay_.Close();
+        tutorialDirector_->SkipIntroCinematic();
+        return true;
+    }
+
+    // 全体スキップは完了を保存してからステージ選択へ進む。保存に失敗した場合はその場で再試行できる。
+    auto* data = GameDataManager::GetInstance();
+    if (!data->IsStageCleared(-1) && !data->CommitStageClear(-1, {})) {
+        skipOverlay_.ShowSaveError();
+    } else {
+        SceneManager::GetInstance()->ChangeScene("SELECT");
+    }
+    return true;
 }
 
 void TutorialScene::DrawSkipUi() {
-    // 実プレイ中だけ操作可能な確認画面を重ねる。
-    if (!isGoal_ && SceneManager::GetInstance()->IsPlaying()) skipOverlay_.Draw();
+    // 入力側と同じ条件で、現在使えるボタンと確認画面を描く。
+    if (auto* activeOverlay = GetActiveSkipOverlay()) {
+        activeOverlay->Draw();
+    }
 }
 
 void TutorialScene::DrawShadow() {
@@ -1114,9 +1165,6 @@ void TutorialScene::HandleTutorialFlowCompleted() {
         // 進行管理がある場合は、保存後に出口の通行許可を渡す。
         if (tutorialDirector_)
             tutorialDirector_->SetCompletionGateEnabled(true);
-        // 保存通知の表示物を持つ場合は、完了の表示を開始する。
-        if (saveIndicatorOverlay_)
-            saveIndicatorOverlay_->Play(1.35f);
         DebugConsole::GetInstance()->AddLog("Tutorial flow completed. Exit gate unlocked.");
         goalSavePerformed_ = true;
     // 保存できない場合は、出口を閉じて再試行を予約する。

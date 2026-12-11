@@ -8,8 +8,6 @@
             "levelPath": "Resources/json/3Dobject/stage1.json",
             "spritePath": "Resources/json/sprite/stage1_sprite.json",
             "bgmPath": "",
-            "defaultUnlocked": true,
-            "unlockStageIndex": -1,
             "hasStarCoins": true,
             "lightPath": "Resources/json/light/stage1_coastal_haze.json",
             "cameraPath": "Resources/json/camera/stage1_game_camera.json"
@@ -24,8 +22,6 @@
             "bgmPath": "",
             "lightPath": "Resources/json/light/stage2_magma.json",
             "skyboxPath": "Resources/skybox/stage2_magma_fortress.dds",
-            "defaultUnlocked": false,
-            "unlockStageIndex": 0,
             "hasStarCoins": true,
             "cameraPath": "Resources/json/camera/stage2_game_camera.json"
         },
@@ -37,8 +33,6 @@
             "levelPath": "Resources/json/3Dobject/stage3.json",
             "spritePath": "Resources/json/sprite/stage3_sprite.json",
             "bgmPath": "",
-            "defaultUnlocked": false,
-            "unlockStageIndex": 1,
             "lightPath": "Resources/json/light/stage3_high_crown.json",
             "skyboxPath": "Resources/skybox/stage3_high_crown.dds",
             "hasStarCoins": false,
@@ -53,19 +47,15 @@
             "bgmPath": "",
             "lightPath": "Resources/json/light/stage3_high_crown.json",
             "skyboxPath": "Resources/skybox/stage3_high_crown.dds",
-            "defaultUnlocked": false,
-            "unlockStageIndex": 2,
             "hasStarCoins": true
         },
         {
             "id": "stage5",
             "name": "Stage 5",
-            "description": "Stage 4クリア後に解放されるステージ",
+            "description": "撮影用ステージ",
             "levelPath": "Resources/json/3Dobject/stage5.json",
             "spritePath": "Resources/json/sprite/stage5_sprite.json",
             "bgmPath": "",
-            "defaultUnlocked": false,
-            "unlockStageIndex": 3,
             "hasStarCoins": true
         }
     ]

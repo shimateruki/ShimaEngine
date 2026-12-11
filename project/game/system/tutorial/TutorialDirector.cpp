@@ -55,6 +55,26 @@ const std::array<std::string, 3> kAbilityEnemies{
 constexpr std::int32_t kRemovedLookReplayIndex = 2;
 constexpr const char* kJumpLandingName = "TutorialCoast_JumpLanding";
 constexpr float kJumpHintDistance = 17.0f; // 着地足場の中心から案内を出す水平距離。
+constexpr float kPracticeFallLimitY = -18.0f; // プレイヤーと同じワールド座標の落下復帰ライン。
+
+// 落下しても生存したままの練習相手だけを、再配置の対象にする。
+bool HasPracticeEnemyFallen(const BaseEnemy* enemy) {
+    return enemy && !enemy->IsDead() && !enemy->IsReplayRemoved() &&
+        (!enemy->GetParameters() || enemy->GetParameters()->hp > 0.0f) &&
+        enemy->GetWorldPosition().y < kPracticeFallLimitY;
+}
+
+// プレイヤーを既存の復帰地点へ戻し、移動速度と追従カメラの補間を消す。
+void ReturnPlayerToPracticeCheckpoint(Player& player) {
+    player.SetTranslate(player.GetRespawnPosition());
+    player.SetVelocity({});
+    player.UpdateWorldMatrix(true);
+
+    // カメラがある場合は、島の反対側から復帰した直後に長く追いかけさせない。
+    if (auto* camera = CameraManager::GetInstance()->GetMainCamera()) {
+        camera->ResetFollowSmoothing();
+    }
+}
 
 // 旧レイアウトの動画だけを既存枠へ描画する。返す寸法は達成アイコンの配置に使う画面ピクセル。
 std::optional<engine::Vector2> DrawLegacyPromptVideoFrame(VideoSpritePlayer& player, engine::Sprite& sprite) {
@@ -127,7 +147,7 @@ TutorialDirector::TutorialDirector() = default;
 TutorialDirector::~TutorialDirector() = default;
 
 // シーン・Player・入力を借用し、手順と表示を準備できた場合にtrueを返す。過去の実行状態は先に終了する。
-bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager) {
+bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::InputManager* inputManager, bool alreadyCleared) {
     Finalize();
     scene_ = scene;
     player_ = player;
@@ -143,13 +163,17 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
     BindPromptSprites();
     ReloadPromptVideoLayout();
     exitGate_ = dynamic_cast<GimmickStageGate*>(FindObjectByName(kExitGateName));
-    SetGateTransitionEnabled(false);
 
-    const std::array practiceEnemies{
-        std::pair{kThrowEnemy.front(), 23.0f}, std::pair{kAbsorbEnemy, 75.0f},
-        std::pair{kAbilityEnemies[0], 23.0f}, std::pair{kAbilityEnemies[1], 23.0f}, std::pair{kAbilityEnemies[2], 23.0f},
-    };
-    for (const auto& [objectName, maxHp] : practiceEnemies) {
+    // クリア済みで再訪した場合は導入前に完了状態へ戻し、開放時の発光なしで出口を使えるようにする。
+    if (alreadyCleared) {
+        started_ = true;
+        completed_ = true;
+        currentStep_ = TutorialStep::kComplete;
+    }
+    SetGateTransitionEnabled(alreadyCleared, false);
+
+    const std::array practiceEnemies{kThrowEnemy.front(), kAbsorbEnemy, kAbilityEnemies[0], kAbilityEnemies[1], kAbilityEnemies[2]};
+    for (const auto& objectName : practiceEnemies) {
         auto* enemy = dynamic_cast<BaseEnemy*>(FindObjectByName(objectName));
 
         // 名前で見つからないか敵型ではない対象は登録せず、名前をログに残す。
@@ -169,8 +193,10 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
         slot.collisionMask = enemy->GetCollisionMask() != 0
                                  ? enemy->GetCollisionMask()
                                  : (engine::collisionCategories::Get("player") | engine::collisionCategories::Get("ground") | engine::collisionCategories::Get("player_bullet") | engine::collisionCategories::Get("player_attack"));
-        // 練習中はHPと検知距離を固定し、再出現時にも同じ状態を適用する。
-        slot.maxHpOverride = maxHp;
+        // 再出現時も通常配置と同じ最大HPまで回復させるため、敵別設定の適用後の値を控える。
+        if (const auto& parameters = enemy->GetParameters()) {
+            slot.maxHpOverride = parameters->maxHp;
+        }
         slot.detectionRangeOverride = 0.1f;
 
         spawnEnemies_.push_back(std::move(slot));
@@ -179,7 +205,7 @@ bool TutorialDirector::Initialize(BaseScene* scene, Player* player, engine::Inpu
     // 最初の更新より前に描画されても、チュートリアル用の敵が見えない状態にします。
     SetAllSpawnEnemiesActive(false);
 
-    // 敵を隠した状態で演出の再生器を接続し、最初のPlay更新を待ちます。
+    // 未クリアの開始とエディターでの手順確認に備え、演出の再生器を接続する。
     cinematicPlayer_.Initialize(SceneManager::GetInstance());
     cinematicPlayer_.SetSequence(&cinematicSequence_);
     cinematicPlayer_.SetBeforePlay([this]() {
@@ -747,6 +773,17 @@ void TutorialDirector::CompleteStepThenEnter(bool conditionMet, TutorialStep nex
     EnterStep(next);
 }
 
+void TutorialDirector::SkipIntroCinematic() {
+    // 確認が届く前に演出が終わった場合は、現在の課題をそのまま続ける。
+    if (!IsIntroCinematicPlaying()) {
+        return;
+    }
+
+    // 見せ場用の表示とカメラを復元してから、完走時と同じ達成処理に渡す。
+    EndStepCinematic(true);
+    UpdateIntro(0.0f);
+}
+
 void TutorialDirector::UpdateIntro(float deltaTime) {
     // 演出の完走・スキップが済んだら移動案内へ。
     CompleteStepThenEnter(!cinematicActive_, TutorialStep::kMove, deltaTime);
@@ -778,7 +815,7 @@ void TutorialDirector::UpdateJump(float deltaTime) {
 }
 
 void TutorialDirector::UpdateThrowEnemyReveal(float deltaTime) {
-    // 敵の操作を再開し、ロックオンでその相手を選べる状態にしてから進む。
+    // 練習相手の出現から短い間を置き、ロックオンの案内へ進む。
     CompleteStepThenEnter(!cinematicActive_, TutorialStep::kLockOn, deltaTime);
 }
 
@@ -812,10 +849,28 @@ void TutorialDirector::UpdateThrow(float deltaTime) {
                           TutorialStep::kWaitThrowDefeat, deltaTime);
 }
 
+// 通常の撃破で吸収練習へ進み、相手が生きたまま海へ落ちた場合だけ引き寄せからやり直す。
 void TutorialDirector::UpdateWaitThrowDefeat(float deltaTime) {
-    // 投げた相手の撃破を確認してから吸収練習へ進む。
-    CompleteStepThenEnter(stepConditionSatisfied_ || AreTargetEnemiesDefeated(kThrowEnemy),
-                          TutorialStep::kSpawnAbsorbEnemy, deltaTime);
+    const bool defeated = stepConditionSatisfied_ || AreTargetEnemiesDefeated(kThrowEnemy);
+
+    // 撃破済みの相手を復活させたり、エディターの停止中に手順を巻き戻したりしない。
+    if (!defeated && deltaTime > 0.0f) {
+        const auto* enemy = dynamic_cast<const BaseEnemy*>(FindObjectByName(kThrowEnemy.front()));
+        // 着地する余地がある間は待ち、落下限界を越えたときにだけ練習を再開する。
+        if (HasPracticeEnemyFallen(enemy)) {
+            // 運搬と照準を片付け、プレイヤーを投げ練習に入ったときの復帰地点へ戻す。
+            player_->ResetTutorialCarryActionState();
+            lockedTargetName_.clear();
+            ReturnPlayerToPracticeCheckpoint(*player_);
+
+            // 敵の位置・HP・投擲状態の復元は既存の手順切り替えに任せる。
+            JumpToStep(TutorialStep::kPullForThrow);
+            return;
+        }
+    }
+
+    // 通常の撃破後は従来の待ち時間を経て吸収練習へ進む。
+    CompleteStepThenEnter(defeated, TutorialStep::kSpawnAbsorbEnemy, deltaTime);
 }
 
 void TutorialDirector::UpdateAbsorbEnemySpawn(float deltaTime) {
@@ -857,10 +912,23 @@ void TutorialDirector::UpdateAbilityTargetReveal(float deltaTime) {
     CompleteStepThenEnter(!cinematicActive_, TutorialStep::kUseAbility, deltaTime);
 }
 
+// ３体の撃破を待つ間に落下した生存中の相手を補充し、済んだ撃破を保持する。
 void TutorialDirector::UpdateUseAbility(float deltaTime) {
-    // コピー能力の練習対象３体がすべて倒されたら、解除の案内へ進む。
-    CompleteStepThenEnter(stepConditionSatisfied_ || AreTargetEnemiesDefeated(kAbilityEnemies),
-                          TutorialStep::kReleaseMorph, deltaTime);
+    const bool defeated = stepConditionSatisfied_ || AreTargetEnemiesDefeated(kAbilityEnemies);
+
+    // 練習中だけ、落下限界を越えた相手を配置した場所へ戻す。
+    if (!defeated && deltaTime > 0.0f) {
+        for (const auto& name : kAbilityEnemies) {
+            const auto* enemy = dynamic_cast<const BaseEnemy*>(FindObjectByName(name));
+            // ３体をまとめて再配置すると撃破済みの記録も戻るため、落下した生存中の１体だけ戻す。
+            if (HasPracticeEnemyFallen(enemy)) {
+                SetSpawnEnemyActive(name, true);
+            }
+        }
+    }
+
+    // ３体すべてを倒したら、従来どおり解除の案内へ進む。
+    CompleteStepThenEnter(defeated, TutorialStep::kReleaseMorph, deltaTime);
 }
 
 void TutorialDirector::UpdateReleaseMorph(float deltaTime) {
@@ -933,11 +1001,18 @@ bool TutorialDirector::RecoverPracticeStep(float deltaTime, TutorialStep retrySt
         const bool throwingStep = currentStep_ == TutorialStep::kThrow;
         const bool thrown = throwingStep && DidThrowPracticeEnemy(enemy);
         const bool lostCarry = throwingStep && player_->GetCarriedEnemy() != enemy;
+        const bool fallen = HasPracticeEnemyFallen(enemy);
 
-        // 正しく投げて手元を離れた場合は、復帰ではなく投擲の達成判定へ渡す。
-        if (!thrown && (lost || lostCarry)) {
+        // 通常の投擲は達成判定へ渡し、落下して回収できない場合は投擲中でもやり直す。
+        if (fallen || (!thrown && (lost || lostCarry))) {
             player_->ResetTutorialCarryActionState();
             lockedTargetName_.clear();
+
+            // 島の端から練習位置まで戻れるよう、落下時だけプレイヤーも復帰地点へ戻す。
+            if (fallen) {
+                ReturnPlayerToPracticeCheckpoint(*player_);
+            }
+
             JumpToStep(retryStep);
             return true;
         }
@@ -1077,8 +1152,8 @@ void TutorialDirector::UpdateGateStateForStep() {
     exitGate_->SetGateActivation(0.72f);
 }
 
-void TutorialDirector::SetGateTransitionEnabled(bool enabled) {
-    // 遷移可否と門の見た目を同時に更新し、解放時は反応演出を起動する。
+void TutorialDirector::SetGateTransitionEnabled(bool enabled, bool playUnlockReaction) {
+    // 遷移可否と門の見た目を同時に更新する。通常進行での解放では発光も起動する。
     // 出口ゲートを借用できない場合は表示や遷移の状態を変更しない。
     if (!exitGate_) {
         return;
@@ -1088,8 +1163,8 @@ void TutorialDirector::SetGateTransitionEnabled(bool enabled) {
     exitGate_->SetGateState(false, enabled, false, false);
     exitGate_->SetGateActivation(enabled ? 1.0f : 0.0f);
 
-    // ゲートを解放したときだけ、入場できることを反応演出で知らせる。
-    if (enabled) {
+    // 今回の進行で解放したときだけ発光させ、保存済み状態の復元では出さない。
+    if (enabled && playUnlockReaction) {
         exitGate_->TriggerEntryReaction();
     }
 }
@@ -1712,12 +1787,11 @@ const std::array<TutorialDirector::Step, static_cast<std::size_t>(TutorialDirect
     },
     Step{
         .id = "throw_enemy_spawn",
-        .cinematicPath = "Resources/json/scenario/tutorial/tutorial_throw_enemy_reveal.json",
+        // ジャンプ後の移動を続けられるよう、追従カメラと操作権を保ったまま練習相手を出す。
         .spawnEnemyObjects = {kThrowEnemy.front()},
         .checkpointPosition = engine::Vector3{-17.0f, -0.54f, -5.0f},
         .minimumDisplayTime = 0.6f,
         .completionDelay = 0.25f,
-        .spawnEnemiesDormant = true,
     },
     Step{
         .id = "lock_on_throw_slime",

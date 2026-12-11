@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "47b27e07e17b6fd2d6da12d30e149bcf",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/10-thunder-evade.dds",
+  "version": 1
+}

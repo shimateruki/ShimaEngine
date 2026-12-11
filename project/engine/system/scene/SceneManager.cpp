@@ -33,9 +33,9 @@ namespace {
 constexpr float kLoadingStart = 0.08f;
 constexpr float kCpuAssetPreparationStart = 0.20f;
 constexpr float kGpuAssetCreationStart = 0.60f;
-constexpr float kGpuAssetCreationEnd = 0.95f;
-constexpr float kSharedRenderPreparationStart = 0.96f;
-constexpr float kSceneInitializationStart = 0.97f;
+constexpr float kGpuAssetCreationEnd = 0.76f;
+constexpr float kSharedRenderPreparationStart = 0.78f;
+constexpr float kSceneInitializationStart = 0.80f;
 constexpr float kSceneInitializationEnd = 0.985f;
 constexpr float kFinalUploadProgress = 0.99f;
 
@@ -307,11 +307,8 @@ void SceneManager::Update(float deltaTime) {
     case TransitionPhase::kLoading: {
         loadingElapsed_ += effectiveDeltaTime;
 
-        // 現在のロード画面があれば、表示用の時間でアニメーションを進める。
-        if (currentScene_) {
-            currentScene_->Update(effectiveDeltaTime);
-        }
-
+        // 今回完了した場合は、暗転を始める前に満タンの画面を描くフレームを残す。
+        const bool completedBeforeUpdate = preparedSceneInitialized_;
         const bool asyncReady = preparedLoadData_ || preparedSceneInitialized_ || IsAsyncSceneReady();
 
         // 先読みが完了し、遷移先を有効化できる状態まで準備していなければ、主スレッド側の準備を進める。
@@ -321,11 +318,15 @@ void SceneManager::Update(float deltaTime) {
 
         SetLoadingProgress(CalculateLoadingProgress());
 
-        // 最低表示時間、初期化の完了、暗転解除の終了を満たしたときだけ、ローディング画面を閉じ始める。
+        // 今フレームの進捗をゲージに反映し、ロード待ちの間もアニメーションを進める。
+        if (currentScene_) {
+            currentScene_->Update(effectiveDeltaTime);
+        }
+
+        // 満タンを描くフレームを経てから、最低表示時間と暗転解除を確認して画面を閉じる。
         if (loadingElapsed_ >= minLoadingDisplayTime_ &&
-            preparedSceneInitialized_ &&
+            completedBeforeUpdate &&
             Fade::GetInstance()->GetStatus() != Fade::Status::kFadeIn) {
-            SetLoadingProgress(1.0f);
             Fade::GetInstance()->StartFadeOut(0.35f);
             transitionPhase_ = TransitionPhase::kFadingOutLoading;
         }

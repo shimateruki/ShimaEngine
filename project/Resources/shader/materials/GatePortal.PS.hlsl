@@ -148,6 +148,8 @@ float4 main(VSOutput input) : SV_TARGET
                 length(cameraWorldPosition - input.worldPos));
         }
 
+        // Horizontal bridge panels share the barrier reveal but use a warm energy palette.
+        bool bridgeSurface = mode == 3.125f;
         bool roundedCorners = mode == 3.25f;
         // The forge radius also identifies the panels that need stronger contrast over lava.
         bool forgeBarrier = roundedCorners && abs(effectScaleZ) > 1.0f;
@@ -258,6 +260,8 @@ float4 main(VSOutput input) : SV_TARGET
             sin(p.y * 12.0f + t * 1.7f),
             cos(p.x * 9.0f - t * 1.3f));
         float distortStrength = (0.0018f + energy * 0.0065f) * activation * viewOpacity;
+        // Keep the shore below a walkable panel stable as it appears.
+        distortStrength *= bridgeSurface ? 0.22f : 1.0f;
         float3 scene = grabTex.SampleLevel(smp, saturate(screenUV + distortDirection * distortStrength), 0).rgb;
 
         float3 deepColor = float3(0.015f, 0.055f, 0.145f);
@@ -267,6 +271,12 @@ float4 main(VSOutput input) : SV_TARGET
         float3 barrierColor = lerp(cyanColor, magentaColor, chroma * 0.42f);
         barrierColor = lerp(deepColor, barrierColor, 0.32f + energy * 0.68f);
         barrierColor = lerp(barrierColor, float3(0.82f, 0.98f, 1.0f), saturate(border + burstLine));
+        if (bridgeSurface)
+        {
+            float gridLight = saturate(diamondLattice * 0.64f + energy * 0.26f);
+            float3 bridgeGold = lerp(float3(0.50f, 0.32f, 0.08f), float3(1.0f, 0.82f, 0.29f), gridLight);
+            barrierColor = lerp(bridgeGold, float3(1.0f, 0.94f, 0.67f), saturate(border + burstLine));
+        }
         barrierColor *= saturate(color.rgb + 0.34f);
 
         float veil = 0.15f + diamondLattice * 0.08f + scanBand * 0.055f;
@@ -279,9 +289,11 @@ float4 main(VSOutput input) : SV_TARGET
             float3 warmCore = lerp(float3(0.95f, 0.57f, 0.21f), float3(1.0f, 0.89f, 0.65f), upperTrim);
             barrierColor = lerp(barrierColor, warmCore, lineCore * 0.67f);
         }
+        // Strengthen the rim so a floor is legible against the sea from above.
+        veil += bridgeSurface ? 0.12f + border * 0.24f : 0.0f;
         float alpha = saturate((veil + energy * 0.48f + border * 0.26f + crownGlow * 0.18f) * revealMask * color.a);
         alpha *= cameraSurfaceFade * viewOpacity;
-        float3 refractedScene = scene * lerp(0.88f, 0.30f, alpha);
+        float3 refractedScene = scene * lerp(0.88f, bridgeSurface ? 0.68f : 0.30f, alpha);
         float3 finalBarrierColor = lerp(refractedScene, barrierColor * (0.70f + intensity * 0.38f), alpha);
         finalBarrierColor += barrierColor * energy * (0.22f + intensity * 0.16f) * revealMask * viewOpacity;
         finalBarrierColor += float3(0.24f, 0.92f, 1.34f) * crownGlow * revealMask * viewOpacity * cameraSurfaceFade;

@@ -2,6 +2,7 @@
 #include "game/actor/enemy/boss/false_king/BossIntroSettings.h"
 #define NOMINMAX
 #include "game/scene/gameplay/GamePlayScene.h"
+#include "game/actor/gimmick/movement/GimmickPlayerCannon.h"
 #include "game/ui/SaveIndicatorOverlay.h"
 #include "engine/editor/graphics/camera/CameraEditor.h"
 #include "CameraManager.h"
@@ -660,6 +661,7 @@ void GamePlayScene::ApplyDebugTeleport(const DebugTeleportRequest& request) {
     }
 
     // プレイヤー内部の各コントローラーを一括解除し、次フレームの座標上書きを防ぎます。
+    GimmickPlayerCannon::ResetScene(*this);
     player_->DebugPrepareForTeleport();
     debugPlayerMorphSource_.reset();
     player_->SetVelocity({0.0f, 0.0f, 0.0f});

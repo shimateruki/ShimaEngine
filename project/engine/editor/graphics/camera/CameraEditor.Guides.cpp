@@ -318,6 +318,29 @@ void CameraEditor::DrawCameraGuide(PrimitiveDrawer& primitiveDrawer, ID3D12Graph
                 drawWireBox(region.pathEnd+lift,{1,0,0},{0,1,0},{0,0,1},.3f,.3f,.3f,.06f,color);
             }
         };
+        RailPreviewPath rail;
+        if (railPreviewEnabled_ && ResolveRailPreviewPath(rail)) {
+            // 水色の太い線は道、薄い部分は距離補間を見るために延ばした区間。
+            const engine::Vector4 subjectColor{.20f,.85f,1.0f,1.0f};
+            const engine::Vector4 marginColor{.20f,.85f,1.0f,.45f};
+            const engine::Vector4 railColor{1.0f,.48f,.12f,1.0f};
+            const engine::Vector3 lift{0,1.5f,0};
+            drawCubeLine(rail.seekStart+lift, rail.subjectStart+lift, .09f, marginColor);
+            drawCubeLine(rail.subjectEnd+lift, rail.seekEnd+lift, .09f, marginColor);
+            drawCubeLine(rail.subjectStart+lift, rail.subjectEnd+lift, .15f, subjectColor);
+            drawCubeLine(rail.eyeStart, rail.eyeEnd, .19f, railColor);
+            drawSphere(rail.eyeStart, .50f, railColor);
+            drawWireBox(rail.eyeEnd, {1,0,0}, {0,1,0}, {0,0,1}, .30f,.30f,.30f,.08f, railColor);
+
+            // シークに対応する道の位置とレール上の基準視点を同時に示す。
+            const auto subject = rail.seekStart + (rail.seekEnd - rail.seekStart) * railPreviewSeek_;
+            const auto axis = rail.subjectEnd - rail.subjectStart;
+            const auto delta = subject - rail.subjectStart;
+            const float progress = std::clamp((delta.x * axis.x + delta.z * axis.z) /
+                (axis.x * axis.x + axis.z * axis.z), 0.0f, 1.0f);
+            drawSphere(subject+lift, .58f, subjectColor);
+            drawSphere(rail.eyeStart + (rail.eyeEnd - rail.eyeStart) * progress, .63f, railColor);
+        }
         drawRegion(selectedCamera, true);
         // 編集対象のシーンを取得できれば、選択外の範囲も薄く表示する。
         if (const auto* scene = GetCurrentScene()) {
@@ -337,7 +360,13 @@ void CameraEditor::DrawCameraGuide(PrimitiveDrawer& primitiveDrawer, ID3D12Graph
         // 視点と注視点を解決できる場合に、選択カメラの構図を専用色で描く。
         if (ResolveSceneCameraPose(cameraObject, eye, target)) {
             const SceneCameraSettings& cameraSettings = cameraObject->GetSceneCameraSettings();
-            const engine::Vector3 forward = NormalizeSafe(target - eye, GetObjectWorldForward(cameraObject));
+            auto forward = NormalizeSafe(target - eye, GetObjectWorldForward(cameraObject));
+            // プレビューを開いている間は、配置模型と同じ方向へ既存の視野ガイドを向ける。
+            if (const auto* preview = GetSceneCameraPreviewToWorld(*cameraObject)) {
+                const float targetDistance = engine::Math::Length(target - eye);
+                forward = {preview->m[2][0], preview->m[2][1], preview->m[2][2]};
+                target = eye + forward * targetDistance;
+            }
             const engine::Vector4 eyeColor = { 0.2f, 1.0f, 0.35f, 1.0f };
             const engine::Vector4 rayColor = { 0.2f, 1.0f, 0.35f, 0.95f };
             const engine::Vector4 frameColor = { 0.75f, 1.0f, 0.35f, 0.95f };

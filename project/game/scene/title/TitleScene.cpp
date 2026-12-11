@@ -112,7 +112,7 @@ const std::array<engine::Vector2, 3> kMenuFramePositions = {{
 }};
 const engine::Vector2 kMenuCursorTextureLeftTop = {115.0f, 218.0f};
 const engine::Vector2 kMenuCursorTextureSize = {1024.0f, 827.0f};
-const engine::Vector3 kTitleHeroDefaultPosition = {0.0f, -0.42f, 5.5f};
+const engine::Vector3 kTitleHeroDefaultPosition = {0.0f, -0.8636f, 0.0f};
 const engine::Vector3 kTitleHeroDefaultScale = {3.0f, 3.0f, 3.0f};
 
 const std::array<const char*, 3> kFileTextPaths = {kTextFile1, kTextFile2, kTextFile3};
@@ -272,12 +272,9 @@ void TitleScene::Initialize() {
         objectManager_->AddObject(std::move(hero));
     }
 
-    // 初期姿勢を保存し、演出中に動いても戻せる基準とカメラ追従点を作ります。
+    // 配置位置を接地位置にし、カメラは跳ねない固定の基準点を追従する。
     if (titleHeroSlime_) {
         titleHeroBasePosition_ = titleHeroSlime_->GetTranslate();
-        titleHeroBaseScale_ = titleHeroSlime_->GetScale();
-        titleHeroBaseRotation_ = titleHeroSlime_->GetRotation();
-        titleHeroBaseCaptured_ = true;
 
         titleCameraAnchor_ = std::make_unique<engine::Object3D>();
         titleCameraAnchor_->Initialize(GetObject3DCommon());
@@ -288,7 +285,7 @@ void TitleScene::Initialize() {
     }
 
     // 3D演出の時刻を初期化した後、メニューとセーブ選択のUIを組み立てます。
-    titleHeroSequenceTime_ = 0.0f;
+    titleHeroJumpTime_ = 0.0f;
     titleIntroTime_ = 0.0f;
     titleIntroComplete_ = false;
     InitializeTitleLogoUi();
@@ -370,8 +367,7 @@ void TitleScene::Finalize() {
     // 背景のモデルとカメラの基準点、ロゴ演出の経過を次のタイトルへ持ち越しません。
     titleHeroSlime_ = nullptr;
     titleCameraAnchor_.reset();
-    titleHeroBaseCaptured_ = false;
-    titleHeroSequenceTime_ = 0.0f;
+    titleHeroJumpTime_ = 0.0f;
 
     for (auto& glyph : titleLogoGlyphs_) {
         glyph = {};
@@ -406,9 +402,10 @@ void TitleScene::Update(float deltaTime) {
             UpdateSaveSlotUi(deltaTime);
             LightEditor::GetInstance()->Update();
             objectManager_->Update(deltaTime);
-            UpdateTitleHeroAnimation(introDeltaTime);
-            CameraEditor::GetInstance()->Update(titleCameraAnchor_ ? titleCameraAnchor_.get() : titleHeroSlime_, false);
+            // 周回で確定したこのフレームの視点を、スライムの顔の向きに使う。
+            CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
             CameraManager::GetInstance()->Update(deltaTime);
+            UpdateTitleHeroJump(introDeltaTime);
             particleSystem_->Update(deltaTime);
 
             for (auto& sprite : sprites_) {
@@ -450,9 +447,10 @@ void TitleScene::Update(float deltaTime) {
 
     // オブジェクト一括更新 (ObjectManagerに委譲)
     objectManager_->Update(deltaTime);
-    UpdateTitleHeroAnimation(introDeltaTime);
-    CameraEditor::GetInstance()->Update(titleCameraAnchor_ ? titleCameraAnchor_.get() : titleHeroSlime_, false);
+    // 周回で確定したこのフレームの視点を、スライムの顔の向きに使う。
+    CameraEditor::GetInstance()->Update(titleCameraAnchor_.get(), false);
     CameraManager::GetInstance()->Update(deltaTime);
+    UpdateTitleHeroJump(introDeltaTime);
     particleSystem_->Update(deltaTime);
 
     for (auto& sprite : sprites_) {
@@ -718,100 +716,28 @@ void TitleScene::UpdateTitleLogoIntro(float deltaTime) {
     }
 }
 
-void TitleScene::UpdateTitleHeroAnimation(float deltaTime) {
-    const auto& settings = presentation_->hero;
-    // 配置済み位置を基準に、待機・巡回・復帰を一つの周期で繰り返す。
-    // 参照が未登録なら配置名で再検索し、初めて見つかった時点の姿勢を基準にする。
+void TitleScene::UpdateTitleHeroJump(float deltaTime) {
+    // レイアウトと代替モデルのどちらも使えない場合は、背景だけを描画する。
     if (!titleHeroSlime_) {
-        titleHeroSlime_ = FindObjectByName(this, kTitleHeroSlimeName);
-
-        if (titleHeroSlime_ && !titleHeroBaseCaptured_) {
-            titleHeroBasePosition_ = titleHeroSlime_->GetTranslate();
-            titleHeroBaseScale_ = titleHeroSlime_->GetScale();
-            titleHeroBaseRotation_ = titleHeroSlime_->GetRotation();
-            titleHeroBaseCaptured_ = true;
-        }
-    }
-
-    // 演出対象と配置基準の両方が揃ってから、周期でのアニメーションを開始する。
-    if (!titleHeroSlime_ || !titleHeroBaseCaptured_) {
         return;
     }
 
-    // 経過を一周期の秒数へ折り返し、毎フレーム元の配置姿勢から計算します。
-    titleHeroSequenceTime_ = std::fmod(titleHeroSequenceTime_ + std::max(0.0f, deltaTime), settings.cycleSeconds);
-    const float time = titleHeroSequenceTime_;
-
+    // XZは配置のまま。放物線は離陸・接地で0、滞空時間の半分で設定した高さになる。
+    const auto& jump = presentation_->hero;
+    titleHeroJumpTime_ = std::fmod(titleHeroJumpTime_ + std::max(0.0f, deltaTime), jump.jumpPeriodSeconds);
+    const float phase = std::min(titleHeroJumpTime_ / jump.airTimeSeconds, 1.0f);
     engine::Vector3 position = titleHeroBasePosition_;
-    engine::Vector3 scale = titleHeroBaseScale_;
-    engine::Vector3 rotation = titleHeroBaseRotation_;
-    float squash = 0.0f;
-    float airborneStretch = 0.0f;
-
-    // 巡回を始めるまでは同じ場所で小さく跳ね、視線と体の揺れだけを加えます。
-    if (time < settings.patrolStartSeconds) {
-        const float idleCycle = std::fmod(time, settings.idleCycleSeconds);
-
-        // 待機周期のジャンプ区間だけ、位置と姿勢に小さな跳ねを加える。
-        if (idleCycle < settings.idleJumpSeconds) {
-            const float jumpT = idleCycle / settings.idleJumpSeconds;
-            const float jump = std::sin(jumpT * kTitleIntroPi);
-            position.y += jump * settings.idleHeight;
-            airborneStretch = jump * settings.idleStretch;
-            squash = std::sin(std::clamp((jumpT - settings.idleSquashStart) / settings.idleSquashWindow, 0.0f, 1.0f) * kTitleIntroPi) * settings.idleSquash;
-        }
-
-        rotation.y += std::sin(time * settings.idleYawRate) * settings.idleYawRadians;
-        rotation.z += std::sin(time * settings.idleRollRate) * settings.idleRollRadians;
-    } else if (time < settings.patrolEndSeconds) {
-        // 巡回中は経路全体の進行率から今の区間を選び、区間の向きへ体を回しながら弾みます。
-        const float patrolT =
-            std::clamp((time - settings.patrolStartSeconds) / (settings.patrolEndSeconds - settings.patrolStartSeconds), 0.0f, 1.0f);
-        const size_t segmentCount = presentation_->patrolOffsets.size() - 1;
-        // 経路全体の割合に区間数を掛け、整数部で区間、端数でその区間内の位置を決める。
-        const float segmentProgress = patrolT * static_cast<float>(segmentCount);
-        const size_t segmentIndex = std::min(static_cast<size_t>(segmentProgress), segmentCount - 1);
-        const float localT = segmentProgress - static_cast<float>(segmentIndex);
-        const engine::Vector3& fromOffset = presentation_->patrolOffsets[segmentIndex];
-        const engine::Vector3& toOffset = presentation_->patrolOffsets[segmentIndex + 1];
-        const engine::Vector3 routeOffset = engine::Math::Lerp(fromOffset, toOffset, Easing::SmoothStep01(localT));
-
-        position.x += routeOffset.x;
-        position.z += routeOffset.z;
-
-        // 一つの区間で正弦の絶対値を使って二度跳ねる。高さが低いときだけべき乗で押しつぶしを強調する。
-        const float hopPhase = localT * kTitleIntroPi * 2.0f;
-        const float hop = std::abs(std::sin(hopPhase));
-        position.y += hop * settings.patrolHeight;
-        airborneStretch = hop * settings.patrolStretch;
-        squash = std::pow(1.0f - hop, settings.patrolSquashPower) * settings.patrolSquash;
-
-        const float directionX = toOffset.x - fromOffset.x;
-        const float directionZ = toOffset.z - fromOffset.z;
-        // XZ平面の進行方向へ向けるため、Zを正面にした角度をラジアンで算出する。
-        rotation.y += std::atan2(directionX, directionZ);
-        rotation.z += std::sin(hopPhase) * settings.patrolRollRadians;
-    } else {
-        // 巡回を終えた後は配置位置で小さな跳ねを入れ、次の周期へつなぎます。
-        const float settleTime = time - settings.patrolEndSeconds;
-        const float settleT = std::clamp(settleTime / settings.settleSeconds, 0.0f, 1.0f);
-        const float settleJump = std::sin(settleT * kTitleIntroPi) * (1.0f - settleT * settings.settleDamping);
-        position.y += settleJump * settings.settleHeight;
-        airborneStretch = settleJump * settings.settleStretch;
-        squash = std::sin(std::clamp((settleTime - settings.settleSquashStartSeconds) / settings.settleSquashWindowSeconds, 0.0f, 1.0f) * kTitleIntroPi) * settings.settleSquash;
-        rotation.y += std::sin(settleTime * settings.settleYawRate) * settings.settleYawRadians;
-        rotation.z += std::sin(settleTime * settings.settleRollRate) * settings.settleRollRadians;
-    }
-
-    // 接地時は横へつぶし、空中では縦へ伸ばしてから姿勢と位置を一括で反映します。
-    scale.x *= 1.0f + squash - airborneStretch * settings.horizontalStretchLoss;
-    scale.y *= 1.0f - squash * settings.verticalSquashLoss + airborneStretch;
-    scale.z *= 1.0f + squash - airborneStretch * settings.horizontalStretchLoss;
-
-    titleHeroSlime_->SetIsVisible(true);
+    position.y += 4.0f * phase * (1.0f - phase) * jump.jumpHeight;
     titleHeroSlime_->SetTranslate(position);
-    titleHeroSlime_->SetScale(scale);
-    titleHeroSlime_->SetRotation(rotation);
+
+    // カメラが真上に来た場合は水平の向きを決められないため、直前の向きを保つ。
+    if (const auto* camera = CameraManager::GetInstance()->GetActiveCamera()) {
+        const auto toCamera = camera->GetEye() - position;
+        if (toCamera.x * toCamera.x + toCamera.z * toCamera.z > 0.000001f) {
+            // スライムモデルは -Z が正面。Y軸だけ回してカメラ目線にする。
+            titleHeroSlime_->SetRotationY(std::atan2(-toCamera.x, -toCamera.z));
+        }
+    }
     titleHeroSlime_->UpdateLocalMatrix();
     titleHeroSlime_->UpdateWorldMatrix();
 }

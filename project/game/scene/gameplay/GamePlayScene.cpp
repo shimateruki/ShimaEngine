@@ -1,5 +1,7 @@
 #define NOMINMAX
 #include "game/scene/gameplay/GamePlayScene.h"
+#include "game/actor/gimmick/movement/GimmickPlayerCannon.h"
+#include "game/actor/gimmick/stage/GimmickStageGate.h"
 #include "engine/system/scene/SceneEngineIncludes.h"
 #include "engine/graphics/scene/SceneRenderCommands.h"
 #include "engine/graphics/3d/light/SceneLighting.h"
@@ -300,6 +302,13 @@ void GamePlayScene::DrawUi() {
     // プレイヤー固有のUIはJSON配置の背景より手前、HUDとモーダルより奥に置きます。
     if (player_) {
         player_->DrawUi();
+    }
+
+    // 通常操作中だけ、近くにあるゲートや砲台の案内を描画する。
+    if (!modalOpen && objectManager_) {
+        auto* camera = CameraManager::GetInstance()->GetActiveCamera();
+        GimmickStageGate::DrawSceneEntryPrompt(*this, camera);
+        GimmickPlayerCannon::DrawScenePrompt(*this, camera);
     }
 
     // プレイヤーの照準UIに埋もれないよう、選択対象のマーカーを後から描きます。

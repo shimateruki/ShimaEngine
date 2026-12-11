@@ -393,39 +393,6 @@ class GameDataManager {
         return std::find(clearedStages_.begin(), clearedStages_.end(), index) != clearedStages_.end();
     }
 
-    void MarkStageUnlockSeen(std::int32_t index) {
-        // 同じ解放通知を再表示しないよう、未登録のステージだけ記録する。
-        if (std::find(seenUnlockedStages_.begin(), seenUnlockedStages_.end(), index) == seenUnlockedStages_.end()) {
-            seenUnlockedStages_.push_back(index);
-            Save();
-        }
-    }
-
-    /// ステージ解放の確認済み状態を設定し、変化時だけ保存する。
-    void SetStageUnlockSeen(std::int32_t index, bool seen) {
-        auto it = std::find(seenUnlockedStages_.begin(), seenUnlockedStages_.end(), index);
-        // 視聴済みにする指定では、未登録の場合だけ追加する。
-        if (seen) {
-            // 前に記録された番号は、同じ記録を書き直さない。
-            if (it == seenUnlockedStages_.end()) {
-                seenUnlockedStages_.push_back(index);
-                Save();
-            }
-            return;
-        }
-
-        // 視聴済みを取り消す指定で、該当記録がある場合だけ削除して保存する。
-        if (it != seenUnlockedStages_.end()) {
-            seenUnlockedStages_.erase(it);
-            Save();
-        }
-    }
-
-    /// ステージ解放を確認済みか返す。
-    bool IsStageUnlockSeen(std::int32_t index) const {
-        return std::find(seenUnlockedStages_.begin(), seenUnlockedStages_.end(), index) != seenUnlockedStages_.end();
-    }
-
     // スターコインはステージ番号とステージ内の番号で管理します。
     void MarkStarCoinCollected(std::int32_t stageIdx, std::int32_t coinIdx) {
         // ステージ内の三枠の外を指定した場合は取得処理に渡さない。
@@ -493,7 +460,6 @@ class GameDataManager {
         playTimeSeconds_ = 0;
         playTimeRemainder_ = 0.0f;
         clearedStages_.clear();
-        seenUnlockedStages_.clear();
         stageStarCoins_.clear();
         Save();
     }
@@ -636,6 +602,5 @@ class GameDataManager {
     StageSelectReturnPresentation pendingStageSelectReturn_; // ステージセレクトが一度だけ消費するゲート帰還演出の情報。
 
     std::vector<std::int32_t> clearedStages_;
-    std::vector<std::int32_t> seenUnlockedStages_;
     std::map<std::int32_t, std::vector<bool>> stageStarCoins_; // ステージ番号 -> [コイン0, コイン1, コイン2]
 };

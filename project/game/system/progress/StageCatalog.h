@@ -1,20 +1,16 @@
 #pragma once
-#include <cstdint>
-
 #include <string>
 #include <vector>
 
 // ステージ選択に必要な表示情報と、各種シーン資産への参照を保持します。
 struct StageData {
-    // id は並び替えても変えない保存用識別子。unlockStageIndex は一覧の配列位置で、-1 は前提なしです。
+    // id は並び替えても変えない保存用識別子です。
     std::string id;
     std::string name;
     std::string levelPath;
     std::string spritePath;
     std::string bgmPath;
     std::string description;
-    std::int32_t unlockStageIndex = -1;
-    bool defaultUnlocked = false;
     std::string lightPath;
     std::string skyboxPath;
 

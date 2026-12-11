@@ -2,6 +2,8 @@
 #include "ObjectPropertyDefinition.h"
 #include "CollisionConfig.h"
 #include "SceneManager.h"
+#include "engine/graphics/3d/MeshRenderer.h"
+#include "engine/graphics/3d/material/MaterialType.h"
 #include <algorithm>
 #include <cmath>
 
@@ -23,6 +25,8 @@ void GimmickAppearingFloor::Initialize(engine::Object3DCommon* common, const std
         "イベントを受けた後に出現します。0以下は従来どおり3秒として実行し、保存値自体は書き換えません。");
     using Parameter = engine::Object3D::EntityParameter;
     properties.Parameter("出現する時間", "interval", &Parameter::interval, 0.0f, 60.0f);
+    properties.Parameter("バリアの展開秒数", "moveSpeed", &Parameter::moveSpeed, 0.1f, 3.0f,
+        +[](const Self& object) { return object.GetMaterialType() == engine::MaterialType::kGatePortal; });
 }
 
 // Play中だけタイマーを進め、Editorでは足場を常に見える状態に戻します。
@@ -35,6 +39,7 @@ void GimmickAppearingFloor::Update(float deltaTime) {
             appearDuration_ = 3.0f;
     }
 
+    const bool isBarrier = GetMaterialType() == engine::MaterialType::kGatePortal;
     bool isPlaying = false;
 
     // シーン管理があれば、その実行状態を使う。取得できなければ編集中として扱う。
@@ -45,7 +50,13 @@ void GimmickAppearingFloor::Update(float deltaTime) {
     // 編集に戻ったら足場を可視・有効にし、次のプレイ開始時に当たり判定を取り直します。
     if (!isPlaying) {
         initializedForPlay_ = false;
+        visibleTimer_ = 0.0f;
+        barrierElapsed_ = 0.0f;
         SetFloorActive(true);
+        // 編集時は完成形を描き、向きと溝への接続を調整できるようにする。
+        if (isBarrier) {
+            ApplyBarrierVisual(1.0f, false);
+        }
         BaseGimmick::Update(deltaTime);
         return;
     }
@@ -61,7 +72,10 @@ void GimmickAppearingFloor::Update(float deltaTime) {
         if (originalCollisionMask_ == 0)
             originalCollisionMask_ = engine::collisionCategories::GetDefaultGameplayMask();
 
-        visibleTimer_ = 0.0f;
+        // バリア床は初回更新前に受けた起動通知も保持する。
+        if (!isBarrier) {
+            visibleTimer_ = 0.0f;
+        }
         SetFloorActive(false);
         initializedForPlay_ = true;
     }
@@ -72,6 +86,19 @@ void GimmickAppearingFloor::Update(float deltaTime) {
         // 今フレームで表示時間を使い切った場合は0秒で止める。
         if (visibleTimer_ < 0.0f)
             visibleTimer_ = 0.0f;
+    }
+
+    // 光が伸び切った床だけに立てるようにし、伸長中は描画と衝突を別々に切り替える。
+    if (isBarrier) {
+        const bool showing = visibleTimer_ > 0.0f;
+        const float duration = GetParameters() ? (std::clamp)(GetParameters()->moveSpeed, 0.1f, 3.0f) : 0.48f;
+        barrierElapsed_ = showing ? (std::min)(duration, barrierElapsed_ + deltaTime) : 0.0f;
+        const float progress = barrierElapsed_ / duration;
+        SetFloorActive(showing && progress >= 1.0f);
+        SetIsVisible(showing);
+        ApplyBarrierVisual(progress, showing && visibleTimer_ <= blinkWarningTime_);
+        BaseGimmick::Update(deltaTime);
+        return;
     }
 
     bool shouldBeActive = visibleTimer_ > 0.0f;
@@ -97,10 +124,41 @@ void GimmickAppearingFloor::Update(float deltaTime) {
 }
 
 void GimmickAppearingFloor::OnTrigger() {
-    // 再起動時は表示時間を延長し、床を再び有効にする。
+    // バリアはタイマーを起動し、表示と衝突の切り替えをUpdateに任せる。
+    if (GetMaterialType() == engine::MaterialType::kGatePortal) {
+        const float configuredTime = GetParameters() ? GetParameters()->interval : appearDuration_;
+        visibleTimer_ = configuredTime > 0.0f ? configuredTime : 3.0f;
+        SetIsVisible(true);
+        return;
+    }
+
+    // 従来の床は再起動したフレームから表示と衝突を有効にする。
     visibleTimer_ = appearDuration_;
     SetFloorActive(true);
     SetIsVisible(true);
+}
+
+void GimmickAppearingFloor::ApplyBarrierVisual(float progress, bool warning) {
+    // バリア材質の描画パラメーターが生成できている場合だけ、展開位置と先端の光を設定する。
+    if (auto* renderer = GetMeshRenderer(); renderer && renderer->GetWaterParamData()) {
+        auto* effect = renderer->GetWaterParamData();
+        effect->effectType = 3.125f; // GatePortalの水平バリア床モード。
+        effect->effectIntensity = 0.06f + progress * 0.96f;
+        effect->uvOffsetY = progress;
+        effect->uvOffsetX = 1.0f - progress;
+        effect->waveSpeed = 1.1f;
+        effect->waveFrequency = 14.0f;
+        effect->effectSoftness = 0.30f;
+        // 描画面の幅と長さを配置スケールに合わせ、足元の当たり判定とずれないようにする。
+        effect->billboardScale = 1.0f;
+        effect->effectScaleX = 1.0f;
+        effect->effectScaleY = 1.0f;
+        effect->effectScaleZ = 0.35f;
+    }
+
+    // 消滅予告は膜を完全に消さず明るさだけを変え、足場の端を読み取れるようにする。
+    const float alpha = warning ? 0.64f + 0.30f * std::abs(std::sin(visibleTimer_ * 20.0f)) : 0.96f;
+    SetColor({1.0f, 0.84f, 0.37f, alpha});
 }
 
 void GimmickAppearingFloor::SetFloorActive(bool active) {

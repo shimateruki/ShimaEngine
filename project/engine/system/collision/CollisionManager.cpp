@@ -1003,6 +1003,18 @@ std::vector<PhysicsOverlapHit> CollisionManager::OverlapCapsule(
 RaycastHit CollisionManager::SphereCast(
     const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
     const PhysicsQueryFilter& filter) const {
+    return SphereCastInternal(start, radius, direction, maxDistance, filter, nullptr);
+}
+
+RaycastHit CollisionManager::SphereCastFromCandidates(
+    const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
+    std::span<engine::Object3D* const> candidates, const PhysicsQueryFilter& filter) const {
+    return SphereCastInternal(start, radius, direction, maxDistance, filter, &candidates);
+}
+
+RaycastHit CollisionManager::SphereCastInternal(
+    const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
+    const PhysicsQueryFilter& filter, const std::span<engine::Object3D* const>* searchObjects) const {
     // 球を経路に沿って進め、最初に重なる検査位置から接触を求める。距離はワールド単位。
     RaycastHit hit;
     hit.distance = (std::max)(0.0f, maxDistance);
@@ -1011,19 +1023,19 @@ RaycastHit CollisionManager::SphereCast(
     if (radius <= 0.0f || engine::Math::Length(castDirection) <= 0.000001f || maxDistance < 0.0f)
         return hit;
 
-    // 前フレームの空間グリッドは使わず、移動直後の形状から経路全体の候補を集めます。
+    // 渡された候補かシーン全体を、移動直後の形状と掃引経路で絞り込みます。
     const engine::Vector3 end = start + castDirection * maxDistance;
     const engine::Vector3 padding = {radius + 0.001f, radius + 0.001f, radius + 0.001f};
     const Aabb sweptBounds = {
         {(std::min)(start.x, end.x) - padding.x, (std::min)(start.y, end.y) - padding.y, (std::min)(start.z, end.z) - padding.z},
         {(std::max)(start.x, end.x) + padding.x, (std::max)(start.y, end.y) + padding.y, (std::max)(start.z, end.z) + padding.z}};
     std::vector<engine::Object3D*> candidates;
-    for (engine::Object3D* object : objects_) {
+    const auto collectCandidate = [&](engine::Object3D* object) {
         // 実体や判定形状がなければ、どの位置でも重なりを調べられない。
-        if (!object || !object->GetCollider()) continue;
+        if (!object || !object->GetCollider()) return;
         const uint32_t attribute = object->GetCollisionAttribute();
         // 属性があり、検索マスクとの共通ビットがない物は候補から外す。属性0は後段のフィルターに委ねる。
-        if (attribute != 0 && (attribute & filter.mask) == 0) continue;
+        if (attribute != 0 && (attribute & filter.mask) == 0) return;
 
         const engine::Collider* collider = object->GetCollider();
         const ColliderType type = collider->GetType();
@@ -1036,16 +1048,27 @@ RaycastHit CollisionManager::SphereCast(
                 std::abs(engine::Math::Dot(box.orientations[0], box.orientations[2])) > 0.0001f ||
                 std::abs(engine::Math::Dot(box.orientations[1], box.orientations[2])) > 0.0001f) {
                 candidates.push_back(object);
-                continue;
+                return;
             }
             const Aabb bounds = collider->GetAabb();
             // X・Y・Zのどれか一軸でも経路の外接範囲と離れていれば、候補から外す。
             if (bounds.max.x < sweptBounds.min.x || bounds.min.x > sweptBounds.max.x ||
                 bounds.max.y < sweptBounds.min.y || bounds.min.y > sweptBounds.max.y ||
-                bounds.max.z < sweptBounds.min.z || bounds.min.z > sweptBounds.max.z) continue;
+                bounds.max.z < sweptBounds.min.z || bounds.min.z > sweptBounds.max.z) return;
         }
         candidates.push_back(object);
+    };
+
+    // 候補指定なら元の登録順を保ったまま、指定された参照だけを検査する。
+    if (searchObjects) {
+        for (auto* object : *searchObjects) collectCandidate(object);
+    // 通常の球掃引は、従来通りシーンに登録されているすべての対象を走査する。
+    } else {
+        for (auto* object : objects_) collectCandidate(object);
     }
+
+    // 絞り込んだ対象が無ければ、経路上に球を作る必要がない。
+    if (candidates.empty()) return hit;
 
     // 半径の半分、最低0.05ワールド単位の間隔で調べます。開始地点を含め、最後は指定距離に揃えます。
     const float stepLength = (std::max)(0.05f, radius * 0.5f);

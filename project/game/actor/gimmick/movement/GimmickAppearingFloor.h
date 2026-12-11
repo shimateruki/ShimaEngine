@@ -28,6 +28,10 @@ class GimmickAppearingFloor : public BaseGimmick {
     // 床の稼働状態を切り替え、保存した衝突情報を復元するか無効にする。
     void SetFloorActive(bool active);
 
+    // 平面の岸側から先端まで、描画上の展開位置を0〜1で渡す。
+    void ApplyBarrierVisual(float progress, bool warning);
+    float barrierElapsed_ = 0.0f; // 今回の展開が始まってからの秒数。
+
     // 床が無効になるまでの残り秒数。
     float visibleTimer_ = 0.0f;
     // 起動通知で設定する表示時間。秒単位。

@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "a16f7742a015c969156ab5bcf5e25885",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/22-crown-evade.dds",
+  "version": 1
+}

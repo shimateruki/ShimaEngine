@@ -28,7 +28,14 @@ class PlayerStatePullEnemy : public IAnimationState {
   private:
     bool alreadyHit_ = false;
     std::shared_ptr<PlayerWhipVisual> whipVisual_;
+    // 発射と命中後の引き寄せを別フレームで進める。
     enum class Phase { kShootHook, kPullEnemy };
+
+    // 先端を進め、到達したら相手の耐性と拘束方法を決める。
+    void UpdateShootHook(Player* player, const engine::Vector3& playerPos, float deltaTime);
+
+    // 拘束反応に続き、手元への捕獲または巨大スライムの引き裂きを進める。
+    void UpdatePullEnemy(Player* player, engine::Vector3 playerPos, float deltaTime);
 
     // 対象の生存期間は呼び出し元が管理します。終了時には元の変形情報を復元します。
     engine::Object3D* targetEnemy_ = nullptr;

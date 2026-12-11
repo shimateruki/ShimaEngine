@@ -1,0 +1,8 @@
+{
+  "assetType": "JSON",
+  "guid": "1bb899977ce57a72cd85e313a7479750",
+  "importSettings": {},
+  "importer": "JsonImporter",
+  "source": "Resources/json/effect/player/copy/wind/effect_copy_wind_ground_flash.json",
+  "version": 1
+}

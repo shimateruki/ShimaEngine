@@ -26,7 +26,7 @@ void GameSelectScene::UpdateGateCinematicBars(float deltaTime) {
 
     // 複数の演出が続いても、最初に上書きしたときだけ元の高さを退避します。
     const bool isCinematicActive =
-        gateEntryCinematicActive_ || gateReturnPresentationActive_ || unlockingStageIndex_ >= 0;
+        gateEntryCinematicActive_ || gateReturnPresentationActive_;
     // 対象の演出が始まり、まだ黒帯を上書きしていない場合だけ現在の高さを控える。
     if (isCinematicActive && !gateCinematicBarOverrideActive_) {
         gateCinematicBarBaseHeight_ = params->cinemaBarHeight;
@@ -126,7 +126,6 @@ bool GameSelectScene::StartStageReturnPresentation(const GameDataManager::StageS
     gateReturnStageIndex_ = request.stageIndex;
     selectedStageIndex_ = request.stageIndex;
     previousSelectedStageIndex_ = -1;
-    unlockingStageIndex_ = -1;
     gateReturnDirection_ = gateDirection;
     gateReturnInsidePlayerPosition_ = route.inside;
     gateReturnCenterPlayerPosition_ = route.center;
@@ -299,19 +298,10 @@ void GameSelectScene::FinishStageReturnPresentation() {
         camera->SetInputEnabled(true);
     }
 
-    // 帰還に続く報酬演出を優先し、報酬がなければ未再生の解放演出を探します。
+    // 帰還時に受け取ったクリア報酬があれば、プレイヤーの復帰後に表示を始める。
     if (pendingStageClearRewardPresentation_.active) {
         StartStageClearRewardPresentation(pendingStageClearRewardPresentation_);
         pendingStageClearRewardPresentation_ = {};
-    // 帰還直後の報酬予約がなければ、ゲートの解放演出を探す。
-    } else {
-        unlockingStageIndex_ = FindPendingUnlockStage();
-
-        // 解放するステージが見つかった場合は、そのステージを選択して演出へ引き継ぐ。
-        if (unlockingStageIndex_ >= 0) {
-            selectedStageIndex_ = unlockingStageIndex_;
-            DebugConsole::GetInstance()->AddLog("Stage Select: crown unlock presentation start.");
-        }
     }
 
     DebugConsole::GetInstance()->AddLog("Stage Select: gate return presentation finished.");

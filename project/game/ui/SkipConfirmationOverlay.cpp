@@ -23,7 +23,7 @@ void SkipConfirmationOverlay::Initialize(BaseScene& scene, const char* layoutPat
     if (!layout.is_object() || !layout.contains("sprites") || !layout["sprites"].is_array()) return;
 
     constexpr std::array<const char*, static_cast<size_t>(SkipUiPart::kCount)> names{
-        "skip_open", "skip_open_label", "skip_backdrop", "skip_panel", "skip_title",
+        "skip_open", "skip_open_label", "skip_open_hint", "skip_backdrop", "skip_panel", "skip_title",
         "skip_description", "skip_save_error", "skip_cancel", "skip_cancel_label", "skip_confirm", "skip_confirm_label", "skip_hint"
     };
 
@@ -125,6 +125,7 @@ void SkipConfirmationOverlay::Draw() {
     if (!skipMenuOpen_) {
         draw(SkipUiPart::kOpen, skipButtonHovered_ ? skipButtonSelected_ : skipButtonNormal_);
         draw(SkipUiPart::kOpenLabel);
+        draw(SkipUiPart::kOpenHint);
         return;
     }
 

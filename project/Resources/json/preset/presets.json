@@ -5931,6 +5931,133 @@
         ],
         "type": "Gimmick"
     },
+    "Builtin/Gimmick/PlayerCannon": {
+        "animation": {
+            "animName": "",
+            "animatorController": "",
+            "isAnimLoop": true
+        },
+        "autoTextureTiling": false,
+        "blendMode": 1,
+        "builtinCreateTemplate": true,
+        "cameraOcclusionMode": 0,
+        "castShadow": true,
+        "collider": {
+            "center": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "size": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "type": 0
+        },
+        "collisionAttribute": 0,
+        "collisionAttributeIds": [],
+        "collisionAttributeUnknownBits": 0,
+        "collisionMask": 0,
+        "collisionMaskIds": [],
+        "collisionMaskUnknownBits": 0,
+        "color": [
+            0.16599999368190765,
+            0.10499999672174454,
+            0.14000000059604645,
+            1.0
+        ],
+        "components": {
+            "Game_PlayerCannon": {
+                "approachRadius": 1.100000023841858,
+                "promptHeight": 1.1299999952316284,
+                "promptWidth": 0.11999999731779099,
+                "version": 1
+            }
+        },
+        "emissive": 1.0,
+        "enableEnvMap": false,
+        "enableLighting": true,
+        "enableNormalMap": false,
+        "enemyType": "",
+        "envIntensity": 1.0,
+        "eventType": 0,
+        "gimmickType": "PlayerCannon",
+        "gpuParticleName": "",
+        "isLocked": false,
+        "isStatic": false,
+        "isVisible": true,
+        "itemType": "",
+        "layer": "Default",
+        "localFog": {
+            "color": [
+                0.20000000298023224,
+                0.800000011920929,
+                0.5,
+                1.0
+            ],
+            "density": 0.5,
+            "edgeFade": 0.0,
+            "noiseScale": 0.0,
+            "noiseSpeed": 0.0,
+            "scatteringG": 0.0,
+            "scatteringIntensity": 0.0
+        },
+        "materialType": 0,
+        "meshDrawIndex": -1,
+        "meshEffect1": "",
+        "meshEffect2": "",
+        "metallic": 0.014999999664723873,
+        "modelName": "Gimmicks/fuse_player_launcher",
+        "myEventID": -1,
+        "name": "乗り込み砲台",
+        "normalMapPath": "",
+        "ormMapPath": "",
+        "particleName": "",
+        "prefabInstance": null,
+        "quaternion": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+        ],
+        "recorder": {
+            "isRecordLoop": false,
+            "isRecordRelative": false,
+            "phaseOffset": 0.0,
+            "recordPathName": ""
+        },
+        "rotate": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "roughness": 0.7599999904632568,
+        "saveCategory": "Object",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "tag": "",
+        "targetID": -1,
+        "texturePath": "",
+        "textureTiling": [
+            1.0,
+            1.0
+        ],
+        "translate": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "type": "Gimmick"
+    },
     "Builtin/Gimmick/PrismBarrier": {
         "animation": {
             "animName": "",
@@ -7004,6 +7131,129 @@
         ],
         "type": "Gimmick"
     },
+    "Builtin/Gimmick/ThunderBridgeSwitch": {
+        "animation": {
+            "animName": "",
+            "animatorController": "",
+            "isAnimLoop": true
+        },
+        "autoTextureTiling": false,
+        "blendMode": 1,
+        "builtinCreateTemplate": true,
+        "cameraOcclusionMode": 0,
+        "castShadow": true,
+        "collider": {
+            "center": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "rotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "size": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "type": 3
+        },
+        "collisionAttribute": 512,
+        "collisionAttributeIds": [
+            "electric_receiver"
+        ],
+        "collisionAttributeUnknownBits": 0,
+        "collisionMask": 64,
+        "collisionMaskIds": [
+            "player_attack"
+        ],
+        "collisionMaskUnknownBits": 0,
+        "color": [
+            0.41999998688697815,
+            0.7699999809265137,
+            0.9100000262260437,
+            1.0
+        ],
+        "emissive": 0.2199999988079071,
+        "enableEnvMap": false,
+        "enableLighting": true,
+        "enableNormalMap": false,
+        "enemyType": "",
+        "envIntensity": 1.0,
+        "eventType": 0,
+        "gimmickType": "ThunderBridgeSwitch",
+        "gpuParticleName": "",
+        "isLocked": false,
+        "isStatic": false,
+        "isVisible": true,
+        "itemType": "",
+        "layer": "Default",
+        "localFog": {
+            "color": [
+                0.20000000298023224,
+                0.800000011920929,
+                0.5,
+                1.0
+            ],
+            "density": 0.5,
+            "edgeFade": 0.0,
+            "noiseScale": 0.0,
+            "noiseSpeed": 0.0,
+            "scatteringG": 0.0,
+            "scatteringIntensity": 0.0
+        },
+        "materialType": 0,
+        "meshDrawIndex": -1,
+        "meshEffect1": "",
+        "meshEffect2": "",
+        "metallic": 0.0,
+        "modelName": "Stages/stage1_crystal_bridge/crystal.obj",
+        "myEventID": -1,
+        "name": "雷の橋・水晶",
+        "normalMapPath": "",
+        "ormMapPath": "",
+        "particleName": "",
+        "prefabInstance": null,
+        "quaternion": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+        ],
+        "recorder": {
+            "isRecordLoop": false,
+            "isRecordRelative": false,
+            "phaseOffset": 0.0,
+            "recordPathName": ""
+        },
+        "rotate": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "roughness": 0.5,
+        "saveCategory": "Object",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "tag": "",
+        "targetID": -1,
+        "texturePath": "",
+        "textureTiling": [
+            1.0,
+            1.0
+        ],
+        "translate": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "type": "Gimmick"
+    },
     "Builtin/Gimmick/TimedSwitch": {
         "animation": {
             "animName": "",
@@ -7975,9 +8225,10 @@
             "map_block",
             "player_attack",
             "enemy_attack",
-            "hook_anchor"
+            "hook_anchor",
+            "electric_receiver"
         ],
-        "collisionMaskUnknownBits": 4294966784,
+        "collisionMaskUnknownBits": 4294966272,
         "color": [
             1.0,
             0.7400000095367432,
@@ -8137,9 +8388,10 @@
             "map_block",
             "player_attack",
             "enemy_attack",
-            "hook_anchor"
+            "hook_anchor",
+            "electric_receiver"
         ],
-        "collisionMaskUnknownBits": 4294966784,
+        "collisionMaskUnknownBits": 4294966272,
         "color": [
             1.0,
             0.7400000095367432,
@@ -8284,11 +8536,15 @@
             ],
             "type": 1
         },
-        "collisionAttribute": 0,
-        "collisionAttributeIds": [],
+        "collisionAttribute": 16,
+        "collisionAttributeIds": [
+            "trigger"
+        ],
         "collisionAttributeUnknownBits": 0,
-        "collisionMask": 0,
-        "collisionMaskIds": [],
+        "collisionMask": 1,
+        "collisionMaskIds": [
+            "player"
+        ],
         "collisionMaskUnknownBits": 0,
         "color": [
             1.0,
@@ -8449,9 +8705,10 @@
             "map_block",
             "player_attack",
             "enemy_attack",
-            "hook_anchor"
+            "hook_anchor",
+            "electric_receiver"
         ],
-        "collisionMaskUnknownBits": 4294966784,
+        "collisionMaskUnknownBits": 4294966272,
         "color": [
             1.0,
             1.0,
@@ -8891,7 +9148,7 @@
             0.03999999910593033,
             1.0
         ],
-        "emissive": 3.6755177974700928,
+        "emissive": 3.835517644882202,
         "enableEnvMap": false,
         "enableLighting": true,
         "enableNormalMap": false,
@@ -9016,9 +9273,9 @@
         "roughness": 0.41999998688697815,
         "saveCategory": "Object",
         "scale": [
-            3.530050277709961,
-            0.99998539686203,
-            4.305408000946045
+            3.6790926456451416,
+            0.9999812245368958,
+            4.3053412437438965
         ],
         "tag": "",
         "targetID": -1,
@@ -11187,7 +11444,7 @@
         "roughness": 0.2199999988079071,
         "saveCategory": "Object",
         "scale": [
-            30.0,
+            24,
             6.400000095367432,
             1.0
         ],

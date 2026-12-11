@@ -4,7 +4,7 @@
     "gravity": 54.0,
     "jumpPower": 19.0,
     "maxFallSpeed": 58.0,
-    "maxHp": 32.0,
+    "maxHp": 1.0,
     "modelName": "Characters/slime_wind",
     "morphDuration": 5.0,
     "morphLimited": false,

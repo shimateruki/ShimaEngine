@@ -1084,10 +1084,8 @@ void EnemyGiantSlime::SplitIntoSmallSlimes(engine::ParticleSystem* particleSyste
                 slime->SetCollisionMask(0);
             }
 
-            // 子に変更可能なパラメーターがあれば、分裂個体用のHP・移動値を適用する。
+            // HPは通常スライムの設定を使い、移動と索敵だけを分裂個体に合わせる。
             if (slime->GetParameters().has_value()) {
-                slime->SetParameter(&engine::EntityParameter::hp, 25.0f);
-                slime->SetParameter(&engine::EntityParameter::maxHp, 25.0f);
                 slime->SetParameter(&engine::EntityParameter::speed, 0.22f);
                 slime->SetParameter(&engine::EntityParameter::jumpPower, 5.0f);
                 slime->SetParameter(&engine::EntityParameter::detectionRange, 18.0f);

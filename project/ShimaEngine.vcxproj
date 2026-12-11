@@ -228,12 +228,14 @@
     <ClCompile Include="game\actor\gimmick\movement\GimmickSeesawFloor.cpp" />
     <ClCompile Include="game\actor\gimmick\movement\GimmickDashPanel.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickTimedSwitch.cpp" />
+    <ClCompile Include="game\actor\gimmick\trigger\GimmickThunderBridgeSwitch.cpp" />
     <ClCompile Include="game\actor\gimmick\movement\GimmickAppearingFloor.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickSwitch.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickEventReceiver.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickArenaEncounter.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickGameplayVolume.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickGuideSign.cpp" />
+    <ClCompile Include="game\actor\gimmick\movement\GimmickPlayerCannon.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickCopyMemoryStation.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickBossGate.cpp" />
     <ClCompile Include="game\actor\gimmick\trigger\GimmickPrismBarrier.cpp" />
@@ -377,7 +379,6 @@
     <ClCompile Include="game\scene\tutorial\TutorialScene.cpp" />
     <ClCompile Include="game\scene\select\GameSelectScene.cpp" />
     <ClCompile Include="game\scene\select\GameSelectScene.Internal.cpp" />
-    <ClCompile Include="game\scene\select\GameSelectScene.Unlock.cpp" />
     <ClCompile Include="game\scene\select\GameSelectScene.Rewards.cpp" />
     <ClCompile Include="game\scene\select\GameSelectScene.GateCinematic.cpp" />
     <ClCompile Include="game\scene\select\GameSelectScene.Hud.cpp" />
@@ -769,12 +770,14 @@
     <ClInclude Include="game\actor\gimmick\movement\GimmickSeesawFloor.h" />
     <ClInclude Include="game\actor\gimmick\movement\GimmickDashPanel.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickTimedSwitch.h" />
+    <ClInclude Include="game\actor\gimmick\trigger\GimmickThunderBridgeSwitch.h" />
     <ClInclude Include="game\actor\gimmick\movement\GimmickAppearingFloor.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickSwitch.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickEventReceiver.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickArenaEncounter.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickGameplayVolume.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickGuideSign.h" />
+    <ClInclude Include="game\actor\gimmick\movement\GimmickPlayerCannon.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickCopyMemoryStation.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickBossGate.h" />
     <ClInclude Include="game\actor\gimmick\trigger\GimmickPrismBarrier.h" />

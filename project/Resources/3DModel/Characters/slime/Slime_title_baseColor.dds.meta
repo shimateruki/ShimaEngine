@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "859086711d9f5905a276d613110eb359",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Characters/slime/Slime_title_baseColor.dds",
+  "version": 1
+}

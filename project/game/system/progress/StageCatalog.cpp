@@ -2,9 +2,7 @@
 
 #include "json.hpp"
 
-#include <cstdint>
 #include <fstream>
-#include <limits>
 #include <unordered_set>
 #include <utility>
 
@@ -35,27 +33,6 @@ bool StageCatalog::LoadFromJson(const std::string& path, std::vector<StageData>&
         return value.contains(key) && value[key].is_string() ? value[key].get<std::string>() : fallback;
     };
 
-    auto readInt = [](const nlohmann::json& value, const char* key, std::int32_t fallback) {
-        // キーが無いか整数として読めない値は、指定された既定値に戻す。
-        if (!value.contains(key) || !value[key].is_number_integer()) {
-            return fallback;
-        }
-
-        const auto& field = value[key];
-
-        // JSON整数はintより広いため、符号別に範囲を確認してからステージ索引へ変換する。
-        if (field.is_number_unsigned()) {
-            const uint64_t number = field.get<uint64_t>();
-            return number <= static_cast<uint64_t>((std::numeric_limits<std::int32_t>::max)()) ? static_cast<std::int32_t>(number)
-                                                                                : fallback;
-        }
-
-        const int64_t number = field.get<int64_t>();
-        return number >= (std::numeric_limits<std::int32_t>::min)() && number <= (std::numeric_limits<std::int32_t>::max)()
-                   ? static_cast<std::int32_t>(number)
-                   : fallback;
-    };
-
     auto readBool = [](const nlohmann::json& value, const char* key, bool fallback) {
         return value.contains(key) && value[key].is_boolean() ? value[key].get<bool>() : fallback;
     };
@@ -77,8 +54,6 @@ bool StageCatalog::LoadFromJson(const std::string& path, std::vector<StageData>&
         data.spritePath = readString(stageJson, "spritePath", "Resources/json/sprite/stage1_sprite.json");
         data.bgmPath = readString(stageJson, "bgmPath", "");
         data.description = readString(stageJson, "description", "");
-        data.unlockStageIndex = readInt(stageJson, "unlockStageIndex", -1);
-        data.defaultUnlocked = readBool(stageJson, "defaultUnlocked", false);
         data.lightPath = readString(stageJson, "lightPath", "");
         data.skyboxPath = readString(stageJson, "skyboxPath", "");
         data.gateNameTexturePath = readString(stageJson, "gateNameTexturePath", "");
@@ -103,15 +78,28 @@ bool StageCatalog::LoadFromJson(const std::string& path, std::vector<StageData>&
 }
 
 std::vector<StageData> StageCatalog::CreateFallback() {
-    // カタログ JSON が読めない場合も既存のステージ順と解放条件を維持する。
-    return {{"stage1", "Stage 1", "Resources/json/3Dobject/stage1.json", "Resources/json/sprite/stage1_sprite.json",
-             "", "", -1, true},
-            {"stage2", "Stage 2", "Resources/json/3Dobject/stage2.json", "Resources/json/sprite/stage2_sprite.json",
-             "", "", 0, false},
-            {"stage3", "Stage 3", "Resources/json/3Dobject/stage3.json", "Resources/json/sprite/stage3_sprite.json",
-             "", "", 1, false, "", "", "", false},
-            {"stage4", "Stage 4", "Resources/json/3Dobject/stage4.json", "Resources/json/sprite/stage4_sprite.json",
-             "", "", 2, false},
-            {"stage5", "Stage 5", "Resources/json/3Dobject/stage5.json", "Resources/json/sprite/stage5_sprite.json",
-             "", "", 3, false}};
+    // カタログ JSON が読めない場合も、同じ順序で各ステージを参照できるようにする。
+    return {
+        {.id = "stage1",
+         .name = "Stage 1",
+         .levelPath = "Resources/json/3Dobject/stage1.json",
+         .spritePath = "Resources/json/sprite/stage1_sprite.json"},
+        {.id = "stage2",
+         .name = "Stage 2",
+         .levelPath = "Resources/json/3Dobject/stage2.json",
+         .spritePath = "Resources/json/sprite/stage2_sprite.json"},
+        {.id = "stage3",
+         .name = "Stage 3",
+         .levelPath = "Resources/json/3Dobject/stage3.json",
+         .spritePath = "Resources/json/sprite/stage3_sprite.json",
+         .hasStarCoins = false},
+        {.id = "stage4",
+         .name = "Stage 4",
+         .levelPath = "Resources/json/3Dobject/stage4.json",
+         .spritePath = "Resources/json/sprite/stage4_sprite.json"},
+        {.id = "stage5",
+         .name = "Stage 5",
+         .levelPath = "Resources/json/3Dobject/stage5.json",
+         .spritePath = "Resources/json/sprite/stage5_sprite.json"},
+    };
 }

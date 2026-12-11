@@ -4,18 +4,31 @@
 #include "Easing.h"
 #include "ObjectPropertyDefinition.h"
 #include "CollisionConfig.h"
+#include "InputManager.h"
 #include "SceneManager.h"
 #include "Player.h"
 #include "PostEffect.h"
 #include "game/system/progress/StageManager.h"
+#include "game/system/scene/SceneGameplayAccess.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <limits>
 
 namespace {
 constexpr std::int32_t kGateModeStageSelectNode = 0;
 constexpr std::int32_t kGateModeSceneTransition = 1;
 constexpr std::int32_t kGateModeStageTransition = 2;
+constexpr float kPromptHeight = 1.18f; // 自機の足元から案内の下端までの高さ。
+constexpr float kPromptWidth = 0.16f; // 案内の横幅と画面幅の比率。
+
+// 通常操作をほかの処理が占有する間は、案内表示と入場入力をどちらも止める。
+bool CanOperateGate(const Player* player) {
+    const auto* manager = SceneManager::GetInstance();
+    return manager->IsPlaying() && !manager->IsTransitioning() && player && player->IsControlActive() &&
+        player->GetHp() > 0.0f && !player->IsDead() && !player->IsCinematicLocked() &&
+        !player->IsGateReturnAnimationActive() && !player->IsCannonRiding();
+}
 
 // ゲート演出の進行率を0～1へ制限します。
 float Clamp01(float value) {
@@ -37,7 +50,7 @@ float Smoothstep(float edge0, float edge1, float value) {
 }
 } // namespace
 
-// ゲートのポータル表示と進入トリガーを設定し、3種類の動作モードを編集可能にする。
+// ゲートのポータル表示と配置用の当たり判定を設定し、3種類の動作モードを編集可能にする。
 void GimmickStageGate::Initialize(engine::Object3DCommon* common, const std::string& modelName) {
     BaseGimmick::Initialize(common, modelName);
 
@@ -61,7 +74,7 @@ void GimmickStageGate::Initialize(engine::Object3DCommon* common, const std::str
     SetBlendMode(BlendMode::kNormal);
     SetEnableEnvMap(false);
 
-    // プレイヤーだけがゲートへの入場を開始できます。
+    // トリガーは既存の配置に含まれる。入場はシーンの入力更新からだけ開始する。
     SetCollisionAttribute(engine::collisionCategories::Get("trigger"));
     SetCollisionMask(engine::collisionCategories::Get("player"));
     SetColliderType(engine::ColliderType::kSphere);
@@ -70,7 +83,7 @@ void GimmickStageGate::Initialize(engine::Object3DCommon* common, const std::str
     // 展示・ステージ開始はTarget IDをステージ番号として使い、シーン転移だけはシーン名の入力欄を使う。
     using Self = GimmickStageGate;
     engine::ObjectPropertyDefinition<Self> properties(*this, kTypeId, "ステージゲート",
-        "セレクト用ノードは接近して決定した時、転移・開始ゲートは接触時に作動します。未設定の転移先は実行時にSELECTとして扱います。");
+        "ゲートへ近づいてジャンプボタンを押すと入場します。未設定の転移先は実行時にSELECTとして扱います。");
     using Parameter = engine::Object3D::EntityParameter;
 
     properties.Accessor<std::int32_t>("ステージ番号（Target ID）", "stageIndex", "targetID",
@@ -148,28 +161,14 @@ void GimmickStageGate::Update(float deltaTime) {
     }
 }
 
-bool GimmickStageGate::OnCollision(engine::Object3D* other) {
-    // プレイヤー属性を持つ相手の接触だけ、入場候補として調べる。
-    if (!other || !(other->GetCollisionAttribute() & engine::collisionCategories::Get("player"))) {
+bool GimmickStageGate::BeginSceneEntry(Player& player) {
+    // 押したフレームで操作を止め、共通の飛び込みとディゾルブを開始する。
+    if (!entryPresentation_.Start(&player, this)) {
         return false;
     }
 
-    // 展示ノードや無効な状態、演出中・遷移要求済みのゲートでは新しい演出を始めない。
-    if (!CanTriggerTransition()) {
-        return false;
-    }
-
-    // 転移先が有効でシーン遷移の競合がないことを確認し、操作を引き取る進入演出を始めます。
-    auto* player = dynamic_cast<Player*>(other);
-    auto* manager = SceneManager::GetInstance();
-    const std::string destination = GetGateMode() == kGateModeStageTransition ? "GAMEPLAY" : GetTargetSceneName();
-    // Player型、プレイ中、遷移なし、登録済みの行き先をすべて満たし、進入演出も開始できた場合だけ接触を成立させる。
-    if (!player || !manager->IsPlaying() || manager->IsTransitioning() || !manager->IsSceneRegistered(destination) ||
-        !entryPresentation_.Start(player, this)) {
-        return false;
-    }
-
-    // 接触時に遷移を予約せず、同じディゾルブを最後まで描画してから要求します。
+    // 遷移を要求するのは通過後。進入が始まったら通常の案内は消す。
+    showEntryPrompt_ = false;
     hasTriggeredTransition_ = true;
     TriggerEntryReaction();
     return true;
@@ -236,11 +235,13 @@ void GimmickStageGate::SetTransitionEnabled(bool enabled) {
     }
 
     SetParameter(&engine::EntityParameter::startActive, enabled);
+    showEntryPrompt_ = showEntryPrompt_ && enabled;
+
     // 進入中に無効化されたら演出をリセットし、もう一度有効にした時だけ要求済みフラグを戻します。
     if (!enabled && entryPresentation_.IsActive())
         entryPresentation_.Reset();
 
-    // 有効化されていて演出が進行中でなければ、次の接触を受け付けるよう予約済みの状態を消す。
+    // 有効化されていて演出が進行中でなければ、次の入場入力を受け付けるよう予約済みの状態を消す。
     if (enabled && !entryPresentation_.IsActive()) {
         transitionQueued_ = false;
         hasTriggeredTransition_ = false;
@@ -248,7 +249,7 @@ void GimmickStageGate::SetTransitionEnabled(bool enabled) {
 }
 
 void GimmickStageGate::TriggerEntryReaction() {
-    // プレイヤーが触れた瞬間に、ゲートを強く反応させます。
+    // 入場した瞬間に、ゲートを強く反応させます。
     targetActivation_ = 1.0f;
     activation_ = (std::max)(activation_, 0.92f);
     activationBurst_ = 1.0f;
@@ -285,34 +286,36 @@ void GimmickStageGate::UpdatePortalMaterial() {
 
 // 見た目の開放状態と実際に遷移できる条件を分け、演出途中の誤入場を防ぎます。
 bool GimmickStageGate::CanTriggerTransition() const {
-    // 接触で開始できる条件を判定する。行き先の登録や他のシーン遷移との競合はOnCollisionで確認する。
+    // 展示ノードの処理はセレクト側に委ね、同じゲートからの二重入場を止める。
     const std::int32_t mode = GetGateMode();
 
-    // 展示ノード、要求済み、または既に演出中なら同じ接触から開始しない。
+    // 展示ノード、要求済み、または既に演出中ならこの入口を候補にしない。
     if (mode == kGateModeStageSelectNode || hasTriggeredTransition_ || entryPresentation_.IsActive()) {
         return false;
     }
 
-    // パラメーターに無効が指定されていれば接触を受け付けない。
+    // チュートリアルの完了保存など、解放条件を満たしていない門は候補にしない。
     if (GetParameters().has_value() && !GetParameters()->startActive) {
         return false;
     }
 
-    return true;
+    // 遷移できない行き先には、案内も入場操作も出さない。
+    const std::string destination = mode == kGateModeStageTransition ? "GAMEPLAY" : GetTargetSceneName();
+    return SceneManager::GetInstance()->IsSceneRegistered(destination);
 }
 
 void GimmickStageGate::TriggerTransition() {
     // Editor で演出中に行き先が変更されても、存在しないシーンへの要求で操作不能にしません。
     auto* manager = SceneManager::GetInstance();
     const std::string destination = GetGateMode() == kGateModeStageTransition ? "GAMEPLAY" : GetTargetSceneName();
-    // 演出中に行き先が無効になった場合は、操作ロックを解除して新しい接触を受け付ける状態へ戻す。
+    // 演出中に行き先が無効になった場合は、操作ロックを解除して新しい入場入力を受け付ける状態へ戻す。
     if (!manager->IsSceneRegistered(destination)) {
         entryPresentation_.Reset();
         hasTriggeredTransition_ = false;
         transitionQueued_ = false;
         return;
     }
-    // 衝突が続くフレームでも ChangeScene を一度だけ要求します。
+    // 遷移を待つフレームをまたいでも ChangeScene は一度だけ要求する。
     hasTriggeredTransition_ = true;
     transitionQueued_ = true;
 
@@ -372,6 +375,82 @@ engine::Vector4 GimmickStageGate::GetTargetColor() const {
 }
 
 // ゲートが演出を所有し、シーン側は通常更新の入口でこの処理を呼ぶだけにします。
+GimmickStageGate::EntryInputResult GimmickStageGate::UpdateSceneEntryInput(
+    BaseScene& scene, const engine::InputManager& input, engine::Object3D* selectedStageGate) {
+    auto* player = GetScenePlayer(&scene);
+    const bool canOperate = CanOperateGate(player);
+    engine::Object3D* nearest = nullptr;
+    float shortest = (std::numeric_limits<float>::max)();
+
+    // 前の案内を消し、進入できる範囲にある最寄りの門だけを選ぶ。
+    for (const auto& object : scene.GetObjects()) {
+        auto* gate = dynamic_cast<GimmickStageGate*>(object.get());
+        // 直前の候補と異なる門に近づいた場合も、前フレームの案内を残さない。
+        if (gate) {
+            gate->showEntryPrompt_ = false;
+        }
+        // 非表示や削除された門、操作が止まったフレームでは位置の計算を行わない。
+        if (!canOperate || !object || !object->GetIsVisible() || object->IsReplayRemoved()) {
+            continue;
+        }
+
+        const bool selectedNode = object.get() == selectedStageGate;
+        // 展示ノードはセレクトが渡した候補だけ。通常の門は行き先と解放状態で判断する。
+        if (!selectedNode && (!gate || !gate->CanTriggerTransition())) {
+            continue;
+        }
+        const auto distance = GateEntryPresentation::GetApproachDistanceSquared(*object, player->GetWorldPosition());
+        // 案内と押下先を同じ門に揃え、複数口が近くても一度に一つだけ反応させる。
+        if (distance && *distance < shortest) {
+            shortest = *distance;
+            nearest = object.get();
+        }
+    }
+
+    // 選択範囲の外ではジャンプ入力を消費せず、通常の更新へ戻す。
+    if (!nearest) {
+        return EntryInputResult::kNone;
+    }
+    auto* gate = dynamic_cast<GimmickStageGate*>(nearest);
+    // 案内は押下前から表示するが、長押し中のフレームでは進入を始めない。
+    if (input.IsActionTriggered("Jump")) {
+        // ステージ番号と出発時の記録は、セレクト側が確定してから進入を始める。
+        if (nearest == selectedStageGate) {
+            return EntryInputResult::kSelectedStage;
+        }
+        // 通常の転移口は自身が演出を開始し、通過後の遷移を担当する。
+        if (gate && gate->BeginSceneEntry(*player)) {
+            return EntryInputResult::kTransitionStarted;
+        }
+    }
+
+    // 最寄りになった門だけがSpriteエディターで保存した案内を読み込み、操作機器に合わせる。
+    if (gate && (gate->entryPrompt_.IsOpen() ||
+                 gate->entryPrompt_.Show(scene.GetSpriteCommon(), kEntryPromptLayout, input.IsGamepadMode()))) {
+        gate->entryPrompt_.Update(0.0f, input.IsGamepadMode());
+        gate->showEntryPrompt_ = true;
+    }
+    return EntryInputResult::kNone;
+}
+
+void GimmickStageGate::DrawSceneEntryPrompt(const BaseScene& scene, engine::Camera* camera) {
+    const auto* player = GetScenePlayer(&scene);
+    // 演出や遷移へ切り替わったフレームには、前の案内が残っていても描画しない。
+    if (!camera || !CanOperateGate(player)) {
+        return;
+    }
+    for (const auto& object : scene.GetObjects()) {
+        auto* gate = dynamic_cast<GimmickStageGate*>(object.get());
+        // 入場候補がある場合だけ、大砲の操作案内と同じようにプレイヤー付近へ投影する。
+        if (gate && gate->showEntryPrompt_ && gate->GetIsVisible() && !gate->IsReplayRemoved()) {
+            auto anchor = player->GetWorldPosition();
+            anchor.y += kPromptHeight;
+            gate->entryPrompt_.DrawAtWorldPosition(camera, anchor, kPromptWidth);
+            return;
+        }
+    }
+}
+
 bool GimmickStageGate::UpdateSceneEntry(BaseScene& scene, float deltaTime) {
     for (const auto& object : scene.GetObjects()) {
         auto* gate = dynamic_cast<GimmickStageGate*>(object.get());
@@ -380,6 +459,7 @@ bool GimmickStageGate::UpdateSceneEntry(BaseScene& scene, float deltaTime) {
         // 編集中へ戻った場合は操作・遷移の一時状態を解除して、他に有効なゲートがないか調べ続けます。
         if (!SceneManager::GetInstance()->IsPlaying()) {
             gate->entryPresentation_.Reset();
+            gate->showEntryPrompt_ = false;
             gate->hasTriggeredTransition_ = false;
             gate->transitionQueued_ = false;
             continue;
@@ -401,6 +481,7 @@ void GimmickStageGate::ResetSceneEntries(BaseScene& scene) {
         // シーン内のステージゲートごとに演出を解除し、予約と要求済みフラグを消す。
         if (auto* gate = dynamic_cast<GimmickStageGate*>(object.get())) {
             gate->entryPresentation_.Reset();
+            gate->showEntryPrompt_ = false;
             gate->hasTriggeredTransition_ = false;
             gate->transitionQueued_ = false;
         }

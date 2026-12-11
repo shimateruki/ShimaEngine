@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "910d570f64035dc0a5f6fea2ae529721",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/star_vault/threshold_stage1.obj",
+  "version": 1
+}

@@ -336,9 +336,9 @@ void MeshEffectManager::UpdateEditorPreviewStep(float deltaTime) {
 
 void MeshEffectManager::Draw(ID3D12Resource* pLight, ID3D12Resource* sLight) {
     for (auto& effect : activeEffects_) {
-        // スコープ付き演出は、シーンのカメラ更新後に地形と同じ視点の描画行列を使う。
-        // エディター再生では演出の更新が先に走るため、補間中の古い行列では輪が床に隠れる。
-        if (effectScopes_.contains(effect.get())) {
+        // 追従演出とスコープ付き演出は、シーン側で確定したカメラから描画行列を取り直す。
+        // エディター再生で演出の更新が先に走っても、地形と同じ視点で重なるようにする。
+        if (effect->GetTargetObject() || effectScopes_.contains(effect.get())) {
             effect->RefreshRenderCameraData();
         }
 
@@ -518,12 +518,24 @@ void ApplySpawnVisualSettings(EffectObject3D& effect, nlohmann::json& j, const e
             effect.SetEnableColorRamp(true);
         }
     }
-    // 生成側の倍率を開始・終了の両方へ掛けることで、プリセット内の拡縮の変化も維持する。
-    if (j.contains("StartScale"))
-        effect.SetStartScale({ j["StartScale"][0] * scale.x, j["StartScale"][1] * scale.y, j["StartScale"][2] * scale.z });
+    // プリセットの倍率を小数のまま読み、生成時の倍率を掛ける。1未満の開始サイズも描画に使う。
+    if (j.contains("StartScale")) {
+        const auto& authoredScale = j["StartScale"];
+        effect.SetStartScale({
+            authoredScale[0].get<float>() * scale.x,
+            authoredScale[1].get<float>() * scale.y,
+            authoredScale[2].get<float>() * scale.z
+        });
+    }
     // 終了倍率も保存されている場合は、生成側のXYZ倍率を掛ける。
-    if (j.contains("EndScale"))
-        effect.SetEndScale({ j["EndScale"][0] * scale.x, j["EndScale"][1] * scale.y, j["EndScale"][2] * scale.z });
+    if (j.contains("EndScale")) {
+        const auto& authoredScale = j["EndScale"];
+        effect.SetEndScale({
+            authoredScale[0].get<float>() * scale.x,
+            authoredScale[1].get<float>() * scale.y,
+            authoredScale[2].get<float>() * scale.z
+        });
+    }
     // 開始色が保存されたプリセットには、そのRGBAを再生開始時の値として使う。
     if (j.contains("StartColor"))
         effect.SetStartColor({ j["StartColor"][0], j["StartColor"][1], j["StartColor"][2], j["StartColor"][3] });
@@ -539,6 +551,10 @@ void ApplySpawnVisualSettings(EffectObject3D& effect, nlohmann::json& j, const e
     // テクスチャ自身の色を使うか指定された場合だけ、そのフラグを反映する。
     if (j.contains("UseTextureColor"))
         effect.SetUseTextureColor(j["UseTextureColor"].get<bool>());
+    // VFXシーケンスの単発生成でも、メッシュエフェクトと同じ詠唱の光帯を使えるようにする。
+    const auto chantRibbon = j.find("ChantRibbonStrength");
+    effect.SetChantRibbonStrength(chantRibbon != j.end() && chantRibbon->is_number()
+        ? chantRibbon->get<float>() : 0.0f);
     // 歪みの強さが指定されていれば、背景をずらす量に使う。
     if (j.contains("DistortionStrength"))
         effect.SetDistortionStrength(j["DistortionStrength"]);

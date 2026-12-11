@@ -12,7 +12,6 @@
 #include <cmath>
 #include <numbers>
 #include "Easing.h"
-#include <unordered_set>
 #include "ModelManager.h"
 #include "MeshRenderer.h"
 #include <cstring>
@@ -246,7 +245,7 @@ void PlayerStateWhip::CollectCandidates(Player* player) {
     queryCandidates_.clear();
     const auto mask = engine::collisionCategories::Get("ground") | engine::collisionCategories::Get("enemy") | engine::collisionCategories::Get("hook_anchor");
     // ワールド形状は一更新につき一度取得し、多数の曲線サンプル間で再利用します。
-    for (const auto* object : engine::CollisionManager::GetInstance()->GetObjects()) {
+    for (auto* object : engine::CollisionManager::GetInstance()->GetObjects()) {
         // 参照が無い、自分自身、または対象の衝突属性が無い場合は候補に含めない。
         if (!object || object == player || !(object->GetCollisionAttribute() & mask)) continue;
         const auto type = object->GetColliderType();
@@ -270,6 +269,8 @@ void PlayerStateWhip::CollectCandidates(Player* player) {
         // 境界だけで選別できない形状には印を残し、後の実判定から落ちないようにします。
         queryCandidates_.push_back({object, bounds, special});
     }
+    // この更新の候補数を上限として確保し、区間ごとの確保を避ける。
+    segmentCandidates_.reserve(queryCandidates_.size());
 }
 
 // 鞭の曲線を根元から球でなぞります。命中によって別の状態へ移ったときだけtrueを返します。
@@ -305,21 +306,21 @@ bool PlayerStateWhip::CheckCurveHit(Player* player, const PlayerWhipMotion::Curv
         const float r = radius;
         const engine::Aabb sweep{{(std::min)(start.x, end.x) - r, (std::min)(start.y, end.y) - r, (std::min)(start.z, end.z) - r},
                          {(std::max)(start.x, end.x) + r, (std::max)(start.y, end.y) + r, (std::max)(start.z, end.z) + r}};
-        std::unordered_set<const engine::Object3D*> candidates;
+        segmentCandidates_.clear();
         for (const auto& candidate : queryCandidates_) {
-            const auto* object = candidate.object;
-            // 特別な形状は境界による絞り込みを使わず、候補に残す。
-            if (candidate.special) { candidates.insert(object); continue; }
             const auto& bounds = candidate.bounds;
-            // 通常の候補は、鞭の区間を囲んだAABBと重なる場合だけ球の判定へ渡す。
-            if (bounds.min.x <= sweep.max.x && bounds.max.x >= sweep.min.x &&
-                bounds.min.y <= sweep.max.y && bounds.max.y >= sweep.min.y &&
-                bounds.min.z <= sweep.max.z && bounds.max.z >= sweep.min.z) candidates.insert(object);
+            // 特別な形状は除外せず、それ以外は区間の外接範囲との重なりを確認する。
+            if (candidate.special ||
+                (bounds.min.x <= sweep.max.x && bounds.max.x >= sweep.min.x &&
+                 bounds.min.y <= sweep.max.y && bounds.max.y >= sweep.min.y &&
+                 bounds.min.z <= sweep.max.z && bounds.max.z >= sweep.min.z)) {
+                segmentCandidates_.push_back(candidate.object);
+            }
         }
-        // この区間に候補が無ければ、球の掃引を呼ぶ必要がない。
-        if (candidates.empty()) continue;
-        filter.acceptsObject = [&candidates](const engine::Object3D* o) { return candidates.contains(o); };
-        const auto hit = engine::CollisionManager::GetInstance()->SphereCast(start, r, delta / distance, distance, filter);
+        // 候補のある区間だけを、候補を集め直さない入口で掃引する。
+        if (segmentCandidates_.empty()) continue;
+        const auto hit = engine::CollisionManager::GetInstance()->SphereCastFromCandidates(
+            start, r, delta / distance, distance, segmentCandidates_, filter);
         // 命中点と対象の両方を取得できなければ、次の区間を調べる。
         if (!hit.isHit || !hit.hitObject) continue;
         // 最初の命中へ曲線を切り詰め、接触先より奥に描画を伸ばしません。

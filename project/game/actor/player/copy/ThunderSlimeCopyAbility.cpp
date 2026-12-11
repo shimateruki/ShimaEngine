@@ -169,7 +169,10 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
             visual.billboardScale = 1.2f;
             visual.trailPreset = "player/copy/thunder/player_thunder_evade_sparks";
             visual.impactPreset = "shared/player_thunder_strike_impact";
-            BulletManager::GetInstance()->Fire(muzzle, direction * 28.0f, engine::collisionCategories::Get("player_attack"), engine::collisionCategories::Get("enemy") | engine::collisionCategories::Get("ground"),
+            // 受電器は雷弾専用の衝突区分にして、通常の攻撃や敵の弾で作動しないようにする。
+            const auto targets = engine::collisionCategories::Get("enemy") | engine::collisionCategories::Get("ground") |
+                                 engine::collisionCategories::Get("electric_receiver");
+            BulletManager::GetInstance()->Fire(muzzle, direction * 28.0f, engine::collisionCategories::Get("player_attack"), targets,
                                                "Primitives/sphere", radius, 0.9f, visual,
                                                7.0f + 13.0f * chargeTime_, {}, DamageType::kElectric);
             StopCharge(player);
@@ -226,13 +229,19 @@ class ThunderSlimeCopyAbility final : public ICopyAbilitySession {
         SpawnEffect("Resources/json/effect/shared/effect_player_thunder_impact_ring.json",
                     ground + engine::Vector3{0.0f, 0.06f, 0.0f});
         EmitPreset("shared/player_thunder_strike_impact", ground + engine::Vector3{0.0f, 0.22f, 0.0f});
-        // 落雷ごとの重なりを敵本体へ解決し、同じ連続攻撃ですでに当てた敵は飛ばします。
+        // 落雷ごとの重なりから受電器と敵を拾う。敵へのダメージは同じ連続攻撃で一度だけ。
+        const auto receiver = engine::collisionCategories::Get("electric_receiver");
         engine::PhysicsQueryFilter filter;
-        filter.mask = engine::collisionCategories::Get("enemy");
+        filter.mask = engine::collisionCategories::Get("enemy") | receiver;
         filter.ignoredObject = &player;
 
         for (const engine::PhysicsOverlapHit& hit :
              engine::CollisionManager::GetInstance()->OverlapSphere(ground + engine::Vector3{0.0f, 1.1f, 0.0f}, LineAttack().radius, filter)) {
+            // 受電器にはダメージを送らず、雷が当たったことだけを知らせる。
+            if (hit.object && (hit.object->GetCollisionAttribute() & receiver)) {
+                hit.object->OnTrigger();
+                continue;
+            }
             engine::Object3D* target = FindEnemyRoot(hit.object);
             // 敵本体が見つからないか、同じ連続落雷ですでに命中した敵は飛ばす。
             if (!target || !lineHitTargets_.insert(target).second)

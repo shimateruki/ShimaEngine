@@ -57,6 +57,16 @@ void Player::CaptureReplayCustomState(json& state) const {
     state["playerLockingOn"] = isLockingOn_;
     state["playerControlActive"] = isControlActive_;
     state["playerCinematicLocked"] = isCinematicLocked_;
+    // 座標と現在の衝突条件は共通状態が持つ。乗車時だけ、降車時に戻す値と安全な復帰点も記録する。
+    if (IsCannonRiding()) {
+        state["playerCannonRide"] = {
+            {"controlActive", cannonRide_.savedControlActive},
+            {"collisionAttribute", cannonRide_.savedCollisionAttribute},
+            {"collisionMask", cannonRide_.savedCollisionMask},
+            {"entryPosition", ToJson(cannonRide_.entryPosition)},
+            {"entryYaw", cannonRide_.entryYaw},
+        };
+    }
     state["playerPendingAttack2"] = pendingAttack2_;
     // まだ消費していない攻撃入力も状態ごと保存し、巻き戻し時の次の入力受付を合わせます。
     const auto attackInput = attackInputBuffer_.Capture();
@@ -127,6 +137,19 @@ void Player::RestoreReplayCustomState(const json& state) {
     isLockingOn_ = state.value("playerLockingOn", isLockingOn_);
     isControlActive_ = state.value("playerControlActive", isControlActive_);
     isCinematicLocked_ = state.value("playerCinematicLocked", isCinematicLocked_);
+    // 乗車しないフレームや旧録画では、直前に再生した乗車状態と一時入力を引き継がない。
+    cannonRide_ = {};
+    suppressCannonJump_ = false;
+    const auto cannonRide = state.find("playerCannonRide");
+    // 乗車中は同じフレームの復元値を使う。砲台の状態が復元できない場合はシーン側が中断できる。
+    if (cannonRide != state.end() && cannonRide->is_object()) {
+        cannonRide_.active = true;
+        cannonRide_.savedControlActive = cannonRide->value("controlActive", true);
+        cannonRide_.savedCollisionAttribute = cannonRide->value("collisionAttribute", std::uint32_t{});
+        cannonRide_.savedCollisionMask = cannonRide->value("collisionMask", std::uint32_t{});
+        cannonRide_.entryPosition = ReadVector3(cannonRide->value("entryPosition", json::array()), GetTranslate());
+        cannonRide_.entryYaw = cannonRide->value("entryYaw", GetMoveYaw());
+    }
     pendingAttack2_ = state.value("playerPendingAttack2", pendingAttack2_);
     // 保存済みの入力バッファに旧録画で欠けた項目だけ現在値を補い、まとめて戻します。
     auto attackInput = attackInputBuffer_.Capture();

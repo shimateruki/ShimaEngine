@@ -754,6 +754,8 @@ void DrawCameraObjectInspector(DebugEditor* editor, BaseScene* scene, engine::Ob
             regionEdit(ImGui::SliderFloat("手前バリアの不透明度", &region.barrierOpacity, 0.0f, 1.0f, "%.2f"));
             regionEdit(ImGui::SliderFloat("手前バリアの格子の不透明度", &region.barrierLatticeOpacity, 0.0f, 1.0f, "%.2f"));
         }
+        regionEdit(ImGui::Checkbox("追従対象を画面内に収める", &region.keepSubjectInFrame));
+        ImGui::TextDisabled("誘導視点の構図維持時に、画面端で視点と注視点を同じ方向へ移します。");
         regionEdit(ImGui::Checkbox("道の進行に沿って構図をつなぐ", &region.routeEnabled));
         // 道に沿う補間を使う場合だけ、ワールド座標の両端と終点カメラを設定する。
         if (region.routeEnabled) {

@@ -965,10 +965,10 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 	}
 
 	const bool renderEditorPreview = cameraEditor->ShouldRenderCameraPreview();
-	const bool renderSceneCameraPreview = cameraEditor->ShouldRenderSceneCameraPreview();
+	engine::Camera* sceneCameraPreview = cameraEditor->GetPreparedSceneCameraPreview();
 
 	// 一覧と演出のどちらからも要求がなければ、GPUのプレビュー描画状態に入らない。
-	if (!renderEditorPreview && !renderSceneCameraPreview) {
+	if (!renderEditorPreview && !sceneCameraPreview) {
 		return;
 	}
 
@@ -992,13 +992,13 @@ void Game::DrawCameraEditorPreview(PostEffect* postEffect) {
 		cameraEditor->NotifyCameraPreviewRendered(viewIndex == 1);
 	};
 
-	// エディター内の通常プレビューを表示中の場合だけ、通常プレビュー用のテクスチャに出す。
+	// 固定構図は通常プレビューとカメラを共有する。先に選択側を描いて、模型と同じ回転を使う。
+	if (sceneCameraPreview) {
+		drawPreview(sceneCameraPreview, PostEffect::kCinematicCameraPreviewTextureIndex, 1);
+	}
+	// エディター内の通常プレビューは、別のテクスチャへ描く。
 	if (renderEditorPreview) {
 		drawPreview(cameraEditor->PreparePreviewCamera(16.0f / 9.0f), PostEffect::kCameraPreviewTextureIndex, 0);
-	}
-	// 演出カメラを表示している場合は、通常のプレビューと分けたテクスチャに出す。
-	if (renderSceneCameraPreview) {
-		drawPreview(cameraEditor->PrepareCinematicPreviewCamera(16.0f / 9.0f), PostEffect::kCinematicCameraPreviewTextureIndex, 1);
 	}
 
 	// 二つのプレビューで使った描画フラグを戻し、後続のバックバッファ描画へ持ち越さない。

@@ -2,8 +2,10 @@
 
 #include "engine/graphics/2d/SpriteLayoutVideo.h"
 #include "engine/graphics/2d/SpriteLayoutFactory.h"
+#include "engine/graphics/3d/camera/Camera.h"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -40,9 +42,12 @@ struct SpriteGuideLayout::Layout {
         std::unique_ptr<engine::Sprite> sprite;
         std::string parentName;
         LayerRole role = LayerRole::Common;
+        engine::Vector2 position; // 親基準の通常描画座標。単位はロード時の画面ピクセル。
+        engine::Vector2 size; // 通常描画の画像サイズ。ワールド投影の描画後に戻す。
     };
 
     std::vector<Layer> layers; // JSONの順序で描画。チェックだけは最後に重ねる。
+    spriteLayoutScaler::LayoutScale layoutScale; // 設計キャンバスとロード時の画面倍率。
     // layers内の要素を借用し、動画だけ別の描画入口へ渡す。
     engine::Sprite* videoSprite = nullptr;
     // 最前面へ重ねる達成マーク。layout解放時にはlayersと一緒に参照を失う。
@@ -161,6 +166,55 @@ void SpriteGuideLayout::Draw() {
     }
 }
 
+// ワールド座標にキャンバスの下辺中央を合わせ、Spriteは保存時の比率で描画する。
+void SpriteGuideLayout::DrawAtWorldPosition(engine::Camera* camera, const engine::Vector3& anchor, float widthRatio) {
+    // レイアウトや画面寸法が揃っていない間は、追従位置を決められない。
+    const float width = static_cast<float>(WinApp::GetClientWidth());
+    const float height = static_cast<float>(WinApp::GetClientHeight());
+    if (!layout_ || !camera || width < 1.0f || height < 1.0f || !std::isfinite(widthRatio) || widthRatio <= 0.0f) {
+        return;
+    }
+
+    // 透視除算の前にカメラの背後を除き、投影点が画面外ならガイドを出さない。
+    const auto view = engine::Math::Transform(anchor, camera->GetViewMatrix());
+    if (!std::isfinite(view.z) || view.z <= 0.001f) {
+        return;
+    }
+    const auto ndc = engine::Math::Transform(anchor, camera->GetViewProjectionMatrix());
+    if (!std::isfinite(ndc.x) || !std::isfinite(ndc.y) || !std::isfinite(ndc.z) ||
+        std::abs(ndc.x) > 1.0f || std::abs(ndc.y) > 1.0f || ndc.z < 0.0f || ndc.z > 1.0f) {
+        return;
+    }
+
+    // キャンバスが画面内に収まる範囲で幅を決め、元の縦横比は保つ。
+    const auto& layoutScale = layout_->layoutScale;
+    const auto& design = layoutScale.designResolution;
+    const float scale = (std::min)(width * (std::min)(widthRatio, 1.0f) / design.x, height / design.y);
+    const float left = ((ndc.x + 1.0f) * width - design.x * scale) * 0.5f;
+    const float top = (1.0f - ndc.y) * height * 0.5f - design.y * scale;
+    const engine::Vector2 origin{std::clamp(left, 0.0f, (std::max)(0.0f, width - design.x * scale)),
+                                 std::clamp(top, 0.0f, (std::max)(0.0f, height - design.y * scale))};
+
+    // 通常表示用の倍率を戻した上で、ワールド表示の等倍変換を各Spriteへ掛ける。
+    const engine::Vector2 loadedRatio = layoutScale.enabled ? layoutScale.ratio : engine::Vector2{1.0f, 1.0f};
+    if (loadedRatio.x <= 0.0f || loadedRatio.y <= 0.0f) {
+        return;
+    }
+    const engine::Vector2 factor{scale / loadedRatio.x, scale / loadedRatio.y};
+    for (const auto& layer : layout_->layers) {
+        const auto base = layer.parentName.empty() ? origin : engine::Vector2{0.0f, 0.0f};
+        layer.sprite->SetPosition({base.x + layer.position.x * factor.x, base.y + layer.position.y * factor.y});
+        layer.sprite->SetSize({layer.size.x * factor.x, layer.size.y * factor.y});
+    }
+
+    // 操作機器の表示切り替えは通常描画と共通にし、描画後はレイアウトの座標を戻す。
+    Draw();
+    for (const auto& layer : layout_->layers) {
+        layer.sprite->SetPosition(layer.position);
+        layer.sprite->SetSize(layer.size);
+    }
+}
+
 bool SpriteGuideLayout::HasCompletionLayer() const {
     return layout_ && layout_->check;
 }
@@ -194,7 +248,7 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
         }
 
         auto layout = std::make_unique<Layout>();
-        const auto scale = spriteLayoutScaler::Make(data);
+        layout->layoutScale = spriteLayoutScaler::Make(data);
         std::unordered_map<std::string, engine::Sprite*> byName;
 
         // 先にすべてのSpriteを生成し、JSONに保存した配置・角度・切り抜きを取り込む。
@@ -204,7 +258,7 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
             if (name.empty() || byName.contains(name)) {
                 return {};
             }
-            auto sprite = spriteLayoutFactory::Create(common, row, scale, "sprite");
+            auto sprite = spriteLayoutFactory::Create(common, row, layout->layoutScale, "sprite");
             sprite->SetRotation(spriteLayoutScaler::ReadFloat(row, "rotation", 0.0f));
             sprite->SetVisible(spriteLayoutScaler::ReadBool(row, "visible", true));
             const auto crop = row.find("textureCrop");
@@ -231,7 +285,10 @@ std::unique_ptr<SpriteGuideLayout::Layout> SpriteGuideLayout::Load(
             if (role == LayerRole::Completion) layout->check = sprite.get();
 
             byName.emplace(name, sprite.get());
-            layout->layers.push_back({std::move(sprite), spriteLayoutScaler::ReadString(row, "parentName", ""), role});
+            const auto position = sprite->GetPosition();
+            const auto size = sprite->GetSize();
+            layout->layers.push_back({std::move(sprite), spriteLayoutScaler::ReadString(row, "parentName", ""),
+                                      role, position, size});
         }
 
         // 全部品が揃ってから親を結び、JSON上での出現順に依存させない。

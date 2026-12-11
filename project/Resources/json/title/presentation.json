@@ -46,38 +46,9 @@
     "glowHeightGainPixels": 12.0
   },
   "hero": {
-    "cycleSeconds": 22,
-    "patrolStartSeconds": 4.8,
-    "patrolEndSeconds": 17.6,
-    "idleCycleSeconds": 2.85,
-    "idleJumpSeconds": 1.08,
-    "idleHeight": 0.48,
-    "idleStretch": 0.045,
-    "idleSquashStart": 0.78,
-    "idleSquashWindow": 0.22,
-    "idleSquash": 0.16,
-    "idleYawRate": 0.85,
-    "idleYawRadians": 0.15,
-    "idleRollRate": 2.9,
-    "idleRollRadians": 0.035,
-    "patrolHeight": 0.58,
-    "patrolStretch": 0.055,
-    "patrolSquashPower": 6.0,
-    "patrolSquash": 0.14,
-    "patrolRollRadians": 0.072,
-    "settleSeconds": 1.05,
-    "settleDamping": 0.32,
-    "settleHeight": 0.38,
-    "settleSquashStartSeconds": 0.76,
-    "settleSquashWindowSeconds": 0.34,
-    "settleYawRate": 0.72,
-    "settleYawRadians": 0.12,
-    "settleRollRate": 2.3,
-    "settleRollRadians": 0.026,
-    "horizontalStretchLoss": 0.3,
-    "verticalSquashLoss": 0.82,
-    "settleStretch": 0.035,
-    "settleSquash": 0.15
+    "jumpPeriodSeconds": 2.25,
+    "airTimeSeconds": 0.85,
+    "jumpHeight": 1.35
   },
   "menu": {
     "pulseRate": 6.0,
@@ -92,35 +63,5 @@
     "promptMinAlpha": 0.38,
     "promptAlphaGain": 0.55,
     "arrowScaleGain": 0.06
-  },
-  "patrolOffsetsXZ": [
-    [
-      0,
-      0
-    ],
-    [
-      -4.8,
-      -1.2
-    ],
-    [
-      -5.6,
-      4.1
-    ],
-    [
-      -1.4,
-      6.4
-    ],
-    [
-      4.6,
-      4.6
-    ],
-    [
-      5.2,
-      -1.8
-    ],
-    [
-      0,
-      0
-    ]
-  ]
+  }
 }

@@ -134,6 +134,18 @@ void Player::Update(float deltaTime) {
         return;
     }
 
+    // 砲台が姿勢を決めている間は通常の移動・重力・攻撃を進めない。被弾の残り時間と待機姿勢は更新する。
+    if (IsCannonRiding()) {
+        SetVelocity({});
+        // 一時停止中は無敵などの時計を進めない。
+        if (deltaTime > 0.0f) {
+            UpdateControlTimers(deltaTime);
+        }
+        UpdateFrameDamageVisuals(deltaTime);
+        slimeAnimator_.Update(this, deltaTime);
+        return;
+    }
+
     // パネル走行をフックや硬直技で任意に中断できないよう、受付時点の状態を共有する。
     const bool dashPanelDriving = IsDashPanelBoostActive();
 
@@ -200,13 +212,25 @@ void Player::NotifyRiding(engine::Object3D* ground, float deltaTime) {
 }
 
 bool Player::PrepareControlFrame(float deltaTime) {
+    // 接触以外の経路で死亡や被弾に入った場合も、砲台に固定したまま通常の反応を止めない。
+    if (IsCannonRiding() && (IsDead() || GetHp() <= 0.0f || electricShockControlLocked_ ||
+                            dynamic_cast<PlayerStateDamage*>(state_.get()))) {
+        // 被弾処理がすでに作った反応速度は、外に戻した後に適用する。
+        const auto reactionVelocity = GetVelocity();
+        CancelCannonRide();
+        SetVelocity(reactionVelocity);
+    }
+
     // ジャンプ入力は移動より先に記録し、演出や感電などで操作できない状態を入力側にも渡す。
     // 移動処理があり時間が進む場合だけ、制御制限と一緒にジャンプ入力を採取する。
     if (mover_ && deltaTime > 0.0f) {
-        mover_->SampleJumpInput(deltaTime, IsDead() || isCinematicLocked_ || gateReturnAnimation_.IsActive() ||
-                                               absorbEffectActive_ ||
-                                               enemyMorphReleaseActive_ || copyPreviewActive_ ||
-                                               electricShockControlLocked_);
+        // 乗り降りに使った入力は、降りた同じフレームに操作が戻っていても通常ジャンプへ渡さない。
+        const bool usedForCannon = suppressCannonJump_ || IsCannonRiding();
+        suppressCannonJump_ = false;
+        const bool discardJump = usedForCannon || IsDead() || isCinematicLocked_ || gateReturnAnimation_.IsActive() ||
+                                 absorbEffectActive_ || enemyMorphReleaseActive_ || copyPreviewActive_ ||
+                                 electricShockControlLocked_;
+        mover_->SampleJumpInput(deltaTime, discardJump);
     }
 
     // 隔離プレビューは固定刻み側だけが状態を進めます。Scene側のUpdate(0)で
@@ -246,34 +270,40 @@ bool Player::PrepareControlFrame(float deltaTime) {
     return true;
 }
 
+void Player::UpdateControlTimers(float deltaTime) {
+    // 残りが正の間だけ被弾タイマーを進め、期限を超えたフレームで無敵を外す。
+    if (damageCooldownTimer_ > 0.0f) {
+        damageCooldownTimer_ -= deltaTime;
+
+        // 期限切れで無敵を解除し、残り時間には負の値を持ち越さない。
+        if (damageCooldownTimer_ <= 0.0f) {
+            damageCooldownTimer_ = 0.0f;
+            SetDamageInvincible(false);
+        }
+    }
+
+    guardContactCooldownTimer_ = (std::max)(0.0f, guardContactCooldownTimer_ - deltaTime);
+
+    // 回避無敵は別の期限を持ち、期限が切れたら無敵と本体点滅用の色を戻す。
+    if (evasionInvincibleTimer_ > 0.0f) {
+        evasionInvincibleTimer_ -= deltaTime;
+
+        // 回避の期限を越えたフレームで専用の無敵と見た目を終える。
+        if (evasionInvincibleTimer_ <= 0.0f) {
+            evasionInvincibleTimer_ = 0.0f;
+            isEvasionInvincible_ = false;
+            // 本体色を変える種類の回避に限り、解除時の色を更新する。
+            if (evasionFeedback_ == EvasionFeedback::kBodyFlash)
+                UpdateColor();
+            evasionFeedback_ = EvasionFeedback::kBodyFlash;
+        }
+    }
+}
+
 void Player::UpdateControlState(float deltaTime, bool hookTriggered) {
     // 停止フレームでは入力・タイマー・状態遷移を進めず、表示用の更新だけを残します。
     if (deltaTime > 0.0f) {
-        // 残りが正の間だけ被弾タイマーを進め、期限を超えたフレームで無敵を外す。
-        if (damageCooldownTimer_ > 0.0f) {
-            damageCooldownTimer_ -= deltaTime;
-
-            if (damageCooldownTimer_ <= 0.0f) {
-                damageCooldownTimer_ = 0.0f;
-                SetDamageInvincible(false);
-            }
-        }
-
-        guardContactCooldownTimer_ = (std::max)(0.0f, guardContactCooldownTimer_ - deltaTime);
-
-        // 回避無敵は別の期限を持ち、期限が切れたら無敵と本体点滅用の色を戻す。
-        if (evasionInvincibleTimer_ > 0.0f) {
-            evasionInvincibleTimer_ -= deltaTime;
-
-            if (evasionInvincibleTimer_ <= 0.0f) {
-                evasionInvincibleTimer_ = 0.0f;
-                isEvasionInvincible_ = false;
-                // 本体色を変える種類の回避に限り、解除時の色を更新する。
-                if (evasionFeedback_ == EvasionFeedback::kBodyFlash)
-                    UpdateColor();
-                evasionFeedback_ = EvasionFeedback::kBodyFlash;
-            }
-        }
+        UpdateControlTimers(deltaTime);
 
         // 感電の拘束位置を移動処理の前に復元し、通常の入力移動へ進ませないようにします。
         if (electricShockControlLocked_) {
@@ -548,36 +578,52 @@ void Player::ProcessCombatInput(float deltaTime, bool dashPanelDriving, bool hoo
         BeginEnemyMorphRelease(false);
     }
 
-    // 投擲が許可され、未変身で運搬中、吸収・解除の外で攻撃ボタンを保持している場合に敵を投げる。
-    if (!dashPanelDriving && tutorialCarryThrowEnabled_ && !enemyMorphReleaseActive_ && !absorbEffectActive_ && carriedEnemy_ &&
-        !isEnemyMorphed_ && inputManager_->IsActionPressed("PrimaryAttack")) {
-        ThrowCarriedEnemy();
-    } else if (!enemyMorphReleaseActive_ && !absorbEffectActive_ && copyAbilityController_ &&
-               copyAbilityController_->HandlesMorphType(static_cast<std::int32_t>(enemyMorphType_))) {
-        // 被弾・感電中に新しい技を始めると、ノックバック中の操作や専用モーションを上書きしてしまう。
-        if (!IsDead() && !electricShockControlLocked_ && !dynamic_cast<PlayerStateDamage*>(state_.get()))
-            copyAbilityController_->ProcessInput(*this, abilityInput);
-    } else if (!enemyMorphReleaseActive_ && !absorbEffectActive_ && activeMorphSource && abilityInput.specialTriggered) {
-        // 共通の能力処理を選ばなかった場合は、変身元が存在し能力ボタンが押されたフレームに旧能力を呼ぶ。
-        activeMorphSource->ExecuteAbility(this);
-    } else if (tutorialCarryAbsorbEnabled_ && !enemyMorphReleaseActive_ && !absorbEffectActive_ && carriedEnemy_ &&
-               abilityInput.specialTriggered) {
-        // ここまでの操作が成立せず、吸収が許可されている運搬中に能力を押した場合は、保持している敵を調べる。
-        BaseEnemy* enemyBase = dynamic_cast<BaseEnemy*>(carriedEnemy_);
+    // 吸収やコピー解除が始まっていれば、投擲や能力を割り込ませない。
+    if (enemyMorphReleaseActive_ || absorbEffectActive_) {
+        return;
+    }
 
-        // 保持中の対象が敵の場合だけ吸収できる。未変身なら設定に応じ、演出を経由するか即時に変身する。
-        if (enemyBase) {
-            if (!isEnemyMorphed_) {
-                if (ShouldPlayAbsorbEffect(enemyBase)) {
-                    BeginAbsorbEffect(enemyBase);
-                } else {
-                    StartEnemyMorph(enemyBase);
-                }
-            } else {
-                // 吸収済みのときだけ、拘束中の敵能力を発動する。
-                enemyBase->ExecuteAbility(this);
-            }
+    // 通常形態で敵を運搬している場合は、コピー能力より投擲を優先する。
+    if (!dashPanelDriving && tutorialCarryThrowEnabled_ && carriedEnemy_ && !isEnemyMorphed_ &&
+        inputManager_->IsActionPressed("PrimaryAttack")) {
+        ThrowCarriedEnemy();
+        return;
+    }
+
+    // 登録済みの能力には、ボタンを離した状態も渡す。
+    if (copyAbilityController_ &&
+        copyAbilityController_->HandlesMorphType(static_cast<std::int32_t>(enemyMorphType_))) {
+        // 被弾・感電・死亡中は新しい技を始めず、下の能力や吸収にも入力を回さない。
+        if (!IsDead() && !electricShockControlLocked_ && !dynamic_cast<PlayerStateDamage*>(state_.get())) {
+            copyAbilityController_->ProcessInput(*this, abilityInput);
         }
+        return;
+    }
+
+    // 登録済みの能力がない形態では、押したフレームだけ変身元の能力を使う。
+    if (activeMorphSource && abilityInput.specialTriggered) {
+        activeMorphSource->ExecuteAbility(this);
+        return;
+    }
+
+    // 能力入力を渡す先が残るのは、吸収を許可された運搬中だけ。
+    if (!tutorialCarryAbsorbEnabled_ || !carriedEnemy_ || !abilityInput.specialTriggered) {
+        return;
+    }
+
+    // 持っているものが敵のときだけ、変身済みなら敵の技を使い、未変身なら吸収する。
+    auto* enemy = dynamic_cast<BaseEnemy*>(carriedEnemy_);
+    if (!enemy) {
+        return;
+    }
+    if (isEnemyMorphed_) {
+        enemy->ExecuteAbility(this);
+        return;
+    }
+    if (ShouldPlayAbsorbEffect(enemy)) {
+        BeginAbsorbEffect(enemy);
+    } else {
+        StartEnemyMorph(enemy);
     }
 }
 
@@ -972,8 +1018,8 @@ void Player::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightR
 
 
 bool Player::OnCollision(engine::Object3D* other) {
-    // 死亡・演出中はゲームプレイの接触を止め、運搬中の敵も判定から外します。
-    if (IsDead() || isCinematicLocked_) {
+    // 死亡・演出・砲台に乗っている間は接触反応を起こさない。運搬中の敵も後続の判定から外す。
+    if (IsDead() || isCinematicLocked_ || IsCannonRiding()) {
         return false;
     }
 
@@ -1265,6 +1311,8 @@ void Player::ForceSlimeAnimationModeForNextUpdate(PlayerSlimeAnimator::Mode mode
 }
 
 void Player::StartGateReturnAnimation(const PlayerGateReturnAnimation::Route& route) {
+    // 先に砲台から制御を返し、ゲート帰還が復元用に保存する操作可否と衝突を正しくする。
+    CancelCannonRide();
     // ゲート帰還の経路と操作権は専用の演出オブジェクトに任せる。
     gateReturnAnimation_.Start(this, route);
 }
@@ -1303,6 +1351,86 @@ void Player::EndCinematicPullVisual() {
         hookMarker_->SetIsVisible(false);
 }
 
+bool Player::CanBeginCannonRide() const {
+    // 出発位置を安全な復帰点として使うため、地上の通常待機・走行からだけ受け付ける。
+    const bool groundedLocomotion =
+        IsGrounded() && GetVelocity().y <= 0.1f &&
+        (dynamic_cast<const PlayerStateIdle*>(state_.get()) || dynamic_cast<const PlayerStateRun*>(state_.get()));
+    return groundedLocomotion && !isFirstUpdate_ && !IsCannonRiding() && isControlActive_ && !IsDead() &&
+           GetHp() > 0.0f && !isCinematicLocked_ && !gateReturnAnimation_.IsActive() && !copyPreviewActive_ &&
+           !absorbEffectActive_ && !enemyMorphReleaseActive_ && !electricShockControlLocked_ && !carriedEnemy_ &&
+           !isGuarding_ && !IsDashPanelBoostActive() && !GetAttackMovement().enabled &&
+           !(baseCombatController_ && baseCombatController_->IsActive());
+}
+
+bool Player::BeginCannonRide() {
+    // 攻撃や演出が既に制御している場合は、位置と衝突を引き取らない。
+    if (!CanBeginCannonRide()) {
+        return false;
+    }
+
+    // 中断時に同じ地上姿勢と接触条件へ戻せるよう、乗り込み前の値を控える。
+    cannonRide_ = {true, isControlActive_, GetCollisionAttribute(), GetCollisionMask(), GetTranslate(), GetMoveYaw()};
+    CancelWhipReturn();
+    attackInputBuffer_.ClearPendingInput();
+    pendingAttack2_ = false;
+    forcedSlimeAnimationModeActive_ = false;
+    slimeAnimator_.Reset(managedBaseScale_, this);
+    ChangeState(std::make_unique<PlayerStateIdle>());
+
+    // 座標更新は砲台が行う。体を動かす入力や重力に加え、外からの押し戻しも止める。
+    SetVelocity({});
+    SetGrounded(false);
+    SetIsControlActive(false);
+    SetCollisionAttribute(0);
+    SetCollisionMask(0);
+    return true;
+}
+
+void Player::EndCannonRide() {
+    // 既に制御を返している場合は、通常プレイや別の演出の設定を上書きしない。
+    if (!IsCannonRiding()) {
+        return;
+    }
+
+    // 砲台の座標更新を止めた後、元の接触条件を戻して次の物理更新で足元を再判定する。
+    const CannonRideState previous = cannonRide_;
+    cannonRide_ = {};
+    SetCollisionAttribute(previous.savedCollisionAttribute);
+    SetCollisionMask(previous.savedCollisionMask);
+    SetVelocity({});
+    SetGrounded(false);
+
+    // 同じ押下は消費し、死亡・被弾・感電の制御が必要なら操作はそこへ引き継ぐ。
+    SuppressCannonJumpThisFrame();
+    SetIsControlActive(previous.savedControlActive && !IsDead() && GetHp() > 0.0f && !isCinematicLocked_ &&
+                       !gateReturnAnimation_.IsActive() && !electricShockControlLocked_ &&
+                       !dynamic_cast<PlayerStateDamage*>(state_.get()));
+}
+
+void Player::CancelCannonRide() {
+    // 砲台の参照が失われても、乗り始めの安全な位置が残っている場合だけ復元する。
+    if (!IsCannonRiding()) {
+        return;
+    }
+
+    SetTranslate(cannonRide_.entryPosition);
+    SetMoveYaw(cannonRide_.entryYaw);
+    // 乗車中に感電が入ったら、感電終了後も元の操作可否へ戻れるよう復元値を引き継ぐ。
+    if (electricShockControlLocked_) {
+        electricShockWasControlActive_ = cannonRide_.savedControlActive;
+        electricShockLockedPosition_ = cannonRide_.entryPosition;
+    }
+    EndCannonRide();
+    UpdateLocalMatrix();
+    UpdateWorldMatrix();
+}
+
+void Player::SuppressCannonJumpThisFrame() {
+    // 先に入力を取り消しても同じ押下を読み直すため、採取する側に破棄を予約する。
+    suppressCannonJump_ = true;
+}
+
 // 通常の移動・衝突と状態更新を停止し、演出終了時に必要な設定を控える。
 void Player::BeginCinematicLock(bool preserveCopyAbility) {
     // すでに演出で操作を止めている場合や死亡中は、保存済みの状態を取り直さない。
@@ -1310,9 +1438,18 @@ void Player::BeginCinematicLock(bool preserveCopyAbility) {
         return;
     }
 
+    // 別の制御が乗車前の衝突と操作可否を保存できるよう、乗車中なら先に解除する。
+    CancelCannonRide();
+
     // ゲート回避・突進で一時停止した操作を先に返し、演出終了後の復元値を確定します。
     if (enemyMorphType_ == EnemyMorphType::kCrown && copyAbilityController_)
         copyAbilityController_->Interrupt(*this);
+
+    // 通常攻撃が止めていた操作を戻してから、演出終了後に復元する状態を保存する。
+    // Cancelは実行中の通常攻撃がない場合、その時点の操作可否を保持する。
+    if (baseCombatController_) {
+        baseCombatController_->Cancel(*this, true);
+    }
 
     // 同じ衝突フレームで後続の被弾イベントが来ても、先に演出専用状態へ切り替えます。
     isCinematicLocked_ = true;
@@ -1320,11 +1457,6 @@ void Player::BeginCinematicLock(bool preserveCopyAbility) {
     cinematicSavedControlActive_ = isControlActive_;
     cinematicSavedCollisionAttribute_ = GetCollisionAttribute();
     cinematicSavedCollisionMask_ = GetCollisionMask();
-
-    // 通常攻撃を管理している場合は、演出に入る前に実行中の攻撃をやめる。
-    if (baseCombatController_) {
-        baseCombatController_->Cancel(*this, false);
-    }
 
     // ボス導入ではコピー能力を維持し、入力と戦闘状態だけを止めます。
     if (!preserveCopyAbility) {

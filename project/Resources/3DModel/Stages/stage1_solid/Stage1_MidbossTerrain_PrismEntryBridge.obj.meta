@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "81fc5614bb445e9ba82b5bbb479103ae",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_solid/Stage1_MidbossTerrain_PrismEntryBridge.obj",
+  "version": 1
+}

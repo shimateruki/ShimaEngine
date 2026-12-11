@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "93a8ee12aa4711eaecb257a3ef160ec8",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/generated/text/ending_return.dds",
+  "version": 1
+}

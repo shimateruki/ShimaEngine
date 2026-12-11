@@ -9,12 +9,12 @@
       "name": "label_gamepad",
       "texture": "ui/tutorial/tutorial_move.png",
       "position": [
-        1660.0,
-        1014.0
+        1669.0,
+        1024.0
       ],
       "size": [
-        200.0,
-        54.0
+        114.0,
+        60.0
       ],
       "anchor": [
         0.0,
@@ -27,18 +27,24 @@
         1.0
       ],
       "emissive": 1.0,
-      "parentName": ""
+      "parentName": "",
+      "textureCrop": [
+        8.0,
+        23.0,
+        114.0,
+        60.0
+      ]
     },
     {
       "name": "glyph_gamepad",
       "texture": "ui/input/controller/pad_l_stick.png",
       "position": [
-        1648.0,
-        1014.0
+        1650.0,
+        1024.0
       ],
       "size": [
-        100.0,
-        46.0
+        69.375,
+        68.125
       ],
       "anchor": [
         1.0,
@@ -51,18 +57,24 @@
         1.0
       ],
       "emissive": 1.0,
-      "parentName": ""
+      "parentName": "",
+      "textureCrop": [
+        1.0,
+        6.0,
+        111.0,
+        109.0
+      ]
     },
     {
       "name": "label_keyboard",
       "texture": "ui/tutorial/tutorial_move.png",
       "position": [
-        1660.0,
-        1014.0
+        1669.0,
+        1024.0
       ],
       "size": [
-        200.0,
-        54.0
+        114.0,
+        60.0
       ],
       "anchor": [
         0.0,
@@ -75,18 +87,24 @@
         1.0
       ],
       "emissive": 1.0,
-      "parentName": ""
+      "parentName": "",
+      "textureCrop": [
+        8.0,
+        23.0,
+        114.0,
+        60.0
+      ]
     },
     {
       "name": "glyph_keyboard",
       "texture": "ui/input/combo/combo_wasd.png",
       "position": [
-        1648.0,
-        1014.0
+        1650.0,
+        1024.0
       ],
       "size": [
-        100.0,
-        46.0
+        111.5,
+        79.5
       ],
       "anchor": [
         1.0,
@@ -99,7 +117,13 @@
         1.0
       ],
       "emissive": 1.0,
-      "parentName": ""
+      "parentName": "",
+      "textureCrop": [
+        8.0,
+        4.0,
+        223.0,
+        159.0
+      ]
     },
     {
       "name": "video",
@@ -109,8 +133,8 @@
         980.0
       ],
       "size": [
-        360.0,
-        202.5
+        400.0,
+        225.0
       ],
       "anchor": [
         1.0,
@@ -130,12 +154,12 @@
       "name": "completion_check",
       "texture": "ui/tutorial/tutorial_prompt_complete.png",
       "position": [
-        1680.0,
-        878.75
+        1660.0,
+        867.5
       ],
       "size": [
-        81.0,
-        81.0
+        90.0,
+        90.0
       ],
       "anchor": [
         0.5,

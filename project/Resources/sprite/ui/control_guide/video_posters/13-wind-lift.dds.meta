@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "c20c15eb1a35ba914a775dbbae8c73c7",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/13-wind-lift.dds",
+  "version": 1
+}

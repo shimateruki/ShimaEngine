@@ -4,6 +4,7 @@
 #include "Camera.h"
 #include "Easing.h"
 #include <numbers>
+#include <limits>
 #include "WinApp.h" 
 #include "DirectXCommon.h"
 #include <algorithm> // std::min, std::max
@@ -259,6 +260,7 @@ void Camera::SetFreezeEye(bool freeze) {
 
     // 現在表示している視点を基準に取り込んでから引き補助を消し、固定する瞬間の位置飛びを防ぐ。
     if (freeze) {
+        target_ = GetTargetPoint();
         SetEye(GetEye());
         smoothEye_ = eye_;
     }
@@ -1301,8 +1303,9 @@ void Camera::Update(float deltaTime) {
 
     // 領域の最終構図と基礎レンズで見切れを評価する。手ブレと一時的な画角演出は描画時にだけ加える。
     UpdateGuidedLockOnFraming(lens.x, lens.y, frameDelta);
+    UpdateRegionSubjectFraming(lens.x, lens.y, frameDelta);
     const auto viewEye = GetEye() + mixedShakeOffset;
-    const auto viewTarget = target_ + mixedShakeOffset * 0.25f;
+    const auto viewTarget = GetTargetPoint() + mixedShakeOffset * 0.25f;
     engine::Vector3 forward = viewTarget - viewEye;
     engine::Vector3 currentUp = up_;
 
@@ -1322,6 +1325,108 @@ void Camera::Update(float deltaTime) {
     renderedProjection_ = lens;
     projectionMatrix_ = sMath.MakePerspectiveFovMatrix(renderFov, aspectRatio_, lens.y, lens.z);
     RefreshDerivedMatrices();
+}
+
+// 設置構図の画面端で自機の判定箱を収める。視点と注視点の差を保つので視線とレンズは変わらない。
+void Camera::UpdateRegionSubjectFraming(float fov, float nearClip, float deltaTime) {
+    const bool eligible = PreservesComposition() && followObject_ && !isEyeFrozen_ &&
+        !bossFramingActive_ && followMode_ != FollowMode::kLockOn &&
+        (!isOverridden_ || regionProjectionActive_);
+    // 専用演出や自由視点に入った場合は、それまでの領域補正を持ち越さない。
+    if (!eligible) {
+        regionFramingOffset_ = {};
+        hasRegionSubjectFraming_ = false;
+        return;
+    }
+    const bool tracksSubject = keepRegionSubjectInFrame_ && regionSafetySubject_ == followObject_ &&
+        overrideWeight_ > 0.0f;
+    // 領域外でも残量がある間だけ復帰処理を続ける。
+    if (!tracksSubject && !hasRegionSubjectFraming_) return;
+
+    const auto forward = target_ - eye_;
+    const auto up = std::abs(forward.x) < 0.001f && std::abs(forward.z) < 0.001f
+        ? engine::Vector3{0.0f, 0.0f, forward.y < 0.0f ? 1.0f : -1.0f} : up_;
+    // 視線を作れない瞬間は平行移動の軸も決められない。
+    if (sMath.Length(forward) <= 0.001f) {
+        regionFramingOffset_ = {};
+        hasRegionSubjectFraming_ = false;
+        return;
+    }
+    const auto view = sMath.MakeLookAtMatrix(eye_, target_, up);
+    engine::Vector2 desired{}, minimum{}, maximum{};
+    bool constrainToScreen = false;
+
+    // 全頂点の許容範囲を重ね、判定箱を収められる最小の画面内移動を求める。
+    if (tracksSubject) {
+        auto bounds = followObject_->GetAabb();
+        // 判定箱を持たない対象は、ワールド原点ではなく実際の位置を使う。
+        if (sMath.Length(bounds.max - bounds.min) <= 0.001f) {
+            bounds.min = bounds.max = followObject_->GetWorldPosition();
+        }
+        // 自機が視点の背面にある場合は、この平行移動では見える奥行きに戻せない。
+        if (sMath.Transform((bounds.min + bounds.max) * 0.5f, view).z > nearClip) {
+            const float halfHeight = std::tan(std::clamp(fov, 0.09f, 2.96f) * 0.5f);
+            const float halfWidth = halfHeight * aspectRatio_;
+            const float infinity = (std::numeric_limits<float>::infinity)();
+            engine::Vector2 innerMin{-infinity, -infinity}, innerMax{infinity, infinity};
+            minimum = {-infinity, -infinity};
+            maximum = {infinity, infinity};
+            for (float x : {bounds.min.x, bounds.max.x}) {
+                for (float y : {bounds.min.y, bounds.max.y}) {
+                    for (float z : {bounds.min.z, bounds.max.z}) {
+                        const auto point = sMath.Transform({x, y, z}, view);
+                        const float depth = (std::max)(point.z, nearClip);
+                        const float width = depth * halfWidth;
+                        const float height = depth * halfHeight;
+                        innerMin.x = (std::max)(innerMin.x, point.x - width * 0.76f);
+                        innerMin.y = (std::max)(innerMin.y, point.y - height * 0.72f);
+                        innerMax.x = (std::min)(innerMax.x, point.x + width * 0.76f);
+                        innerMax.y = (std::min)(innerMax.y, point.y + height * 0.72f);
+                        minimum.x = (std::max)(minimum.x, point.x - width * 0.94f);
+                        minimum.y = (std::max)(minimum.y, point.y - height * 0.90f);
+                        maximum.x = (std::min)(maximum.x, point.x + width * 0.94f);
+                        maximum.y = (std::min)(maximum.y, point.y + height * 0.90f);
+                    }
+                }
+            }
+            // 近すぎて箱が画面より大きいときは、収まる区間の代わりに箱の中心を選ぶ。
+            const auto nearest = [](float lo, float hi) {
+                return lo <= hi ? std::clamp(0.0f, lo, hi) : (lo + hi) * 0.5f;
+            };
+            desired = {nearest(innerMin.x, innerMax.x), nearest(innerMin.y, innerMax.y)};
+            constrainToScreen = true;
+        }
+    }
+
+    // 内側の余白から補正を始め、中央側へ戻る間は少し遅く元の構図へ戻す。
+    const auto smooth = [deltaTime](float current, float goal) {
+        const float response = std::abs(goal) > std::abs(current) ? 8.0f : 4.0f;
+        return current + (goal - current) * (1.0f - std::exp(-response * deltaTime));
+    };
+    regionFramingOffset_.x = smooth(regionFramingOffset_.x, desired.x);
+    regionFramingOffset_.y = smooth(regionFramingOffset_.y, desired.y);
+    // 移動や切り返しが速いときも、平滑化後の位置が外側の余白を越えないよう制限する。
+    if (constrainToScreen) {
+        if (minimum.x <= maximum.x) {
+            regionFramingOffset_.x = std::clamp(regionFramingOffset_.x, minimum.x, maximum.x);
+        }
+        if (minimum.y <= maximum.y) {
+            regionFramingOffset_.y = std::clamp(regionFramingOffset_.y, minimum.y, maximum.y);
+        }
+    }
+    hasRegionSubjectFraming_ = std::hypot(regionFramingOffset_.x, regionFramingOffset_.y) > 0.001f;
+    // 残った微小量は次の領域まで持たず、基準位置をそのまま描画する。
+    if (!hasRegionSubjectFraming_) {
+        regionFramingOffset_ = {};
+        return;
+    }
+
+    // ビュー行列の右軸と上軸から世界座標の平行移動を作り、表示用の両端へ同じ量を足す。
+    const engine::Vector3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
+    const engine::Vector3 viewUp{view.m[0][1], view.m[1][1], view.m[2][1]};
+    const auto offset = right * regionFramingOffset_.x + viewUp * regionFramingOffset_.y;
+    regionFramingEye_ = eye_ + offset;
+    regionFramingTarget_ = target_ + offset;
 }
 
 // 基準構図の余白に二体を収めるための後退距離を求める。カメラ角とレンズは維持する。
@@ -1636,7 +1741,7 @@ void Camera::StartOverride(const CameraOverrideParams& params) {
     overrideParams_ = params;
     overrideDuration_ = (std::max)(params.duration, 0.0f);
     overrideStartEye_ = GetEye();
-    overrideStartTarget_ = target_;
+    overrideStartTarget_ = GetTargetPoint();
     overrideFollowInitialized_ = false;
 
     overrideTimer_ = 0.0f;
@@ -1650,6 +1755,7 @@ Camera::RegionPoseOffset Camera::StartRegionOverride(const CameraOverrideParams&
     StartOverride(params);
     // 領域切替は基準視点から補間し、前の引き補助を重ねて適用しない。
     overrideStartEye_ = eye_;
+    overrideStartTarget_ = target_;
     // StartOverride は初期化フラグだけを落とす。距離帯で記録した補正前の姿勢から追従を再開する。
     if (resumeFollow) overrideFollowInitialized_ = true;
     regionFollowLag_ = {};

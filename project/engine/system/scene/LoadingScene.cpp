@@ -178,13 +178,13 @@ void LoadingScene::Update(float deltaTime) {
     const float effectiveDeltaTime = deltaTime > 0.0f ? deltaTime : (1.0f / 60.0f);
     timer_ += effectiveDeltaTime;
 
-    // 経過秒に応じて追従割合を決める。0.001は1秒後に残す差分の比率。
-    const float progressFollow = 1.0f - std::pow(0.001f, effectiveDeltaTime);
-    displayedProgress_ += (targetProgress_ - displayedProgress_) * progressFollow;
-
-    // 完了通知を受けたらすぐ99.5%以上に寄せ、遷移前にゲージがほぼ端まで届くようにする。
-    if (targetProgress_ >= 0.999f) {
-        displayedProgress_ = (std::max)(displayedProgress_, 0.995f);
+    // 完了通知を受けたフレームは、ゲージを右端まで表示してから次の暗転に渡す。
+    if (targetProgress_ >= 1.0f) {
+        displayedProgress_ = 1.0f;
+    } else {
+        // 読み込み中は滑らかに追従する。0.001は1秒後に残す差分の比率。
+        const float progressFollow = 1.0f - std::pow(0.001f, effectiveDeltaTime);
+        displayedProgress_ += (targetProgress_ - displayedProgress_) * progressFollow;
     }
 
     UpdateProgressGauge();

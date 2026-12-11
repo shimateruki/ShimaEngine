@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "22acd23e960447d9879c6f4c0e0bf193",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/gimmick_prompt/stage_gate_enter_label.png",
+  "version": 1
+}

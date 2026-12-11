@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "8917a6dde4d7472ebc3d9c86c9101d97",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_crystal_bridge/conduit_power_04.obj",
+  "version": 1
+}

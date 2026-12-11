@@ -189,17 +189,22 @@ void DrawSceneDirectionGizmo(const GameViewArea& area, engine::Camera* camera) {
 }
 
 // 選択Objectの向きをGame View上に投影して表示します。
-void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* camera, engine::Object3D* selectedObject) {
+void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* camera,
+	engine::Object3D* selectedObject, ImDrawList* drawList) {
 	// 選択対象、カメラ、表示領域のいずれかを使えないときは、方位表示を省く。
 	if (!camera || !selectedObject || area.width <= 1.0f || area.height <= 1.0f) {
 		return;
 	}
 
-	ImDrawList* drawList = ImGui::GetWindowDrawList();
+	// 別ウィンドウの処理後に描くカメラの軸は、呼び出し元がGame Viewの描画先を渡す。
+	if (!drawList) drawList = ImGui::GetWindowDrawList();
 	engine::Math math;
 
 	const engine::Matrix4x4 viewProjection = camera->GetViewProjectionMatrix();
-	const engine::Matrix4x4& world = selectedObject->GetWorldMatrix();
+	engine::Matrix4x4 cameraBasis{};
+	// プレビューの表示状態にかかわらず、カメラの軸は配置模型と同じ方向を示す。
+	const bool hasCameraBasis = CameraEditor::GetInstance()->ResolveSceneCameraDisplayBasis(*selectedObject, cameraBasis);
+	const auto& world = hasCameraBasis ? cameraBasis : selectedObject->GetWorldMatrix();
 	const engine::Vector3 origin = selectedObject->GetWorldPosition();
 	const float axisLength = std::clamp(GetLargestAbsScale(selectedObject->GetScale()) * 1.35f, 0.85f, 4.0f);
 

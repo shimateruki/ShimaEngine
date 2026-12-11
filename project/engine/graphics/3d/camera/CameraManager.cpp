@@ -9,6 +9,15 @@ CameraManager* CameraManager::GetInstance() {
     return &sInstance;
 }
 
+#ifdef USE_IMGUI
+CameraManager& CameraManager::GetRailPreviewManager() {
+    static CameraManager preview;
+    // レールプレビューが最初に描画されるまで、専用カメラの描画資源を作らない。
+    if (!preview.mainCamera_) preview.Initialize();
+    return preview;
+}
+#endif
+
 // メインカメラを作り直します。入力先の設定はこの後に行います。
 void CameraManager::Initialize() {
     ResetCameraRegions();
@@ -460,7 +469,8 @@ void CameraManager::UpdateCameraRegions(const std::vector<std::unique_ptr<engine
         regionExitDuration_ = best->GetSceneCameraSettings().blendOutDuration;
         camera.SetRegionDistanceWeight(distanceMode ? distanceWeight : -1.0f);
         camera.UpdateRegionPose(bestEye, bestTarget);
-        camera.SetRegionProjection(lens.x, lens.y, lens.z, subject);
+        camera.SetRegionProjection(lens.x, lens.y, lens.z, subject,
+            best->GetSceneCameraSettings().region.keepSubjectInFrame);
     }
     if (ownsRegionOverride_ && !camera.IsOverridden() && camera.GetOverrideWeight() <= 0.0f) {
         // 復帰ブレンド中は射影設定を保持し、Overrideの影響が消えてから元の射影へ戻します。

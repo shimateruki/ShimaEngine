@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$ProjectRoot,
     [Parameter(Mandatory = $true)][string]$RuntimeDirectory,
     [string]$PackagedProjectDirectory = '',
+    [switch]$AllowSourceDds,
     [Parameter(Mandatory = $true)][string]$TextureListPath,
     [Parameter(Mandatory = $true)][int]$MaxEdge,
     [Parameter(Mandatory = $true)][string]$WorkDirectory,
@@ -206,7 +207,9 @@ try {
         foreach ($root in @($sourceResources) + $resourceRoots) {
             $image = [IO.Path]::Combine($root, $windowsPath)
             # DDSが優先される画像を別のサイズへ変換すると、構成ごとに読み込む画像が変わります。
-            if (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($image, '.dds'))) {
+            # 軽量提出では、出力両側からDDSを除いた場合だけ元のDDSを残したまま変換できます。
+            if (($root -ine $sourceResources -or -not $AllowSourceDds) -and
+                (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($image, '.dds')))) {
                 throw "同名DDSがある画像は縮小できません: $relative"
             }
             if ($root -ine $sourceResources) {

@@ -18,9 +18,36 @@
 #include "SceneManager.h" 
 #include "IconsFontAwesome5.h"
 #include "DebugConsole.h"
+#ifdef USE_IMGUI
+#include "engine/editor/assets/AssetDatabase.h"
+#include <optional>
+#endif
 using json = nlohmann::json;
 
 #ifdef USE_IMGUI
+// 完成した素材索引からDDS候補を作り、索引が同じ間は一覧を再利用する。
+static const std::vector<std::string>& GetSkyboxTextureCandidates(const AssetDatabase& database) {
+    static std::optional<std::uint64_t> cachedGeneration;
+    static std::vector<std::string> paths;
+
+    // 初回走査や更新の途中では部分的な一覧へ切り替えず、前回の完成結果を表示する。
+    if (!database.IsInitialized() || database.IsInitialIndexBuildInProgress() ||
+        cachedGeneration == database.GetGeneration()) {
+        return paths;
+    }
+
+    paths.clear();
+    for (const auto& asset : database.GetAssets()) {
+        // 保存パスに使うResources相対表記のまま、従来の小文字のDDSだけを候補にする。
+        if (asset.sourcePath.starts_with("Resources/") && asset.sourcePath.ends_with(".dds")) {
+            paths.push_back(asset.sourcePath);
+        }
+    }
+    std::sort(paths.begin(), paths.end());
+    cachedGeneration = database.GetGeneration();
+    return paths;
+}
+
 static ImVec2 WorldToScreen(const engine::Vector3& worldPos, const engine::Matrix4x4& mat) {
     // 背面の点は画面外へ退避し、透視除算後にImGuiの左上原点へ変換する。
     float w = worldPos.x * mat.m[0][3] + worldPos.y * mat.m[1][3] + worldPos.z * mat.m[2][3] + mat.m[3][3];
@@ -151,23 +178,6 @@ void LightEditor::DrawSkyboxTextureList() {
         return;
     }
 
-    std::vector<std::string> texturePaths;
-    const std::filesystem::path resourceDir("Resources");
-
-    // Resourcesが存在する場合に限り、その配下から候補を集める。
-    if (std::filesystem::exists(resourceDir)) {
-        for (const auto& entry : std::filesystem::recursive_directory_iterator(resourceDir)) {
-            // DDS形式の通常ファイルだけを候補へ加える。
-            if (!entry.is_regular_file() || entry.path().extension() != ".dds") {
-                continue;
-            }
-
-            texturePaths.push_back(entry.path().generic_string());
-        }
-    }
-
-    std::sort(texturePaths.begin(), texturePaths.end());
-
     bool enabled = lightManager_->IsSkyboxEnabled();
 
     // チェック状態が変わったときにだけ、表示設定を管理側へ渡す。
@@ -177,8 +187,17 @@ void LightEditor::DrawSkyboxTextureList() {
 
     const std::string& currentTexture = lightManager_->GetSkyboxTexturePath();
 
-    // DDSの選択欄を開いている間だけ、候補と現在の選択を表示する。
+    // 選択欄を開いた時だけ候補を参照し、索引が変わっていれば更新する。
     if (ImGui::BeginCombo(ICON_FA_IMAGE " スカイボックスDDS", currentTexture.c_str())) {
+        const auto& database = *AssetDatabase::GetInstance();
+        const auto& texturePaths = GetSkyboxTextureCandidates(database);
+
+        // 初回の索引が完成する前は、空の候補と検索中を区別して表示する。
+        if (texturePaths.empty()) {
+            ImGui::TextDisabled(database.IsInitialIndexBuildInProgress()
+                ? "素材を索引中です" : "DDS候補がありません");
+        }
+
         for (const auto& path : texturePaths) {
             const bool selected = (path == currentTexture);
 

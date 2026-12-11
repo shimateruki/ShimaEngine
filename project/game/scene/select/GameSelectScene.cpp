@@ -60,6 +60,11 @@
 #include "game/scene/select/GameSelectScene.Internal.h"
 using namespace stageSelectDetail;
 
+namespace {
+constexpr size_t kWorldLayoutObjectsPerFrame = 12;
+constexpr size_t kWorldLayoutLoadingUnits = 6; // 広場の配置生成は複数フレームにまたがるため、他の段階より広く取る。
+} // namespace
+
 // ステージ選択のゲート表示は保存済み進行を基準に決めます。入場操作と解放演出を同じフレームで競合させません。
 
 GameSelectScene::GameSelectScene() {
@@ -86,6 +91,7 @@ SceneLoadManifest GameSelectScene::BuildAsyncLoadManifest() const {
     manifest.AddTexture("Resources/sprite/ui/stage_select/stage2_gate_name.png");
     manifest.AddTexture("Resources/sprite/ui/stage_select/stage3_gate_name.png");
     manifest.AddTexture("Resources/sprite/ui/stage_select/tutorial_gate_name.png");
+    manifest.AddSpriteLayout(GimmickStageGate::kEntryPromptLayout);
     manifest.AddTexture("Resources/sprite/ui/hud/stage_star_filled.png");
     manifest.AddTexture("Resources/sprite/ui/hud/stage_star_empty.png");
     manifest.AddTexture(GetSceneLoadContext().skyboxPath.empty() ? "Resources/output_skybox.dds"
@@ -103,15 +109,16 @@ void GameSelectScene::Initialize() {
 }
 
 void GameSelectScene::BeginLoadingInitialize() {
-    // 進捗表示用の作業数を、InitializeLoadingStep の段階数に合わせる。
+    // 同じシーンを再初期化する場合も、配置の読み込みを先頭から始める。
+    levelLoader_.reset();
     loadingInitializePhase_ = LoadingPhase::kProgressAndInput;
     loadingInitializeCompletedUnits_ = 0;
-    loadingInitializeTotalUnits_ = 9;
+    loadingInitializeTotalUnits_ = 8 + kWorldLayoutLoadingUnits;
 }
 
 bool GameSelectScene::InitializeLoadingStep() {
     // リソース生成を段階に分け、先読み時に一フレームへ集中させない。
-    auto completeUnit = [this]() { ++loadingInitializeCompletedUnits_; };
+    auto completeUnit = [this](size_t units = 1) { loadingInitializeCompletedUnits_ += units; };
 
     switch (loadingInitializePhase_) {
     // 最初の段階で進行データと入力を準備し、前回の演出の状態をリセットします。
@@ -119,7 +126,7 @@ bool GameSelectScene::InitializeLoadingStep() {
         inputManager_ = engine::InputManager::GetInstance();
         LOG("Game Select Initialized!");
         StageManager::GetInstance()->Initialize();
-        // 進行中のステージを起点に、クリア直後は解放済みの次のゲートを初期選択する。
+        // 最後に入ったステージを初期選択にする。ゲートの実体は配置を読んだ後に確認する。
         selectedStageIndex_ = StageManager::GetInstance()->GetCurrentStageIndex();
         // 保存中の選択番号がステージ一覧外なら、初期ステージを候補にします。
         if (selectedStageIndex_ < 0 ||
@@ -127,26 +134,10 @@ bool GameSelectScene::InitializeLoadingStep() {
             selectedStageIndex_ = 0;
         }
 
-        // 現在ステージがクリア済みで、次が解放されていれば次の番号を選びます。
-        if (GameDataManager::GetInstance()->IsStageCleared(selectedStageIndex_) &&
-            IsStageUnlocked(selectedStageIndex_ + 1)) {
-            ++selectedStageIndex_;
-        }
-
         // 再入場時に前回のゲート操作や演出の参照を持ち越さないよう、選択以外の進行状態を戻す。
         previousSelectedStageIndex_ = -1;
         stageDecisionCooldown_ = 0.0f;
         isChangingStage_ = false;
-        unlockingStageIndex_ = -1;
-        unlockTime_ = {};
-        unlockPresentationInitialized_ = false;
-        unlockPresentationDebugReplay_ = false;
-        unlockHadPlayerControl_ = true;
-        unlockDebugPreviousSelectedStageIndex_ = -1;
-        unlockTargetGate_ = nullptr;
-        unlockKeyObject_ = nullptr;
-        unlockLockObject_ = nullptr;
-        stageSelectTime_ = 0.0f;
         crownCountPresentationActive_ = false;
         crownCountPresentationImpactDone_ = false;
         crownCountPresentationStageIndex_ = -1;
@@ -197,8 +188,8 @@ bool GameSelectScene::InitializeLoadingStep() {
         // GPU 側を初期化してから、鍵とゲートで使用するプリセットを先読みする。
         PrepareGpuParticles();
         GpuParticleManager::GetInstance()->PreloadPresetSystems(
-            {kCrownUnlockParticlePreset, kCrownUnlockAfterglowParticlePreset, kGateUnlockCoreParticlePreset,
-             kGateUnlockSparkParticlePreset});
+            {kCrownRewardParticlePreset, kCrownRewardAfterglowParticlePreset, kGateEntryCoreParticlePreset,
+             kGateEntrySparkParticlePreset});
         gpuParticleTexHandle_ = engine::TextureManager::GetInstance()->Load("Resources/sprite/common/white.png");
         loadingInitializePhase_ = LoadingPhase::kSkybox;
         completeUnit();
@@ -214,10 +205,26 @@ bool GameSelectScene::InitializeLoadingStep() {
         completeUnit();
         return false;
 
-    // 先に3D配置を読み込み、旧シーンで保存されていたエフェクトや静的プレイヤー設定を清掃します。
     case LoadingPhase::kWorldLayout:
-        levelLoader_ = std::make_unique<LevelLoader>();
-        levelLoader_->LoadObjectLayout(this, "Resources/json/3Dobject/stageSelect.json");
+        // 最初のフレームは読み込み一覧だけを準備し、次のフレームから同じローダーで生成を進める。
+        if (!levelLoader_) {
+            levelLoader_ = std::make_unique<LevelLoader>();
+            levelLoader_->BeginObjectLayoutLoad(this, "Resources/json/3Dobject/stageSelect.json");
+            return false;
+        }
+
+        // 配置と親子参照が揃うまで、地面の判定やゲートの確認を後回しにする。
+        if (!levelLoader_->ContinueObjectLayoutLoad(this, kWorldLayoutObjectsPerFrame)) {
+            return false;
+        }
+
+        // 編集用ステージなど、セレクトに入口がない番号で戻った場合は最初のゲートへ選択を戻す。
+        if (!FindStageGateByIndex(selectedStageIndex_)) {
+            selectedStageIndex_ = 0;
+        }
+
+        // 足場と外周は配置から作り、通常更新ではゲートや報酬の表示だけを切り替える。
+        InitializeStageTerrain();
 
         // 旧配置から読み込んだ中央の王冠の常時エフェクトも解除する。
         if (auto* crown = FindObjectByName("StageSelect_CrownCore")) {
@@ -231,7 +238,7 @@ bool GameSelectScene::InitializeLoadingStep() {
         }
 
         loadingInitializePhase_ = LoadingPhase::kHudAndMenus;
-        completeUnit();
+        completeUnit(kWorldLayoutLoadingUnits);
         return false;
 
     case LoadingPhase::kHudAndMenus:
@@ -265,7 +272,6 @@ bool GameSelectScene::InitializeLoadingStep() {
     // 最後に保存データから出迎えと報酬の要求を取り出し、必要なゲート表示を設定します。
     case LoadingPhase::kPendingPresentations: {
         auto* gameData = GameDataManager::GetInstance();
-        gameData->MarkStageUnlockSeen(0);
         // クリア報酬を受け取り、帰還演出がなければ続けて報酬演出を始める。
         pendingStageClearRewardPresentation_ = gameData->ConsumeStageClearRewardPresentation();
         const bool startedReturnPresentation =
@@ -274,15 +280,6 @@ bool GameSelectScene::InitializeLoadingStep() {
         if (!startedReturnPresentation) {
             StartStageClearRewardPresentation(pendingStageClearRewardPresentation_);
             pendingStageClearRewardPresentation_ = {};
-        }
-
-        // 帰還・報酬のいずれも動いていない場合に限り、新しいゲートの解放演出を予約する。
-        unlockingStageIndex_ =
-            (gateReturnPresentationActive_ || crownCountPresentationActive_) ? -1 : FindPendingUnlockStage();
-        // 解放演出の予約番号が有効なら、視点の対象と選択を同じゲートへ揃えます。
-        if (unlockingStageIndex_ >= 0) {
-            selectedStageIndex_ = unlockingStageIndex_;
-            DebugConsole::GetInstance()->AddLog("Stage Select: crown unlock presentation start.");
         }
 
         ApplyStageGateStates();
@@ -300,11 +297,17 @@ bool GameSelectScene::InitializeLoadingStep() {
 }
 
 float GameSelectScene::GetLoadingInitializeProgress() const {
-    // 段階ロード未開始時にも 0 除算せず完了値を返す。
-    return loadingInitializeTotalUnits_ == 0 ? 1.0f
-                                             : std::clamp(static_cast<float>(loadingInitializeCompletedUnits_) /
-                                                              static_cast<float>(loadingInitializeTotalUnits_),
-                                                          0.0f, 1.0f);
+    // 段階ロード未開始時は進捗を待つ必要がないため、完了として返す。
+    if (loadingInitializeTotalUnits_ == 0) {
+        return 1.0f;
+    }
+
+    // 配置の分割生成中だけ、ローダーの完了割合を配置工程の作業量へ換算して加える。
+    const float worldLayoutUnits = loadingInitializePhase_ == LoadingPhase::kWorldLayout && levelLoader_
+        ? levelLoader_->GetObjectLayoutLoadProgress() * static_cast<float>(kWorldLayoutLoadingUnits)
+        : 0.0f;
+    const float completedUnits = static_cast<float>(loadingInitializeCompletedUnits_) + worldLayoutUnits;
+    return std::clamp(completedUnits / static_cast<float>(loadingInitializeTotalUnits_), 0.0f, 1.0f);
 }
 
 void GameSelectScene::OnActivated() {
@@ -323,8 +326,6 @@ void GameSelectScene::Finalize() {
         camera->ResetGuidedPeek();
     }
     // 共有マネージャーのシーン固有状態を消してから所有リソースを解放する。
-    unlockPlayer_.Stop(false);
-    unlockTimelineLoaded_ = false;
     MeshEffectManager::GetInstance()->Clear();
     VfxSequencer::ClearOneShots();
     GpuParticleManager::GetInstance()->ClearSceneRuntime();
@@ -355,7 +356,7 @@ void GameSelectScene::Finalize() {
 bool GameSelectScene::WantsMouseLook() const {
     // ステージ選択は移動できる3Dシーン。ポーズとゲートでカメラを預ける間は視点入力を受け付けない。
     return player_ && !player_->IsCinematicLocked() && !gateEntryCinematicActive_ &&
-        !gateReturnPresentationActive_ && unlockingStageIndex_ < 0 &&
+        !gateReturnPresentationActive_ &&
         !(pauseMenuOverlay_ && pauseMenuOverlay_->IsActive());
 }
 
@@ -370,7 +371,7 @@ void GameSelectScene::Update(float deltaTime) {
     }
     engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
 
-    // 接触による入場演出やポーズに処理を譲る間は、広場の見回しを終了する。
+    // ゲート進入やポーズが処理を引き受けている間は、広場の見回しを終了する。
     if (GimmickStageGate::UpdateSceneEntry(*this, deltaTime) || HandlePauseOverlay(deltaTime)) {
         if (camera) camera->ResetGuidedPeek();
         return;
@@ -392,10 +393,7 @@ void GameSelectScene::Update(float deltaTime) {
     // 通常カメラを更新する前に、現在のロックオン対象を評価します。
     lockOnSystem_->Update(objectManager_->GetObjects(), camera, player_, deltaTime);
 
-    // 解錠演出が視点を決めている間は、通常の追従カメラへ更新を渡さない。
-    if (unlockingStageIndex_ < 0) {
-        CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
-    }
+    CameraEditor::GetInstance()->Update(player_, lockOnSystem_->IsLockingOn());
 
     // ロックオンアイコン更新
     engine::Object3D* target = lockOnSystem_->GetTarget();
@@ -450,16 +448,8 @@ void GameSelectScene::Update(float deltaTime) {
 
     CameraManager::GetInstance()->Update(deltaTime);
     particleSystem_->Update(deltaTime);
-    const bool hadUnlockPresentation = unlockingStageIndex_ >= 0;
     UpdateStageGateSelection(deltaTime);
     objectManager_->Update(deltaTime);
-
-    // このフレームに解放演出を開始・継続・終了した場合は、後から確定した姿勢を描画用カメラへ反映します。
-    if (hadUnlockPresentation || unlockingStageIndex_ >= 0) {
-        // 解放演出の固定カメラは通常カメラ更新後に設定されるため、
-        // 同じフレームでもう一度更新して描画へ確実に反映します。
-        CameraManager::GetInstance()->Update(0.0f);
-    }
 
     // ワールド更新後の戻り位置をカメラへ反映する。時刻は0秒更新で据え置き、演出を二度進めない。
     if (gateReturnPresentationActive_) {
@@ -483,7 +473,7 @@ void GameSelectScene::Update(float deltaTime) {
 }
 
 bool GameSelectScene::HandlePauseOverlay(float deltaTime) {
-    // 解放・入場演出中にはポーズを開かず、ImGui の文字入力も奪わない。
+    // 入場・帰還・報酬が進行している間の新規ポーズを防ぎ、ImGui の文字入力も奪わない。
     // 設定画面が開いている間は設定を更新し、通常のゲーム更新を抑止します。
     if (settingsOverlay_ && settingsOverlay_->IsActive()) {
         settingsOverlay_->Update(deltaTime);
@@ -509,7 +499,7 @@ bool GameSelectScene::HandlePauseOverlay(float deltaTime) {
 
     // 入力を捕捉できない場合やステージ遷移・各種演出が進行中の場合は、新規ポーズを受け付けません。
     if (!inputManager_ || isChangingStage_ || gateEntryCinematicActive_ || gateReturnPresentationActive_ ||
-        crownCountPresentationActive_ || unlockingStageIndex_ >= 0) {
+        crownCountPresentationActive_) {
         return false;
     }
 #ifdef USE_IMGUI
@@ -599,6 +589,12 @@ void GameSelectScene::DrawUi() {
         }
     }
 
+    // メニューと報酬演出の間は前の入場案内を描かない。
+    if (!crownCountPresentationActive_ && !(settingsOverlay_ && settingsOverlay_->IsActive()) &&
+        !(pauseMenuOverlay_ && pauseMenuOverlay_->IsActive())) {
+        GimmickStageGate::DrawSceneEntryPrompt(*this, CameraManager::GetInstance()->GetActiveCamera());
+    }
+
     // 照準を描く条件を満たし、照準の画像が用意されている場合に重ねます。
     if (isDrawLockOn_ && lockOnSprite_)
         lockOnSprite_->Draw();
@@ -619,7 +615,7 @@ void GameSelectScene::DrawShadow() {
 }
 
 void GameSelectScene::DrawImGui() {
-    // 保存を変えずにゲート入場・解放演出を試せる調整 UI を提供する。
+    // ゲート名札の調整と入場演出の確認を提供する。
 #ifdef USE_IMGUI
     ImGui::Text("ステージセレクト設定");
     ImGui::Separator();
@@ -647,13 +643,13 @@ void GameSelectScene::DrawImGui() {
         const bool hasValidGate = player_ && nearestGate && nearestGateStageIndex >= 0 &&
                                   nearestGateStageIndex < static_cast<std::int32_t>(stages.size());
         const bool canPlayDebug = hasValidGate && !gateEntryCinematicActive_ && !gateReturnPresentationActive_ &&
-                                  !crownCountPresentationActive_ && unlockingStageIndex_ < 0;
+                                  !crownCountPresentationActive_;
 
-        // キーとボタンを同じ操作へ集約し、通常の接触判定を通さず演出だけ試せるようにする。
+        // キーとボタンを同じ操作へ集約し、通常の接近と押下を待たず演出だけ試せるようにする。
         if (hasValidGate) {
             ImGui::Text("対象ゲート: Stage %d", nearestGateStageIndex + 1);
             ImGui::Text("プレイヤーからの距離: %.2f", nearestDistance);
-            ImGui::TextDisabled("通常の接触判定を使わず、同じゲート突入演出を強制再生します。");
+            ImGui::TextDisabled("接近と押下を待たず、同じゲート突入演出を強制再生します。");
         // 有効なゲートが見つからない場合は、強制再生の対象が無いことを案内します。
         } else {
             ImGui::TextDisabled("対象ゲート: なし");
@@ -699,87 +695,11 @@ void GameSelectScene::DrawImGui() {
         }
     }
 
-    // 王冠鍵のデバッグ欄が開いている場合だけ、解放用の選択と再生操作を表示します。
-    if (ImGui::CollapsingHeader("王冠鍵 解放ムービーデバッグ", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const auto& stages = StageManager::GetInstance()->GetStages();
-        // 最初から入れるステージを候補から外し、選択をステージ一覧の範囲に収めます。
-        static std::int32_t sDebugUnlockStageIndex = 1;
-        const std::int32_t maxUnlockStageIndex = static_cast<std::int32_t>(stages.size()) - 1;
-        sDebugUnlockStageIndex = std::clamp(sDebugUnlockStageIndex, 1, std::max(maxUnlockStageIndex, 1));
-
-        // 2面目以降のステージが存在する場合に、解放演出の候補を表示します。
-        if (maxUnlockStageIndex >= 1) {
-            const std::string previewLabel = "Stage " + std::to_string(sDebugUnlockStageIndex + 1);
-
-            // コンボを展開したときに、現行のステージ一覧から解放対象を選べるようにします。
-            if (ImGui::BeginCombo("再生対象", previewLabel.c_str())) {
-                for (std::int32_t stageIndex = 1; stageIndex <= maxUnlockStageIndex; ++stageIndex) {
-                    const bool selected = stageIndex == sDebugUnlockStageIndex;
-                    const std::string label = "Stage " + std::to_string(stageIndex + 1);
-
-                    // 候補が選択されたら、次のプレビューで使うステージ番号を差し替えます。
-                    if (ImGui::Selectable(label.c_str(), selected)) {
-                        sDebugUnlockStageIndex = stageIndex;
-                    }
-
-                    // すでに選ばれている候補を、コンボを開いたときの既定のフォーカス先にします。
-                    if (selected) {
-                        ImGui::SetItemDefaultFocus();
-                    }
-                }
-
-                ImGui::EndCombo();
-            }
-        }
-
-        // 解放プレビューにはゲート本体、鍵、南京錠の三つが必要です。
-        engine::Object3D* previewGate = maxUnlockStageIndex >= 1 ? FindStageGateByIndex(sDebugUnlockStageIndex) : nullptr;
-        engine::Object3D* previewKey =
-            maxUnlockStageIndex >= 1
-                ? FindObjectByName(std::string(kStageGateCrownKeyPrefix) + std::to_string(sDebugUnlockStageIndex))
-                : nullptr;
-        engine::Object3D* previewLock =
-            maxUnlockStageIndex >= 1
-                ? FindObjectByName(std::string(kStageGateLockPrefix) + std::to_string(sDebugUnlockStageIndex))
-                : nullptr;
-        const bool anotherCinematicActive = gateEntryCinematicActive_ || gateReturnPresentationActive_ ||
-                                            crownCountPresentationActive_ || unlockingStageIndex_ >= 0;
-        const bool canPlayUnlockPreview =
-            maxUnlockStageIndex >= 1 && previewGate && previewKey && previewLock && !anotherCinematicActive;
-
-        ImGui::TextDisabled("セーブデータを変更せず、南京錠と王冠鍵を一時表示して再生します。");
-
-        // ゲート本体・鍵・南京錠のいずれかが無い場合に、モデル不足を表示します。
-        if (!previewGate || !previewKey || !previewLock) {
-            ImGui::TextColored(ImVec4(1.0f, 0.42f, 0.32f, 1.0f),
-                               "対象ゲートの鍵・南京錠・ゲート本体が不足しています。");
-        }
-
-        // 演出と競合するか必須の実体が揃っていない場合は、再生を無効化します。
-        if (!canPlayUnlockPreview) {
-            ImGui::BeginDisabled();
-        }
-
-        // 専用の再生入口を使い、進行データを更新せずに解放演出を確認します。
-        if (ImGui::Button("王冠鍵の解放ムービーを再生", ImVec2(-1.0f, 38.0f))) {
-            StartDebugUnlockPresentation(sDebugUnlockStageIndex);
-        }
-
-        // 再生ボタンを無効化した場合にだけ、そのスコープを閉じます。
-        if (!canPlayUnlockPreview) {
-            ImGui::EndDisabled();
-        }
-
-        // デバッグ再生として進行中の場合、セーブを伴う通常演出とは別に状態を表示します。
-        if (unlockPresentationDebugReplay_) {
-            ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.28f, 1.0f), "王冠鍵の解放ムービーを再生中です。");
-        }
-    }
 #endif
 }
 
 void GameSelectScene::UpdateStageGateSelection(float deltaTime) {
-    // 解放・帰還・入場の演出中はゲート接触による別ステージへの遷移を止める。
+    // 報酬・帰還・入場の演出中はゲートの進入入力を受け付けない。
     stageSelectTime_ += deltaTime;
 
     // 入場の再受付待ちが残っている場合に、フレームの経過秒を差し引きます。
@@ -790,12 +710,11 @@ void GameSelectScene::UpdateStageGateSelection(float deltaTime) {
             stageDecisionCooldown_ = 0.0f;
     }
 
-    // 接触を調べる前に、報酬・解放演出の終了や次の開始を処理する。
+    // 報酬演出の進行を確定してから、ゲートの進入入力を受け付けるか決める。
     UpdateStageClearRewardPresentation(deltaTime);
-    UpdateUnlockPresentation(deltaTime);
 
     const bool blocksGateSelection = gateEntryCinematicActive_ || gateReturnPresentationActive_ ||
-                                     crownCountPresentationActive_ || unlockingStageIndex_ >= 0;
+                                     crownCountPresentationActive_;
 
     engine::Object3D* entryGate = nullptr;
     // 演出中は新しい入口を選び直さず、演出が指定したゲートの見た目を維持する。
@@ -824,8 +743,10 @@ void GameSelectScene::UpdateStageGateSelection(float deltaTime) {
         previousSelectedStageIndex_ = selectedStageIndex_;
     }
 
-    // 候補に選ばれただけでは入場せず、実際に門の薄い判定面へ触れたときだけ決定する。
-    if (entryGate && IsPlayerTouchingStageGate(entryGate)) {
+    // 近くで押された入口だけ決定する。チュートリアルへの口はゲート側が直接開始する。
+    if (inputManager_ && GimmickStageGate::UpdateSceneEntryInput(
+            *this, *inputManager_, stageDecisionCooldown_ <= 0.0f ? entryGate : nullptr) ==
+        GimmickStageGate::EntryInputResult::kSelectedStage) {
         EnterSelectedStage();
     }
 }
@@ -846,13 +767,13 @@ engine::Object3D* GameSelectScene::UpdateNearestGateSelection() {
         return nullptr;
     }
 
-    // 閉じたゲートも表示上は選択できるが、入場判定へは解放済みのゲートだけを渡す。
+    // 選択と入場判定が同じゲートを参照するよう、番号と実体を揃える。
     selectedStageIndex_ = stageIndex;
-    return IsStageUnlocked(stageIndex) ? nearestGate : nullptr;
+    return nearestGate;
 }
 
 void GameSelectScene::ApplyStageGateStates() {
-    // セーブの解放状態と演出進度を分離し、解放演出が終わるまで閉じた見た目を保つ。
+    // 配置済みの入口を使える状態にし、選択とクリア表示を更新する。
     if (!objectManager_) {
         return;
     }
@@ -880,46 +801,9 @@ void GameSelectScene::ApplyStageGateStates() {
             continue;
         }
 
-        bool unlocked = IsStageUnlocked(stageIndex);
-        bool cleared = GameDataManager::GetInstance()->IsStageCleared(stageIndex);
-        bool unlocking = stageIndex == unlockingStageIndex_;
+        const bool cleared = GameDataManager::GetInstance()->IsStageCleared(stageIndex);
         bool selected = stageIndex == selectedStageIndex_;
-        const bool unlockTimelineReady = unlocking && unlockPresentationInitialized_;
-        const float gateUnlockT =
-            unlockTimelineReady ? SelectEaseInOutCubic(SelectClamp01(
-                                      (unlockTime_.Elapsed() - unlockGateActivationTime_) /
-                                      std::max(unlockGateActivationEndTime_ - unlockGateActivationTime_, 0.001f)))
-                                : 0.0f;
-
-        // カメラが正面へ到着するまでは、解放済みのセーブデータであっても閉じたゲートとして描画します。
-        const bool gateVisualUnlocked =
-            unlocking ? (unlockTimelineReady && unlockTime_.Elapsed() >= unlockGateActivationTime_) : unlocked;
-        // 現在のステージ番号に対応する南京錠が配置されている場合に、その表示・衝突を整えます。
-        if (engine::Object3D* lockSeal = FindObjectByName(std::string(kStageGateLockPrefix) + std::to_string(stageIndex))) {
-            // 演出中は Director が表示と発光を所有し、通常の選択表示で上書きしない。
-            if (!unlockTimelineReady) {
-                lockSeal->SetIsVisible(unlocking || !unlocked);
-                lockSeal->SetColor(selected ? engine::Vector4{0.86f, 0.68f, 0.34f, 1.0f}
-                                            : engine::Vector4{0.64f, 0.52f, 0.30f, 1.0f});
-                lockSeal->SetEmissive(selected ? 0.42f : 0.20f);
-            }
-            lockSeal->SetCollisionAttribute(0);
-            lockSeal->SetCollisionMask(0);
-            lockSeal->SetColliderType(engine::ColliderType::kNone);
-        }
-
-        // 鍵の実体がある場合に、タイムライン以外の通常表示では隠すよう設定します。
-        if (engine::Object3D* crownKey = FindObjectByName(std::string(kStageGateCrownKeyPrefix) + std::to_string(stageIndex))) {
-            // 解放のタイムラインが表示を制御していない場合は鍵を非表示にします。
-            if (!unlockTimelineReady) {
-                crownKey->SetIsVisible(false);
-            }
-            crownKey->SetCollisionAttribute(0);
-            crownKey->SetCollisionMask(0);
-            crownKey->SetColliderType(engine::ColliderType::kNone);
-        }
-
-        float gateActivation = unlocking ? 1.0f : 0.0f;
+        float gateActivation = 0.0f;
 
         // プレイヤーがいる場合は、水平距離から通常時のゲートの発光量を求めます。
         if (player_) {
@@ -933,11 +817,6 @@ void GameSelectScene::ApplyStageGateStates() {
             gateActivation =
                 1.0f - engine::Math::Clamp((distance - nearRadius) / std::max(wakeRadius - nearRadius, 0.001f), 0.0f, 1.0f);
             gateActivation = Easing::SmoothStep(gateActivation);
-
-            // 未解放の場合は、近付いたときの発光を弱めます。
-            if (!unlocked) {
-                gateActivation *= 0.18f;
-            }
         }
 
         // 現在の入場または帰還演出が指定した門は、距離の結果にかかわらず最大の活性にします。
@@ -947,115 +826,30 @@ void GameSelectScene::ApplyStageGateStates() {
             selected = true;
         }
 
-        // 解放演出の対象ゲートでは、距離の値をタイムラインの進行率で上書きします。
-        if (unlocking) {
-            gateActivation = gateUnlockT;
-            selected = true;
-        }
-
         // 専用クラスのゲートには、種類ごとの表示とコライダー制御を任せます。
         if (gate) {
-            // GimmickStageGateのunlocking指定は即座に最大発光するため、演出では段階的なactivationを使います。
-            gate->SetGateState(selected, gateVisualUnlocked, cleared, false);
+            gate->SetGateState(selected, true, cleared);
             gate->SetGateActivation(gateActivation);
             continue;
         }
 
-        // 汎用の旧ゲートは、解放状態で接触カテゴリを切り替え、表示色と発光を直接更新します。
+        // 汎用の旧ゲートもコライダーを取り付け、選択とクリア状態から色を決める。
         object->SetIsVisible(true);
-        object->SetCollisionAttribute(gateVisualUnlocked ? engine::collisionCategories::Get("trigger") : 0);
-        object->SetCollisionMask(gateVisualUnlocked ? engine::collisionCategories::Get("player") : 0);
+        object->SetCollisionAttribute(engine::collisionCategories::Get("trigger"));
+        object->SetCollisionMask(engine::collisionCategories::Get("player"));
         object->SetColliderType(engine::ColliderType::kSphere);
         object->SetCollisionRadius(gateSelectRadius_ * 0.55f);
-        object->SetColor(GetStageGateModelColor(gateVisualUnlocked, selected, cleared, false, pulse));
-        object->SetEmissive(GetStageGateModelEmissive(gateVisualUnlocked, selected, cleared, false, pulse));
+        object->SetColor(GetStageGateModelColor(selected, cleared));
+        object->SetEmissive(GetStageGateModelEmissive(selected, cleared, pulse));
     }
 }
 
-void GameSelectScene::RefreshDebugStageStates() {
-    // デバッグで進行を変更したら、途中演出のキー・カメラ・操作権を元に戻す。
-    const auto& stages = StageManager::GetInstance()->GetStages();
-
-    // ステージ定義が空なら、選択や演出を再構成する対象がありません。
-    if (stages.empty()) {
-        return;
-    }
-
-    // デバッグ操作で進行状態を変更した場合も、途中の解放演出を確実に片付けます。
-    if (unlockPresentationInitialized_) {
-        RestoreUnlockPresentationState();
-    }
-
-    // デバッグ再生を開始する前の有効な選択を控えている場合は、その選択へ戻します。
-    if (unlockPresentationDebugReplay_ && unlockDebugPreviousSelectedStageIndex_ >= 0) {
-        selectedStageIndex_ = unlockDebugPreviousSelectedStageIndex_;
-    }
-
-    unlockPresentationInitialized_ = false;
-    unlockPresentationDebugReplay_ = false;
-    unlockDebugPreviousSelectedStageIndex_ = -1;
-    unlockTargetGate_ = nullptr;
-    unlockKeyObject_ = nullptr;
-    unlockLockObject_ = nullptr;
-
-    // 選択が範囲外か現在は未解放なら、解放済みの先頭候補を改めて探します。
-    if (selectedStageIndex_ < 0 || selectedStageIndex_ >= static_cast<std::int32_t>(stages.size()) ||
-        !IsStageUnlocked(selectedStageIndex_)) {
-        selectedStageIndex_ = 0;
-
-        for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
-            // 解放済みのステージに最初に出会った時点で、選択先を決めます。
-            if (IsStageUnlocked(stageIndex)) {
-                selectedStageIndex_ = stageIndex;
-                break;
-            }
-        }
-    }
-
-    previousSelectedStageIndex_ = -1;
-    unlockingStageIndex_ = FindPendingUnlockStage();
-    unlockTime_ = {};
+void GameSelectScene::RefreshProgressDisplays() {
+    // セーブ編集中は時間を進めず、変更された記録だけを表示に反映する。
     ApplyStageGateStates();
     UpdateStageSelectDecorations(0.0f);
-}
-
-bool GameSelectScene::IsStageUnlocked(std::int32_t stageIndex) const {
-    // 初期解放か、前提ステージのクリア記録がある時だけ入場を許可する。
-    const auto& stages = StageManager::GetInstance()->GetStages();
-
-    // ステージ番号が保存対象の範囲外なら、入場を許可しません。
-    if (stageIndex < 0 || stageIndex >= static_cast<std::int32_t>(stages.size())) {
-        return false;
-    }
-
-    const StageData& stage = stages[stageIndex];
-
-    // ステージ0または既定で解放される設定のステージは、クリア条件を要求しません。
-    if (stage.defaultUnlocked || stageIndex == 0) {
-        return true;
-    }
-
-    // 初期解放されず前提ステージの指定も無ければ、未解放のままです。
-    if (stage.unlockStageIndex < 0) {
-        return false;
-    }
-
-    return GameDataManager::GetInstance()->IsStageCleared(stage.unlockStageIndex);
-}
-
-std::int32_t GameSelectScene::FindPendingUnlockStage() const {
-    // セーブ上は解放済みでも、解放演出をまだ見ていない最初のゲートを探す。
-    const auto& stages = StageManager::GetInstance()->GetStages();
-    auto* save = GameDataManager::GetInstance();
-
-    for (std::int32_t stageIndex = 1; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
-        // 解放条件を満たし未視聴の最初のステージを、演出の候補にします。
-        if (IsStageUnlocked(stageIndex) && !save->IsStageUnlockSeen(stageIndex)) {
-            return stageIndex;
-        }
-    }
-
-    return -1;
+    UpdateUi();
+    UpdateStageGateNameLabels();
 }
 
 engine::Object3D* GameSelectScene::FindObjectByName(const std::string& name) const {
@@ -1117,13 +911,6 @@ void GameSelectScene::EnterSelectedStage() {
 
     const StageData& stage = stages[selectedStageIndex_];
 
-    // 保存上まだ解放されていない場合は入場せず、短い再判定待ちを入れてログの連続表示を抑えます。
-    if (!IsStageUnlocked(selectedStageIndex_)) {
-        DebugConsole::GetInstance()->AddLog("Stage Select: " + stage.name + " is locked.");
-        stageDecisionCooldown_ = 0.35f;
-        return;
-    }
-
     StageManager::GetInstance()->SetCurrentStage(selectedStageIndex_);
     DebugConsole::GetInstance()->AddLog("Stage Select: enter " + stage.name);
     StartGateEntryCinematic(selectedStageIndex_);
@@ -1176,7 +963,7 @@ std::int32_t GameSelectScene::GetStageGateIndex(const engine::Object3D* object) 
 }
 
 engine::Object3D* GameSelectScene::FindStageGateByIndex(std::int32_t stageIndex) const {
-    // 解放演出などが対象とするステージ番号のゲートを探す。
+    // 入場や帰還で使うゲートを、配置済みのステージ番号から探す。
     // 配置の管理一覧が無ければ、ステージ番号から実体を特定できません。
     if (!objectManager_) {
         return nullptr;
@@ -1242,44 +1029,4 @@ engine::Object3D* GameSelectScene::FindNearestStageGate(float* outDistance) cons
     }
 
     return nearestGate;
-}
-
-bool GameSelectScene::IsPlayerTouchingStageGate(engine::Object3D* gate) const {
-    // 門の向きに沿う薄い平面判定を使い、旧配置の X/Z 軸向きも許容する。
-    // ゲートかプレイヤーが存在しなければ、接触の計算を行いません。
-    if (!gate || !player_) {
-        return false;
-    }
-
-    const engine::Vector3 gatePos = gate->GetWorldPosition();
-    const engine::Vector3 playerPos = player_->GetWorldPosition();
-    const engine::Vector3 rel = {playerPos.x - gatePos.x, 0.0f, playerPos.z - gatePos.z};
-    const float distanceSq = rel.x * rel.x + rel.z * rel.z;
-
-    // 門の横幅と厚みをスケールから求め、極端に小さい・大きい配置も上下限で抑える。
-    const engine::Vector3 gateScale = gate->GetScale();
-    const float gateSize = std::max(1.0f, std::max(std::fabs(gateScale.x), std::fabs(gateScale.z)));
-    const float halfWidth = std::clamp(gateSize * 0.36f, kGateEntryMinHalfWidth, kGateEntryMaxHalfWidth);
-    const float planeThickness =
-        std::clamp(gateSize * 0.045f, kGateEntryMinPlaneThickness, kGateEntryMaxPlaneThickness) +
-        kGateEntryPlayerTouchRadius;
-
-    float yaw = 0.0f;
-
-    // 配置のTransformがあれば門のY回転を使い、無ければ正面をワールド軸に合わせます。
-    if (const Transform* transform = gate->GetTransform()) {
-        yaw = transform->rotate.y;
-    }
-
-    // 相対位置を門の正面と横へ射影し、それぞれ厚みと半幅の範囲に入るか判定する。
-    const engine::Vector3 forward = {std::sin(yaw), 0.0f, std::cos(yaw)};
-    const engine::Vector3 right = {std::cos(yaw), 0.0f, -std::sin(yaw)};
-    const float planeDistance = rel.x * forward.x + rel.z * forward.z;
-    const float sideDistance = rel.x * right.x + rel.z * right.z;
-    const bool yawPlaneTouch = std::fabs(planeDistance) <= planeThickness && std::fabs(sideDistance) <= halfWidth;
-
-    // 軸の向きを異なる規約で保存していた旧配置も、X/Z の両方を試して受け付ける。
-    const bool xPlaneTouch = std::fabs(rel.x) <= planeThickness && std::fabs(rel.z) <= halfWidth;
-    const bool zPlaneTouch = std::fabs(rel.z) <= planeThickness && std::fabs(rel.x) <= halfWidth;
-    return yawPlaneTouch || xPlaneTouch || zPlaneTouch;
 }

@@ -118,8 +118,10 @@ private:
     void BeginRecovery();
     void CollectCandidates(Player* player);
     // 捕捉候補の借用参照と探索時の境界。specialは箱境界だけで候補を除外できない形状を示す。
-    struct QueryCandidate { const engine::Object3D* object; engine::Aabb bounds; bool special; };
+    struct QueryCandidate { engine::Object3D* object; engine::Aabb bounds; bool special; };
     std::vector<QueryCandidate> queryCandidates_;
+    // 曲線の各区間で再利用し、登録順のまま球掃引へ渡す借用候補です。
+    std::vector<engine::Object3D*> segmentCandidates_;
     PlayerWhipSettings settings_;
     engine::Vector3 origin_{};
     engine::Vector3 direction_{};

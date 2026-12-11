@@ -1,6 +1,6 @@
 #include "../common/Water.hlsli"
 
-VSOutput main(VSInput input)
+VSOutput main(VSInput input, out float layerClip : SV_ClipDistance0)
 {
     VSOutput output;
 
@@ -15,6 +15,9 @@ VSOutput main(VSInput input)
 
     float2 quad = input.pos.xy;
     float layerDepth = input.pos.z;
+    // The circular gate has one visible surface at the center of its solid frame.
+    bool circularPortal = effectType > -1.0f && effectType <= 2.5f;
+    layerClip = circularPortal ? layerDepth : 1.0f;
     float2 portalScale = float2(max(effectScaleX, 0.05f), max(effectScaleY, 0.05f));
     float portalDepthScale = max(effectScaleZ, 0.0f);
     float3 axisZNormal = axisZ / axisZLength;
@@ -67,7 +70,7 @@ VSOutput main(VSInput input)
         portalLocalPos = float3(0.0f, 0.53f, 0.0f) + float3(
             quad.x * proxyRadius * portalScale.x / axisXLength,
             quad.y * proxyRadius * portalScale.y / axisYLength,
-            layerDepth * proxyRadius * portalDepthScale * 0.18f / axisZLength
+            0.0f
         );
     }
     float3 portalWorldPos = mul(float4(portalLocalPos, 1.0f), world).xyz;

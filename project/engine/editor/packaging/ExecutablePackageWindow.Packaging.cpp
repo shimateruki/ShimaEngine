@@ -428,10 +428,22 @@ bool IsReparsePoint(const fs::path& path) {
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
 }
 
+// ビルドに使わない制作環境と生成結果は、軽量提出用のprojectコピーから外す。
+bool IsCompactProjectDirectoryExcluded(const std::wstring& relative) {
+    static constexpr std::array<const wchar_t*, 7> roots{
+        L"backups", L"docs", L"engine-study", L"saved", L"generated",
+        L"externals/generated", L"resources/tools/blender 4.4"
+    };
+    return std::any_of(roots.begin(), roots.end(), [&](const wchar_t* root) {
+        return HasPathPrefix(relative, root);
+    });
+}
+
 // シンボリックリンクや除外対象を踏まず、提出用の project をコピーします。
 bool CopyProjectFiltered(
     const fs::path& source,
     const fs::path& destination,
+    const std::unordered_set<std::wstring>* compactExclusions,
     ProjectCopyStats& stats,
     std::string& errorMessage) {
     std::error_code ec;
@@ -480,7 +492,8 @@ bool CopyProjectFiltered(
         // ディレクトリは再帰走査に任せ、リンクや除外先なら内側へ降りません。
         if (it->is_directory(ec)) {
             // リンクまたは除外対象のフォルダーだけを集計し、配下を走査しません。
-            if (IsReparsePoint(entryPath) || IsProjectDirectoryExcluded(relative)) {
+            if (IsReparsePoint(entryPath) || IsProjectDirectoryExcluded(relative) ||
+                (compactExclusions && IsCompactProjectDirectoryExcluded(ToLowerWide(relative.generic_wstring())))) {
                 ++stats.skippedDirectories;
                 it.disable_recursion_pending();
             }
@@ -504,6 +517,23 @@ bool CopyProjectFiltered(
         // 生成物や端末固有ファイルは集計だけしてコピー対象から外します。
         if (IsProjectFileExcluded(relative, bytes, stats)) {
             continue;
+        }
+
+        // 軽量提出の素材選別はproject/Resourcesだけに適用し、外部ライブラリとビルド入力には波及させない。
+        if (compactExclusions) {
+            const std::wstring normalized = ToLowerWide(relative.generic_wstring());
+            constexpr std::wstring_view resourcesPrefix = L"resources/";
+            const auto extension = ToLowerWide(relative.extension().wstring());
+            const bool unusedResource = normalized.starts_with(resourcesPrefix) &&
+                compactExclusions->contains(normalized.substr(resourcesPrefix.size()));
+            const bool debugSymbol = HasPathPrefix(normalized, L"externals") && extension == L".pdb";
+            // Debugはmtd、DevelopmentとReleaseはmtをリンクするため、mdd版は提出に不要。
+            const bool unusedAssimpVariant = normalized == L"externals/assimp/lib/debug/assimp-vc143-mdd.lib";
+            if (unusedResource || debugSymbol || unusedAssimpVariant) {
+                ++stats.skippedFiles;
+                stats.skippedBytes += bytes;
+                continue;
+            }
         }
 
         const fs::path target = destination / relative;
@@ -611,7 +641,8 @@ std::unordered_map<std::wstring, uint8_t> BuildTexturePairs(
 // 実コピーと解析だけのプレビューが、画像とその.metaを同じ条件で省くための判定です。
 bool OmitTexture(const fs::path& relative, TexturePackageMode mode,
                  const std::unordered_map<std::wstring, uint8_t>& pairs,
-                 const std::unordered_set<std::wstring>& protectedTextures) {
+                 const std::unordered_set<std::wstring>& protectedTextures,
+                 bool reuseExplicitDds = false) {
     fs::path texture = relative;
     // 画像の .meta は、その画像と同じ判断を使うよう外側の拡張子を除きます。
     if (texture.extension() == ".meta") texture.replace_extension();
@@ -623,11 +654,18 @@ bool OmitTexture(const fs::path& relative, TexturePackageMode mode,
     // 同じ位置にDDSとPNGの両方がそろっていなければ、元の画像を保持します。
     if (found == pairs.end() || found->second != 3) return false;
     const auto extension = ToLowerWide(texture.extension().wstring());
+    // 提出用projectでDDSが明示参照されるペアは、そのDDSを使い、参照されないPNGを省く。
+    if (reuseExplicitDds && extension == L".png") {
+        auto dds = texture;
+        dds.replace_extension(".dds");
+        if (protectedTextures.contains(ToLowerWide(dds.generic_wstring()))) return true;
+    }
     return (mode == TexturePackageMode::kCompactPng && extension == L".dds") ||
            (mode == TexturePackageMode::kFastDds && extension == L".png");
 }
 
-nlohmann::json BuildCopyReport(const engine::RuntimeResourcePlan& plan, TexturePackageMode mode) {
+nlohmann::json BuildCopyReport(const engine::RuntimeResourcePlan& plan, TexturePackageMode mode,
+                               bool reuseExplicitDds = false) {
     auto report = plan.report;
     std::vector<ResourceFile> files;
     for (const auto& entry : report.at("files"))
@@ -639,7 +677,8 @@ nlohmann::json BuildCopyReport(const engine::RuntimeResourcePlan& plan, TextureP
         // 依存に必要でも、代替する画像形式が残る場合は最終コピーから省けます。
         entry["requiredByDependencies"] = entry.at("included");
         // 依存上必要な画像でも、選択する画像モードで有効な相方が残る場合は配布から省きます。
-        if (entry.at("included").get<bool>() && OmitTexture(files[i].relative, mode, pairs, plan.explicitTexturePaths)) {
+        if (entry.at("included").get<bool>() &&
+            OmitTexture(files[i].relative, mode, pairs, plan.explicitTexturePaths, reuseExplicitDds)) {
             entry["included"] = false;
             entry["reason"] = "選択したPNG/DDS構成で相方を使用";
         }
@@ -653,6 +692,53 @@ nlohmann::json BuildCopyReport(const engine::RuntimeResourcePlan& plan, TextureP
                          {"includedBytes", includedBytes}, {"excludedBytes", excludedBytes}};
     report["textureMode"] = GetTextureModeId(mode);
     return report;
+}
+
+// 提出用projectの依存と画像形式の判定を統合し、エディターが使う変換ツールも同梱する。
+std::unordered_set<std::wstring> CompactProjectExclusions(const engine::RuntimeResourcePlan& plan) {
+    std::unordered_set<std::wstring> excluded;
+    const auto report = BuildCopyReport(plan, TexturePackageMode::kCompactPng, true);
+    for (const auto& entry : report.at("files")) {
+        // 既に保持される素材は、projectからも省かない。
+        if (entry.at("included").get<bool>()) continue;
+        const auto key = ToLowerWide(PathFromUtf8(entry.at("path").get<std::string>()).generic_wstring());
+        // Blender一式と違い、これはエディターのテクスチャ変換に必要な単体ツール。
+        if (key != L"tools/texconv.exe" && key != L"tools/texconv.exe.meta") excluded.insert(key);
+    }
+    return excluded;
+}
+
+// 使用済みの提出版で縮小を確認した3D素材から、両方の提出コピーで安全に変換できるものだけを選ぶ。
+std::string SelectCompactSubmissionPngs(const fs::path& runtime, const fs::path& project) {
+    static constexpr std::array<const char*, 14> candidates{
+        "3DModel/Gimmicks/basalt_roller/basecolor.png",
+        "3DModel/Gimmicks/basalt_roller/orm.png",
+        "3DModel/Gimmicks/blob/bomb_baseColor.png",
+        "3DModel/Gimmicks/floating_basalt_rock/basecolor.png",
+        "3DModel/Gimmicks/floating_basalt_rock/orm.png",
+        "3DModel/Gimmicks/sinking_basalt_long/basecolor.png",
+        "3DModel/Gimmicks/sinking_basalt_short/basecolor.png",
+        "3DModel/Gimmicks/sinking_basalt_short/orm.png",
+        "3DModel/Gimmicks/sinking_basalt_triangle/basecolor.png",
+        "3DModel/Gimmicks/sinking_basalt_triangle/normal.png",
+        "3DModel/Gimmicks/sinking_basalt_triangle/orm.png",
+        "3DModel/Gimmicks/sinking_basalt_wide/basecolor.png",
+        "3DModel/Gimmicks/sinking_basalt_wide/orm.png",
+        "3DModel/Stages/rock1/blinn3_baseColor.png"
+    };
+
+    std::string selected;
+    for (const char* candidate : candidates) {
+        const fs::path png = PathFromUtf8(candidate);
+        auto dds = png;
+        dds.replace_extension(".dds");
+        // 明示参照でDDSが残った画像や、現在の提出セットにない画像は縮小しない。
+        if (!fs::is_regular_file(runtime / png) || !fs::is_regular_file(project / png) ||
+            fs::exists(runtime / dds) || fs::exists(project / dds)) continue;
+        selected += candidate;
+        selected += '\n';
+    }
+    return selected;
 }
 
 bool CopyDirectoryFiltered(
@@ -1194,6 +1280,13 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             return makeResult(false, "プロジェクトルートを検出できませんでした。");
         }
 
+        // 軽量提出では、独立した実行版とprojectを収めたRelease ZIPだけを受け付ける。
+        const bool compact = request.compactSubmission;
+        if (compact && (request.configuration != "Release" || !request.includeProject || !request.createZip)) {
+            return makeResult(false, "軽量提出にはRelease、project同梱、ZIP作成が必要です。");
+        }
+        const bool excludeUnusedResources = request.excludeUnusedResources || compact;
+
         // 容量は10進MBで扱い、縮小が指定されたときだけ最大辺の入力を検証する。
         if (request.zipLimitMB < 0 ||
             (!TrimAscii(request.resizeTexturePaths).empty() &&
@@ -1211,26 +1304,43 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             }
         }
 
-        const TexturePackageMode textureMode = ToTexturePackageMode(request.textureMode);
+        const TexturePackageMode textureMode = compact ? TexturePackageMode::kCompactPng
+                                                       : ToTexturePackageMode(request.textureMode);
         engine::RuntimeResourcePlan resourcePlan;
+        engine::RuntimeResourcePlan projectPlan;
+        std::unordered_set<std::wstring> projectExclusions;
         // 未使用除外を無効にしても、片方を省く画像モードでは直接参照の有無を確かめる。
-        const bool analyzeResources = request.excludeUnusedResources || textureMode != TexturePackageMode::kComplete;
+        const bool analyzeResources = excludeUnusedResources || textureMode != TexturePackageMode::kComplete;
         if (analyzeResources) {
             std::string analysisError;
             // GPUやエディターの共有状態を使わず、この配布作成用の依存一覧を組み立てます。
             // 依存一覧を組み立てられない場合は、必要な素材を欠いた配布物を作らないよう止めます。
-            const auto sceneRoots = request.configuration == "Release"
-                ? engine::RuntimeSceneRoots::kGameSceneAssets : engine::RuntimeSceneRoots::kAllSceneAssets;
+            auto sceneRoots = engine::RuntimeSceneRoots::kAllSceneAssets;
+            // Releaseでは本編を起点にし、軽量提出時はルート直下の未使用画像も選別する。
+            if (request.configuration == "Release") {
+                sceneRoots = compact ? engine::RuntimeSceneRoots::kCompactGameSceneAssets
+                                     : engine::RuntimeSceneRoots::kGameSceneAssets;
+            }
             if (!engine::BuildRuntimeResourcePlan(projectRoot, request.additionalKeep, sceneRoots, resourcePlan, analysisError)) {
                 return makeResult(false, "実行素材の依存解析に失敗しました: " + analysisError);
             }
             // 依存を使う目的が画像の保護だけなら、未使用判定はコピー時に適用しない。
-            if (!request.excludeUnusedResources) {
+            if (!excludeUnusedResources) {
                 resourcePlan.excludedPaths.clear();
             }
         }
         // 依存解析を行った場合は、選んだ画像モードによる除外までレポートに反映します。
-        if (request.excludeUnusedResources) resourcePlan.report = BuildCopyReport(resourcePlan, textureMode);
+        if (excludeUnusedResources) resourcePlan.report = BuildCopyReport(resourcePlan, textureMode);
+
+        // projectはエディターも開けるよう、本編とは別に全シーンと編集用の参照を調べる。
+        if (compact) {
+            std::string analysisError;
+            if (!engine::BuildRuntimeResourcePlan(projectRoot, request.additionalKeep,
+                    engine::RuntimeSceneRoots::kSubmissionProjectAssets, projectPlan, analysisError)) {
+                return makeResult(false, "提出用projectの依存解析に失敗しました: " + analysisError);
+            }
+            projectExclusions = CompactProjectExclusions(projectPlan);
+        }
 
         // 分析のみの要求なら、依存と画像モードの結果をレポートへ書き、配布物のコピーへ進みません。
         if (request.analyzeOnly) {
@@ -1393,7 +1503,7 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
         }
 
         // 選別を有効にした場合に限り、追加の解析情報を成果物へ残す。
-        if (request.excludeUnusedResources) {
+        if (excludeUnusedResources) {
             // 実行用Resourcesと分けて、除外理由と解決できなかった参照を配布結果に残します。
             std::ofstream report(runtimeDestination / "runtime_resource_report.json", std::ios::binary);
             report << resourcePlan.report.dump(2);
@@ -1416,7 +1526,8 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             std::string projectCopyError;
 
             // 除外規則を通した project コピーが失敗した場合、提出セットの公開を中止します。
-            if (!CopyProjectFiltered(projectRoot, staging / "project", projectStats, projectCopyError)) {
+            if (!CopyProjectFiltered(projectRoot, staging / "project", compact ? &projectExclusions : nullptr,
+                                     projectStats, projectCopyError)) {
                 return makeResult(false, projectCopyError);
             }
 
@@ -1438,14 +1549,27 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             }
         }
 
+        // 解析後に編集が入ったprojectを、古い選別結果で公開しない。
+        if (compact) {
+            std::string changedInput;
+            if (!engine::ValidateRuntimeResourcePlan(projectPlan, changedInput)) return makeResult(false, changedInput);
+        }
+
         std::string outputError;
-        const bool resizeRequested = !TrimAscii(request.resizeTexturePaths).empty();
+        std::string resizePaths = request.resizeTexturePaths;
+        const bool usePreset = compact && TrimAscii(resizePaths).empty();
+        // 軽量提出だけに既存の実証済み縮小セットを適用する。入力があれば利用者の指定を使う。
+        if (usePreset) {
+            resizePaths = SelectCompactSubmissionPngs(runtimeDestination / "Resources",
+                                                       staging / "project" / "Resources");
+        }
+        const bool resizeRequested = !TrimAscii(resizePaths).empty();
         uint64_t resizedFiles = 0;
         // 明示指定したPNGだけに適用し、両方のコピーができるまで元画像に触れない。
         if (resizeRequested) {
             const fs::path listPath = stagingRoot / "png-list.txt";
             std::ofstream list(listPath, std::ios::binary);
-            list << request.resizeTexturePaths;
+            list << resizePaths;
             list.close();
             // 指定一覧を保存できないときは、意図しない素材を処理しない。
             if (!list) {
@@ -1456,7 +1580,7 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
                 L"-ProjectRoot", projectRoot.wstring(),
                 L"-RuntimeDirectory", runtimeDestination.wstring(),
                 L"-TextureListPath", listPath.wstring(),
-                L"-MaxEdge", std::to_wstring(request.maxTextureEdge),
+                L"-MaxEdge", std::to_wstring(usePreset ? 1024 : request.maxTextureEdge),
                 L"-WorkDirectory", (stagingRoot / "textures").wstring(),
                 L"-ReportPath", (runtimeDestination / "texture_resize_report.json").wstring()
             };
@@ -1464,6 +1588,8 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             if (request.includeProject) {
                 arguments.insert(arguments.end(), {L"-PackagedProjectDirectory", (staging / "project").wstring()});
             }
+            // 軽量提出では解析結果から出力側のDDSを除いたことを変換側で検証する。
+            if (compact) arguments.emplace_back(L"-AllowSourceDds");
             if (!RunPackageScript(projectRoot, L"Resize-PackageTextures.ps1", arguments,
                                   stagingRoot / "resize-error.txt", outputError)) {
                 return makeResult(false, outputError);
@@ -1500,7 +1626,7 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             request.configuration,
             request.buildBeforePackage,
             textureMode,
-            request.excludeUnusedResources,
+            excludeUnusedResources,
             request.createZip,
             exeFileName,
             copiedDlls,
@@ -1540,7 +1666,11 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
                 return makeResult(false, "ZIPに必要なファイルの一覧を保存できません。");
             }
 
-            const uint64_t limitBytes = static_cast<uint64_t>(request.zipLimitMB) * 1000000;
+            // 軽量提出の上限は650 MB。利用者がさらに低く指定した場合はその値を使う。
+            constexpr std::int32_t compactLimitMB = 650;
+            const auto limitMB = compact && (request.zipLimitMB == 0 || request.zipLimitMB > compactLimitMB)
+                ? compactLimitMB : request.zipLimitMB;
+            const uint64_t limitBytes = static_cast<uint64_t>(limitMB) * 1000000;
             const std::vector<std::wstring> arguments = {
                 L"-StagingDirectory", staging.wstring(), L"-PackageName", Utf8ToWide(packageName),
                 L"-ZipPath", stagedZip.wstring(), L"-SizeLimitBytes", std::to_wstring(limitBytes),
@@ -1562,7 +1692,7 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             << " / 除外 " << resourceStats.skippedFiles << "件 (" << FormatMiB(resourceStats.skippedBytes) << ")"
             << " / Texture Pair " << resourceStats.texturePairs << "組";
         // 依存解析を行った場合は、その理由で省いた件数と容量も結果に含めます。
-        if (request.excludeUnusedResources) {
+        if (excludeUnusedResources) {
             message << " / 依存解析による除外 " << resourceStats.omittedUnusedFiles
                 << "件 (" << FormatMiB(resourceStats.omittedUnusedBytes) << ")";
         }
@@ -1589,7 +1719,7 @@ ExecutablePackageWindow::PackageResult ExecutablePackageWindow::RunPackageTask(c
             message << " / PNG縮小 " << resizedFiles << "件";
             return makeResult(true, message.str(), PathToUtf8(completedRuntime / "texture_resize_report.json"));
         }
-        return makeResult(true, message.str(), request.excludeUnusedResources
+        return makeResult(true, message.str(), excludeUnusedResources
             ? PathToUtf8(completedRuntime / "runtime_resource_report.json") : "");
     } catch (const std::exception& e) {
         return makeResult(false, "作成中に例外が発生しました: " + DescribePackageError(e));

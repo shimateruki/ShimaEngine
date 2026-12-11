@@ -25,7 +25,6 @@ bool GameDataManager::Save() {
     data["coins"] = coins_;
     data["playTimeSeconds"] = playTimeSeconds_;
     data["clearedStages"] = clearedStages_; // クリア済みステージのインデックス。
-    data["seenUnlockedStages"] = seenUnlockedStages_;
 
     // スターコイン取得状況を保存する
     nlohmann::json coinData;
@@ -94,7 +93,6 @@ void GameDataManager::Load() {
     coins_ = 0;
     playTimeSeconds_ = 0;
     clearedStages_.clear();
-    seenUnlockedStages_.clear();
     stageStarCoins_.clear();
 
     nlohmann::json data;
@@ -108,7 +106,6 @@ void GameDataManager::Load() {
     coins_ = counters.coins;
     playTimeSeconds_ = counters.playTimeSeconds;
     clearedStages_ = ReadStageIndices(data, "clearedStages");
-    seenUnlockedStages_ = ReadStageIndices(data, "seenUnlockedStages");
 
     // スターコインのステージ別項目は、保存値がJSONオブジェクトの場合だけ読む。
     if (data.contains("starCoins") && data["starCoins"].is_object()) {

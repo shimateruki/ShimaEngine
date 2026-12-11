@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "3cbfda6b15144e4ca7bb973e8c3acb5e",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/3DModel/Stages/stage_select_paths/coastal_ground_detail.png",
+  "version": 1
+}

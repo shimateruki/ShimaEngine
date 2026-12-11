@@ -4,7 +4,7 @@
     "gravity": 60.0,
     "jumpPower": 16.0,
     "maxFallSpeed": 60.0,
-    "maxHp": 45.0,
+    "maxHp": 1.0,
     "modelName": "Characters/slime_black",
     "morphDuration": 5.0,
     "morphLimited": false,

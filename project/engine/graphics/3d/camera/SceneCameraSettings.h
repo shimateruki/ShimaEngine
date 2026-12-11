@@ -75,6 +75,7 @@ struct SceneCameraRegionSettings {
     float barrierEdgeHeight = 0.6f;
     float barrierOpacity = 0.03f; // 手前バリア上部の発光と屈折に使う不透明度。
     float barrierLatticeOpacity = 0.0f; // 手前の格子と輪郭の不透明度。0なら従来の透過表示。
+    bool keepSubjectInFrame = false; // 誘導視点で、追従対象を画面内に収める平行移動を許可する。
     bool routeEnabled = false;
     std::string endCameraGuid; // 改名に影響されない終点Camera Objectへの非所有参照。
     engine::Vector3 pathStart{}, pathEnd{}; // プレイヤーが歩く道の始点・終点（ワールド座標）。
@@ -167,6 +168,7 @@ inline nlohmann::json SerializeSceneCameraSettings(const SceneCameraSettings& se
         {"clearForegroundBarriers", region.clearForegroundBarriers},
         {"barrierFloorHeight", region.barrierFloorHeight}, {"barrierEdgeHeight", region.barrierEdgeHeight},
         {"barrierOpacity", region.barrierOpacity},
+        {"keepSubjectInFrame", region.keepSubjectInFrame},
         {"routeEnabled", region.routeEnabled}, {"endCameraGuid", region.endCameraGuid},
         {"pathStart", {region.pathStart.x,region.pathStart.y,region.pathStart.z}},
         {"pathEnd", {region.pathEnd.x,region.pathEnd.y,region.pathEnd.z}}
@@ -297,6 +299,10 @@ inline void DeserializeSceneCameraSettings(const nlohmann::json& camera, SceneCa
             }
         };
         // 経路自体の座標と、終点に使うカメラの識別子を読み込みます。終点解決は実行時に行います。
+        // 保存前のシーンは既定の構図を使い、明示的なオンだけ補正を許可する。
+        if (data.contains("keepSubjectInFrame") && data["keepSubjectInFrame"].is_boolean()) {
+            region.keepSubjectInFrame = data["keepSubjectInFrame"].get<bool>();
+        }
         if (data.contains("routeEnabled") && data["routeEnabled"].is_boolean()) region.routeEnabled = data["routeEnabled"].get<bool>();
         // 終点カメラのGUIDが文字列として指定されていれば、参照を解決するため保持する。
         if (data.contains("endCameraGuid") && data["endCameraGuid"].is_string()) region.endCameraGuid = data["endCameraGuid"].get<std::string>();

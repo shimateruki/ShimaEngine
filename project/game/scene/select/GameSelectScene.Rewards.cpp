@@ -17,199 +17,89 @@
 #include "game/scene/select/GameSelectScene.Internal.h"
 using namespace stageSelectDetail;
 
-// 島の装飾と王冠報酬の表示。進行データはGameDataManager、表示状態はシーンが所有する。
-void GameSelectScene::UpdateStageSelectDecorations(float deltaTime) {
-    // 島は常に地形として残し、解放状態の差をゲート・橋・台座の発光で示す。
-    const auto& stages = StageManager::GetInstance()->GetStages();
-    float pulse = (std::sin(stageSelectTime_ * 5.0f) + 1.0f) * 0.5f;
+// レイアウトが揃った直後に、見える地面と判定専用の床を区別して有効にする。
+void GameSelectScene::InitializeStageTerrain() {
+    auto configureFloor = [](engine::Object3D* object, bool visible) {
+        // 旧レイアウトで使わない床や、配置していない島の判定は設定しない。
+        if (!object) {
+            return;
+        }
+        object->SetIsVisible(visible);
+        object->SetCollisionAttribute(engine::collisionCategories::Get("ground"));
+        object->SetCollisionMask(kStageSelectSolidMask);
+    };
 
+    const auto& stages = StageManager::GetInstance()->GetStages();
+    for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
+        // 島と橋は配置した材質で描き、通れる地面として登録する。
+        const std::string index = std::to_string(stageIndex);
+        configureFloor(FindObjectByName("StageIsland_" + index), true);
+        configureFloor(FindObjectByName("StageSelect_Bridge_" + index), true);
+
+        // 島の短冊判定と、旧レイアウトの十字判定は表示を消して接地だけに使う。
+        const std::string floorPrefix = "StageIslandCollision_" + index + "_";
+        for (std::int32_t strip = 0; strip < kStageIslandCollisionStripCount; ++strip) {
+            configureFloor(FindObjectByName(floorPrefix + std::to_string(strip)), false);
+        }
+        for (const char* axis : {"X", "Z"}) {
+            configureFloor(FindObjectByName(floorPrefix + axis), false);
+        }
+    }
+}
+
+// 選択中の目印とクリア報酬を、このフレームの選択・記録から描き分ける。
+void GameSelectScene::UpdateStageSelectDecorations(float deltaTime) {
+    const auto& stages = StageManager::GetInstance()->GetStages();
+    const float pulse = (std::sin(stageSelectTime_ * 5.0f) + 1.0f) * 0.5f;
     engine::Object3D* crown = FindObjectByName("StageSelect_CrownCore");
 
-    // セレクトに入口があるステージ1～3を全てクリアした時だけ、中央に王冠を飾る。
+    // 広場の王冠は全三面をクリアした時点で表示し、通常の待機アニメーションを再生する。
     const auto* save = GameDataManager::GetInstance();
-    const bool showCentralCrown = save && save->IsStageCleared(0) &&
-        save->IsStageCleared(1) && save->IsStageCleared(2);
-    // 中央の王冠がシーンに配置されている場合に、三つのクリア記録から可視性を決める。
+    const bool showCentralCrown = save && save->IsStageCleared(0) && save->IsStageCleared(1) &&
+                                  save->IsStageCleared(2);
     if (crown) {
         crown->SetIsVisible(showCentralCrown);
-    }
-
-    // 中央の王冠を表示中で、別の解放演出がないときだけ、通常の回転と発光を進める。
-    if (crown && showCentralCrown && unlockingStageIndex_ < 0) {
-        crown->SetEulerY(crown->GetRotation().y + deltaTime * 0.55f);
-        crown->SetQuaternionMaster(false);
-        crown->SetColor({1.0f, 0.72f, 0.18f, 1.0f});
-        crown->SetEmissive(1.5f + pulse * 0.45f);
+        // まだ報酬を獲得していない間は、隠れている王冠の姿勢を更新しない。
+        if (showCentralCrown) {
+            crown->SetEulerY(crown->GetRotation().y + deltaTime * 0.55f);
+            crown->SetQuaternionMaster(false);
+            crown->SetColor({1.0f, 0.72f, 0.18f, 1.0f});
+            crown->SetEmissive(1.5f + pulse * 0.45f);
+        }
     }
 
     for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
-        bool unlocked = IsStageUnlocked(stageIndex);
-        bool unlocking = stageIndex == unlockingStageIndex_;
-        bool selected = stageIndex == selectedStageIndex_;
+        const std::string index = std::to_string(stageIndex);
+        const bool selected = stageIndex == selectedStageIndex_;
 
-        engine::Object3D* island = FindObjectByName("StageIsland_" + std::to_string(stageIndex));
-
-        // 対象の島モデルが存在する場合は、解放にかかわらず地形として有効化する。
-        if (island) {
-            island->SetIsVisible(true);
-
-            // ロック中も島そのものは地形として残し、ゲートだけで進行を制限する。
-            // 地形まで無効化すると、未解放の島へ移動した際にプレイヤーが落下してしまう。
-            island->SetCollisionAttribute(engine::collisionCategories::Get("ground"));
-            island->SetCollisionMask(kStageSelectSolidMask);
-
-            // 新しいPBR地形は日照色を維持する。解放・選択表示はゲートと台座が担当する。
-            const bool gardenTerrain = island->GetMaterialType() == engine::MaterialType::kGardenProp;
-            island->SetColor(gardenTerrain ? engine::Vector4{1, 1, 1, 1}
-                                           : GetStageIslandColor(stageIndex, unlocked, selected, unlocking, pulse));
-            island->SetEmissive(gardenTerrain ? 1.0f : GetStageIslandEmissive(unlocked, selected, unlocking, pulse));
+        // 旧配置の島は既存の選択色を使い、庭園は配置時の材質で描く。
+        if (auto* island = FindObjectByName("StageIsland_" + index);
+            island && island->GetMaterialType() != engine::MaterialType::kGardenProp) {
+            island->SetColor(GetStageIslandColor(stageIndex, selected));
+            island->SetEmissive(GetStageIslandEmissive(selected, pulse));
         }
 
-        // 楕円の輪郭に沿う短冊Colliderを重ね、外周や短冊間の隙間から落下しないようにする。
-        for (std::int32_t stripIndex = 0; stripIndex < kStageIslandCollisionStripCount; ++stripIndex) {
-            engine::Object3D* islandCollision = FindObjectByName("StageIslandCollision_" + std::to_string(stageIndex) + "_" +
-                                                         std::to_string(stripIndex));
-            // 配置されていない短冊は飛ばし、存在するものだけ描画を隠して床判定を残す。
-            if (!islandCollision) {
-                continue;
-            }
-
-            islandCollision->SetIsVisible(false);
-            islandCollision->SetCollisionAttribute(engine::collisionCategories::Get("ground"));
-            islandCollision->SetCollisionMask(kStageSelectSolidMask);
+        // ゲートの場所を追いやすくするため、配置済みの台座で現在の選択を強調する。
+        if (auto* pad = FindObjectByName("StageMarkerPad_" + index)) {
+            pad->SetIsVisible(true);
+            pad->SetColor(selected ? engine::Vector4{0.86f, 0.92f, 1.0f, 1.0f}
+                                   : engine::Vector4{0.45f, 0.66f, 0.88f, 1.0f});
+            pad->SetEmissive(selected ? 1.45f + pulse * 0.35f : 1.05f);
         }
-
-        // 旧形式のSceneを開いた場合も、従来の十字Colliderを地形として維持する。
-        for (const char* suffix : {"_X", "_Z"}) {
-            engine::Object3D* legacyCollision = FindObjectByName("StageIslandCollision_" + std::to_string(stageIndex) + suffix);
-
-            // 旧形式の Collider を見つけた場合は、新しい短冊と同様に判定専用で使う。
-            if (legacyCollision) {
-                legacyCollision->SetIsVisible(false);
-                legacyCollision->SetCollisionAttribute(engine::collisionCategories::Get("ground"));
-                legacyCollision->SetCollisionMask(kStageSelectSolidMask);
-            }
-        }
-
-        // 橋は状態によらず足場として残し、解放の有無は色と発光だけで知らせます。
-        engine::Object3D* bridge = FindObjectByName("StageSelect_Bridge_" + std::to_string(stageIndex));
-
-        // 橋モデルがある場合は足場として有効にし、進行状態で見た目を分ける。
-        if (bridge) {
-            bridge->SetIsVisible(true);
-            bridge->SetCollisionAttribute(engine::collisionCategories::Get("ground"));
-            bridge->SetCollisionMask(kStageSelectSolidMask);
-
-            // 解放演出中の橋は、金色の発光を周期的に強める。
-            if (unlocking) {
-                bridge->SetColor({1.0f, 0.78f + pulse * 0.16f, 0.28f, 1.0f});
-                bridge->SetEmissive(1.55f + pulse * 0.75f);
-            // 解放済みで演出中でなければ、通常の橋の色と明るさに戻す。
-            } else if (unlocked) {
-                bridge->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-                bridge->SetEmissive(1.0f);
-            // 未解放の橋は通行判定を保ったまま、暗い外観にする。
-            } else {
-                bridge->SetColor({0.32f, 0.34f, 0.38f, 1.0f});
-                bridge->SetEmissive(0.22f);
-            }
-        }
-
-        // 台座は解放中と選択中を明るくし、ゲートのある島を見つける手がかりにします。
-        engine::Object3D* markerPad = FindObjectByName("StageMarkerPad_" + std::to_string(stageIndex));
-
-        // 台座が置かれている場合だけ、島の目印として表示を更新する。
-        if (markerPad) {
-            markerPad->SetIsVisible(true);
-
-            // 解放中の台座は、解放済みの通常色に先立って金色の点滅を表示する。
-            if (unlocking) {
-                markerPad->SetColor({1.0f, 0.82f + pulse * 0.12f, 0.28f, 1.0f});
-                markerPad->SetEmissive(2.4f + pulse * 1.1f);
-            // 解放後の台座では、選択中の島を淡く明るく点滅させる。
-            } else if (unlocked) {
-                markerPad->SetColor(selected ? engine::Vector4{0.86f, 0.92f, 1.0f, 1.0f} : engine::Vector4{0.45f, 0.66f, 0.88f, 1.0f});
-                markerPad->SetEmissive(selected ? 1.8f + pulse * 0.45f : 0.95f);
-            // 未解放の台座を弱い発光にし、解放先と区別する。
-            } else {
-                markerPad->SetColor({0.22f, 0.24f, 0.30f, 1.0f});
-                markerPad->SetEmissive(0.18f);
-            }
-        }
-
-        // 旗も台座と同じ進行条件で発光させ、遠くから島の状態を判別できるようにします。
-        engine::Object3D* flag = FindObjectByName("StageFlag_" + std::to_string(stageIndex));
-
-        // 旗が置かれている場合にだけ、進行状態に応じた目印として表示する。
-        if (flag) {
-            flag->SetIsVisible(true);
-
-            // 解放演出中の旗は金色として強調する。
-            if (unlocking) {
-                flag->SetColor({1.0f, 0.88f, 0.36f, 1.0f});
-                flag->SetEmissive(2.0f + pulse * 1.0f);
-            // 解放済みの旗は、選択中の島だけ色と発光を強める。
-            } else if (unlocked) {
-                flag->SetColor(selected ? engine::Vector4{0.95f, 1.0f, 1.0f, 1.0f} : engine::Vector4{0.74f, 0.90f, 1.0f, 1.0f});
-                flag->SetEmissive(selected ? 1.65f + pulse * 0.35f : 1.05f);
-            // 未解放の旗は低い発光にする。
-            } else {
-                flag->SetColor({0.32f, 0.36f, 0.46f, 1.0f});
-                flag->SetEmissive(0.2f);
-            }
-        }
-
-        UpdatePathDisplay(stageIndex, unlocked, unlocking, pulse);
     }
 
-    UpdateStarCoinDisplays(deltaTime);
+    UpdateStarCoinDisplays();
     UpdateStageClearCrownDisplays(deltaTime);
 }
 
-// 各短い経路について、解放中の見た目と、通行できるかどうかを別々に更新する。
-void GameSelectScene::UpdatePathDisplay(std::int32_t stageIndex, bool active, bool unlocking, float pulse) {
-    // 未解放の経路は見た目だけでなく接触も無効化して進行を制限する。
-    for (std::int32_t segmentIndex = 0; segmentIndex < 12; ++segmentIndex) {
-        std::ostringstream name;
-        name << "StagePath_" << stageIndex << "_" << segmentIndex;
-        engine::Object3D* path = FindObjectByName(name.str());
-
-        // 該当する短い経路が配置されていなければ、次の番号を確認する。
-        if (!path) {
-            continue;
-        }
-
-        // 解放演出の途中は先に見た目だけ表示し、通行が解放されるまでは接触を無効にします。
-        bool visible = active || unlocking;
-        path->SetIsVisible(visible);
-        path->SetCollisionAttribute(active ? engine::collisionCategories::Get("ground") : 0);
-        path->SetCollisionMask(active ? kStageSelectSolidMask : 0);
-
-        // 解放演出中は、経路を金色で点灯させる。
-        if (unlocking) {
-            path->SetColor({1.0f, 0.78f + pulse * 0.16f, 0.28f, 1.0f});
-            path->SetEmissive(2.2f + pulse * 1.4f);
-        // 通行可能で演出が終わった経路は、通常の青系の外観へ戻す。
-        } else if (active) {
-            path->SetColor({0.66f, 0.84f, 1.0f, 1.0f});
-            path->SetEmissive(1.05f);
-        // 未解放で演出もない経路は非表示のまま、低い発光と暗い色を設定する。
-        } else {
-            path->SetColor({0.12f, 0.14f, 0.18f, 0.35f});
-            path->SetEmissive(0.1f);
-        }
-    }
-}
-
-void GameSelectScene::UpdateStarCoinDisplays(float deltaTime) {
+void GameSelectScene::UpdateStarCoinDisplays() {
     // ステージごとの取得記録を、島上の三つのスター表示へ反映する。
-    (void)deltaTime;
     const auto& stages = StageManager::GetInstance()->GetStages();
     auto* save = GameDataManager::GetInstance();
 
     for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
         // ボス専用ステージには収集枠そのものを表示しない。
-        bool unlocked = IsStageUnlocked(stageIndex) && stages[stageIndex].hasStarCoins;
+        const bool hasStarCoins = stages[stageIndex].hasStarCoins;
 
         for (std::int32_t coinIndex = 0; coinIndex < 3; ++coinIndex) {
             std::ostringstream name;
@@ -222,12 +112,12 @@ void GameSelectScene::UpdateStarCoinDisplays(float deltaTime) {
             }
 
             // 収集状況を示す置物なので、表示中も拾えるコインとしては扱いません。
-            coin->SetIsVisible(unlocked);
+            coin->SetIsVisible(hasStarCoins);
             coin->SetCollisionAttribute(0);
             coin->SetCollisionMask(0);
 
-            // ロック中または収集枠のないステージでは、非表示にした後の色更新は行わない。
-            if (!unlocked) {
+            // 収集枠のないステージでは、非表示にした後の色更新を省く。
+            if (!hasStarCoins) {
                 continue;
             }
 
@@ -381,25 +271,25 @@ void GameSelectScene::UpdateStageClearRewardPresentation(float deltaTime) {
     // 着地前は移動中の王冠、着地後は据え付け位置から一定間隔で粒子を出します。
     if (crownCountPresentationParticleTimer_ <= 0.0f) {
         crownCountPresentationParticleTimer_ = kCrownCountParticleInterval;
-        GpuParticleManager::GetInstance()->Emit(kCrownUnlockFountainParticlePreset, burstPos);
+        GpuParticleManager::GetInstance()->Emit(kCrownRewardFountainParticlePreset, burstPos);
 
         // 着地時刻に到達した後は、噴き上がる粒子へ余韻の粒子を重ねる。
         if (crownCountPresentationTimer_ >= kCrownCountImpactTime) {
-            GpuParticleManager::GetInstance()->Emit(kCrownUnlockAfterglowParticlePreset, burstPos);
+            GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
         }
     }
 
     // 着地の瞬間を一度だけ確定し、数字が変わるのと同じタイミングで衝撃を出します。
     if (!crownCountPresentationImpactDone_ && crownCountPresentationTimer_ >= kCrownCountImpactTime) {
         crownCountPresentationImpactDone_ = true;
-        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownUnlockFlashRingEffectPath,
+        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardFlashRingEffectPath,
                                                         targetPos + engine::Vector3{0.0f, 0.45f, 0.0f}, {0.0f, 0.0f, 0.0f},
                                                         {1.15f, 1.0f, 1.15f});
-        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownUnlockRayFlashEffectPath, burstPos, {0.0f, 0.0f, 0.0f},
+        MeshEffectManager::GetInstance()->SpawnEffectAt(kCrownRewardRayFlashEffectPath, burstPos, {0.0f, 0.0f, 0.0f},
                                                         {1.05f, 1.05f, 1.05f});
-        GpuParticleManager::GetInstance()->Emit(kCrownUnlockParticlePreset, burstPos);
-        GpuParticleManager::GetInstance()->Emit(kCrownUnlockRayParticlePreset, burstPos);
-        GpuParticleManager::GetInstance()->Emit(kCrownUnlockAfterglowParticlePreset, burstPos);
+        GpuParticleManager::GetInstance()->Emit(kCrownRewardParticlePreset, burstPos);
+        GpuParticleManager::GetInstance()->Emit(kCrownRewardRayParticlePreset, burstPos);
+        GpuParticleManager::GetInstance()->Emit(kCrownRewardAfterglowParticlePreset, burstPos);
 
         // CPU 粒子が使える場合に、着地の GPU 演出へ飛沫を加える。
         if (particleSystem_) {
@@ -409,22 +299,13 @@ void GameSelectScene::UpdateStageClearRewardPresentation(float deltaTime) {
         }
     }
 
-    // 前の報酬状態を片付けてから、次に解放を見せるステージへ引き継ぎます。
+    // 王冠の着地が済んだら、報酬表示の一時状態を解放してゲート選択へ戻す。
     if (crownCountPresentationTimer_ >= kCrownCountPresentationDuration) {
         crownCountPresentationActive_ = false;
         crownCountPresentationStageIndex_ = -1;
         crownCountPresentationTimer_ = 0.0f;
         crownCountPresentationParticleTimer_ = 0.0f;
         crownCountPresentationImpactDone_ = false;
-
-        unlockingStageIndex_ = FindPendingUnlockStage();
-
-        // 未視聴の解放があれば、次に選択するステージとして登録する。
-        if (unlockingStageIndex_ >= 0) {
-            selectedStageIndex_ = unlockingStageIndex_;
-            unlockTime_ = {};
-            DebugConsole::GetInstance()->AddLog("Stage Select: crown unlock presentation start.");
-        }
     }
 }
 

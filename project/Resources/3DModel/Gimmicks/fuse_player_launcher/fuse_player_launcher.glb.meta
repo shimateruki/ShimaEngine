@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "5631c2894cf5506c7be1cb196c4389bd",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Gimmicks/fuse_player_launcher/fuse_player_launcher.glb",
+  "version": 1
+}

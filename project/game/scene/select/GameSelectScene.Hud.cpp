@@ -133,8 +133,7 @@ void GameSelectScene::UpdateStageGateNameLabels() {
     // 通常操作時だけ名札を表示します。カメラ・プレイヤー不在や演出切替中は全てのゲートを表示対象外にします。
     engine::Camera* camera = CameraManager::GetInstance()->GetActiveCamera();
     const bool showLabels = player_ && camera && !isChangingStage_ && !gateEntryCinematicActive_ &&
-                            !gateReturnPresentationActive_ && !crownCountPresentationActive_ &&
-                            unlockingStageIndex_ < 0;
+                            !gateReturnPresentationActive_ && !crownCountPresentationActive_;
     engine::Math math;
     const engine::Matrix4x4 viewProjection = showLabels
         ? math.Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix())

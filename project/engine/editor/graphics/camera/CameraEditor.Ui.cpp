@@ -754,6 +754,42 @@ void CameraEditor::DrawImGui() {
 #endif
 }
 
+
+#ifdef USE_IMGUI
+void CameraEditor::DrawRailPreviewControls() {
+    RailPreviewPath path;
+    // 対応ショットだけ、固定カメラの確認と道の確認を切り替えられる。
+    if (!ResolveRailPreviewPath(path)) return;
+    if (ImGui::Checkbox("経路の映像を確認", &railPreviewEnabled_)) {
+        hasRenderedSceneCameraPreview_ = false;
+        railPreviewStatus_.clear();
+    }
+    // 固定構図を確認している間は、操作できない位置シークを表示しない。
+    if (!railPreviewEnabled_) return;
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::SliderFloat("##CameraRailSeek", &railPreviewSeek_, 0.0f, 1.0f, "確認位置 %.2f");
+    ImGui::TextColored(ImVec4(.36f,.91f,1,1), "水色 プレイヤー経路");
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(1,.54f,.18f,1), "橙 カメラのレール");
+    // 描画がまだないときも、シークで確認する映像が静止時の評価であることを示す。
+    ImGui::TextUnformatted(railPreviewStatus_.empty() ? "確認地点で停止したときの映像" : railPreviewStatus_.c_str());
+}
+
+void CameraEditor::DrawRailPreviewMarker(const engine::Vector2& imageOrigin, const engine::Vector2& imageSize) const {
+    const auto& point = railPreviewMarkerNdc_;
+    // フレームが古いか、確認点を映像へ投影できないときはマーカーを重ねない。
+    if (!railPreviewEnabled_ || railPreviewStatus_.empty() || !hasRenderedSceneCameraPreview_ ||
+        std::abs(point.x) > 1 || std::abs(point.y) > 1 || point.z < 0 || point.z > 1) return;
+    const ImVec2 pixel(imageOrigin.x + imageSize.x * (point.x + 1.0f) * 0.5f,
+                       imageOrigin.y + imageSize.y * (1.0f - point.y) * 0.5f);
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(ImVec2(imageOrigin.x, imageOrigin.y), ImVec2(imageOrigin.x + imageSize.x, imageOrigin.y + imageSize.y), true);
+    draw->AddCircleFilled(pixel, 5.0f, IM_COL32(45,216,255,255));
+    draw->AddCircle(pixel, 6.0f, IM_COL32(22,37,51,255), 0, 2.0f);
+    draw->PopClipRect();
+}
+#endif
+
 void CameraEditor::DrawCameraPreviewPanel() {
 #ifdef USE_IMGUI
     // カメラの描画負荷を調整できるよう、更新頻度と解像度をプレビュー設定にまとめる。

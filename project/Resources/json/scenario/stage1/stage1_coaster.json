@@ -68,12 +68,12 @@
                         1,
                         1.35
                     ],
-                    "easingToNext": 2
+                    "easingToNext": 0
                 },
                 {
                     "time": 2.35,
                     "position": [
-                        1168.0,
+                        1170.2575,
                         -10.9,
                         -14
                     ],
@@ -87,12 +87,12 @@
                         1,
                         1.35
                     ],
-                    "easingToNext": 4
+                    "easingToNext": 0
                 },
                 {
                     "time": 2.7,
                     "position": [
-                        1168.0,
+                        1172.515,
                         -11.4,
                         -14
                     ],
@@ -113,7 +113,7 @@
                     "position": [
                         1204.0,
                         -11.4,
-                        -8
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -132,7 +132,7 @@
                     "position": [
                         1243.0,
                         -11.4,
-                        -8
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -151,7 +151,7 @@
                     "position": [
                         1283.0,
                         -11.4,
-                        -8
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -170,7 +170,7 @@
                     "position": [
                         1323.0,
                         -11.4,
-                        -8
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -185,11 +185,11 @@
                     "easingToNext": 0
                 },
                 {
-                    "time": 34,
+                    "time": 30,
                     "position": [
-                        1377.8,
+                        1335.812813,
                         -11.4,
-                        29
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -204,30 +204,11 @@
                     "easingToNext": 0
                 },
                 {
-                    "time": 34.8,
+                    "time": 32,
                     "position": [
-                        1377.8,
+                        1349.876752,
                         -11.4,
-                        29
-                    ],
-                    "rotation": [
-                        0,
-                        0,
-                        0
-                    ],
-                    "scale": [
-                        1.1,
-                        1,
-                        1.35
-                    ],
-                    "easingToNext": 2
-                },
-                {
-                    "time": 37,
-                    "position": [
-                        1377.8,
-                        22,
-                        29
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -242,11 +223,11 @@
                     "easingToNext": 0
                 },
                 {
-                    "time": 38.3,
+                    "time": 33.2,
                     "position": [
-                        1377.8,
-                        22,
-                        29
+                        1357.968824,
+                        -11.4,
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -258,14 +239,375 @@
                         1,
                         1.35
                     ],
-                    "easingToNext": 4
+                    "easingToNext": 0
+                },
+                {
+                    "time": 34.1,
+                    "position": [
+                        1363.5,
+                        -11.4,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 34.45,
+                    "position": [
+                        1365.441295,
+                        -11.4,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 34.7,
+                    "position": [
+                        1366.72178,
+                        -11.192968,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 35,
+                    "position": [
+                        1368.145654,
+                        -9.555857,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 35.3,
+                    "position": [
+                        1369.450761,
+                        -5.794243,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 35.6,
+                    "position": [
+                        1370.641535,
+                        -0.173788,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 35.9,
+                    "position": [
+                        1371.722408,
+                        6.417353,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 36.2,
+                    "position": [
+                        1372.697814,
+                        12.808069,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 36.5,
+                    "position": [
+                        1373.572185,
+                        17.883841,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 36.8,
+                    "position": [
+                        1374.349954,
+                        20.926283,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 37.08,
+                    "position": [
+                        1374.992626,
+                        21.931891,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 37.25,
+                    "position": [
+                        1375.345177,
+                        22.0,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 37.65,
+                    "position": [
+                        1376.067817,
+                        22.0,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 38.08,
+                    "position": [
+                        1376.687103,
+                        22.0,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 38.4,
+                    "position": [
+                        1377.049572,
+                        21.79946,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 38.75,
+                    "position": [
+                        1377.35694,
+                        20.680419,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 39.1,
+                    "position": [
+                        1377.578075,
+                        18.844806,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 39.45,
+                    "position": [
+                        1377.720018,
+                        17.172825,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
+                },
+                {
+                    "time": 39.75,
+                    "position": [
+                        1377.783988,
+                        16.451636,
+                        -14
+                    ],
+                    "rotation": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "scale": [
+                        1.1,
+                        1,
+                        1.35
+                    ],
+                    "easingToNext": 0
                 },
                 {
                     "time": 40,
                     "position": [
                         1377.8,
                         16.35,
-                        13
+                        -14
                     ],
                     "rotation": [
                         0,
@@ -347,7 +689,7 @@
             "payload": "{\"duration\": 1.25, \"height\": 0, \"falling\": true, \"offset\": [3, 0, -3]}"
         },
         {
-            "time": 34,
+            "time": 34.18,
             "name": "水柱の予兆・噴射",
             "signal": "ride.waterjet",
             "targetName": "Stage1_Raft_WaterJet",
@@ -356,13 +698,48 @@
             "enabled": true
         },
         {
-            "time": 38.3,
+            "time": 38.45,
             "name": "噴射終了",
             "signal": "ride.waterjet",
             "targetName": "Stage1_Raft_WaterJet",
             "targetEventId": -1,
             "payload": "off",
             "enabled": true
+        }
+    ],
+    "cameraShots": [
+        {
+            "name": "乗船：スターの島",
+            "targetName": "Stage1_RaftCamera_StarReveal",
+            "startTime": 0.03,
+            "duration": 1.0,
+            "blendInDuration": 0.62,
+            "blendOutDuration": 0.65,
+            "easing": 4,
+            "enabled": true,
+            "muted": false
+        },
+        {
+            "name": "降下：船着き場の外側",
+            "targetName": "Stage1_RaftCamera_Descent",
+            "startTime": 1.02,
+            "duration": 5.26,
+            "blendInDuration": 1.18,
+            "blendOutDuration": 0.65,
+            "easing": 4,
+            "enabled": true,
+            "muted": false
+        },
+        {
+            "name": "航行：通常の画角へ",
+            "targetName": "Stage1_Shot_16_Raft",
+            "startTime": 6.25,
+            "duration": 1.73,
+            "blendInDuration": 1.62,
+            "blendOutDuration": 0.58,
+            "easing": 4,
+            "enabled": true,
+            "muted": false
         }
     ]
 }

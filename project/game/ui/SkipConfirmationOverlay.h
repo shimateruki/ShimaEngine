@@ -11,6 +11,7 @@ namespace engine { class InputManager; }
 class SkipConfirmationOverlay {
 public:
     enum class Result { kPass, kConsumed, kConfirmed };
+    static constexpr char kMovieLayoutPath[] = "Resources/json/sprite/movieSkip.json";
     void Initialize(BaseScene& scene, const char* layoutPath);
     // 確認画面を操作したフレームは通常入力を止める。確定だけをシーンへ通知する。
     Result Update(engine::InputManager& input, DebugEditor* editor);
@@ -20,7 +21,7 @@ public:
     void ShowSaveError() { skipSaveFailed_ = true; }
 
 private:
-    enum class SkipUiPart : size_t { kOpen, kOpenLabel, kBackdrop, kPanel, kTitle,
+    enum class SkipUiPart : size_t { kOpen, kOpenLabel, kOpenHint, kBackdrop, kPanel, kTitle,
                                     kDescription, kSaveError, kCancel, kCancelLabel, kConfirm, kConfirmLabel, kHint, kCount };
     std::array<std::unique_ptr<engine::Sprite>, static_cast<size_t>(SkipUiPart::kCount)> skipSprites_;
     uint32_t skipButtonNormal_ = 0;

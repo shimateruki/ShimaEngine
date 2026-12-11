@@ -75,6 +75,8 @@ void ExecutablePackageWindow::StartPackageTask(bool buildBeforePackage, bool ana
     request.textureMode = std::clamp(textureModeIndex_, 0, static_cast<std::int32_t>(kTextureModeLabels.size()) - 1);
     request.createZip = createZip_;
     request.includeProject = includeProject_;
+    request.compactSubmission = compactSubmission_ && includeProject_ && createZip_ &&
+        request.configuration == "Release" && !analyzeOnly;
     // ReadMeは提出形式にだけ付属させ、実行ファイルセット単体には混ぜない。
     request.includeReadMe = includeProject_ && includeReadMe_;
     request.excludeUnusedResources = excludeUnusedResources_;
@@ -107,10 +109,13 @@ void ExecutablePackageWindow::DrawImGui() {
 
     ImGui::InputTextWithHint("出力名", "例: LE3A_99_カマタ_タロウ", packageNameBuffer_, sizeof(packageNameBuffer_));
     ImGui::Combo("構成", &configurationIndex_, kConfigurations.data(), static_cast<std::int32_t>(kConfigurations.size()));
+    const bool compactActive = compactSubmission_ && includeProject_ && createZip_ && configurationIndex_ == 2;
+    ImGui::BeginDisabled(compactActive);
     ImGui::Combo("テクスチャ構成", &textureModeIndex_, kTextureModeLabels.data(), static_cast<std::int32_t>(kTextureModeLabels.size()));
+    ImGui::EndDisabled();
 
-    // PNG優先モードでは、対応するDDSとのペアでPNGが優先されることを表示する。
-    if (textureModeIndex_ == static_cast<std::int32_t>(TexturePackageMode::kCompactPng)) {
+    // 軽量提出では選択欄の値にかかわらずPNG優先で素材を選別する。
+    if (compactActive || textureModeIndex_ == static_cast<std::int32_t>(TexturePackageMode::kCompactPng)) {
         ImGui::TextDisabled("同名ペアはPNGを優先します。DDSしかない画像と、DDSを明示参照する画像は保持します。");
     // DDS優先モードでは、同名ペアでDDSが優先されることを表示する。
     } else if (textureModeIndex_ == static_cast<std::int32_t>(TexturePackageMode::kFastDds)) {
@@ -120,10 +125,16 @@ void ExecutablePackageWindow::DrawImGui() {
         ImGui::TextDisabled("DDSとPNGを両方コピーします。容量は最大ですが、素材確認用に安全です。");
     }
 
-    ImGui::Checkbox("実行で参照する素材だけ同梱（依存関係を解析）", &excludeUnusedResources_);
+    ImGui::BeginDisabled(compactActive);
+    bool filterResources = compactActive || excludeUnusedResources_;
+    // 手動モードで選ばれた設定は、軽量提出を解除したときに再利用する。
+    if (ImGui::Checkbox("実行で参照する素材だけ同梱（依存関係を解析）", &filterResources)) {
+        excludeUnusedResources_ = filterResources;
+    }
+    ImGui::EndDisabled();
 
-    // 実行素材を絞る設定が有効な場合だけ、解析と追加保持の入力欄を表示する。
-    if (excludeUnusedResources_) {
+    // 素材を絞る場合は、解析結果の説明と依存解析で拾えない素材の追加欄を表示する。
+    if (filterResources) {
         ImGui::TextColored(
             ImVec4(1.0f, 0.78f, 0.28f, 1.0f),
             "シーン・コード・モデルの依存を調べます。保持・除外の理由はruntime_resource_report.jsonへ出力します。");
@@ -136,25 +147,33 @@ void ExecutablePackageWindow::DrawImGui() {
     // プロジェクトを含める提出形式でだけ、ReadMeの同梱を選べる。
     if (includeProject_) {
         ImGui::Indent();
+        ImGui::BeginDisabled(configurationIndex_ != 2 || !createZip_);
+        ImGui::Checkbox("軽量提出（上限650 MB）", &compactSubmission_);
+        ImGui::EndDisabled();
+        ImGui::TextWrapped("Release ZIP向け。実行版とprojectの素材を選別し、指定済みの3D画像を提出用コピーで縮小します。");
         ImGui::Checkbox("プロジェクト外のReadMe.mdを同梱", &includeReadMe_);
         ImGui::TextDisabled("参照元: projectと同じ階層のReadMe.md（このツールでは内容を生成・変更しません）");
         ImGui::Unindent();
     }
 
-    // 指定が空なら既存の画像をそのままコピーする。元のPNGとDDSは編集しない。
+    // 軽量提出は空欄で確認済み画像を選び、手動でパスを入力すると指定した画像を使う。
     if (ImGui::TreeNode("提出用のPNGを縮小（任意）")) {
         ImGui::InputTextMultiline("縮小するPNG", resizeTexturePathsBuffer_,
                                   sizeof(resizeTexturePathsBuffer_), ImVec2(-1, 90));
         ImGui::InputInt("最大辺（px）", &maxTextureEdge_);
         ImGui::TextWrapped("Resourcesからの相対パスを1行1枚。例: 3DModel/フォルダー/画像.png");
-        ImGui::TextDisabled("同名DDSのないRGB PNGが対象。元素材には書き込みません。");
+        ImGui::TextDisabled("同梱するDDSと重複しないRGB PNGが対象。元素材には書き込みません。");
+        // プリセットが使われる条件は、手動の縮小指定を入力する箇所にも表示する。
+        if (compactActive) {
+            ImGui::TextDisabled("パスが空欄なら確認済みの3D画像を最大1024pxに縮小します。");
+        }
         ImGui::TreePop();
     }
 
     ImGui::Checkbox("提出用ZIPも作成", &createZip_);
     // 上限は完成したZIPの実測値に適用するため、フォルダーのみの出力では表示しない。
     if (createZip_) {
-        ImGui::InputInt("ZIP上限（MB、0で無制限）", &zipLimitMB_);
+        ImGui::InputInt(compactActive ? "ZIP上限（MB、最大650）" : "ZIP上限（MB、0で無制限）", &zipLimitMB_);
     }
 
     // プレビューと実作成で同じ検証・パス変換を通し、表示先の食い違いを防ぎます。

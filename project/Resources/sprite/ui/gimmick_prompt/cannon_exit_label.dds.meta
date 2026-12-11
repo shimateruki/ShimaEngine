@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "4bc38288b2b512ab3fe7cd5d6402bf92",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/gimmick_prompt/cannon_exit_label.dds",
+  "version": 1
+}

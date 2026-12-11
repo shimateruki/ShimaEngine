@@ -4765,7 +4765,7 @@
             "position": [
                 93.0,
                 -3.58579158782959,
-                -89.0
+                -79
             ],
             "quaternion": [
                 0.0,
@@ -4786,9 +4786,9 @@
             "roughness": 0.47999998927116394,
             "saveCategory": "Object",
             "scale": [
-                3.0,
+                2,
                 1.7916666269302368,
-                2.8333332538604736
+                2.1666667
             ],
             "tag": "",
             "targetID": -1,
@@ -4820,9 +4820,9 @@
                     0.0
                 ],
                 "size": [
-                    5.0,
+                    3,
                     4.0,
-                    20.0
+                    23.5
                 ],
                 "type": 3
             },
@@ -4938,9 +4938,9 @@
             "parentName": "",
             "particleName": "",
             "position": [
-                51.0,
+                79,
                 -1.5857915878295898,
-                -70.0
+                -79
             ],
             "quaternion": [
                 0.0,
@@ -5069,7 +5069,7 @@
             "position": [
                 93.0,
                 -1.5357916355133057,
-                -89.0
+                -79
             ],
             "quaternion": [
                 0.0,
@@ -5420,9 +5420,9 @@
             "parentName": "",
             "particleName": "",
             "position": [
-                45.34518546,
+                65.20136,
                 2.814208507537842,
-                -94.74618582
+                -82.35194
             ],
             "quaternion": [
                 0.0,
@@ -5443,7 +5443,7 @@
             "roughness": 0.2199999988079071,
             "saveCategory": "Object",
             "scale": [
-                34.0,
+                22.5,
                 6.400000095367432,
                 1.0
             ],
@@ -5607,9 +5607,9 @@
             "parentName": "",
             "particleName": "",
             "position": [
-                140.65481454,
+                120.79864,
                 2.814208507537842,
-                -83.25381418
+                -75.64806
             ],
             "quaternion": [
                 0.0,
@@ -5630,7 +5630,7 @@
             "roughness": 0.2199999988079071,
             "saveCategory": "Object",
             "scale": [
-                34.0,
+                22.5,
                 6.400000095367432,
                 1.0
             ],
@@ -5794,9 +5794,9 @@
             "parentName": "",
             "particleName": "",
             "position": [
-                97.07021496,
+                95.69352,
                 2.814208507537842,
-                -122.75549363
+                -101.33819
             ],
             "quaternion": [
                 0.0,
@@ -5817,7 +5817,7 @@
             "roughness": 0.2199999988079071,
             "saveCategory": "Object",
             "scale": [
-                48.0,
+                28,
                 6.400000095367432,
                 1.0
             ],
@@ -5981,9 +5981,9 @@
             "parentName": "",
             "particleName": "",
             "position": [
-                88.92978504,
+                90.30648,
                 2.814208507537842,
-                -55.24450637
+                -56.66181
             ],
             "quaternion": [
                 0.0,
@@ -6004,7 +6004,7 @@
             "roughness": 0.2199999988079071,
             "saveCategory": "Object",
             "scale": [
-                48.0,
+                28,
                 6.400000095367432,
                 1.0
             ],
@@ -6583,7 +6583,7 @@
                 "center": [
                     0.0,
                     0.0,
-                    -2.869999885559082
+                    0.0
                 ],
                 "rotation": [
                     0.0,
@@ -6591,17 +6591,17 @@
                     0.0
                 ],
                 "size": [
-                    28.6200008392334,
-                    5.730000019073486,
-                    27.219999313354492
+                    22.0,
+                    22.0,
+                    22.0
                 ],
-                "type": 2
+                "type": 1
             },
-            "collisionAttribute": 0,
-            "collisionAttributeIds": [],
+            "collisionAttribute": 16,
+            "collisionAttributeIds": ["trigger"],
             "collisionAttributeUnknownBits": 0,
-            "collisionMask": 0,
-            "collisionMaskIds": [],
+            "collisionMask": 1,
+            "collisionMaskIds": ["player"],
             "collisionMaskUnknownBits": 0,
             "color": [
                 1.0,
@@ -6674,7 +6674,7 @@
             "particleName": "",
             "position": [
                 207.0,
-                29.314208984375,
+                25.814208984375,
                 -109.0
             ],
             "quaternion": [
@@ -6993,7 +6993,7 @@
             "position": [
                 -456.25,
                 -3.0,
-                -118.25
+                -120.35
             ],
             "quaternion": [
                 0.0,
@@ -7160,7 +7160,7 @@
             "position": [
                 -447.5,
                 -3.0,
-                -116.5
+                -120.699
             ],
             "quaternion": [
                 0.0,
@@ -7327,7 +7327,7 @@
             "position": [
                 -438.75,
                 -3.0,
-                -114.75
+                -121.049
             ],
             "quaternion": [
                 0.0,
@@ -7494,7 +7494,7 @@
             "position": [
                 -430.0,
                 -3.0,
-                -113.0
+                -121.398
             ],
             "quaternion": [
                 0.0,
@@ -7661,7 +7661,7 @@
             "position": [
                 -421.25,
                 -3.0,
-                -111.25
+                -121.748
             ],
             "quaternion": [
                 0.0,
@@ -7828,7 +7828,7 @@
             "position": [
                 -412.5,
                 -3.0,
-                -109.5
+                -122.097
             ],
             "quaternion": [
                 0.0,
@@ -7995,7 +7995,7 @@
             "position": [
                 -403.75,
                 -3.0,
-                -107.75
+                -122.447
             ],
             "quaternion": [
                 0.0,
@@ -14864,7 +14864,7 @@
             "particleName": "",
             "position": [
                 207.0,
-                27.314208984375,
+                23.814208984375,
                 -109.0
             ],
             "quaternion": [
@@ -26740,11 +26740,11 @@
                 ],
                 "type": 1
             },
-            "collisionAttribute": 0,
-            "collisionAttributeIds": [],
+            "collisionAttribute": 16,
+            "collisionAttributeIds": ["trigger"],
             "collisionAttributeUnknownBits": 0,
-            "collisionMask": 0,
-            "collisionMaskIds": [],
+            "collisionMask": 1,
+            "collisionMaskIds": ["player"],
             "collisionMaskUnknownBits": 0,
             "color": [
                 1.0,
@@ -38590,11 +38590,11 @@
                 ],
                 "type": 1
             },
-            "collisionAttribute": 0,
-            "collisionAttributeIds": [],
+            "collisionAttribute": 16,
+            "collisionAttributeIds": ["trigger"],
             "collisionAttributeUnknownBits": 0,
-            "collisionMask": 0,
-            "collisionMaskIds": [],
+            "collisionMask": 1,
+            "collisionMaskIds": ["player"],
             "collisionMaskUnknownBits": 0,
             "color": [
                 1.0,
@@ -50244,6 +50244,262 @@
                 1.0
             ],
             "type": "Gimmick"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "autoTextureTiling": false,
+            "blendMode": 0,
+            "castShadow": true,
+            "collider": {
+                "center": [
+                    0.0,
+                    -1.600000023841858,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    14.0,
+                    1.600000023841858,
+                    4.0
+                ],
+                "type": 3
+            },
+            "collisionAttribute": 4,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMask": 4294967295,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "emissive": 1.0299999713897705,
+            "enableEnvMap": false,
+            "enableLighting": true,
+            "enableNormalMap": false,
+            "enemyType": "",
+            "envIntensity": 1.25,
+            "eventID": 0,
+            "gimmickType": "",
+            "gpuParticleName": "",
+            "guid": "d5bd986c-41c2-5643-9128-4266455432ed",
+            "isStatic": true,
+            "itemType": "",
+            "layer": "Default",
+            "localFog": {
+                "color": [
+                    0.20000000298023224,
+                    0.800000011920929,
+                    0.5,
+                    1.0
+                ],
+                "density": 0.5,
+                "edgeFade": 0.0,
+                "noiseScale": 0.0,
+                "noiseSpeed": 0.0,
+                "scatteringG": 0.0,
+                "scatteringIntensity": 0.0
+            },
+            "materialType": 0,
+            "meshDrawIndex": -1,
+            "meshEffect1": "",
+            "meshEffect2": "",
+            "metallic": 0.18000000715255737,
+            "modelName": "Stages/basalt_causeway",
+            "myEventID": -1,
+            "name": "Stage2_MagmaArena_EntranceDeck",
+            "normalMapPath": "",
+            "ormMapPath": "",
+            "parentGuid": "",
+            "parentName": "",
+            "particleName": "",
+            "position": [
+                51,
+                -3.58579158782959,
+                -69
+            ],
+            "quaternion": [
+                0,
+                0,
+                0,
+                1
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "roughness": 0.47999998927116394,
+            "saveCategory": "Object",
+            "scale": [
+                0.86,
+                1.96875,
+                1.35
+            ],
+            "tag": "",
+            "targetID": -1,
+            "texturePath": "",
+            "textureTiling": [
+                1.0,
+                1.0
+            ],
+            "type": "Model"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "autoTextureTiling": false,
+            "blendMode": 0,
+            "castShadow": true,
+            "collider": {
+                "center": [
+                    0.0,
+                    -1.600000023841858,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    14.0,
+                    1.600000023841858,
+                    4.0
+                ],
+                "type": 3
+            },
+            "collisionAttribute": 4,
+            "collisionAttributeIds": [
+                "ground"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMask": 4294967295,
+            "collisionMaskIds": [
+                "player",
+                "enemy",
+                "ground",
+                "player_bullet",
+                "trigger",
+                "map_block",
+                "player_attack",
+                "enemy_attack",
+                "hook_anchor"
+            ],
+            "collisionMaskUnknownBits": 4294966784,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "emissive": 1.0299999713897705,
+            "enableEnvMap": false,
+            "enableLighting": true,
+            "enableNormalMap": false,
+            "enemyType": "",
+            "envIntensity": 1.25,
+            "eventID": 0,
+            "gimmickType": "",
+            "gpuParticleName": "",
+            "guid": "581ea892-0704-5ac3-9b4f-46d253cb6f19",
+            "isStatic": true,
+            "itemType": "",
+            "layer": "Default",
+            "localFog": {
+                "color": [
+                    0.20000000298023224,
+                    0.800000011920929,
+                    0.5,
+                    1.0
+                ],
+                "density": 0.5,
+                "edgeFade": 0.0,
+                "noiseScale": 0.0,
+                "noiseSpeed": 0.0,
+                "scatteringG": 0.0,
+                "scatteringIntensity": 0.0
+            },
+            "materialType": 0,
+            "meshDrawIndex": -1,
+            "meshEffect1": "",
+            "meshEffect2": "",
+            "metallic": 0.18000000715255737,
+            "modelName": "Stages/basalt_causeway",
+            "myEventID": -1,
+            "name": "Stage2_MagmaArena_ExitDeck",
+            "normalMapPath": "",
+            "ormMapPath": "",
+            "parentGuid": "",
+            "parentName": "",
+            "particleName": "",
+            "position": [
+                128.5,
+                -3.58579158782959,
+                -69
+            ],
+            "quaternion": [
+                0,
+                0,
+                0,
+                1
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "roughness": 0.47999998927116394,
+            "saveCategory": "Object",
+            "scale": [
+                0.75,
+                1.96875,
+                1.35
+            ],
+            "tag": "",
+            "targetID": -1,
+            "texturePath": "",
+            "textureTiling": [
+                1.0,
+                1.0
+            ],
+            "type": "Model"
         }
     ]
 }

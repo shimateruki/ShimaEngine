@@ -137,8 +137,8 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     /// <summary>ロゴの導入アニメーションを進める。</summary>
     void UpdateTitleLogoIntro(float deltaTime);
 
-    /// <summary>背景にいるスライムの演出を進める。</summary>
-    void UpdateTitleHeroAnimation(float deltaTime);
+    /// <summary>中央のスライムをその場で跳ねさせ、描画に使うカメラへ顔を向ける。</summary>
+    void UpdateTitleHeroJump(float deltaTime);
 
     /// <summary>選択中のセーブスロットと詳細表示を更新する。</summary>
     void UpdateSaveSlotUi(float deltaTime);
@@ -242,14 +242,8 @@ class TitleScene : public BaseScene, public ISceneGameplayAccess {
     engine::Object3D* titleHeroSlime_ = nullptr;
     std::unique_ptr<engine::Object3D> titleCameraAnchor_;
 
-    // タイトル演出開始前に記録する主人公の基準姿勢。
-    engine::Vector3 titleHeroBasePosition_ = engine::Vector3::kZero;
-    engine::Vector3 titleHeroBaseScale_ = {1.0f, 1.0f, 1.0f};
-    engine::Vector3 titleHeroBaseRotation_ = engine::Vector3::kZero;
-    bool titleHeroBaseCaptured_ = false; // タイトル演出前の主人公の配置姿勢を退避済みか。
-
-    // 主人公の演出シーケンスの再生時刻。
-    float titleHeroSequenceTime_ = 0.0f;
+    engine::Vector3 titleHeroBasePosition_ = engine::Vector3::kZero; // 跳び始めと接地に使う配置位置。
+    float titleHeroJumpTime_ = 0.0f; // 現在のジャンプ周期の経過秒。
 
     // 文字 Sprite の借用参照と基準配置。導入アニメーションはこの基準へオフセットを加える。
     struct TitleLogoGlyph {

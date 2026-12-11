@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "b89df5bc10781cc0b1f2111a841fcaa0",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/14-wind-vortex.dds",
+  "version": 1
+}

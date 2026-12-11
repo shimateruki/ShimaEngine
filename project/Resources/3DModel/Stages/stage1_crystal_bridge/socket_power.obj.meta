@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "891e092e23ab4c47816294c9b3e08920",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_crystal_bridge/socket_power.obj",
+  "version": 1
+}

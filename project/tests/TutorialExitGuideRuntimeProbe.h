@@ -180,7 +180,12 @@ inline void AfterDraw(SceneManager* manager, const std::string& path) {
             log << "OK actual follow, orientation, pause, death, automatic arrival and restart" << std::endl;
             // 最後に実際のゲート入場を開始し、早期return経路でも矢印が残らないことを確認する。
             manager->SetIsPlaying(true); player->SetCollisionAttribute(engine::collisionCategories::Get("player"));
-            Require(gate->OnCollision(player),"gate entry did not start");
+            player->SetTranslate(arrival);
+            player->UpdateWorldMatrix(true);
+            gateEntryRuntimeProbe::WithJumpPressed([&](const engine::InputManager& input) {
+                Require(GimmickStageGate::UpdateSceneEntryInput(*scene, input) ==
+                    GimmickStageGate::EntryInputResult::kTransitionStarted, "gate entry did not start");
+            });
             scene->Update(kFixedDeltaTime); Require(!arrow->GetIsVisible(),"gate entry presentation left guide visible");
             finish("PASS: tutorial exit guide visibility, follow, gate direction, arrival latch, pause, death, restart, settings and gate entry");
         }

@@ -1,6 +1,7 @@
 #include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.Internal.h"
+#include "CollisionConfig.h"
 
 #include "game/actor/combat/CombatGroundQuery.h"
 #include "game/actor/enemy/boss/core/BossChantVisual.h"
@@ -151,7 +152,22 @@ void EnemyFalseKingSlime::UpdateState(float deltaTime) {
     UpdateNormalCombat(deltaTime);
 }
 
+bool EnemyFalseKingSlime::OnCollision(engine::Object3D* other) {
+    // 本編の封印中は本体のHPが減らないため、接触から共通の赤点滅を始めない。
+    // 結晶は別の敵オブジェクトとして、各自の被弾処理でHPを減らす。
+    if (other && !IsDormant() && !IsCarried() && battlePhase_ == 2 && IsEncounterControlled() &&
+        debugPreviewAttackId_.empty() &&
+        (other->GetCollisionAttribute() & engine::collisionCategories::Get("player_attack"))) {
+        return CheckCollision(other).isColliding;
+    }
+
+    return BaseEnemy::OnCollision(other);
+}
+
 void EnemyFalseKingSlime::UpdateSealCombatFrame(float deltaTime) {
+    // 封印に入る直前の被弾色や接触の間隔は、移動を止めている間も期限まで進める。
+    UpdateDamageFeedbackTimers(deltaTime);
+
     // 結晶・詠唱・弾幕を現在の封印段階に従って進める。
     UpdateCrownSeals(deltaTime);
 

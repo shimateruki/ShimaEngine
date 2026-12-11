@@ -1,0 +1,129 @@
+{
+  "designResolution": [
+    288,
+    92
+  ],
+  "scaleToWindow": false,
+  "sprites": [
+    {
+      "name": "prompt_background",
+      "texture": "ui/gimmick_prompt/cannon_prompt_frame.png",
+      "position": [
+        8,
+        7
+      ],
+      "size": [
+        272,
+        80
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "emissive": 1,
+      "parentName": ""
+    },
+    {
+      "name": "glyph_keyboard",
+      "texture": "ui/input/keyboard/key_space.png",
+      "position": [
+        67,
+        36
+      ],
+      "size": [
+        112,
+        43.66
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "emissive": 1,
+      "parentName": "prompt_background"
+    },
+    {
+      "name": "glyph_gamepad",
+      "texture": "ui/input/controller/pad_a.png",
+      "position": [
+        64,
+        36
+      ],
+      "size": [
+        52,
+        52
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "emissive": 1,
+      "parentName": "prompt_background"
+    },
+    {
+      "name": "label_keyboard",
+      "texture": "ui/gimmick_prompt/stage_gate_enter_label.png",
+      "position": [
+        195,
+        36
+      ],
+      "size": [
+        142,
+        34.5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "emissive": 1,
+      "parentName": "prompt_background"
+    },
+    {
+      "name": "label_gamepad",
+      "texture": "ui/gimmick_prompt/stage_gate_enter_label.png",
+      "position": [
+        174,
+        36
+      ],
+      "size": [
+        142,
+        34.5
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "emissive": 1,
+      "parentName": "prompt_background"
+    }
+  ]
+}

@@ -130,6 +130,33 @@ bool GateEntryPresentation::IsFinished() const { return state_ && state_->timer 
 // 演出がある場合の進行率を0〜1で返します。状態がなければ0です。
 float GateEntryPresentation::GetProgress() const { return state_ ? Clamp(state_->timer/kDuration) : 0.0f; }
 
+std::optional<float> GateEntryPresentation::GetApproachDistanceSquared(
+    engine::Object3D& gate, const engine::Vector3& playerPosition) {
+    auto* anchor = ResolveAnchor(&gate);
+    const bool useModelCenter = anchor != &gate;
+    const auto offset = playerPosition - PortalPosition(anchor, useModelCenter);
+    const auto inward = Direction(anchor, playerPosition, useModelCenter);
+
+    // 門の正面と横へ射影し、隣の通路や上下の別フロアからの入力を除外する。
+    constexpr float kApproachDepth = 3.2f;
+    constexpr float kApproachHalfWidth = 2.0f;
+    constexpr float kMinApproachHeight = 3.2f;
+    constexpr float kMaxApproachHeight = 4.5f;
+    float approachHeight = kMinApproachHeight;
+    // 背の高い門でも開口部の下から操作できるよう、枠全体の高さと足元の余裕を加味する。
+    if (anchor->GetModel()) {
+        const auto bounds = anchor->GetModelWorldAabb();
+        const float halfHeight = (bounds.max.y - bounds.min.y) * 0.5f;
+        approachHeight = std::clamp(halfHeight + 1.0f, kMinApproachHeight, kMaxApproachHeight);
+    }
+    const float depth = std::abs(offset.x * inward.x + offset.z * inward.z);
+    const float side = std::abs(offset.x * inward.z - offset.z * inward.x);
+    if (depth > kApproachDepth || side > kApproachHalfWidth || std::abs(offset.y) > approachHeight) {
+        return std::nullopt;
+    }
+    return offset.x * offset.x + offset.z * offset.z;
+}
+
 bool GateEntryPresentation::Start(Player* player, engine::Object3D* gate, bool manageCinemaBars) {
     engine::Camera* camera = CameraManager::GetInstance()->GetMainCamera();
     // すでに演出中、必要な実体がない、HPが0以下、または別の演出やゲート復帰で操作を制限している場合は開始しない。
@@ -157,7 +184,7 @@ bool GateEntryPresentation::Start(Player* player, engine::Object3D* gate, bool m
     // 帯の管理を開始する前の高さを控える。管理フラグが偽なら更新と復元ではこの値を書き込まない。
     state->baseBarHeight = PostEffect::GetInstance()->GetParams()->cinemaBarHeight;
 
-    // 衝突フレーム内で操作・被弾・物理を止め、コピー形態はそのままゲートへ入れます。
+    // 進入開始と同じフレームで操作・被弾・物理を止め、コピー形態を保ってゲートへ入る。
     player->BeginCinematicLock(true);
     // コピー形態の子パーツにも切り抜きを適用するため、階層をたどって各部品の元材質を控えます。
     std::vector<engine::Object3D*> pending{player};

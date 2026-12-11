@@ -3,12 +3,14 @@
 
 #include "BaseGimmick.h"
 #include "game/system/cinematic/GateEntryPresentation.h"
+#include "game/ui/SpriteGuideLayout.h"
 
 class BaseScene;
+namespace engine { class Camera; class InputManager; }
 
 /// <summary>ステージ選択ノードと入場ゲートの表示・遷移を管理します。</summary>
-// 画面の選択状態はGameSelectSceneなどから受け取り、接触演出はGateEntryPresentation、遷移要求はSceneManagerに委ねる。
-// 主な入口：Initialize / Update / OnCollision
+// ステージ選択用ノードはGameSelectSceneから受け取り、進入中の演出はGateEntryPresentationに委ねる。
+// 主な入口：Initialize / UpdateSceneEntryInput / UpdateSceneEntry
 class GimmickStageGate : public BaseGimmick {
   public:
     // 表示名とは独立した、既存シーンの保存IDと生成モデルです。
@@ -23,9 +25,6 @@ class GimmickStageGate : public BaseGimmick {
     // 目標開放度に滑らかに追従させ、開放の閾値をまたいだ瞬間だけ発光を強めます。
     void Update(float deltaTime) override;
 
-    // プレイヤーが接触し、進入演出を開始できた場合にtrueを返す。展示ノードは接触で作動しない。
-    bool OnCollision(engine::Object3D* other) override;
-
     // 複製先の描画資源を初期化した後で、ゲート設定をコピーします。
     std::unique_ptr<engine::Object3D> Clone() const override;
 
@@ -38,7 +37,7 @@ class GimmickStageGate : public BaseGimmick {
     // 遷移先の登録名。空または未設定ならSELECTを使う。
     const std::string& GetTargetSceneName() const;
 
-    // ステージ選択の展示ノードならtrue。接触では遷移しない。
+    // ステージ選択の展示ノードならtrue。ステージの確定はGameSelectSceneが担当する。
     bool IsStageSelectNodeMode() const;
 
     /// <summary>選択・解放・クリア状態を設定し、次の更新でゲート表示へ反映します。</summary>
@@ -51,13 +50,13 @@ class GimmickStageGate : public BaseGimmick {
     // 発光に使う目標出現率を0〜1で指定する。現在値はUpdateで追従する。
     void SetGateActivation(float activation);
 
-    // 接触で遷移できるか切り替える。無効化すると進行中の演出を解除する。
+    // 入場入力を受け取れるか切り替える。無効化すると進行中の演出を解除する。
     void SetTransitionEnabled(bool enabled);
 
     // ゲートに入った際の発光反応を開始します。
     void TriggerEntryReaction();
 
-    // UI上の解放状態を返す。接触による遷移の可否はCanTriggerTransitionで別途判定する。
+    // UI上の解放状態を返す。遷移の可否はCanTriggerTransitionで別途判定する。
     bool IsUnlocked() const { return isUnlocked_; }
 
     // このゲートの進入演出がアクティブならtrue。
@@ -68,6 +67,14 @@ class GimmickStageGate : public BaseGimmick {
     }
     // 進入演出が持つ現在の進行率を返す。
     float GetEntryPresentationProgress() const { return entryPresentation_.GetProgress(); }
+
+    static constexpr const char* kEntryPromptLayout = "Resources/json/sprite/gimmick_prompt/stage_gate_enter.json";
+
+    enum class EntryInputResult { kNone, kTransitionStarted, kSelectedStage };
+    // 最寄りの有効な門だけに案内を出し、押した瞬間に処理を返す。ステージ選択では現在の候補を渡す。
+    static EntryInputResult UpdateSceneEntryInput(BaseScene& scene, const engine::InputManager& input,
+                                                 engine::Object3D* selectedStageGate = nullptr);
+    static void DrawSceneEntryPrompt(const BaseScene& scene, engine::Camera* camera);
 
     // 有効な進入演出を一つ進めたらtrueを返す。呼び出し側はそのフレームの通常更新を止める。
     static bool UpdateSceneEntry(BaseScene& scene, float deltaTime);
@@ -81,8 +88,10 @@ class GimmickStageGate : public BaseGimmick {
     // 描画側が水系の材質パラメーターを持つ場合に、波と発光の値を反映する。
     void UpdatePortalMaterial();
 
-    // 動作モード、開始設定、進行中や要求済みのフラグから接触時の遷移可否を決める。
+    // 動作モード・開始設定・行き先から、通常の遷移ゲートが入力を受けられるかを決める。
     bool CanTriggerTransition() const;
+    // 操作を引き取り、共通の進入演出を始めた場合だけtrueを返す。
+    bool BeginSceneEntry(Player& player);
 
     // Editor で演出中に行き先が変更されても、存在しないシーンへの要求で操作不能にしません。
     void TriggerTransition();
@@ -101,6 +110,8 @@ class GimmickStageGate : public BaseGimmick {
     float lastAppliedPulse_ = 1.0f;
 
     GateEntryPresentation entryPresentation_;
+    SpriteGuideLayout entryPrompt_;
+    bool showEntryPrompt_ = false;
     bool transitionQueued_ = false; // 重複したシーン遷移要求を送らないための予約状態。
 
     bool hasBaseScale_ = false;

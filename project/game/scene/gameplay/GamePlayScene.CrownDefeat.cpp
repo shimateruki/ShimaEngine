@@ -1,4 +1,3 @@
-#include "engine/graphics/3d/material/MaterialType.h"
 #include "game/scene/gameplay/GamePlayScene.h"
 #include "engine/graphics/3d/light/SceneLighting.h"
 #include "game/actor/enemy/boss/false_king/EnemyFalseKingSlime.h"
@@ -102,12 +101,6 @@ bool GamePlayScene::StartCrownDefeat(EnemyFalseKingSlime* boss) {
     }
     player_->BeginCinematicLock(true);
     player_->SetVelocity({});
-    // クラウン形態なら、演出のカメラに映すため材質を初期化して金色を戻す。
-    if (player_->GetEnemyMorphType() == Player::EnemyMorphType::kCrown) {
-        player_->SetMaterialType(engine::MaterialType::kStandard);
-        player_->SetColor({1, .77f, .25f, 1});
-    }
-
     // 再生中に通常の敵更新で消えないよう、ボスの撃破確定を演出の終了まで保留する。
     boss->HoldFinalDefeat();
     // 王冠を再生する間だけ、ギミックの通常更新より演出を優先する。

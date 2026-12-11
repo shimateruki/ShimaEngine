@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "b9ff1963f67d38c6864546041b19d905",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/video_posters/12-wind-tornado.dds",
+  "version": 1
+}

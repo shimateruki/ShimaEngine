@@ -196,7 +196,7 @@ engine::Vector3 SelectNormalizeXZ(const engine::Vector3& value, const engine::Ve
     return {value.x * invLength, 0.0f, value.z * invLength};
 }
 
-// 解放演出の終点を少し越えて戻る補間率を返します。
+// 報酬の王冠を少し大きく弾ませてから通常サイズへ戻す。
 float SelectEaseOutBack(float value) {
     // 補間曲線と入力範囲の扱いを共通のEasingへ委譲する。
     return Easing::OutBack01(value);
@@ -208,17 +208,7 @@ engine::Vector3 SelectLerp(const engine::Vector3& a, const engine::Vector3& b, f
     return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
 }
 
-engine::Vector4 GetStageIslandColor(std::int32_t stageIndex, bool unlocked, bool selected, bool unlocking, float pulse) {
-    // 島の解放・選択状態を色へ反映し、未解放は暗く抑える。
-    if (!unlocked && !unlocking) {
-        return {0.16f, 0.17f, 0.20f, 0.78f};
-    }
-
-    // 解放中は島固有の色より金色を優先して、演出中の島を識別できるようにします。
-    if (unlocking) {
-        return {0.88f, 0.66f + pulse * 0.18f, 0.28f, 1.0f};
-    }
-
+engine::Vector4 GetStageIslandColor(std::int32_t stageIndex, bool selected) {
     // 選択時は各島の色系統を変えず、通常時より明るい色を使います。
     if (selected) {
         switch (stageIndex) {
@@ -251,33 +241,13 @@ engine::Vector4 GetStageIslandColor(std::int32_t stageIndex, bool unlocked, bool
     }
 }
 
-// 島の解放・選択状態から発光量を決め、解放中だけ脈動を強めます。
-float GetStageIslandEmissive(bool unlocked, bool selected, bool unlocking, float pulse) {
-    // 解放演出中の発光だけを脈動させ、通常時の明るさと区別する。
-    if (unlocking) {
-        return 1.8f + pulse * 1.2f;
-    }
-
-    // 解放演出中でも解放済みでもない島は、弱い発光に固定する。
-    if (!unlocked) {
-        return 0.18f;
-    }
-
+// 旧材質の島は、選択中だけ発光を脈動させる。
+float GetStageIslandEmissive(bool selected, float pulse) {
     return selected ? 1.05f + pulse * 0.45f : 0.72f;
 }
 
-engine::Vector4 GetStageGateModelColor(bool unlocked, bool selected, bool cleared, bool unlocking, float pulse) {
-    // ゲートの進行状態をモデル色へ反映し、クリア済みも区別する。
-    if (!unlocked && !unlocking) {
-        return {0.20f, 0.20f, 0.24f, 0.82f};
-    }
-
-    // 解放中は、ほかの進行状態より脈動する金色を優先する。
-    if (unlocking) {
-        return {1.0f, 0.82f + pulse * 0.10f, 0.28f, 1.0f};
-    }
-
-    // 解放の演出中でなく選択中の場合は、明るい黄色で示す。
+engine::Vector4 GetStageGateModelColor(bool selected, bool cleared) {
+    // 選択されたゲートはクリア表示よりも優先して明るい黄色にする。
     if (selected) {
         return {1.0f, 0.92f, 0.42f, 1.0f};
     }
@@ -290,19 +260,9 @@ engine::Vector4 GetStageGateModelColor(bool unlocked, bool selected, bool cleare
     return {0.86f, 0.95f, 1.0f, 1.0f};
 }
 
-// ゲートの解放・選択・クリア状態から発光量を決めます。
-float GetStageGateModelEmissive(bool unlocked, bool selected, bool cleared, bool unlocking, float pulse) {
-    // 選択・解放・クリア状態を発光強度へ変換する。
-    if (unlocking) {
-        return 2.7f + pulse * 1.2f;
-    }
-
-    // 演出中以外の未解放ゲートは通常より暗く表示する。
-    if (!unlocked) {
-        return 0.25f;
-    }
-
-    // 選択中の解放済みゲートは、通常時より強い発光を脈動させる。
+// 旧ゲートの選択中とクリア済みの発光量を決める。
+float GetStageGateModelEmissive(bool selected, bool cleared, float pulse) {
+    // 選択中のゲートは、通常時より強い発光を脈動させる。
     if (selected) {
         return 1.9f + pulse * 0.55f;
     }

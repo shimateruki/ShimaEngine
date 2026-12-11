@@ -220,10 +220,14 @@ public:
     engine::Object3D* GetFollowTarget() const { return followObject_; }
 
     /// <summary>現在のカメラ位置を返す。</summary>
-    const engine::Vector3& GetEye() const { return guidedLockOnPullback_ > 0.0f ? guidedLockOnEye_ : eye_; }
+    const engine::Vector3& GetEye() const {
+        // 領域の補正中は描画と同じ位置を返し、補正がない場合は既存の引き補助を使う。
+        if (hasRegionSubjectFraming_) return regionFramingEye_;
+        return guidedLockOnPullback_ > 0.0f ? guidedLockOnEye_ : eye_;
+    }
 
     /// <summary>現在の注視点を返す。</summary>
-    const engine::Vector3& GetTargetPoint() const { return target_; }
+    const engine::Vector3& GetTargetPoint() const { return hasRegionSubjectFraming_ ? regionFramingTarget_ : target_; }
 
     /// <summary>入力や演出で更新された回転角を返す。</summary>
     const engine::Vector3& GetRotation() const { return rotation_; }
@@ -232,6 +236,8 @@ public:
     void SetEye(const engine::Vector3& eye) {
         eye_ = eye;
         guidedLockOnPullback_ = 0.0f;
+        regionFramingOffset_ = {};
+        hasRegionSubjectFraming_ = false;
     }
 
     /// <summary>次の行列更新に使う注視点を設定する。</summary>
@@ -366,17 +372,24 @@ public:
         overrideParams_.fixedTargetPos = target;
     }
     /// 通常カメラの投影設定を書き換えず、範囲の重みで合成する。
-    void SetRegionProjection(float fov, float nearClip, float farClip, engine::Object3D* subject) {
+    void SetRegionProjection(float fov, float nearClip, float farClip, engine::Object3D* subject, bool keepSubjectInFrame) {
         // 範囲へ入った時点で画面に出ている投影値を補間の始点にする。同じ範囲を更新中は始点を保持する。
         if (!regionProjectionActive_) regionProjectionStart_ = renderedProjection_;
         regionProjection_ = {fov, nearClip, farClip};
         // 安全位置を検査する対象が変わった場合は、以前の対象に対する位置の履歴を破棄する。
         if (regionSafetySubject_ != subject) hasRegionSafeEye_ = false;
         regionSafetySubject_ = subject;
+        keepRegionSubjectInFrame_ = keepSubjectInFrame;
         regionProjectionActive_ = true;
     }
     // 領域による投影設定と安全位置の参照・履歴を解除する。
-    void ClearRegionProjection() { regionDistanceWeight_ = -1.0f; regionProjectionActive_ = false; regionSafetySubject_ = nullptr; hasRegionSafeEye_ = false; }
+    void ClearRegionProjection() {
+        regionDistanceWeight_ = -1.0f;
+        regionProjectionActive_ = false;
+        regionSafetySubject_ = nullptr;
+        keepRegionSubjectInFrame_ = false;
+        hasRegionSafeEye_ = false;
+    }
     /// 手動操作へ戻る初回は、見えている視点を追従補間の始点へ引き継ぐ。
     void ResumeManualView() {
         collisionDistance_ = -1.0f;
@@ -445,6 +458,12 @@ private:
     float guidedFramingResponse_ = 3.0f;
     // 領域構図に合成するロックオンの引き補助。fovはラジアン、deltaTimeは秒。
     void UpdateGuidedLockOnFraming(float fov, float nearClip, float deltaTime);
+    // 領域ショットの最終姿勢を平行移動する。fovはラジアン、nearClipはワールド距離、deltaTimeは秒。
+    void UpdateRegionSubjectFraming(float fov, float nearClip, float deltaTime);
+    bool keepRegionSubjectInFrame_ = false; // 有効な領域から毎フレーム渡される設定。
+    bool hasRegionSubjectFraming_ = false; // 表示用の姿勢が補正されている間だけtrue。
+    engine::Vector2 regionFramingOffset_{}; // 画面の右・上方向に移したワールド距離。
+    engine::Vector3 regionFramingEye_{}, regionFramingTarget_{}; // 描画用。追従や経路補間には戻さない。
     float guidedLockOnPullback_ = 0.0f; // 適用済みの後退距離。0なら基準視点を使う。
     engine::Vector3 guidedLockOnEye_{}; // 補正済み視点。追従や領域補間の入力には使わない。
     GameplayStyle gameplayStyle_ = GameplayStyle::kFree;

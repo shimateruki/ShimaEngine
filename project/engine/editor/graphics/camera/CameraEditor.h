@@ -237,12 +237,23 @@ public:
 
     /// 選択中の Scene Camera がプレビュー可能か返す。
     bool HasSceneCameraPreviewTarget() const;
+#ifdef USE_IMGUI
+    // 経路付きカメラを選んでいるとき、既存の選択カメラ映像ウィンドウに表示する。
+    void DrawRailPreviewControls();
+    // プレビューで使った仮のプレイヤー位置を、画像のスクリーン座標へ重ねる。
+    void DrawRailPreviewMarker(const engine::Vector2& imageOrigin, const engine::Vector2& imageSize) const;
+#endif
 
     /// フレームレート制限を踏まえ、通常カメラの再描画が必要か返す。
     bool ShouldRenderCameraPreview() const;
 
-    /// フレームレート制限を踏まえ、Scene Camera の再描画が必要か返す。
-    bool ShouldRenderSceneCameraPreview() const;
+#ifdef USE_IMGUI
+    // Game Viewを描く前に、選択カメラのプレビューと模型に共通の回転を用意する。
+    void PrepareSceneCameraPreviewForFrame(float aspectRatio);
+    engine::Camera* GetPreparedSceneCameraPreview() const { return preparedSceneCameraPreview_; }
+    // 配置模型と軸表示の向きを求める。映像を表示中なら、その映像の回転を優先する。
+    bool ResolveSceneCameraDisplayBasis(const engine::Object3D& object, engine::Matrix4x4& basis) const;
+#endif
 
     /// プレビュー描画の時刻と対象種別を記録する。
     void NotifyCameraPreviewRendered(bool sceneCameraPreview);
@@ -330,6 +341,28 @@ private:
         float fovY,
         float nearClip,
         float farClip);
+
+#ifdef USE_IMGUI
+    // 表示中の選択カメラに対してだけ、映像が使うビュー行列の逆変換を返す。
+    const engine::Matrix4x4* GetSceneCameraPreviewToWorld(const engine::Object3D& object) const;
+    bool ShouldRenderSceneCameraPreview() const;
+    engine::Camera* preparedSceneCameraPreview_ = nullptr; // そのフレームの映像描画へ渡す借用参照。
+    engine::Matrix4x4 sceneCameraPreviewToWorld_{}; // 間引き中も直前に表示した映像の回転を保持する。
+
+    struct RailPreviewPath {
+        engine::Vector3 subjectStart{}, subjectEnd{}; // 道として保存された始点・終点。
+        engine::Vector3 seekStart{}, seekEnd{};       // 補間の手前・先を含む確認範囲。
+        engine::Vector3 eyeStart{}, eyeEnd{};         // 配置カメラを結ぶ基準レール。
+    };
+    bool ResolveRailPreviewPath(RailPreviewPath& path) const;
+    engine::Camera* PrepareRailPreviewCamera(float aspectRatio, const RailPreviewPath& path);
+
+    bool railPreviewEnabled_ = true; // 選択カメラの映像を、経路プレビューとして表示する。
+    float railPreviewSeek_ = 0.0f; // 保存しない位置。0〜1は確認範囲の手前から先まで。
+    std::unique_ptr<engine::Object3D> railPreviewSubject_; // 描画や衝突管理に登録しない仮の追従対象。
+    std::string railPreviewStatus_; // 最後に描画した映像のカメラと補間割合。
+    engine::Vector3 railPreviewMarkerNdc_{}; // 最後に描画した映像内での仮プレイヤー位置。
+#endif
 
     // 選択中カメラのプレビュー表示と操作パネルを描画する。
     void DrawCameraPreviewPanel();

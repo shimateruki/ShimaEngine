@@ -1,0 +1,11 @@
+{
+  "assetType": "Model",
+  "guid": "768e7c3b01414e3aaecf4d84195e4f35",
+  "importSettings": {
+    "generateTangents": true,
+    "scale": 1.0
+  },
+  "importer": "ModelImporter",
+  "source": "Resources/3DModel/Stages/stage1_crystal_bridge/trace_power.obj",
+  "version": 1
+}

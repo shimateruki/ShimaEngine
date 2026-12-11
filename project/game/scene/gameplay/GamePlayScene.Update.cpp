@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <cstdint>
 #include "game/scene/gameplay/GamePlayScene.h"
+#include "game/actor/gimmick/movement/GimmickPlayerCannon.h"
 #include "Easing.h"
 #include <numbers>
 #include "game/ui/ControlsGuideOverlay.h"
@@ -32,6 +33,7 @@
 #include "SceneManager.h"
 #include "game/system/progress/StageManager.h"
 #include "VfxSequencer.h"
+#include "TextureManager.h"
 #include "WinApp.h"
 #include "game/actor/gimmick/stage/GimmickStageGate.h"
 #include "game/actor/gimmick/trigger/GimmickBossGate.h"
@@ -161,7 +163,13 @@ void GamePlayScene::StartGoalPresentation(engine::Object3D* crownObject) {
         const char* prompt = HasFalseKingGoalReward()
             ? "ui/ending/continue.png"
             : "ui/result/clear/japanese/return_prompt.png";
-        goalOverlayReturnPrompt_->SetTextureHandle(engine::Sprite::LoadTexture(prompt));
+        const auto textureHandle = engine::Sprite::LoadTexture(prompt);
+        const auto& metadata = engine::TextureManager::GetInstance()->GetMetadata(textureHandle);
+        goalOverlayReturnPrompt_->SetTextureHandle(textureHandle);
+
+        // 行き先ごとに素材の寸法が異なるため、交換前の切り出し範囲を引き継がない。
+        goalOverlayReturnPrompt_->SetTextureRect(
+            {0.0f, 0.0f}, {static_cast<float>(metadata.width), static_cast<float>(metadata.height)});
     }
     goalCrownSnapshotValid_ = crownObject != nullptr;
     const auto contactPosition = crownObject ? crownObject->GetWorldPosition() : player_->GetWorldPosition();
@@ -244,6 +252,7 @@ void GamePlayScene::Update(float deltaTime) {
     // ゲーム再生を停止したら、槍のカットを閉じてカメラの制御を戻す。
     if (!runtimePlaying) {
         FinishSealBarrageMovie();
+        GimmickPlayerCannon::ResetScene(*this);
     }
     // 入場演出がフレームを使った間は、ゴール処理や通常の操作へ進まない。
     if (UpdateStageEntryIfActive(deltaTime, runtimePlaying)) {
@@ -323,7 +332,7 @@ void GamePlayScene::UpdateStandardGameplay(float deltaTime, bool runtimePlaying)
     GameDataManager::GetInstance()->AdvancePlayTime(deltaTime);
 
     // 生存して操作可能な実プレイで、残機喪失中や演出ロック中を除き、有効な経過秒数だけ今回の時間に足す。
-    if (runtimePlaying && player_ && player_->IsControlActive() && !player_->IsDead() &&
+    if (runtimePlaying && player_ && (player_->IsControlActive() || player_->IsCannonRiding()) && !player_->IsDead() &&
         !player_->IsCinematicLocked() && !lifeLostState_.IsActive() && std::isfinite(deltaTime) && deltaTime > 0.0f) {
         // 表示は最大5桁の分を収めるため、到達できる範囲の秒数に収める。
         stageElapsedSeconds_ = std::min(stageElapsedSeconds_ + deltaTime, 5999999.0);
@@ -340,6 +349,18 @@ void GamePlayScene::UpdateStandardGameplay(float deltaTime, bool runtimePlaying)
     if (lifeLostState_.IsActive()) {
         UpdateUi(deltaTime);
         return;
+    }
+
+    // ゲートと砲台は通常ジャンプより先に入力を調べ、一度の押下で二つの動きを始めない。
+    if (runtimePlaying && inputManager_) {
+        if (GimmickStageGate::UpdateSceneEntryInput(*this, *inputManager_) ==
+            GimmickStageGate::EntryInputResult::kTransitionStarted) {
+            exitGateMovieActive_ = true;
+            UpdateUi(deltaTime);
+            return;
+        }
+        GimmickPlayerCannon::UpdateScene(*this, deltaTime, inputManager_->IsActionTriggered("Jump"),
+                                        inputManager_->IsGamepadMode());
     }
 
     // このフレームのロックオン対象とカメラを更新してから、シーン内の物体を進める。
@@ -726,11 +747,6 @@ void GamePlayScene::SaveGoalResultIfNeeded() {
         // 初回か再クリアかにかかわらず、保存した取得内容をステージ選択の帰還演出へ渡す。
         gameData->RequestStageSelectReturnPresentation(currentStage, previousCrownCount, newCrownCount,
                                                        newStarCoinIndices);
-
-        // セーブ表示を用意できている場合は、完了を画面にも短時間表示する。
-        if (saveIndicatorOverlay_) {
-            saveIndicatorOverlay_->Play(1.35f);
-        }
 
         DebugConsole::GetInstance()->AddLog("Stage clear data saved.");
         // 報酬と帰還の通知を登録してから保存済みにし、同じクリアの再送を防ぐ。

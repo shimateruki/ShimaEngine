@@ -619,7 +619,9 @@ void GamePlayScene::UpdateGoalPresentationOverlay() {
             const float height = glyph.useCrop ? glyph.height : static_cast<float>(metadata.height);
             const float fit = std::min(66.0f / width, 40.0f / height) * promptScale;
             goalOverlayReturnGlyph_->SetTextureRect({glyph.cropX, glyph.cropY}, {width, height});
-            goalOverlayReturnGlyph_->SetPosition({centerX - 115.0f * promptScale, promptY});
+            // 空島用の案内は文字が左に寄っているため、決定キーとの間に余白を取る。
+            const float glyphOffset = HasFalseKingGoalReward() ? 140.0f : 115.0f;
+            goalOverlayReturnGlyph_->SetPosition({centerX - glyphOffset * promptScale, promptY});
             goalOverlayReturnGlyph_->SetSize({width * fit, height * fit});
             goalOverlayReturnGlyph_->SetColor({1.0f, 1.0f, 1.0f, fade});
             goalOverlayReturnGlyph_->Update();

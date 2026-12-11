@@ -6,9 +6,9 @@
           "type": "Camera",
           "saveCategory": "Camera",
           "position": [
-            7.59006,
-            13.5,
-            23.34702
+            3.930815,
+            17.223355,
+            27.970185
           ],
           "rotation": [
             0,
@@ -27,11 +27,11 @@
             "eyeSource": 0,
             "targetMode": 0,
             "fixedTarget": [
-              35.19903,
+              40.4788845,
               2,
-              16.89554
+              19.429871
             ],
-            "fovY": 0.74,
+            "fovY": 0.65,
             "nearClip": 0.1,
             "farClip": 1000,
             "blendInDuration": 1.25,
@@ -40,33 +40,34 @@
             "eyeFollowMode": 0,
             "targetFollowMode": 0,
             "region": {
-              "approachDistance": 8.0,
+              "approachDistance": 20.0,
               "distanceBlendEnabled": true,
               "enabled": true,
               "center": [
-                47.691019999999995,
+                70.126543125,
                 4,
-                22.89169
+                34.19973675
               ],
               "size": [
-                49.7825,
+                67.74691375,
                 18,
-                31.175599999999996
+                51.6005265
               ],
               "priority": 20,
               "activationDelay": 0.1,
               "exitMargin": 1.6,
+              "keepSubjectInFrame": true,
               "routeEnabled": true,
               "endCameraGuid": "f303d765-e3eb-4c28-a5c7-610bc6809903",
               "pathStart": [
-                29.79977,
+                34.2697355,
                 0,
-                14.30389
+                16.4494735
               ],
               "pathEnd": [
-                65.58227,
+                75.4196105,
                 0,
-                31.47949
+                36.2014135
               ],
               "clearForegroundBarriers": false,
               "color": [
@@ -84,9 +85,9 @@
           "type": "Camera",
           "saveCategory": "Camera",
           "position": [
-            52.984,
-            9,
-            25.43232
+            58.47175,
+            10.992655,
+            28.06644
           ],
           "rotation": [
             0,
@@ -105,11 +106,11 @@
             "eyeSource": 0,
             "targetMode": 0,
             "fixedTarget": [
-              71.25149,
+              81.9392135,
               2,
-              34.20072
+              39.330828
             ],
-            "fovY": 0.72,
+            "fovY": 0.65,
             "nearClip": 0.1,
             "farClip": 1000,
             "blendInDuration": 1.25,
@@ -125,9 +126,9 @@
           "type": "Camera",
           "saveCategory": "Camera",
           "position": [
-            19.49032,
-            13.5,
-            -14.55826
+            -13.68546,
+            17.223355,
+            -11.644555
           ],
           "rotation": [
             0,
@@ -146,11 +147,11 @@
             "eyeSource": 0,
             "targetMode": 0,
             "fixedTarget": [
-              4.22924,
+              4.863626,
               2,
-              -38.06312
+              -43.772588
             ],
-            "fovY": 0.74,
+            "fovY": 0.65,
             "nearClip": 0.1,
             "farClip": 1000,
             "blendInDuration": 1.25,
@@ -159,33 +160,34 @@
             "eyeFollowMode": 0,
             "targetFollowMode": 0,
             "region": {
-              "approachDistance": 8.0,
+              "approachDistance": 26.0,
               "distanceBlendEnabled": true,
               "enabled": true,
               "center": [
-                5.730169999999999,
+                6.5896955,
                 4,
-                -51.57156
+                -62.208498
               ],
               "size": [
-                18.29934,
+                21.044241,
                 18,
-                52.69405999999999
+                43.4664029
               ],
               "priority": 20,
               "activationDelay": 0.1,
               "exitMargin": 1.6,
+              "keepSubjectInFrame": true,
               "routeEnabled": true,
               "endCameraGuid": "111babf4-38e9-41ec-a519-93ff8d09bea0",
               "pathStart": [
-                3.5805,
+                3.5365026,
                 0,
-                -32.22453
+                -31.828508
               ],
               "pathEnd": [
-                7.87984,
+                9.061816,
                 0,
-                -70.91859
+                -81.5563785
               ],
               "clearForegroundBarriers": false,
               "color": [
@@ -203,9 +205,9 @@
           "type": "Camera",
           "saveCategory": "Camera",
           "position": [
-            6.36614,
-            9,
-            -57.29522
+            -11.07036,
+            10.992655,
+            -73.961215
           ],
           "rotation": [
             0,
@@ -224,11 +226,11 @@
             "eyeSource": 0,
             "targetMode": 0,
             "fixedTarget": [
-              8.56101,
+              9.8451615,
               2,
-              -77.0491
+              -88.606465
             ],
-            "fovY": 0.72,
+            "fovY": 0.65,
             "nearClip": 0.1,
             "farClip": 1000,
             "blendInDuration": 1.25,
@@ -239,66 +241,14 @@
           }
         },
         {
-            "name": "StageSelect_UnlockCamera_1",
-            "guid": "e279611d-c139-4a5d-9d71-3460b95f88a1",
-            "type": "Camera",
-            "saveCategory": "Camera",
-            "position": [71.8814, 1.97, 34.5031],
-            "rotation": [0.0, 0.0, 0.0],
-            "scale": [1.0, 1.0, 1.0],
-            "camera": {
-                "version": 1,
-                "enabled": true,
-                "role": 1,
-                "fovY": 0.48,
-                "nearClip": 0.1,
-                "farClip": 1000.0,
-                "eyeSource": 1,
-                "eyeObjectName": "StageSelect_StageGateFrame_1",
-                "eyeOffset": [-7.3338, 0.95, -6.2944],
-                "targetMode": 1,
-                "targetObjectName": "StageSelect_StageGateFrame_1",
-                "targetOffset": [0, -0.32, 0],
-                "blendInDuration": 1.05,
-                "blendOutDuration": 1.08,
-                "easing": 4
-            }
-        },
-        {
-            "name": "StageSelect_UnlockCamera_2",
-            "guid": "18282641-a4d2-4c60-979f-576f22bc9ff8",
-            "type": "Camera",
-            "saveCategory": "Camera",
-            "position": [8.6367, 1.97, -77.7303],
-            "rotation": [0.0, 0.0, 0.0],
-            "scale": [1.0, 1.0, 1.0],
-            "camera": {
-                "version": 1,
-                "enabled": true,
-                "role": 1,
-                "fovY": 0.48,
-                "nearClip": 0.1,
-                "farClip": 1000.0,
-                "eyeSource": 1,
-                "eyeObjectName": "StageSelect_StageGateFrame_2",
-                "eyeOffset": [-3.5022, 0.95, 9.0048],
-                "targetMode": 1,
-                "targetObjectName": "StageSelect_StageGateFrame_2",
-                "targetOffset": [0, -0.32, 0],
-                "blendInDuration": 1.05,
-                "blendOutDuration": 1.08,
-                "easing": 4
-            }
-        },
-        {
             "name": "StageSelect_Stage1BridgeCamera_Start",
             "guid": "590cdf6e-ad6a-41a1-9daa-210391586a17",
             "type": "Camera",
             "saveCategory": "Camera",
             "position": [
-                -23.61450842721925,
-                13.5,
-                -6.789649841232375
+                -29.13019,
+                17.223355,
+                -13.628535
             ],
             "rotation": [
                 0,
@@ -317,11 +267,11 @@
                 "eyeSource": 0,
                 "targetMode": 0,
                 "fixedTarget": [
-                    -33.78706237956347,
+                    -38.8551217,
                     2,
-                    19.709118785533647
+                    22.6654866
                 ],
-                "fovY": 0.74,
+                "fovY": 0.65,
                 "nearClip": 0.1,
                 "farClip": 1000,
                 "blendInDuration": 1.25,
@@ -330,33 +280,34 @@
                 "eyeFollowMode": 0,
                 "targetFollowMode": 0,
                 "region": {
-                    "approachDistance": 8.0,
+                    "approachDistance": 23.0,
                     "distanceBlendEnabled": true,
                     "enabled": true,
                     "center": [
-                        -50,
+                        -67.1385468,
                         4,
-                        26
+                        37.025
                     ],
                     "size": [
-                        44,
+                        65.7229064,
                         18,
-                        38
+                        57.95
                     ],
                     "priority": 20,
                     "activationDelay": 0.1,
                     "exitMargin": 1.6,
+                    "keepSubjectInFrame": true,
                     "routeEnabled": true,
                     "endCameraGuid": "590cdf6e-ad6a-41a1-9daa-210391586a18",
                     "pathStart": [
-                        -28.604389006845473,
+                        -32.8950474,
                         0,
-                        16.68589257637896
+                        19.1887765
                     ],
                     "pathEnd": [
-                        -62.95151297230752,
+                        -72.3942399,
                         0,
-                        36.72171667123889
+                        42.2299742
                     ],
                     "clearForegroundBarriers": false,
                     "color": [
@@ -374,9 +325,9 @@
             "type": "Camera",
             "saveCategory": "Camera",
             "position": [
-                -50.85860843596552,
-                9,
-                29.667522183211283
+                -65.61302,
+                10.992655,
+                23.29578
             ],
             "rotation": [
                 0,
@@ -395,11 +346,11 @@
                 "eyeSource": 0,
                 "targetMode": 0,
                 "fixedTarget": [
-                    -68.39332001366142,
+                    -78.652318,
                     2,
-                    39.89610419085131
+                    45.8805198
                 ],
-                "fovY": 0.72,
+                "fovY": 0.65,
                 "nearClip": 0.1,
                 "farClip": 1000,
                 "blendInDuration": 1.25,
@@ -408,6 +359,134 @@
                 "eyeFollowMode": 0,
                 "targetFollowMode": 0
             }
+        },
+        {
+          "name": "StageSelect_Stage1GateCamera_Front",
+          "guid": "5b5e0c07-868f-5d57-a626-9b128dbe0cd4",
+          "type": "Camera",
+          "saveCategory": "Camera",
+          "position": [
+            -56.1686377,
+            10.992655,
+            32.7650443
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "camera": {
+            "version": 1,
+            "enabled": true,
+            "role": 0,
+            "eyeSource": 0,
+            "targetMode": 0,
+            "fixedTarget": [
+              -78.6535927,
+              2.0,
+              45.8812588
+            ],
+            "fovY": 0.65,
+            "nearClip": 0.1,
+            "farClip": 1000,
+            "blendInDuration": 1.25,
+            "blendOutDuration": 1,
+            "easing": 4,
+            "eyeFollowMode": 0,
+            "targetFollowMode": 0,
+            "region": {
+              "enabled": true,
+              "center": [
+                -84.9,
+                4,
+                47.5
+              ],
+              "size": [
+                30.200000000000003,
+                18,
+                37
+              ],
+              "priority": 21,
+              "distanceBlendEnabled": true,
+              "approachDistance": 13.0,
+              "keepSubjectInFrame": true,
+              "color": [
+                0.3,
+                0.85,
+                1,
+                0.8
+              ]
+            }
+          }
+        },
+        {
+          "name": "StageSelect_Stage3GateCamera_Front",
+          "guid": "ebafad51-cf4a-555c-bc2d-77c2a377e186",
+          "type": "Camera",
+          "saveCategory": "Camera",
+          "position": [
+            6.9688291,
+            10.992655,
+            -62.7195044
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "camera": {
+            "version": 1,
+            "enabled": true,
+            "role": 0,
+            "eyeSource": 0,
+            "targetMode": 0,
+            "fixedTarget": [
+              9.8434709,
+              2.0,
+              -88.5912015
+            ],
+            "fovY": 0.65,
+            "nearClip": 0.1,
+            "farClip": 1000,
+            "blendInDuration": 1.25,
+            "blendOutDuration": 1,
+            "easing": 4,
+            "eyeFollowMode": 0,
+            "targetFollowMode": 0,
+            "region": {
+              "enabled": true,
+              "center": [
+                9.5,
+                4,
+                -94.25
+              ],
+              "size": [
+                55,
+                18,
+                23.5
+              ],
+              "priority": 21,
+              "distanceBlendEnabled": true,
+              "approachDistance": 13.0,
+              "keepSubjectInFrame": true,
+              "color": [
+                0.3,
+                0.85,
+                1,
+                0.8
+              ]
+            }
+          }
         }
     ]
 }

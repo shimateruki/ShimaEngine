@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <cstdint>
 #include "game/scene/gameplay/GamePlayScene.h"
+#include "game/actor/gimmick/movement/GimmickPlayerCannon.h"
 #include "ParticleCommon.h"
 #include "Text.h"
 #include "game/ui/ControlsGuideOverlay.h"
@@ -438,9 +439,10 @@ SceneLoadManifest GamePlayScene::BuildAsyncLoadManifest() const {
     manifest.AddSpriteLayout(spriteLayoutPath);
     // ステージ3だけ、初回の入場カットより先に確認画面と選択色を読み込む。
     if (preloadMovieSkip) {
-        manifest.AddSpriteLayout("Resources/json/sprite/stage3MovieSkip.json");
+        manifest.AddSpriteLayout(SkipConfirmationOverlay::kMovieLayoutPath);
         manifest.AddTexture("Resources/sprite/ui/settings/settings_footer_button_selected.png");
     }
+    manifest.AddSpriteLayout(GimmickStageGate::kEntryPromptLayout);
     manifest.AddSpriteLayout("Resources/json/sprite/gameplayHUD.json");
     manifest.AddSpriteLayout("Resources/json/sprite/controlsGuide.json");
     manifest.AddJson("Resources/json/animator/player_slime.json");
@@ -819,6 +821,11 @@ void GamePlayScene::OnActivated() {
 
 // ステージゲートのシーン参照を外し、Controllerへ通知した後に所有物と共通ランタイムを片付ける。
 void GamePlayScene::Finalize() {
+    // 砲台やプレイヤーを破棄する前に、乗降中の操作と衝突を復元する。
+    if (objectManager_) {
+        GimmickPlayerCannon::ResetScene(*this);
+    }
+
     movieSkip_.reset();
     GimmickStageGate::ResetSceneEntries(*this);
     // Controllerを生成済みなら、依存するシーン資源を破棄する前に終了を通知する。
@@ -939,7 +946,7 @@ void GamePlayScene::InitializeGameplayOverlays() {
     // ステージ3の本編だけムービー用のレイアウトをロードする。
     if (StageManager::GetInstance()->GetCurrentStage().id == "stage3") {
         movieSkip_ = std::make_unique<SkipConfirmationOverlay>();
-        movieSkip_->Initialize(*this, "Resources/json/sprite/stage3MovieSkip.json");
+        movieSkip_->Initialize(*this, SkipConfirmationOverlay::kMovieLayoutPath);
     }
     // プレイヤー参照と SpriteCommon が揃ってから操作ガイドとメニューを作る。
     pauseGuideSession_ = false;

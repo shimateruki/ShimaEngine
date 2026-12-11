@@ -1,6 +1,8 @@
 #include "engine/graphics/3d/material/MaterialType.h"
 #include <cstdint>
 #include "engine/editor/graphics/camera/CameraEditor.Internal.h"
+#include "CollisionManager.h"
+#include "CollisionConfig.h"
 #include <numbers>
 
 using namespace cameraEditorImplementation;
@@ -422,6 +424,9 @@ void CameraEditor::BeginPreviewUiFrame() {
     // 各ウィンドウがこのフレームで開いたかを再判定し、隠れたプレビューの描画を止める。
     cameraPreviewPanelVisibleThisFrame_ = false;
     sceneCameraPreviewWindowVisibleThisFrame_ = false;
+#ifdef USE_IMGUI
+    preparedSceneCameraPreview_ = nullptr;
+#endif
 }
 
 void CameraEditor::SetSceneCameraPreviewWindowVisible(bool visible) {
@@ -448,17 +453,66 @@ bool CameraEditor::ShouldRenderCameraPreview() const {
         IsPreviewUpdateDue(lastCameraPreviewRenderTime_, hasRenderedCameraPreview_);
 }
 
+#ifdef USE_IMGUI
 bool CameraEditor::ShouldRenderSceneCameraPreview() const {
     // 専用ウィンドウ、対象オブジェクト、更新間隔の三条件を満たした場合だけ描く。
-#ifdef USE_IMGUI
     // ツール設定でシーンカメラのプレビューが非表示なら、対象を描画しません。
     if (!EditorToolSettings::Get().IsVisible("sceneCameraPreview"))
         return false;
-#endif
     return sceneCameraPreviewWindowVisibleThisFrame_ &&
         HasSceneCameraPreviewTarget() &&
         IsPreviewUpdateDue(lastSceneCameraPreviewRenderTime_, hasRenderedSceneCameraPreview_);
 }
+
+void CameraEditor::PrepareSceneCameraPreviewForFrame(float aspectRatio) {
+    preparedSceneCameraPreview_ = nullptr;
+    // 映像更新の間隔中は再評価せず、表示中の映像に対応する直前の回転を使う。
+    if (!ShouldRenderSceneCameraPreview()) return;
+
+    preparedSceneCameraPreview_ = PrepareCinematicPreviewCamera(aspectRatio);
+    // 注視先の削除などで構図が作れない場合は、前の向きを模型へ残さない。
+    if (!preparedSceneCameraPreview_) {
+        hasRenderedSceneCameraPreview_ = false;
+        return;
+    }
+
+    // 模型のローカル軸を映像の世界軸へ合わせるため、実際のビュー行列を逆変換する。
+    sceneCameraPreviewToWorld_ = engine::Math::Inverse(preparedSceneCameraPreview_->GetViewMatrix());
+}
+
+const engine::Matrix4x4* CameraEditor::GetSceneCameraPreviewToWorld(const engine::Object3D& object) const {
+    // 未選択、ウィンドウ非表示、映像の未準備では、最後に描いた映像の回転を渡さない。
+    if (selectedCameraObject_ != &object || !sceneCameraPreviewWindowVisibleThisFrame_ ||
+        (!preparedSceneCameraPreview_ && !hasRenderedSceneCameraPreview_)) {
+        return nullptr;
+    }
+    return &sceneCameraPreviewToWorld_;
+}
+
+bool CameraEditor::ResolveSceneCameraDisplayBasis(const engine::Object3D& object, engine::Matrix4x4& basis) const {
+    // 再生中や非カメラの選択では、編集用の向きを適用しない。
+    if (!object.IsCameraObject() || SceneManager::GetInstance()->IsPlaying()) return false;
+
+    // シーク中も、模型と軸は最後に描いた映像と同じ回転を示す。
+    if (const auto* preview = GetSceneCameraPreviewToWorld(object)) {
+        basis = *preview;
+        return true;
+    }
+
+    // 未選択でも、固定プレビューと同じ視点・注視点の解決を使う。
+    engine::Vector3 eye{}, target{};
+    if (!ResolveSceneCameraPose(&object, eye, target)) return false;
+
+    const auto forward = engine::Math::Normalize(target - eye);
+    // 真上・真下ではワールドYから右方向を求められないため、ワールドZを上方向の基準に使う。
+    const auto up = std::hypot(forward.x, forward.z) < 0.000001f
+        ? engine::Vector3{0.0f, 0.0f, 1.0f}
+        : engine::Vector3{0.0f, 1.0f, 0.0f};
+    // 原点から作ったビュー回転を転置し、位置に依存しない模型用の軸を得る。
+    basis = engine::Math::Transpose(engine::Math::MakeLookAtMatrix({}, forward, up));
+    return true;
+}
+#endif
 
 void CameraEditor::NotifyCameraPreviewRendered(bool sceneCameraPreview) {
     // 通常プレビューとシーンカメラプレビューの時刻を別々に記録する。
@@ -514,7 +568,114 @@ engine::Camera* CameraEditor::PreparePreviewCamera(float aspectRatio) {
     return ConfigurePreviewCamera(eye, target, aspectRatio, fovY, nearClip, farClip);
 }
 
+#ifdef USE_IMGUI
+bool CameraEditor::ResolveRailPreviewPath(RailPreviewPath& path) const {
+    auto* scene = GetCurrentScene();
+    auto* selected = GetSelectedCameraObject();
+    // プレイ中や従来の自由操作用ショットでは、これまでの固定構図プレビューを使う。
+    if (!scene || !selected || SceneManager::GetInstance()->IsPlaying() ||
+        settings_.gameplayStyle != engine::Camera::GameplayStyle::kGuided) return false;
+
+    const auto& shot = selected->GetSceneCameraSettings();
+    const auto& region = shot.region;
+    // 始点と終点が保存されている距離切替ショットだけ、位置から構図を評価できる。
+    if (!shot.enabled || !region.enabled || !region.routeEnabled || !region.distanceBlendEnabled) return false;
+
+    const auto delta = region.pathEnd - region.pathStart;
+    const float length = std::hypot(delta.x, delta.z);
+    // 水平方向に長さがない経路では、始点から終点への割合を求められない。
+    if (length <= 0.1f) return false;
+
+    const auto& objects = scene->GetObjects();
+    const auto end = std::find_if(objects.begin(), objects.end(), [&](const auto& object) {
+        return object && object.get() != selected && object->IsCameraObject() &&
+            object->GetPersistentGuid() == region.endCameraGuid && object->GetSceneCameraSettings().enabled;
+    });
+    engine::Vector3 target{};
+    // 終点を失ったデータも、固定のCamera Objectプレビューは従来どおり利用できる。
+    if (end == objects.end() ||
+        !CameraManager::ResolveSceneCameraPose(*selected, objects, path.eyeStart, target, true) ||
+        !CameraManager::ResolveSceneCameraPose(**end, objects, path.eyeEnd, target, true)) return false;
+
+    path.subjectStart = region.pathStart;
+    path.subjectEnd = region.pathEnd;
+    // 箱と距離帯の両端を、経路の水平軸に射影する。0%から通常構図を確認できる長さにする。
+    const engine::Vector3 axis{delta.x / length, 0, delta.z / length};
+    const float center = engine::Math::Dot(region.center - region.pathStart, axis);
+    const float radius = (std::abs(axis.x) * region.size.x + std::abs(axis.z) * region.size.z) * 0.5f +
+        region.approachDistance + 0.5f;
+    path.seekStart = region.pathStart + delta * ((std::min)(0.0f, center - radius) / length);
+    path.seekEnd = region.pathStart + delta * ((std::max)(length, center + radius) / length);
+    return true;
+}
+
+engine::Camera* CameraEditor::PrepareRailPreviewCamera(float aspectRatio, const RailPreviewPath& path) {
+    auto* scene = GetCurrentScene();
+    // 再読込直後のように仮対象を用意できない場合は、既存の固定構図へ戻す。
+    if (!scene || !object3dCommon_) return nullptr;
+
+    if (!railPreviewSubject_) {
+        // シーンへ登録しないため、プレイヤー本体や配置データに触れずに判定箱を使える。
+        railPreviewSubject_ = std::make_unique<engine::Object3D>();
+        railPreviewSubject_->Initialize(object3dCommon_);
+    }
+    if (targetPlayer_ && IsObjectInCurrentScene(targetPlayer_)) {
+        // 画面端の補正は、本物の追従対象と同じ拡縮と判定箱で評価する。
+        railPreviewSubject_->SetScale(targetPlayer_->GetScale());
+        railPreviewSubject_->SetColliderConfig(targetPlayer_->GetColliderConfig());
+    }
+
+    // 地面が取れる場所は足元を合わせ、取れない地点では配置ファイルの経路高さで確認する。
+    auto position = path.seekStart + (path.seekEnd - path.seekStart) * railPreviewSeek_;
+    engine::PhysicsQueryFilter filter;
+    filter.mask = engine::collisionCategories::Get("ground");
+    const auto ground = engine::CollisionManager::GetInstance()->Raycast(
+        position + engine::Vector3{0, 2.0f, 0}, {0, -1, 0}, 6.0f, filter);
+    if (ground.isHit) position.y = ground.hitPoint.y + 0.08f;
+    auto& subject = *railPreviewSubject_;
+    subject.SetTranslate(position);
+    subject.UpdateLocalMatrix();
+    subject.UpdateWorldMatrix(false);
+
+    // 選択地点を静止状態から評価する。往復の切り替えやシーク順に古い追従履歴を持ち越さない。
+    auto& manager = CameraManager::GetRailPreviewManager();
+    manager.ResetCameraRegions();
+    auto* camera = manager.GetMainCamera();
+    camera->SetLookAtPreviewView(position + engine::Vector3{0, 6, -10}, position, aspectRatio);
+    camera->SetInputEnabled(false);
+    camera->SetVisibilitySettings(settings_.visibility);
+    camera->ConfigureGameplayStyle(settings_.gameplayStyle, settings_.obstacleResponse,
+        settings_.guidedYawLimit, settings_.guidedPitchLimit, settings_.guidedReturnResponse, settings_.guidedFov);
+    camera->ConfigureGuidedFraming(settings_.guidedLookAhead, settings_.guidedDeadZoneWidth,
+        settings_.guidedDeadZoneHeight, settings_.guidedFramingResponse);
+    camera->ConfigAimable(settings_.distance, settings_.height, settings_.angle);
+    camera->SetFollowMode(engine::Camera::FollowMode::kAimable);
+    camera->SetFollowTarget(&subject);
+    camera->ResetFollowSmoothing();
+    // 静止時の先読みを落ち着かせてから、本編と同じ領域・経路・画面端補正を一度評価する。
+    for (int step = 0; step < 16; ++step) camera->Update(0.1f);
+    manager.UpdateCameraRegions(scene->GetObjects(), &subject, 0.0f, true, false);
+    camera->Update(0.0f);
+
+    const auto bounds = subject.GetAabb();
+    const auto center = (bounds.min + bounds.max) * 0.5f;
+    railPreviewMarkerNdc_ = engine::Math::Transform(
+        engine::Math::Length(bounds.max - bounds.min) > 0.001f ? center : position + engine::Vector3{0, .8f, 0},
+        camera->GetViewProjectionMatrix());
+    railPreviewStatus_ = manager.GetRegionStatus();
+    return camera;
+}
+#endif
+
 engine::Camera* CameraEditor::PrepareCinematicPreviewCamera(float aspectRatio) {
+#ifdef USE_IMGUI
+    RailPreviewPath path;
+    // オンの間だけ既存の映像枠に経路の確認地点を描く。
+    if (railPreviewEnabled_ && ResolveRailPreviewPath(path)) {
+        if (auto* preview = PrepareRailPreviewCamera(aspectRatio, path)) return preview;
+    }
+    railPreviewStatus_.clear();
+#endif
     // 選択した Camera Object の画角とクリップ距離で独立したプレビューを作る。
     engine::Vector3 eye{};
     engine::Vector3 target{};
@@ -945,6 +1106,10 @@ void CameraEditor::SetSelectedCameraObject(engine::Object3D* cameraObject) {
     if (selectedCameraObject_ != newSelection) {
         selectedCameraObject_ = newSelection;
         hasRenderedSceneCameraPreview_ = false;
+#ifdef USE_IMGUI
+        railPreviewSeek_ = 0.0f;
+        railPreviewStatus_.clear();
+#endif
     }
 }
 

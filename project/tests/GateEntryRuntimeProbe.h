@@ -4,6 +4,7 @@
 #include "SceneManager.h"
 #include "Player.h"
 #include "GimmickStageGate.h"
+#include "InputManager.h"
 #include "game/system/scene/SceneGameplayAccess.h"
 #include "game/system/progress/StageManager.h"
 #include "CameraManager.h"
@@ -42,19 +43,39 @@ inline void Capture(const std::string& path) {
     Require(SUCCEEDED(DirectX::SaveToWICFile(*converted.GetImage(0,0,0),DirectX::WIC_FLAGS_NONE,
         DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG),std::filesystem::path(path).c_str())),"PNG export failed");
 }
+// 一回分のジャンプ入力を注入し、プローブの処理後は元の入力状態へ戻す。
+inline void WithJumpPressed(const auto& execute) {
+    auto* input = engine::InputManager::GetInstance();
+    struct RestoreInput {
+        engine::InputManager* input;
+        engine::InputManager::ReplayState saved;
+        ~RestoreInput() { input->ApplyReplayState(saved); }
+    } restore{input, input->CaptureReplayState()};
+    auto state = restore.saved;
+    state.keys[DIK_SPACE] = 0x80;
+    state.previousKeys[DIK_SPACE] = 0;
+    input->ApplyReplayState(state);
+    execute(*input);
+}
+
 inline void Start(GimmickStageGate* gate,Player* player) {
     Require(gate && player,"missing gate or player");
     gate->SetTransitionEnabled(true);
-    auto pos=gate->GetWorldPosition();pos.z-=2.0f;
+    const auto pos = gate->GetWorldPosition();
     player->SetTranslate(pos);
     player->SetVelocity({0,0,0});
     player->UpdateWorldMatrix(true);
-    const bool accepted = gate->OnCollision(player);
+    Require(!gate->OnCollision(player), "contact alone started a presentation");
+    bool accepted = false;
+    WithJumpPressed([&](const engine::InputManager& input) {
+        accepted = GimmickStageGate::UpdateSceneEntryInput(*SceneManager::GetInstance()->GetCurrentScene(), input) ==
+            GimmickStageGate::EntryInputResult::kTransitionStarted;
+    });
     // 最初の進入と、停止解除後の再入場で、失敗した時点の条件を記録する。
     if (!accepted) {
         const auto* manager = SceneManager::GetInstance();
         std::ostringstream reasons;
-        reasons << "gate did not accept player collision (playing=" << manager->IsPlaying()
+        reasons << "gate did not accept player input (playing=" << manager->IsPlaying()
                 << ", transitioning=" << manager->IsTransitioning()
                 << ", mode=" << gate->GetGateMode()
                 << ", hp=" << player->GetHp()
@@ -104,7 +125,12 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             const auto destination=gate->GetParameters()->targetScene;
             gate->SetParameter(&engine::EntityParameter::targetScene, "__MissingGateProbeScene");
             gate->SetTransitionEnabled(true);
-            Require(!gate->OnCollision(player),"invalid destination started a presentation");
+            player->SetTranslate(gate->GetWorldPosition());
+            player->UpdateWorldMatrix(true);
+            WithJumpPressed([&](const engine::InputManager& input) {
+                Require(GimmickStageGate::UpdateSceneEntryInput(*scene, input) ==
+                    GimmickStageGate::EntryInputResult::kNone, "invalid destination started a presentation");
+            });
             gate->SetParameter(&engine::EntityParameter::targetScene, destination);
             sAttribute=player->GetCollisionAttribute();sMask=player->GetCollisionMask();
             sEmissive=player->GetEmissive();sBlend=player->GetBlendMode();sScale=player->GetScale();
@@ -150,6 +176,14 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             log<<"PASS tutorial gate reached SELECT; approach select gate"<<std::endl;return;
         }
         if (phase==6 && name=="SELECT") {
+            // 帰還や他の演出で操作を持っている間は押下を送らない。
+            if (player->IsControlActive() && !player->IsGateReturnAnimationActive() && !player->IsCinematicLocked()) {
+                const auto* gate = FindGate(scene, true);
+                Require(gate, "select gate 0 disappeared");
+                player->SetTranslate(gate->GetWorldPosition());
+                player->UpdateWorldMatrix(true);
+                WithJumpPressed([&](const engine::InputManager&) { scene->Update(1.0f / 60.0f); });
+            }
             if (player->IsCinematicLocked() && player->GetMaterialData()->portalClipProgress>0.14f) {
                 CheckDissolve(player);sSawSelectDissolve=true;
                 if (++sFrames==12) Capture(path+".select.png");
@@ -160,7 +194,7 @@ inline void AfterDraw(SceneManager* manager,const std::string& path) {
             Require(sSawSelectDissolve,"select did not use shared dissolve");
             phase=7;sFrames=0;log<<"PASS select gate reached GAMEPLAY"<<std::endl;return;
         }
-        if (phase==7) Require(name=="GAMEPLAY","gameplay returned before manual gate contact");
+        if (phase==7) Require(name=="GAMEPLAY","gameplay returned before manual gate input");
         if (phase==7 && name=="GAMEPLAY") {
             if (++sFrames<200 || player->IsGateReturnAnimationActive() || !player->IsControlActive()) return;
             Start(FindGate(scene),player);phase=8;return;

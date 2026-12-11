@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <list>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -125,6 +126,12 @@ public:
         const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
         const PhysicsQueryFilter& filter = PhysicsQueryFilter{}) const;
 
+    // 呼出元が絞った候補だけを渡す球掃引。借用参照はこの呼び出し中だけ使います。
+    // 候補順は同じ深さの命中優先順位になります。空なら未命中を返します。
+    RaycastHit SphereCastFromCandidates(
+        const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
+        std::span<engine::Object3D* const> candidates, const PhysicsQueryFilter& filter) const;
+
     /// <summary>カプセルの近似 Overlap を一定間隔で評価し、最初のヒットを返します。</summary>
     /// <remarks>球の列による形状近似と移動の離散化を使う。方向は内部で正規化する。</remarks>
     RaycastHit CapsuleCast(
@@ -172,6 +179,11 @@ private:
     RaycastHit RaycastInternal(
         const engine::Vector3& start, const engine::Vector3& direction, float maxDistance,
         const PhysicsQueryFilter& filter, bool excludePlayerHierarchy) const;
+
+    // 候補を共有し、通常の全体検索と候補指定で同じ接触・接触位置の計算を行います。
+    RaycastHit SphereCastInternal(
+        const engine::Vector3& start, float radius, const engine::Vector3& direction, float maxDistance,
+        const PhysicsQueryFilter& filter, const std::span<engine::Object3D* const>* searchObjects) const;
 
     // centerはワールド中心、radiusはワールド単位の半径です。
     // 1回のCast内で絞った候補を再利用します。nullptrなら登録順に全対象を調べます。

@@ -42,9 +42,10 @@
                 "map_block",
                 "player_attack",
                 "enemy_attack",
-                "hook_anchor"
+                "hook_anchor",
+                "electric_receiver"
             ],
-            "collisionMaskUnknownBits": 4294966784,
+            "collisionMaskUnknownBits": 4294966272,
             "color": [
                 1.0,
                 1.0,

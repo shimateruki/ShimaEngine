@@ -89,6 +89,7 @@ void EditorPropertyRegistry::RegisterBuiltInCameraAndGameplayProperties() {
     registerRegion("distanceBlendEnabled", "距離で切り替える", EditorPropertyType::kBool);
     registerRegion("approachDistance", "切り替え開始距離", EditorPropertyType::kNumber);
     registerRegion("exitMargin", "範囲の退出余白", EditorPropertyType::kNumber);
+    registerRegion("keepSubjectInFrame", "追従対象を画面内に収める", EditorPropertyType::kBool);
     registerRegion("clearForegroundBarriers", "手前バリアの上部を透過", EditorPropertyType::kBool);
     registerRegion("barrierFloorHeight", "バリアの床高さ", EditorPropertyType::kNumber);
     registerRegion("barrierEdgeHeight", "バリアの足元に残す高さ", EditorPropertyType::kNumber);

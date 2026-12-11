@@ -564,6 +564,9 @@
     <ClCompile Include="game\actor\gimmick\trigger\GimmickTimedSwitch.cpp">
       <Filter>Game\Actor\Gimmick\trigger</Filter>
     </ClCompile>
+    <ClCompile Include="game\actor\gimmick\trigger\GimmickThunderBridgeSwitch.cpp">
+      <Filter>Game\Actor\Gimmick\trigger</Filter>
+    </ClCompile>
     <ClCompile Include="game\actor\gimmick\movement\GimmickAppearingFloor.cpp">
       <Filter>Game\Actor\Gimmick\movement</Filter>
     </ClCompile>
@@ -578,6 +581,9 @@
     </ClCompile>
     <ClCompile Include="game\actor\gimmick\trigger\GimmickGameplayVolume.cpp">
       <Filter>Game\Actor\Gimmick\trigger</Filter>
+    </ClCompile>
+    <ClCompile Include="game\actor\gimmick\movement\GimmickPlayerCannon.cpp">
+      <Filter>Game\Actor\Gimmick\movement</Filter>
     </ClCompile>
     <ClCompile Include="game\actor\gimmick\trigger\GimmickGuideSign.cpp">
       <Filter>Game\Actor\Gimmick\trigger</Filter>
@@ -955,9 +961,6 @@
       <Filter>Game\Scene\select</Filter>
     </ClCompile>
     <ClCompile Include="game\scene\select\GameSelectScene.Internal.cpp">
-      <Filter>Game\Scene\select</Filter>
-    </ClCompile>
-    <ClCompile Include="game\scene\select\GameSelectScene.Unlock.cpp">
       <Filter>Game\Scene\select</Filter>
     </ClCompile>
     <ClCompile Include="game\scene\select\GameSelectScene.Rewards.cpp">
@@ -1712,6 +1715,9 @@
     <ClInclude Include="game\actor\gimmick\trigger\GimmickTimedSwitch.h">
       <Filter>Game\Actor\Gimmick\trigger</Filter>
     </ClInclude>
+    <ClInclude Include="game\actor\gimmick\trigger\GimmickThunderBridgeSwitch.h">
+      <Filter>Game\Actor\Gimmick\trigger</Filter>
+    </ClInclude>
     <ClInclude Include="game\actor\gimmick\movement\GimmickAppearingFloor.h">
       <Filter>Game\Actor\Gimmick\movement</Filter>
     </ClInclude>
@@ -1726,6 +1732,9 @@
     </ClInclude>
     <ClInclude Include="game\actor\gimmick\trigger\GimmickGameplayVolume.h">
       <Filter>Game\Actor\Gimmick\trigger</Filter>
+    </ClInclude>
+    <ClInclude Include="game\actor\gimmick\movement\GimmickPlayerCannon.h">
+      <Filter>Game\Actor\Gimmick\movement</Filter>
     </ClInclude>
     <ClInclude Include="game\actor\gimmick\trigger\GimmickGuideSign.h">
       <Filter>Game\Actor\Gimmick\trigger</Filter>

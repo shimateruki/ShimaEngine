@@ -791,59 +791,6 @@ def make_stage_sign(name: str, position: Vec3, yaw: float) -> dict:
     return sign
 
 
-def make_gate_lock(stage_index: int, position: Vec3, yaw: float) -> dict:
-    lock = base_object(
-        f"StageSelect_LockSeal_{stage_index}",
-        "Model",
-        "Gimmicks/stage_gate_lock",
-        position,
-        (1.55, 1.55, 0.72),
-        yaw,
-    )
-    lock.update(
-        {
-            "castShadow": True,
-            "collisionAttribute": 0,
-            "collisionMask": 0,
-            "color": [0.72, 0.58, 0.32, 1.0],
-            "emissive": 0.22,
-            "envIntensity": 0.48,
-            "isStatic": False,
-            "roughness": 0.34,
-            "targetID": stage_index,
-        }
-    )
-    return lock
-
-
-def make_crown_gate_key(stage_index: int, position: Vec3, yaw: float) -> dict:
-    """解放ムービーで使用する王冠キーを、ゲートごとに編集可能なオブジェクトとして配置します。"""
-    key = base_object(
-        f"StageSelect_CrownKey_{stage_index}",
-        "Model",
-        "Gimmicks/crown_gate_key",
-        position,
-        (0.82, 0.82, 0.82),
-        yaw,
-    )
-    key.update(
-        {
-            "castShadow": True,
-            "collisionAttribute": 0,
-            "collisionMask": 0,
-            "color": [1.0, 0.82, 0.24, 1.0],
-            "emissive": 3.0,
-            "enableEnvMap": True,
-            "envIntensity": 0.68,
-            "isStatic": False,
-            "isVisible": False,
-            "roughness": 0.24,
-            "targetID": stage_index,
-        }
-    )
-    return key
-
-
 @dataclass(frozen=True)
 class StageIslandLayout:
     index: int
@@ -954,8 +901,6 @@ def organize_scene_hierarchy(objects: list[dict]) -> list[dict]:
                     name == f"StageMarkerPad_{stage_index}"
                     or name == f"StageSelect_StageGateFrame_{stage_index}"
                     or name == f"StageGate_{stage_index}"
-                    or name == f"StageSelect_LockSeal_{stage_index}"
-                    or name == f"StageSelect_CrownKey_{stage_index}"
                     or name == f"StageSelect_GateSign_{stage_index}"
                     or name.startswith(f"StageSelect_GateBrazier_{stage_index}_")
                     or name.startswith(f"StageSelect_GateFlame_{stage_index}_")
@@ -1099,10 +1044,6 @@ def build_scene() -> dict:
         inward_z = -outward_z
         gate_x = center_x + outward_x * 3.6
         gate_z = center_z + outward_z * 3.6
-        # 中央島から近づいたときに開口部と南京錠の正面が見えるよう、
-        # ゲートのローカル +Z を中央島へ向けます。
-        gate_yaw = math.atan2(inward_x, inward_z)
-
         # 島の内側から近づいたときに、ゲート正面が中央島側を向くようにします。
         gate_yaw = math.atan2(inward_x, inward_z)
 
@@ -1129,22 +1070,6 @@ def build_scene() -> dict:
                 "SELECT",
             )
         )
-        if layout.index in (1, 2):
-            objects.append(
-                make_gate_lock(
-                    layout.index,
-                    (gate_x, island_top + 2.55, gate_z),
-                    gate_yaw + math.pi,
-                )
-            )
-            objects.append(
-                make_crown_gate_key(
-                    layout.index,
-                    (gate_x, island_top + 2.55, gate_z),
-                    gate_yaw,
-                )
-            )
-
         right_x = inward_z
         right_z = -inward_x
         for side_index, side in enumerate((-1.0, 1.0)):
@@ -1330,11 +1255,6 @@ def validate_scene(scene: dict) -> None:
         missing = required.difference(names)
         if missing:
             raise RuntimeError(f"Stage {index + 1} の必須オブジェクトがありません: {sorted(missing)}")
-    for index in (1, 2):
-        if f"StageSelect_LockSeal_{index}" not in names:
-            raise RuntimeError(f"Stage {index + 1} の封鎖モデルがありません。")
-        if f"StageSelect_CrownKey_{index}" not in names:
-            raise RuntimeError(f"Stage {index + 1} の王冠鍵モデルがありません。")
     if "TutorialArrivalGate" not in names:
         raise RuntimeError("チュートリアル到着ゲートがありません。")
 

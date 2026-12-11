@@ -1,0 +1,10 @@
+{
+  "assetType": "Audio",
+  "guid": "6c8cfa68f157e96ffbbeec5eb0fd557b",
+  "importSettings": {
+    "streaming": false
+  },
+  "importer": "AudioImporter",
+  "source": "Resources/audio/se/fire_copy_acquire_pop.wav",
+  "version": 1
+}

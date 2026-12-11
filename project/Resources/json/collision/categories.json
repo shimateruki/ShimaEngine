@@ -9,6 +9,7 @@
     { "id": "map_block", "displayName": "吸収可能ブロック", "bitIndex": 5 },
     { "id": "player_attack", "displayName": "プレイヤー攻撃", "bitIndex": 6 },
     { "id": "enemy_attack", "displayName": "敵攻撃", "bitIndex": 7 },
-    { "id": "hook_anchor", "displayName": "フックアンカー", "bitIndex": 8 }
+    { "id": "hook_anchor", "displayName": "フックアンカー", "bitIndex": 8 },
+    { "id": "electric_receiver", "displayName": "雷の受電器", "bitIndex": 9 }
   ]
 }

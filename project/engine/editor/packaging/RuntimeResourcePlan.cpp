@@ -16,6 +16,7 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace engine {
@@ -174,7 +175,7 @@ private:
     bool Reference(std::string value, const fs::path& relativeTo, const std::string& source, bool explicitKeep = false);
     void VisitJson(const json& value, const fs::path& relativeTo, const std::string& source);
     void Dependencies(const std::string& key);
-    void Code();
+    void Code(bool includeEditorAssets);
     void Problem(const std::string& source, const std::string& value, const std::string& reason);
 
     fs::path project_, resources_;
@@ -443,23 +444,39 @@ void Collector::VisitJson(const json& value, const fs::path& relativeTo, const s
     }
 }
 
-// 本編ソースから、実行時に素材を読む起点になり得る文字列を集める。
-void Collector::Code() {
-    for (const char* directory : {"engine", "game", "application"}) {
+// 本編と、提出用projectで使う編集・テスト用ソースから、素材を読む起点を集める。
+void Collector::Code(bool includeEditorAssets) {
+    for (const char* directory : {"engine", "game", "application", "tests"}) {
+        // テストの素材参照は、ソース付きの提出パッケージでだけ解析する。
+        const bool tests = std::string_view(directory) == "tests";
+        if (tests && !includeEditorAssets) continue;
         const auto root = project_ / directory;
         // プロジェクトに存在するソースフォルダーだけ走査する。
         if (!fs::is_directory(root)) continue;
         for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
-            // 編集専用の例・テスト・外部ライブラリの参照を実行素材の根拠にしません。
-            if (it->is_directory() && (it->path().filename() == "editor" || it->path().filename() == "tests")) {
-                it.disable_recursion_pending();
+            // 実行セットでは編集専用の例を省き、提出用projectではその明示参照だけを追加する。
+            const auto relative = it->path().lexically_relative(root);
+            const bool editorOnly = tests || std::any_of(relative.begin(), relative.end(), [](const fs::path& part) {
+                return part == "editor" || part == "tests";
+            });
+            if (it->is_directory()) {
+                if (editorOnly && !includeEditorAssets) it.disable_recursion_pending();
                 continue;
             }
             const auto ext = it->path().extension();
             // C++ の実装・ヘッダー・インラインの通常ファイルだけを解析する。
             if (!it->is_regular_file() || (ext != ".cpp" && ext != ".h" && ext != ".hpp" && ext != ".inl")) continue;
+            // 選別ツール自身の判定用パスやマニフェスト例を、エディターが読み込む素材と誤認しない。
+            if (std::string_view(directory) == "engine" && relative.parent_path() == "editor/packaging") continue;
             const auto source = Text(it->path().lexically_relative(project_));
-            for (const auto& value : StringLiterals(ReadInput(it->path()))) Reference(value, {}, source);
+            for (const auto& value : StringLiterals(ReadInput(it->path()))) {
+                // 編集UIの項目名やフィルターを素材名と誤認しないよう、追加分はResourcesパスに限る。
+                if (editorOnly && !Lower(value).starts_with("resources/")) continue;
+                // PBR一覧は同梱ファイルを列挙する入口。保存済みの材質で使う画像はJSONやモデルから別にたどる。
+                if (relative.filename() == "InspectorTextureCatalog.cpp" &&
+                    Lower(value) == "resources/texture/pbr/") continue;
+                Reference(value, {}, source);
+            }
         }
     }
 }
@@ -552,11 +569,17 @@ void Collector::Dependencies(const std::string& key) {
 RuntimeResourcePlan Collector::Build(const std::string& keep, RuntimeSceneRoots sceneRoots) {
     Index();
     std::set<std::string> editorSceneCandidates;
-    // シェーダーのinclude、フォント、ルート直下のシステム素材は実行基盤として保持します。
+    const bool includeEditorScenes = sceneRoots == RuntimeSceneRoots::kAllSceneAssets ||
+                                     sceneRoots == RuntimeSceneRoots::kSubmissionProjectAssets;
+    const bool includeEditorCodeAssets = sceneRoots == RuntimeSceneRoots::kSubmissionProjectAssets;
+    const bool compact = sceneRoots == RuntimeSceneRoots::kCompactGameSceneAssets || includeEditorCodeAssets;
+
+    // シェーダーやフォントは基盤として保持し、軽量提出ではルート直下の候補画像も使用箇所を調べる。
     for (const auto& [key, asset] : assets_) {
         const auto ext = Lower(Text(asset.relative.extension()));
-        if (ext == ".hlsl" || ext == ".hlsli" || ext == ".cso" || Under(key, "font") ||
-            (asset.relative.parent_path().empty() && ext != ".meta"))
+        const bool commonRootFile = asset.relative.parent_path().empty() && ext != ".meta" &&
+                                    (!compact || !IsTexture(asset.relative));
+        if (ext == ".hlsl" || ext == ".hlsli" || ext == ".cso" || Under(key, "font") || commonRootFile)
             Keep(key, "実行基盤", "シェーダー・フォント・共通素材");
         // シーンの入口を調べ、構成に応じて自動採用の対象を決める。
         if (Under(key, "json/3dobject") && ext == ".json" && asset.reason.empty()) {
@@ -568,7 +591,7 @@ RuntimeResourcePlan Collector::Build(const std::string& keep, RuntimeSceneRoots 
 
                 // 編集専用と明示されたときだけ自動採用から外す。実行側の参照や追加保持は後からたどる。
                 const auto runtimeScene = meta->find("runtimeScene");
-                if (sceneRoots == RuntimeSceneRoots::kGameSceneAssets && runtimeScene != meta->end() &&
+                if (!includeEditorScenes && runtimeScene != meta->end() &&
                     runtimeScene->is_string() && runtimeScene->get_ref<const std::string&>() == "SCENE_EDITOR") {
                     editorSceneCandidates.insert(key);
                     continue;
@@ -581,7 +604,7 @@ RuntimeResourcePlan Collector::Build(const std::string& keep, RuntimeSceneRoots 
             }
         }
     }
-    Code();
+    Code(includeEditorCodeAssets);
     // 人が指定した動的な素材を起点に加えます。存在しない指定を黙って無視すると配布を壊すため失敗にします。
     std::istringstream lines(keep);
     for (std::string line; std::getline(lines, line);) {
@@ -601,7 +624,9 @@ RuntimeResourcePlan Collector::Build(const std::string& keep, RuntimeSceneRoots 
     RuntimeResourcePlan result;
     for (const auto& [path, input] : inputs_) result.inputs.push_back(input);
     result.report = {{"formatVersion", 1}, {"files", json::array()}, {"unresolvedReferences", problems_},
-                     {"includeEditorSceneRoots", sceneRoots == RuntimeSceneRoots::kAllSceneAssets}};
+                     {"includeEditorSceneRoots", includeEditorScenes},
+                     {"includeEditorCodeAssets", includeEditorCodeAssets},
+                     {"keepUnreferencedRootTextures", !compact}};
     uint64_t keptBytes = 0, excludedBytes = 0, keptCount = 0;
     for (const auto& [key, asset] : assets_) {
         // 採用素材のうち形式まで指定された画像は、コピー側の形式選別からも保護する。

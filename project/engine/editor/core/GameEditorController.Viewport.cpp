@@ -63,6 +63,9 @@ void DrawSelectedCameraRegionLabel(const GameViewArea& area, engine::Camera* vie
 // ゲームビューとプレビューの表示・操作。
 EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, bool isPlaying) {
 	EditorFrameState frameState;
+	engine::Object3D* orientationCamera = nullptr;
+	GameViewArea orientationArea{};
+	ImDrawList* orientationDrawList = nullptr;
 
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
 	ImGui::Begin("Game View", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -179,12 +182,20 @@ EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, 
                     DrawSelectedCameraRegionLabel(area, activeCamera, *selectedObject);
                 }
 
-                // 向きの補助表示が有効なら、選択物の方向を描く。
-                if (EditorToolSettings::Get().IsVisible("objectOrientation"))
-                    DrawSelectedObjectOrientation(area, activeCamera, selectedObject);
-                    // シーン方向の補助表示が有効なら、選択物のガイドとは独立して軸を描く。
-                    if (EditorToolSettings::Get().IsVisible("direction"))
-                        DrawSceneDirectionGizmo(area, activeCamera);
+                // カメラの矢印はシーク操作後に描き、他のオブジェクトは従来のタイミングで描く。
+                if (EditorToolSettings::Get().IsVisible("objectOrientation")) {
+                    // 配置カメラだけが別ウィンドウのプレビューから向きを受け取る。
+                    if (selectedObject && selectedObject->IsCameraObject()) {
+                        orientationCamera = selectedObject;
+                        orientationArea = area;
+                        orientationDrawList = ImGui::GetWindowDrawList();
+                    } else {
+                        DrawSelectedObjectOrientation(area, activeCamera, selectedObject);
+                    }
+                }
+                // シーン方向の補助表示が有効なら、選択物のガイドとは独立して軸を描く。
+                if (EditorToolSettings::Get().IsVisible("direction"))
+                    DrawSceneDirectionGizmo(area, activeCamera);
 			}
             // プレイ中に遷移も設定表示もなく、カメラガイドが有効な場合だけ、カメラ領域の状態を表示する。
             if (isPlaying && !sceneTransitioning && !SettingsMenuOverlay::IsAnyActive() &&
@@ -208,6 +219,15 @@ EditorFrameState GameEditorController::DrawGameView(SceneManager* sceneManager, 
 	// 編集時で遷移中でない場合に、選択した Camera Object の別ウィンドウを描く。
 	if (!isPlaying && (!sceneManager || !sceneManager->IsTransitioning())) {
 		DrawCameraObjectPreviewWindow();
+
+		// プレビュー側で姿勢が確定した後、元のGame Viewへ同じ色と長さの軸を描く。
+		if (orientationDrawList) {
+			orientationDrawList->PushClipRect({orientationArea.screenX, orientationArea.screenY},
+				{orientationArea.screenX + orientationArea.width, orientationArea.screenY + orientationArea.height}, true);
+			DrawSelectedObjectOrientation(orientationArea, CameraManager::GetInstance()->GetActiveCamera(),
+				orientationCamera, orientationDrawList);
+			orientationDrawList->PopClipRect();
+		}
 	}
 
 	return frameState;
@@ -242,7 +262,8 @@ void DrawCameraObjectPreviewWindow() {
 			ICON_FA_VIDEO " %s",
 			cameraObject->GetName().c_str());
 		ImGui::SameLine();
-		ImGui::TextDisabled("[%s]  FOV %.1f°", roleLabel, settings.fovY * kRadToDeg);
+		ImGui::TextDisabled("[%s]  設定FOV %.1f°", roleLabel, settings.fovY * kRadToDeg);
+		cameraEditor->DrawRailPreviewControls();
 		ImGui::Separator();
 
 		// 画像用の子ウィンドウを描画できる間だけ、表示寸法を計算する。
@@ -281,9 +302,12 @@ void DrawCameraObjectPreviewWindow() {
 					PostEffect::kCinematicCameraPreviewTextureIndex);
 				const D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle =
 					engine::SrvManager::GetInstance()->GetGpuDescriptorHandle(textureHandle);
+				const auto imageOrigin = ImGui::GetCursorScreenPos();
 				ImGui::Image((ImTextureID)gpuHandle.ptr, ImVec2(previewWidth, previewHeight));
+				cameraEditor->DrawRailPreviewMarker({imageOrigin.x, imageOrigin.y}, {previewWidth, previewHeight});
 				// 折り畳みやクリップで画像が見えないときは、CameraEditor へ表示不要と通知する。
 				cameraEditor->SetSceneCameraPreviewWindowVisible(ImGui::IsItemVisible());
+				cameraEditor->PrepareSceneCameraPreviewForFrame(kEditorViewportAspect);
 			}
 		}
 

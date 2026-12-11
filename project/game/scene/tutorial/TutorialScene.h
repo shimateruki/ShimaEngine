@@ -221,8 +221,11 @@ class TutorialScene : public BaseScene, public ISceneGameplayAccess {
     void InitializeSkipUi();
     bool UpdateSkipUi();
     void DrawSkipUi();
+    // 確認表示と入力が、現在のプレイ状態で同じボタンを使うようにする。
+    SkipConfirmationOverlay* GetActiveSkipOverlay();
 
     SkipConfirmationOverlay skipOverlay_;
+    SkipConfirmationOverlay introMovieSkipOverlay_;
 
     bool isGoal_ = false;
     bool goalSavePerformed_ = false;

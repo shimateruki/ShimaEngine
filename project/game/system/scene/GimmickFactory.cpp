@@ -12,12 +12,14 @@
 #include "GimmickSeesawFloor.h"
 #include "GimmickDashPanel.h"
 #include "GimmickTimedSwitch.h"
+#include "GimmickThunderBridgeSwitch.h"
 #include "GimmickAppearingFloor.h"
 #include "GimmickSwitch.h"
 #include "GimmickEventReceiver.h"
 #include "GimmickArenaEncounter.h"
 #include "GimmickGameplayVolume.h"
 #include "GimmickGuideSign.h"
+#include "game/actor/gimmick/movement/GimmickPlayerCannon.h"
 #include "GimmickCopyMemoryStation.h"
 #include "GimmickPrismBarrier.h"
 #include "GimmickBossGate.h"
@@ -97,12 +99,14 @@ GimmickFactory::GimmickFactory() {
             object.SetCollisionMask(engine::collisionCategories::Get("player"));
         });
     RegisterGimmick<GimmickTimedSwitch>("時限スイッチ床");
+    RegisterGimmick<GimmickThunderBridgeSwitch>("雷の橋・水晶");
     RegisterGimmick<GimmickAppearingFloor>("出現床");
     RegisterGimmick<GimmickSwitch>("汎用スイッチ");
     RegisterGimmick<GimmickEventReceiver>("イベント受信ギミック");
     RegisterGimmick<GimmickArenaEncounter>("中ボス遭遇管理");
     RegisterGimmick<GimmickGameplayVolume>("ゲームプレイボリューム");
     RegisterGimmick<GimmickGuideSign>("案内看板");
+    RegisterGimmick<GimmickPlayerCannon>("乗り込み砲台");
     RegisterGimmick<GimmickCopyMemoryStation>("コピー記憶台");
     RegisterGimmick<GimmickPrismBarrier>("プリズム障壁");
     RegisterGimmick<GimmickBossGate>("ボス闘技場・格子ゲート");

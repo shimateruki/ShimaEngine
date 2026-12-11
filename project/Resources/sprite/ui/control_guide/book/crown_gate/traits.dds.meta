@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "29882af0ee44cb8bbed1128f9c5142a8",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/control_guide/book/crown_gate/traits.dds",
+  "version": 1
+}

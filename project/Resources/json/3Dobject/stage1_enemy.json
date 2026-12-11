@@ -131,130 +131,6 @@
             "castShadow": true,
             "collider": {
                 "center": [
-                    0.0,
-                    0.7300000190734863,
-                    0.0
-                ],
-                "rotation": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "size": [
-                    1.25,
-                    0.7300000190734863,
-                    1.25
-                ],
-                "type": 3
-            },
-            "collisionAttribute": 6,
-            "collisionAttributeIds": [
-                "enemy",
-                "ground"
-            ],
-            "collisionAttributeUnknownBits": 0,
-            "collisionMask": 73,
-            "collisionMaskIds": [
-                "player",
-                "player_bullet",
-                "player_attack"
-            ],
-            "collisionMaskUnknownBits": 0,
-            "color": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-            ],
-            "emissive": 1.5500000715255737,
-            "enableEnvMap": false,
-            "enableLighting": true,
-            "enableNormalMap": false,
-            "enemyType": "RingBurner",
-            "envIntensity": 1.0,
-            "eventID": 0,
-            "gimmickType": "",
-            "gpuParticleName": "",
-            "guid": "764d4f5e-20ed-5f6f-87a6-6da0d81b9f01",
-            "isStatic": false,
-            "itemType": "",
-            "layer": "Default",
-            "localFog": {
-                "color": [
-                    0.20000000298023224,
-                    0.800000011920929,
-                    0.5,
-                    1.0
-                ],
-                "density": 0.5,
-                "edgeFade": 0.0,
-                "noiseScale": 0.0,
-                "noiseSpeed": 0.0,
-                "scatteringG": 0.0,
-                "scatteringIntensity": 0.0
-            },
-            "materialType": 0,
-            "meshDrawIndex": -1,
-            "meshEffect1": "",
-            "meshEffect2": "",
-            "metallic": 0.7200000286102295,
-            "myEventID": -1,
-            "name": "Stage1_Enemy_RingBurner_BlinkJunction",
-            "normalMapPath": "",
-            "ormMapPath": "",
-            "param": {
-                "enemyType": "RingBurner",
-                "interval": 2.299999952316284,
-                "moveAmount": 17.0,
-                "ringWaveSpeed": 2.5,
-                "shakeDuration": 0.7799999713897705
-            },
-            "parentGuid": "",
-            "parentName": "",
-            "particleName": "",
-            "position": [
-                426.0,
-                23.399999618530273,
-                -102.0
-            ],
-            "quaternion": [
-                0.0,
-                0.0,
-                0.0,
-                1.0
-            ],
-            "recorder": {
-                "isRecordLoop": false,
-                "isRecordRelative": false,
-                "recordPathName": ""
-            },
-            "rotation": [
-                0.0,
-                0.0,
-                0.0
-            ],
-            "roughness": 0.23999999463558197,
-            "saveCategory": "Enemy",
-            "tag": "",
-            "targetID": -1,
-            "texturePath": "",
-            "textureTiling": [
-                1.0,
-                1.0
-            ],
-            "type": "Enemy"
-        },
-        {
-            "animation": {
-                "animName": "",
-                "animatorController": "",
-                "isAnimLoop": true
-            },
-            "autoTextureTiling": false,
-            "blendMode": 1,
-            "castShadow": true,
-            "collider": {
-                "center": [
                     -0.001757591962814331,
                     0.3655702769756317,
                     -0.0006781518459320068
@@ -340,9 +216,9 @@
             ],
             "quaternion": [
                 0.0,
-                -0.9670318365097046,
+                -0.048860032111406326,
                 0.0,
-                -0.2546554505825043
+                0.9988056421279907
             ],
             "recorder": {
                 "isRecordLoop": false,
@@ -351,7 +227,7 @@
             },
             "rotation": [
                 0.0,
-                -3.6565754413604736,
+                -0.09775898605585098,
                 0.0
             ],
             "roughness": 0.5,
@@ -460,7 +336,7 @@
             "position": [
                 1204.0,
                 2.0999999046325684,
-                10.5
+                4.5
             ],
             "quaternion": [
                 0.0,
@@ -584,7 +460,7 @@
             "position": [
                 1243.0,
                 0.10000000149011612,
-                -26.5
+                -32.5
             ],
             "quaternion": [
                 0.0,
@@ -1080,7 +956,7 @@
             "position": [
                 1283.0,
                 1.100000023841858,
-                10.5
+                4.5
             ],
             "quaternion": [
                 0.0,
@@ -1204,7 +1080,7 @@
             "position": [
                 1283.0,
                 1.100000023841858,
-                -26.5
+                -32.5
             ],
             "quaternion": [
                 0.0,
@@ -1328,7 +1204,7 @@
             "position": [
                 1323.0,
                 2.0999999046325684,
-                16.75
+                10.75
             ],
             "quaternion": [
                 0.0,
@@ -1452,7 +1328,7 @@
             "position": [
                 1323.0,
                 2.0999999046325684,
-                -26.5
+                -32.5
             ],
             "quaternion": [
                 0.0,
@@ -1595,6 +1471,246 @@
                 0.0
             ],
             "roughness": 0.4000000059604645,
+            "saveCategory": "Enemy",
+            "tag": "",
+            "targetID": -1,
+            "texturePath": "",
+            "textureTiling": [
+                1.0,
+                1.0
+            ],
+            "type": "Enemy"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "autoTextureTiling": false,
+            "blendMode": 1,
+            "castShadow": true,
+            "collider": {
+                "center": [
+                    -0.001757591962814331,
+                    0.3655702769756317,
+                    -0.0006781518459320068
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    0.4099999964237213,
+                    0.4099999964237213,
+                    0.4099999964237213
+                ],
+                "type": 1
+            },
+            "collisionAttribute": 2,
+            "collisionAttributeIds": [
+                "enemy"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMask": 77,
+            "collisionMaskIds": [
+                "player",
+                "ground",
+                "player_bullet",
+                "player_attack"
+            ],
+            "collisionMaskUnknownBits": 0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "emissive": 1.0,
+            "enableEnvMap": false,
+            "enableLighting": true,
+            "enableNormalMap": false,
+            "enemyType": "ThunderSlime",
+            "envIntensity": 1.0,
+            "eventID": 0,
+            "gimmickType": "",
+            "gpuParticleName": "",
+            "guid": "5fc9b410-7e6f-53d3-bb88-13903680f61e",
+            "isStatic": false,
+            "itemType": "",
+            "layer": "Default",
+            "localFog": {
+                "color": [
+                    0.20000000298023224,
+                    0.800000011920929,
+                    0.5,
+                    1.0
+                ],
+                "density": 0.5,
+                "edgeFade": 0.0,
+                "noiseScale": 0.0,
+                "noiseSpeed": 0.0,
+                "scatteringG": 0.0,
+                "scatteringIntensity": 0.0
+            },
+            "materialType": 25,
+            "meshDrawIndex": -1,
+            "meshEffect1": "",
+            "meshEffect2": "",
+            "metallic": 0.0,
+            "myEventID": -1,
+            "name": "Stage1_RingCourt_ThunderSlime_Approach",
+            "normalMapPath": "",
+            "ormMapPath": "",
+            "param": {
+                "enemyType": "ThunderSlime"
+            },
+            "parentGuid": "",
+            "parentName": "",
+            "particleName": "",
+            "position": [
+                532.5,
+                23.24049949645996,
+                -89.5
+            ],
+            "quaternion": [
+                0.0,
+                0.36977672576904297,
+                0.0,
+                0.929120659828186
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.7575374245643616,
+                0.0
+            ],
+            "roughness": 0.6000000238418579,
+            "saveCategory": "Enemy",
+            "tag": "",
+            "targetID": -1,
+            "texturePath": "",
+            "textureTiling": [
+                1.0,
+                1.0
+            ],
+            "type": "Enemy"
+        },
+        {
+            "animation": {
+                "animName": "",
+                "animatorController": "",
+                "isAnimLoop": true
+            },
+            "autoTextureTiling": false,
+            "blendMode": 1,
+            "castShadow": true,
+            "collider": {
+                "center": [
+                    -0.001757591962814331,
+                    0.3655702769756317,
+                    -0.0006781518459320068
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "size": [
+                    0.4099999964237213,
+                    0.4099999964237213,
+                    0.4099999964237213
+                ],
+                "type": 1
+            },
+            "collisionAttribute": 2,
+            "collisionAttributeIds": [
+                "enemy"
+            ],
+            "collisionAttributeUnknownBits": 0,
+            "collisionMask": 77,
+            "collisionMaskIds": [
+                "player",
+                "ground",
+                "player_bullet",
+                "player_attack"
+            ],
+            "collisionMaskUnknownBits": 0,
+            "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "emissive": 1.0,
+            "enableEnvMap": false,
+            "enableLighting": true,
+            "enableNormalMap": false,
+            "enemyType": "ThunderSlime",
+            "envIntensity": 1.0,
+            "eventID": 0,
+            "gimmickType": "",
+            "gpuParticleName": "",
+            "guid": "ad1b8a64-d83d-5829-8f23-c19dc527d0e7",
+            "isStatic": false,
+            "itemType": "",
+            "layer": "Default",
+            "localFog": {
+                "color": [
+                    0.20000000298023224,
+                    0.800000011920929,
+                    0.5,
+                    1.0
+                ],
+                "density": 0.5,
+                "edgeFade": 0.0,
+                "noiseScale": 0.0,
+                "noiseSpeed": 0.0,
+                "scatteringG": 0.0,
+                "scatteringIntensity": 0.0
+            },
+            "materialType": 25,
+            "meshDrawIndex": -1,
+            "meshEffect1": "",
+            "meshEffect2": "",
+            "metallic": 0.0,
+            "myEventID": -1,
+            "name": "Stage1_RingCourt_ThunderSlime_Recovery",
+            "normalMapPath": "",
+            "ormMapPath": "",
+            "param": {
+                "enemyType": "ThunderSlime"
+            },
+            "parentGuid": "",
+            "parentName": "",
+            "particleName": "",
+            "position": [
+                430.0,
+                15.114999771118164,
+                -148.5
+            ],
+            "quaternion": [
+                0.0,
+                0.08035290241241455,
+                0.0,
+                0.9967665076255798
+            ],
+            "recorder": {
+                "isRecordLoop": false,
+                "isRecordRelative": false,
+                "recordPathName": ""
+            },
+            "rotation": [
+                0.0,
+                0.1608792394399643,
+                0.0
+            ],
+            "roughness": 0.6000000238418579,
             "saveCategory": "Enemy",
             "tag": "",
             "targetID": -1,

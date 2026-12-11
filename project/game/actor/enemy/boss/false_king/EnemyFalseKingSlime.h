@@ -45,6 +45,9 @@ class EnemyFalseKingSlime final : public BaseEnemy {
     /// <summary>専用演出や戦闘状態を先に進め、その結果で通常時のオーラを更新する。deltaTimeは秒。</summary>
     void Update(float deltaTime) override;
 
+    /// <summary>封印中の本体への攻撃は受け止め、被弾反応を起こさない。</summary>
+    bool OnCollision(engine::Object3D* other) override;
+
     /// <summary>ボス本体と所有する攻撃表示物を描画する。</summary>
     void Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spotLightResource) override;
 

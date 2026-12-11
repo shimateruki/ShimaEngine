@@ -184,6 +184,18 @@ class Player : public Character {
     /// <summary>ムービーなどによりプレイヤー操作がロックされているか返します。</summary>
     bool IsCinematicLocked() const { return isCinematicLocked_; }
 
+    // 通常の地上操作中かを調べる。砲口との距離・向きは呼び出し側が判定する。
+    bool CanBeginCannonRide() const;
+    // 乗り込み前の位置・衝突設定を控え、座標制御を砲台へ渡す。受付時だけtrue。
+    bool BeginCannonRide();
+    // 呼び出し側が着地点を確定した後、座標制御と衝突を通常操作へ戻す。
+    void EndCannonRide();
+    // 砲台の削除や別の演出による中断時は、乗り込み開始位置に戻して制御を解除する。
+    void CancelCannonRide();
+    bool IsCannonRiding() const { return cannonRide_.active; }
+    // 乗り降りに使った押下を、次の有効な通常入力の処理でジャンプに使わない。
+    void SuppressCannonJumpThisFrame();
+
     // 移動制御 (Strategy Pattern)
     /// <summary>移動戦略の所有権を受け取り、以後の移動計算に使用します。</summary>
     void SetMoveStrategy(std::unique_ptr<IMoveStrategy> strategy);
@@ -571,6 +583,8 @@ class Player : public Character {
     void NotifyRiding(engine::Object3D* ground, float deltaTime);
     // ジャンプを採取し、演出や停止中のプレビューが通常制御を代行する場合はfalse。
     bool PrepareControlFrame(float deltaTime);
+    // 経過秒数が正のフレームで被弾・ガード・回避の残り時間を減らす。
+    void UpdateControlTimers(float deltaTime);
     // 移動・鞭入力と状態を進め、HPと落下条件で状態を切り替える。
     void UpdateControlState(float deltaTime, bool hookTriggered);
     // このフレームの重力と接地を確定し、落下上限の一時変更を戻す。
@@ -607,6 +621,18 @@ class Player : public Character {
     bool forcedSlimeAnimationModeActive_ = false;
     PlayerSlimeAnimator::Mode forcedSlimeAnimationMode_ = PlayerSlimeAnimator::Mode::kIdle;
     engine::Vector3 forcedSlimeAnimationDirection_{0.0f, 0.0f, 1.0f};
+
+    // 砲台が座標を決める間だけ通常入力と接触を止め、途中で解除できるよう退避する。
+    struct CannonRideState {
+        bool active = false;
+        bool savedControlActive = false;
+        std::uint32_t savedCollisionAttribute = 0;
+        std::uint32_t savedCollisionMask = 0;
+        engine::Vector3 entryPosition{}; // 中断で戻る、乗り始めの足元座標。
+        float entryYaw = 0.0f; // 通常の移動方向。ラジアン。
+    };
+    CannonRideState cannonRide_;
+    bool suppressCannonJump_ = false; // 乗り降りに使った入力を次の通常更新に流さない。
 
     // ムービー中に操作・衝突を制限し、終了時の復元値を保存する。
     bool isCinematicLocked_ = false;

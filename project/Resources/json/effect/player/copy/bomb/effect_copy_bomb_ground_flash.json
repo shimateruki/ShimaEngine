@@ -1,0 +1,59 @@
+{
+  "AlphaReference": 0.002,
+  "AutoLoop": false,
+  "BlendMode": 1,
+  "EdgeFadeStrength": 0,
+  "EnableReveal": false,
+  "EndColor": [
+    1.02,
+    0.7038,
+    0.1122,
+    0
+  ],
+  "EndScale": [
+    1.19,
+    1,
+    1.19
+  ],
+  "Intensity": 2.36,
+  "Lifetime": 0.115,
+  "MeshSegments": 1,
+  "PlaneSize": [
+    2.76,
+    2.76
+  ],
+  "Position": [
+    0,
+    0,
+    0
+  ],
+  "ProceduralType": 7,
+  "Rotation": [
+    0,
+    0,
+    0
+  ],
+  "ScrollSpeed": [
+    0,
+    0
+  ],
+  "StartColor": [
+    1.56,
+    1.2948,
+    0.3744,
+    0.96
+  ],
+  "StartScale": [
+    0.78,
+    1,
+    0.78
+  ],
+  "TexturePath": "Resources/sprite/particle/soft_ring.png",
+  "UseTextureColor": false,
+  "UvTiling": [
+    1,
+    1
+  ],
+  "VolumeMode": 0,
+  "EasingType": 5
+}

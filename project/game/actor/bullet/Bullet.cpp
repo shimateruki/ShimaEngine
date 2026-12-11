@@ -197,6 +197,13 @@ void Bullet::Update(float deltaTime) {
             event.statusEffect = statusEffect_;
             EventManager::GetInstance()->Dispatch(event);
             EventManager::GetInstance()->Dispatch(BulletHitEvent{hit.hitObject, this});
+        // 水晶はダメージを受けない。雷弾の掃引でも接触前に止まるため、ここで着弾を通知する。
+        } else if (damageType_ == DamageType::kElectric &&
+                 (attribute & engine::collisionCategories::Get("player_attack")) &&
+                 (targetAttribute & engine::collisionCategories::Get("electric_receiver")) &&
+                 (hit.hitObject->GetCollisionMask() & attribute)) {
+            Expire(true);
+            EventManager::GetInstance()->Dispatch(BulletHitEvent{hit.hitObject, this});
         // ダメージが成立しなかった命中でも、固体で消える設定の弾が地形やマップブロックに当たれば着弾演出付きで終了する。
         } else if (destroyOnSolidCastHit_ &&
                  (hit.hitObject->GetCollisionAttribute() &

@@ -35,25 +35,6 @@ std::string FormatTime(std::int32_t totalSeconds) {
     return buffer;
 }
 
-// 初期解放と前段ステージのクリア状態から、指定スロットで入れるか判定します。
-bool IsStageUnlockedForSave(const StageData& stage, std::int32_t stageIndex, GameDataManager* save) {
-    // セーブ管理器がなければ、現在のスロットの解放状態を判断できない。
-    if (!save) {
-        return false;
-    }
-
-    // 初期解放の設定があるか先頭ステージなら、前提のクリア状態を参照しない。
-    if (stage.defaultUnlocked || stageIndex == 0) {
-        return true;
-    }
-
-    // 初期解放されず前提ステージ番号も無効なら、解放しない。
-    if (stage.unlockStageIndex < 0) {
-        return false;
-    }
-
-    return save->IsStageCleared(stage.unlockStageIndex);
-}
 } // namespace
 
 void GameDataDebugEditor::Initialize(SceneManager* sceneManager) {
@@ -105,7 +86,7 @@ void GameDataDebugEditor::RefreshStageSelectScene() {
 
     // 現在のシーンがステージ選択の場合だけ、表示中の進行を再評価する。
     if (auto* selectScene = dynamic_cast<GameSelectScene*>(sceneManager_->GetCurrentScene())) {
-        selectScene->RefreshDebugStageStates();
+        selectScene->RefreshProgressDisplays();
     }
 }
 
@@ -356,7 +337,7 @@ void GameDataDebugEditor::DrawStageTable() {
         return;
     }
 
-    // 一括クリア操作は各ステージの保存値を変え、選択Sceneの解放状態も再評価する。
+    // 一括クリア操作は各ステージの保存値を変え、選択シーンの報酬表示も更新する。
     if (ImGui::Button("全ステージクリア")) {
         for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
             save->SetStageCleared(stageIndex, true);
@@ -369,7 +350,7 @@ void GameDataDebugEditor::DrawStageTable() {
 
     ImGui::SameLine();
 
-    // 全未クリアが押された場合は、通常ステージをすべて未クリアに戻して解放表示も再評価する。
+    // 全未クリアが押された場合は、通常ステージをすべて未クリアに戻して報酬表示を更新する。
     if (ImGui::Button("全ステージ未クリア")) {
         for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
             save->SetStageCleared(stageIndex, false);
@@ -382,7 +363,7 @@ void GameDataDebugEditor::DrawStageTable() {
 
     ImGui::SameLine();
 
-    // スターはクリア状態と独立した保存値として更新し、ここでは解放状態の再評価を呼ばない。
+    // スターの取得状態だけを書き換える。
     if (ImGui::Button("全スター取得")) {
         for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
             for (std::int32_t coinIndex = 0; coinIndex < 3; ++coinIndex) {
@@ -407,21 +388,15 @@ void GameDataDebugEditor::DrawStageTable() {
     }
 
     // 表を表示できる場合だけ、定義順にステージの操作欄を配置する。
-    if (ImGui::BeginTable("GameDataStageTable", 7, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY, ImVec2(0.0f, 360.0f))) {
+    if (ImGui::BeginTable("GameDataStageTable", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY, ImVec2(0.0f, 360.0f))) {
         ImGui::TableSetupColumn("Index", ImGuiTableColumnFlags_WidthFixed, 52.0f);
         ImGui::TableSetupColumn("ステージ", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("解放条件", ImGuiTableColumnFlags_WidthFixed, 86.0f);
-        ImGui::TableSetupColumn("解放中", ImGuiTableColumnFlags_WidthFixed, 64.0f);
         ImGui::TableSetupColumn("クリア", ImGuiTableColumnFlags_WidthFixed, 64.0f);
-        ImGui::TableSetupColumn("解放演出済み", ImGuiTableColumnFlags_WidthFixed, 104.0f);
         ImGui::TableSetupColumn("スター", ImGuiTableColumnFlags_WidthFixed, 120.0f);
         ImGui::TableHeadersRow();
 
         for (std::int32_t stageIndex = 0; stageIndex < static_cast<std::int32_t>(stages.size()); ++stageIndex) {
             const StageData& stage = stages[stageIndex];
-            // 解放中かどうかは直接保存せず、ステージ定義と前提ステージのクリア値から表示する。
-            const bool unlocked = IsStageUnlockedForSave(stage, stageIndex, save);
-
             ImGui::PushID(stageIndex);
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
@@ -438,22 +413,9 @@ void GameDataDebugEditor::DrawStageTable() {
             ImGui::TextDisabled("%s", stage.levelPath.c_str());
 
             ImGui::TableSetColumnIndex(2);
-
-            // 初期解放の設定があるか定義上の先頭なら、前提番号の代わりに初期解放と表示する。
-            if (stage.defaultUnlocked || stageIndex == 0) {
-                ImGui::TextUnformatted("初期解放");
-            // 初期解放されない場合は、進行に必要な前提ステージ番号を表示する。
-            } else {
-                ImGui::Text("Stage %d", stage.unlockStageIndex);
-            }
-
-            ImGui::TableSetColumnIndex(3);
-            ImGui::TextUnformatted(unlocked ? "はい" : "いいえ");
-
-            ImGui::TableSetColumnIndex(4);
             bool cleared = save->IsStageCleared(stageIndex);
 
-            // この行のクリア状態を変えた場合は、保存値を変更して解放状態を再評価する。
+            // この行のクリア状態を変えた場合は、保存値を変更してクリア表示を更新する。
             if (ImGui::Checkbox("##cleared", &cleared)) {
                 save->SetStageCleared(stageIndex, cleared);
                 SyncSlotState();
@@ -461,18 +423,7 @@ void GameDataDebugEditor::DrawStageTable() {
                 lastStatus_ = stage.name + " のクリア状態を変更しました。";
             }
 
-            // 解放演出を見たかどうかはクリア値と別に変更でき、選択Sceneの演出状態も更新する。
-            ImGui::TableSetColumnIndex(5);
-            bool seen = save->IsStageUnlockSeen(stageIndex);
-
-            // この行の解放演出済み状態を変えた場合は、そのフラグを保存して現在シーンの表示を更新する。
-            if (ImGui::Checkbox("##seen", &seen)) {
-                save->SetStageUnlockSeen(stageIndex, seen);
-                RefreshStageSelectScene();
-                lastStatus_ = stage.name + " の解放演出済み状態を変更しました。";
-            }
-
-            ImGui::TableSetColumnIndex(6);
+            ImGui::TableSetColumnIndex(3);
 
             // ステージIDの内側にスター番号のIDを重ね、同じラベルのチェック欄を別々に識別する。
             for (std::int32_t coinIndex = 0; coinIndex < 3; ++coinIndex) {

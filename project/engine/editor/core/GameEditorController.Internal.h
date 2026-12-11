@@ -115,7 +115,8 @@ void DrawSceneDirectionGizmo(const GameViewArea& area, engine::Camera* camera);
 
 // 選択オブジェクトのローカル軸をゲームビュー上に重ねて描画する。
 
-void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* camera, engine::Object3D* selectedObject);
+void DrawSelectedObjectOrientation(const GameViewArea& area, engine::Camera* camera, engine::Object3D* selectedObject,
+    ImDrawList* drawList = nullptr);
 
 }
 

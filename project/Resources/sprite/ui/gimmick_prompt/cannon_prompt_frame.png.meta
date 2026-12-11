@@ -1,0 +1,11 @@
+{
+  "assetType": "Texture",
+  "guid": "5f5ddcea9f84bcd8c89a153f2b90a4a1",
+  "importSettings": {
+    "colorSpace": "Auto",
+    "generateMipmaps": true
+  },
+  "importer": "TextureImporter",
+  "source": "Resources/sprite/ui/gimmick_prompt/cannon_prompt_frame.png",
+  "version": 1
+}

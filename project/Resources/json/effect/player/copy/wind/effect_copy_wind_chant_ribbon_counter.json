@@ -1,0 +1,62 @@
+{
+  "AlphaReference": 0.003,
+  "AutoLoop": false,
+  "BlendMode": 1,
+  "ChantRibbonStrength": 1,
+  "EdgeFadeStrength": 0,
+  "EnableReveal": false,
+  "EndColor": [
+    0.07,
+    1,
+    0.42,
+    0
+  ],
+  "EndScale": [
+    1.1,
+    1.15,
+    1.1
+  ],
+  "Intensity": 2.52,
+  "InnerRadius": 0.66,
+  "Lifetime": 0.34,
+  "MeshSegments": 80,
+  "OuterRadius": 1.23,
+  "Position": [
+    0,
+    0,
+    0
+  ],
+  "ProceduralType": 2,
+  "Rotation": [
+    0,
+    0,
+    0
+  ],
+  "ScrollSpeed": [
+    1.6,
+    0
+  ],
+  "SlashAngle": 446,
+  "SpiralPitch": -2.65,
+  "StartColor": [
+    0.3744,
+    1.56,
+    1.014,
+    0.94
+  ],
+  "StartScale": [
+    0.93,
+    0.88,
+    0.93
+  ],
+  "TexturePath": "Resources/sprite/common/white.png",
+  "Thickness": 0.34,
+  "UseTextureColor": false,
+  "UvTiling": [
+    1,
+    1
+  ],
+  "VolumeMode": 0,
+  "EasingType": 1,
+  "RevealMode": 1
+}

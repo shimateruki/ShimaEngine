@@ -15,6 +15,10 @@
 #include <cmath>
 #include <filesystem>
 
+#ifdef USE_IMGUI
+#include "engine/editor/graphics/camera/CameraEditor.h"
+#endif
+
 namespace engine {
 
 namespace {
@@ -153,6 +157,51 @@ void MeshRenderer::Draw(ID3D12Resource* pointLightResource, ID3D12Resource* spot
     // モデル、3D描画の共通状態、頂点・インデックス以外の描画用バッファが揃っている場合だけ準備する。
     if (!drawModel || !common_ || !HasRequiredBuffers())
         return;
+
+#ifdef USE_IMGUI
+    // 停止中も選択とシークは変わる。元のカメラ模型の描画直前にだけワールド行列を決める。
+    if (visibilityOwner_ && visibilityOwner_->IsCameraObject()) {
+        auto world = BuildRenderWorldMatrix();
+
+        // 元の位置・各軸の大きさを使い、カメラが見る方向へ模型の回転軸だけを変える。
+        engine::Matrix4x4 cameraBasis{};
+        if (CameraEditor::GetInstance()->ResolveSceneCameraDisplayBasis(*visibilityOwner_, cameraBasis)) {
+            const engine::Vector3 axes[]{
+                {world.m[0][0], world.m[0][1], world.m[0][2]},
+                {world.m[1][0], world.m[1][1], world.m[1][2]},
+                {world.m[2][0], world.m[2][1], world.m[2][2]}
+            };
+            const auto forward = engine::Math::Normalize(axes[2]);
+            const auto right = engine::Math::Normalize(axes[0] - forward * engine::Math::Dot(axes[0], forward));
+            // 厚みがつぶれた模型は、元の軸から向きを確定できる場合だけ回転する。
+            if (engine::Math::Length(forward) > 0.0f && engine::Math::Length(right) > 0.0f) {
+                const auto up = engine::Math::Cross(forward, right);
+                const engine::Matrix4x4 originalBasis{{
+                    {right.x, right.y, right.z, 0.0f},
+                    {up.x, up.y, up.z, 0.0f},
+                    {forward.x, forward.y, forward.z, 0.0f},
+                    {0.0f, 0.0f, 0.0f, 1.0f}
+                }};
+                const auto delta = engine::Math::Multiply(engine::Math::Transpose(originalBasis), cameraBasis);
+                // 元の各軸を一緒に回転する。親の非一様な拡縮で傾いた形状も保ち、平行移動には触れない。
+                for (int axis = 0; axis < 3; ++axis) {
+                    const auto rotated = engine::Math::TransformNormal(axes[axis], delta);
+                    world.m[axis][0] = rotated.x;
+                    world.m[axis][1] = rotated.y;
+                    world.m[axis][2] = rotated.z;
+                }
+            }
+        }
+
+        // 選択解除後は配置した構図を描画に使い、オブジェクトのTransformには回転を書き込まない。
+        if (const auto* viewCamera = CameraManager::GetInstance()->GetActiveCamera()) {
+            wvpData_->wvp = engine::Math::Multiply(world, viewCamera->GetViewProjectionMatrix());
+            wvpData_->world = world;
+            wvpData_->worldInverseTranspose = GetCachedWorldInverseTranspose(world);
+        }
+    }
+#endif
+
     drawModel->PrepareComputeSkinning();
     common_->SetGraphicsCommand();
     common_->SetMaterialPipelineState(blendMode_, GetMaterialType(), shaderMaterialId_);
